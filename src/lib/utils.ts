@@ -46,3 +46,10 @@ export function firstName(name: string | null | undefined) {
   const parts = (name ?? "").trim().split(/\s+/);
   return parts.find((p) => !HONORIFICS.has(p.toLowerCase())) ?? parts[0] ?? "";
 }
+
+/** 9876543210 → "98765 43210", the way numbers are read out in India. */
+export function prettyMobile(mobile: string): string;
+export function prettyMobile(mobile: string | null | undefined): string | null;
+export function prettyMobile(mobile: string | null | undefined) {
+  return mobile ? mobile.replace(/^(\d{5})(\d{5})$/, "$1 $2") : null;
+}

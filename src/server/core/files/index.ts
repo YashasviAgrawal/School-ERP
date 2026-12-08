@@ -58,6 +58,12 @@ export function signedFileUrl(storageKey: string, ttlSeconds = 600) {
   return `/api/files?k=${encodeURIComponent(storageKey)}&e=${exp}&s=${sign(storageKey, exp)}`;
 }
 
+/** Photos are stored as `file:<storageKey>` (our uploads) or as a plain URL; this gives something an <img> can load. */
+export function photoSrc(photoUrl: string | null | undefined) {
+  if (!photoUrl) return null;
+  return photoUrl.startsWith("file:") ? signedFileUrl(photoUrl.slice(5), 3600) : photoUrl;
+}
+
 export function verifyFileSignature(key: string, exp: number, sig: string) {
   if (!key || !exp || !sig) return false;
   if (exp < Math.floor(Date.now() / 1000)) return false;

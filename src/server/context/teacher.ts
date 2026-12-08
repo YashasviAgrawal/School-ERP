@@ -12,6 +12,7 @@ import { loadPermissionSet, type PermissionSet } from "@/server/core/rbac/engine
 import { getSchoolById } from "@/server/core/platform/schools";
 import { staffMemberships } from "@/server/core/identity/scope";
 import { requireClaims } from "@/server/auth/web";
+import { photoSrc } from "@/server/core/files";
 
 export type TeachingSection = {
   sectionId: string;
@@ -30,6 +31,8 @@ export const getTeacherContext = cache(async () => {
   const [user] = await db.select().from(users).where(eq(users.id, claims.sub));
   if (!user) redirect("/teacher/login");
   const memberships = await staffMemberships(user.id);
+  // Deactivated here (or removed): the token may still be valid, the membership is not.
+  if (!memberships.some((m) => m.schoolId === school.id)) redirect("/teacher/login");
 
   const data = await withTenant({ schoolId: school.id, userId: user.id }, async (tx) => {
     const session = await getCurrentSession(tx, school.id);
@@ -64,7 +67,8 @@ export const getTeacherContext = cache(async () => {
   return {
     claims,
     school,
-    user,
+    // photoUrl here is ready for <img>: the photo the school (or the teacher) uploaded, else the account's own
+    user: { ...user, photoUrl: photoSrc(data.member?.photoUrl) ?? photoSrc(user.photoUrl) },
     staff: data.member,
     perms: data.perms as PermissionSet,
     session: data.session,

@@ -17,7 +17,7 @@ export default async function AdminDashboard() {
     const sid = ctx.school.id;
     const [[st], [sf], [sec]] = await Promise.all([
       tx.select({ n: count() }).from(students).where(and(eq(students.schoolId, sid), eq(students.status, "active"), isNull(students.deletedAt))),
-      tx.select({ n: count() }).from(staff).where(and(eq(staff.schoolId, sid), eq(staff.status, "active"))),
+      tx.select({ n: count() }).from(staff).where(and(eq(staff.schoolId, sid), eq(staff.status, "active"), isNull(staff.deletedAt))),
       ctx.session ? tx.select({ n: count() }).from(sections).where(and(eq(sections.schoolId, sid), eq(sections.sessionId, ctx.session.id))) : Promise.resolve([{ n: 0 }]),
     ]);
     const checklist = ctx.school.status === "onboarding" ? await getSetupChecklist(tx, sid, ctx.perms.enabledModules) : null;

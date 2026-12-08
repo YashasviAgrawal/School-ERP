@@ -184,7 +184,7 @@ Checklist
 - [x] Teacher school switcher (one account, two memberships)
 - [x] Family child bar: photo, name, class; grouped by school in the common app; remembers last child
 - [x] Admin idle auto-logout; "Sign out of all devices"
-- [ ] Mobile-number change revokes sessions (service `revokeAllForUser` ready; UI comes with Module 6 profile edits)
+- [x] Mobile-number change revokes sessions (OTP to the new number; built with Module 6 profile edits)
 - [ ] Optional student login (admission no. + password set by parent) — school setting, default off
 - [x] REST: `POST /api/auth/v1/otp/send`, `POST /api/auth/v1/otp/verify`, `POST /api/auth/v1/password/login`, `POST /api/auth/v1/token/refresh`, `POST /api/auth/v1/logout`, `GET /api/{surface}/v1/config`
 - [x] Audit logins
@@ -260,18 +260,18 @@ Acceptance: a school can run 2026-27, roll over to 2027-28, and still read 2026-
 **Doc refs:** Profile module; Stage 2 steps 4–5; One account, many links; Sibling switch; Privacy.
 
 Checklist
-- [ ] Tables: `students` (admission no. unique per school, name, DOB, gender, photo, address, blood group, status, soft delete), `staff` (user, employee no., designation, qualifications, joining date, status), `student_documents`
-- [ ] Students list: search by name / admission no. / mobile, filters (class, section, status), bulk actions, Excel export
-- [ ] Admit student form: details → enrollment (class, section, roll no.) → guardians (relation, mobile, primary); **"Link as sibling of …?"** when the guardian number already exists
-- [ ] Auto-create parent account + `guardian_links` from guardian mobile
-- [ ] Student profile page: overview, guardians, class history by session, documents, attendance/marks summary tabs (filled by later modules)
-- [ ] Staff list / add / edit / deactivate; creates `users` + `school_memberships` + default Teacher role
-- [ ] **Excel import with preview** (students & staff): template download, upload, validation (duplicate admission nos., missing mobiles, unknown classes/sections), fix-up preview, commit
-- [ ] Guardian management: add/remove guardian, change mobile (OTP-verified, sessions revoked), close links when a student leaves (read-only window)
-- [ ] Teacher self-service: change own photo & contact; everything else via admin
-- [ ] Parent "Request correction" hook (handled in Module 10)
-- [ ] Privacy: parents never see other parents' numbers; teachers see guardian contacts only for own sections (school setting can hide)
-- [ ] Family app: child profile screen; Teacher app: own profile + students of own sections
+- [x] Tables: `students` (admission no. unique per school, name, DOB, gender, photo, address, blood group, status, soft delete), `staff` (user, employee no., designation, qualifications, joining date, status), `student_documents`
+- [x] Students list: search by name / admission no. / mobile, filters (class, section, status), bulk actions, Excel export
+- [x] Admit student form: details → enrollment (class, section, roll no.) → guardians (relation, mobile, primary); **"Link as sibling of …?"** when the guardian number already exists
+- [x] Auto-create parent account + `guardian_links` from guardian mobile
+- [x] Student profile page: overview, guardians, class history by session, documents, attendance/marks summary tabs (filled by later modules)
+- [x] Staff list / add / edit / deactivate; creates `users` + `school_memberships` + default Teacher role
+- [x] **Excel import with preview** (students & staff): template download, upload, validation (duplicate admission nos., missing mobiles, unknown classes/sections), fix-up preview, commit
+- [x] Guardian management: add/remove guardian, change mobile (OTP-verified, sessions revoked), close links when a student leaves (read-only window)
+- [x] Teacher self-service: change own photo & contact; everything else via admin
+- [x] Parent "Request correction" hook (handled in Module 10)
+- [x] Privacy: parents never see other parents' numbers; teachers see guardian contacts only for own sections (school setting can hide)
+- [x] Family app: child profile screen; Teacher app: own profile + students of own sections
 
 Acceptance: importing a 40-row Excel sheet creates students, enrollments, parent accounts and sibling links with a clean preview.
 

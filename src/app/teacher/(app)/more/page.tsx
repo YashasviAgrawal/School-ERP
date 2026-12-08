@@ -1,8 +1,9 @@
-import { Briefcase, LayoutDashboard, Mail, Phone } from "lucide-react";
+import { Briefcase, LayoutDashboard, Mail, Phone, UserPen } from "lucide-react";
 import { getTeacherContext } from "@/server/context/teacher";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
 import { AccountActions } from "@/components/mobile/account-actions";
+import { prettyMobile } from "@/lib/utils";
 
 export default async function TeacherMore() {
   const ctx = await getTeacherContext();
@@ -20,7 +21,8 @@ export default async function TeacherMore() {
       </div>
       <SectionTitle>Contact</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
-        <ListRow icon={Phone} title={ctx.user.mobile ? `+91 ${ctx.user.mobile}` : "No mobile"} subtitle="Mobile" />
+        <ListRow href="/teacher/profile" icon={UserPen} tone="bg-primary/10 text-primary" title="Edit my profile" subtitle="Name, email, mobile number" />
+        <ListRow icon={Phone} title={ctx.user.mobile ? `+91 ${prettyMobile(ctx.user.mobile)}` : "No mobile"} subtitle="Mobile" />
         <ListRow icon={Mail} title={ctx.user.email ?? "No email"} subtitle="Email" />
         <ListRow icon={Briefcase} title={ctx.school.name} subtitle="School" />
       </div>

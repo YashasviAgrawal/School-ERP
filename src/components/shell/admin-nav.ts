@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Upload,
   UserCog,
+  UserPlus,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -42,12 +43,16 @@ export const ADMIN_NAV: NavGroup[] = [
     label: "Students",
     items: [
       { href: "/admin/students", label: "All students", icon: Users, permission: ["students.view"] },
+      { href: "/admin/students/new", label: "Admit a student", icon: UserPlus, permission: ["students.manage"] },
       { href: "/admin/students/import", label: "Import from Excel", icon: Upload, permission: ["students.import"] },
     ],
   },
   {
     label: "Staff",
-    items: [{ href: "/admin/staff", label: "All staff", icon: UserCog, permission: ["staff.view"] }],
+    items: [
+      { href: "/admin/staff", label: "All staff", icon: UserCog, permission: ["staff.view"] },
+      { href: "/admin/staff/import", label: "Import staff", icon: Upload, permission: ["staff.manage"] },
+    ],
   },
   {
     label: "Academics",

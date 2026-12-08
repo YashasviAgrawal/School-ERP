@@ -186,15 +186,27 @@ export function ChildBar({
   title: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [pending, start] = React.useTransition();
   const [optimistic, setOptimistic] = React.useOptimistic(selectedId);
+  // On a child's own profile (/family/child/<id>) that child is the one in view, whatever was picked before.
+  const routeChild = /^\/family\/child\/([^/]+)/.exec(pathname)?.[1];
+  const inView = routeChild && items.some((c) => c.id === routeChild) ? routeChild : null;
+  const current = inView ?? optimistic;
+
+  // Opening a sibling's profile also makes them the picked child, so Home and the other tabs follow.
+  // (Not while a pick is still navigating, or the old page would claim the selection back.)
+  React.useEffect(() => {
+    if (!pending && inView && inView !== selectedId) void selectChildAction(inView);
+  }, [pending, inView, selectedId]);
 
   const pick = (id: string) => {
-    if (id === optimistic) return;
+    if (id === current) return;
     start(async () => {
       setOptimistic(id);
       await selectChildAction(id);
-      router.refresh();
+      if (inView) router.push(`/family/child/${id}`);
+      else router.refresh();
     });
   };
 
@@ -207,7 +219,7 @@ export function ChildBar({
       </div>
       <div className={cn("flex gap-2 overflow-x-auto px-4 pb-3 pt-2.5 scrollbar-none transition-opacity", pending && "opacity-70")}>
         {items.map((c) => {
-          const on = c.id === optimistic;
+          const on = c.id === current;
           const firstOfSchool = groupBySchool && !schoolsSeen.has(c.school.id);
           schoolsSeen.add(c.school.id);
           return (

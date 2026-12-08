@@ -27,7 +27,12 @@ async function sectionWithClass(tx: Tx, schoolId: string, sectionId: string) {
  * ("transferred") the day before and opens the new one, so attendance history
  * stays with the section it happened in.
  */
-export async function enrollStudent(tx: Tx, actor: AcademicActor, input: { studentId: string; sectionId: string; fromDate?: string; rollNumber?: number | null }) {
+export async function enrollStudent(
+  tx: Tx,
+  actor: AcademicActor,
+  input: { studentId: string; sectionId: string; fromDate?: string; rollNumber?: number | null },
+  opts: { silent?: boolean } = {},
+) {
   const sec = await sectionWithClass(tx, actor.schoolId, input.sectionId);
   const session = await ensureWritable(tx, actor, sec.sessionId);
   const [student] = await tx.select().from(students).where(and(eq(students.schoolId, actor.schoolId), eq(students.id, input.studentId)));
@@ -68,7 +73,8 @@ export async function enrollStudent(tx: Tx, actor: AcademicActor, input: { stude
 
   await emit(tx, actor.schoolId, "StudentEnrolled", { studentId: student.id, sectionId: sec.id, sessionId: session.id });
   const name = [student.firstName, student.lastName].filter(Boolean).join(" ");
-  await record(tx, actor, movedFrom ? "enrollment.moved" : "enrollment.created", movedFrom ? `Moved ${name} from ${movedFrom} to ${sec.classShort}-${sec.name}` : `Placed ${name} in ${sec.classShort}-${sec.name} (${session.name})`, {
+  if (!opts.silent)
+    await record(tx, actor, movedFrom ? "enrollment.moved" : "enrollment.created", movedFrom ? `Moved ${name} from ${movedFrom} to ${sec.classShort}-${sec.name}` : `Placed ${name} in ${sec.classShort}-${sec.name} (${session.name})`, {
     entity: "student",
     entityId: student.id,
     after: { section: `${sec.classShort}-${sec.name}`, fromDate, rollNumber: roll },

@@ -15,6 +15,7 @@ import { getClient } from "@/server/core/platform/schools";
 import { Errors } from "@/server/core/http/errors";
 import { requireClaims } from "@/server/auth/web";
 import { CHILD_COOKIE } from "@/server/auth/cookies";
+import { photoSrc } from "@/server/core/files";
 
 export type Child = {
   id: string;
@@ -80,7 +81,7 @@ export const getFamilyContext = cache(async () => {
         schoolId: school.id,
         name: [s.firstName, s.lastName].filter(Boolean).join(" "),
         firstName: s.firstName,
-        photoUrl: s.photoUrl,
+        photoUrl: photoSrc(s.photoUrl),
         admissionNo: s.admissionNo,
         relation: link.relation,
         sectionId: e?.sectionId ?? null,

@@ -9,11 +9,11 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | # | Module | Status | Notes |
 |---|---|---|---|
 | 1 | Project Foundation, Multi-tenant Core & Design System | ✅ | i18n dictionaries moved to cross-cutting work |
-| 2 | Identity, Login & App Scope | ✅ | Student login deferred (setting defaults off); mobile-change UI lands with Module 6 |
+| 2 | Identity, Login & App Scope | ✅ | Student login deferred (setting defaults off) |
 | 3 | Roles & Permissions (RBAC) ★ | ✅ | Accountant role arrives with Fees (Module 11) |
 | 4 | Platform Console & New-School Onboarding | ✅ | Data export is a recorded request for now; automatic export later |
 | 5 | Academic Spine & Sessions | ✅ | Family app shows past years through Results (Module 9); moving a student between sections is on the student profile (Module 6) |
-| 6 | People: Students, Staff & Guardians | ⬜ | |
+| 6 | People: Students, Staff & Guardians | ✅ | Parent correction requests are sent from Module 10; attendance/marks tabs fill in with Modules 7 and 9 |
 | 7 | Academic Calendar & Attendance | ⬜ | |
 | 8 | Timetable & Diary | ⬜ | |
 | 9 | Tests, Exams, Marks & Report Cards | ⬜ | |
@@ -23,6 +23,55 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-08 · Module 6 — People: students, staff & guardians
+- **Services** (`src/server/core/people/`):
+  - `students`:
+    - The register: search by name, admission no. or any 4+ digits of a parent's mobile; filter by class/section and status (active, left, alumni, not yet placed); pagination.
+    - Admit a student: details, class & roll, up to 4 parents/guardians. Admission numbers follow the school's own series (`SA260015` after `SA260014`).
+    - Edits are patches: only the fields sent change, and the audit entry lists them.
+    - Move or place in a section, mark as left (date + reason), readmit, photo, documents.
+  - `guardians`:
+    - A parent mobile that already exists here is offered as a **sibling link** ("Riya will be added to the same login").
+    - Add/remove a parent, choose the main contact (removing the main contact promotes the next one).
+    - **Change a login mobile**: OTP to the new number, then every session of that person is signed out.
+  - `staff`: list with roles, class-teacher sections and teaching load; add (reuses an existing VPS account by mobile, restores a removed one, Teacher role by default); edit; deactivate with a reason (removes current/upcoming assignments and signs them out of this school); photo; roles.
+  - `import`: Excel/CSV for students and staff.
+    - Template with drop-downs and an Instructions sheet; headers are matched loosely ("Father's Mobile", "Class/Sec"…).
+    - Classes written as 6, VI, 6th, Std. 6, Nur, KG1, or "6-A" in one column; dates as DD/MM/YYYY, "21 Aug 2014", ISO or Excel serials.
+    - Checks every row before saving: duplicate admission nos. (file and school), bad mobiles, unknown sections, roll clashes, the same number for both parents. Siblings are found within the file and against the school.
+    - The template's grey example row and its made-up numbers are refused, so a forgotten example can never create a real login or send an SMS.
+    - One audit entry per import; up to 2,000 rows.
+  - `handlers`: a student who leaves keeps read-only family access for `family.leaverAccessDays` (365) — on `StudentLeft` and again at `SessionMadeCurrent` for year-end leavers/alumni. A readmission in between is never undone.
+- **Security changes:**
+  - A school can change the login mobile only of people who belong to it and nowhere else; a parent or teacher who also uses VPS at another school (or is VPS staff) must change it themselves (`SHARED_ACCOUNT`).
+  - Deactivated or removed staff hold **no permissions at all** (`loadGrants`), and the teacher app sends them back to sign-in.
+  - Parent phone numbers follow `guardians.contact` (assigned sections only) and the "hide from teachers" setting — in lists, profiles and Excel exports. Exports are audited.
+- **Admin screens:**
+  - `/admin/students`: status tabs with counts, class filter, search, bulk select → Export / Move, app-activity dot per family.
+  - `/admin/students/new`: one page in cards (student, class & admission, parents, address) with a live summary, the sibling banner, "Same as sibling" address, and "Admit & add another".
+  - `/admin/students/[id]`: header with class, roll and siblings; Overview, Parents, Class history and Documents tabs; edit, move, mark left / readmit, change a parent's mobile.
+  - `/admin/students/import` and `/admin/staff/import`: upload → preview (summary tiles, "Need fixing" filter, editable cells, "Check my changes") → result. The problem list stays pinned on the left while the columns scroll.
+  - `/admin/staff` (cards with role chips) and `/admin/staff/[id]` (teaching this year, details, access & roles).
+  - Menu: "Admit a student" and "Import staff" added.
+- **Teacher app:** My classes, a class roster with one-tap call buttons (when allowed), student profile, and **My profile** (photo, name, email, qualifications, change mobile with OTP).
+- **Parent app:**
+  - Child profile with class teacher, details, parents (other parents' numbers masked), brothers & sisters and a "Something wrong?" link to the office.
+  - The child bar follows the profile in view, and opening a sibling's profile makes them the picked child.
+- **Fixes found while testing in the browser:**
+  - Uploaded photos (`file:` keys) are now turned into signed URLs in the teacher and parent apps; before, the child bar and teacher avatar would have shown a broken image.
+  - Tabs for screens that later modules build (Diary, Results, Requests, Timetable…) show a "Coming to the app soon" screen instead of a 404.
+  - The dashboard's staff count leaves out removed staff.
+  - `prettyMobile()` replaces nine copies of the same formatting regex.
+- **Tests:** `tests/people.test.ts` (25 tests):
+  - Admission with new and existing parents, the register and its privacy masks, guardians, OTP mobile change and its cross-school guard.
+  - Leaving and readmission against the event handler, staff add/edit/deactivate.
+  - Parsing, a **40-row import acceptance test** (40 students and enrollments, 45 parent logins of which 44 are new accounts, sibling links), duplicate files, staff import, and both templates (example rows refused).
+  - Full suite: 85 tests.
+- Verified in the browser:
+  - Admitted a student into Nur-A with a sibling's father (roll 15, siblings shown both ways) and imported an Excel file with good and bad rows.
+  - Checked the staff profile and the teacher roster, student and profile pages, including a teacher photo upload.
+  - Checked the parent child profile, including the child bar following the sibling links.
 
 ### 2026-12-08 · Module 5 — Academic spine & sessions
 - **Services** (`src/server/core/academics/`):
@@ -183,8 +232,8 @@ _Newest first. Each entry: date · module · what changed._
 - Created this tracker.
 
 ## Pending (next up)
-- **Module 6** (next) — People: students (admit with sibling prompt, profile, move section, leave/TC), staff, guardians, Excel import.
-- Modules 7–10 — attendance & calendar, timetable & diary, assessments, communication.
+- **Module 7** (next) — Academic calendar & attendance.
+- Modules 8–10 — timetable & diary, assessments, communication (including parent correction requests from the child profile).
 - Cross-cutting: Hindi dictionaries, first-launch tour, privacy notice, PWA icons.
 - Later: automatic data export (Excel per module, signed link), logo/brand applied to branded native app builds.
 
@@ -210,3 +259,9 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-08 | Year-end decisions stored on the enrollment (`outcome`) and applied at Make current | The current year keeps running normally while next year is prepared |
 | 2026-12-08 | Copied teacher assignments start as drafts; drafts become active at Make current | The office reviews last year's assignments instead of retyping them |
 | 2026-12-08 | A principal can correct closed sessions (they hold every permission); others need `session.edit_closed` | Matches the doc's "read-only unless allowed"; every correction is audited |
+| 2026-12-08 | A school may change a login mobile only for people who belong to it alone | One mobile is one login across schools; another school must not be able to take over a shared parent or teacher account |
+| 2026-12-08 | Inactive or removed staff resolve to no permissions | Deactivation must take effect immediately, not when their token expires |
+| 2026-12-08 | Leavers keep read-only family access for a set time, applied by event handlers | Parents can still download past results; the rule lives in one place for TC mid-year and year-end leavers |
+| 2026-12-08 | Student/staff updates are patches | Two people editing different fields can't wipe each other's changes |
+| 2026-12-08 | Photos stored as `file:<key>`, signed when shown | Files stay private to the school; links expire |
+| 2026-12-08 | Template example rows are refused on import | A forgotten example row would otherwise create a real parent login and send an SMS to a made-up number |

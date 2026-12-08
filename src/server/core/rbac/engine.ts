@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 import { rolePermissions, roles, userRoles } from "./schema";
 import { ALL_PERMISSIONS, MODULES, PERMISSION_INDEX } from "./registry";
@@ -104,6 +104,12 @@ export async function loadEnabledModules(tx: Tx, schoolId: string) {
 
 export async function loadGrants(tx: Tx, schoolId: string, userId: string) {
   const grants = new Map<string, PermissionScope>();
+  // Deactivated (or removed) staff hold nothing, even with an unexpired token.
+  const [member] = await tx
+    .select({ id: staff.id })
+    .from(staff)
+    .where(and(eq(staff.schoolId, schoolId), eq(staff.userId, userId), eq(staff.status, "active"), isNull(staff.deletedAt)));
+  if (!member) return grants;
   // The Principal role always holds every permission (including ones added by
   // new modules later), so a school can never lock itself out.
   const principal = await tx
