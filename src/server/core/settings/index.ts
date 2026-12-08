@@ -1,0 +1,46 @@
+import { and, eq } from "drizzle-orm";
+import type { Tx } from "@/server/db/client";
+import { schoolSettings } from "./schema";
+
+/** Typed school settings with defaults. Modules read these; admins change them in Settings. */
+export const SETTING_DEFAULTS = {
+  "attendance.teacherCanEditUntil": "end_of_day" as "end_of_day" | "never",
+  "marks.testResultsPublishedBy": "teacher" as "teacher" | "admin",
+  "marks.verifyStep": false as boolean,
+  "marks.verifyBy": "class_teacher" as "class_teacher" | "exam_coordinator",
+  "marks.reportCardTemplate": "cbse" as "cbse" | "icse" | "state" | "simple",
+  "privacy.hideGuardianContactsFromTeachers": false as boolean,
+  "requests.reminderAfterHours": 48 as number,
+  "diary.digestTime": "18:00" as string,
+  "diary.seenAcknowledgement": true as boolean,
+  "family.leaverAccessDays": 365 as number,
+  "auth.studentLogin": false as boolean,
+  "announcements.smsForUrgent": false as boolean,
+  "rollover.rollNumberRule": "alphabetical" as "alphabetical" | "previous",
+} satisfies Record<string, unknown>;
+
+export type SettingKey = keyof typeof SETTING_DEFAULTS;
+export type SettingValue<K extends SettingKey> = (typeof SETTING_DEFAULTS)[K];
+export type SchoolSettings = { [K in SettingKey]: SettingValue<K> };
+
+export async function getSettings(tx: Tx, schoolId: string): Promise<SchoolSettings> {
+  const rows = await tx.select().from(schoolSettings).where(eq(schoolSettings.schoolId, schoolId));
+  const out = { ...SETTING_DEFAULTS } as Record<string, unknown>;
+  for (const r of rows) if (r.key in out) out[r.key] = r.value;
+  return out as SchoolSettings;
+}
+
+export async function getSetting<K extends SettingKey>(tx: Tx, schoolId: string, key: K): Promise<SettingValue<K>> {
+  const [row] = await tx
+    .select()
+    .from(schoolSettings)
+    .where(and(eq(schoolSettings.schoolId, schoolId), eq(schoolSettings.key, key)));
+  return (row?.value as SettingValue<K>) ?? SETTING_DEFAULTS[key];
+}
+
+export async function setSetting<K extends SettingKey>(tx: Tx, schoolId: string, key: K, value: SettingValue<K>) {
+  await tx
+    .insert(schoolSettings)
+    .values({ schoolId, key, value })
+    .onConflictDoUpdate({ target: [schoolSettings.schoolId, schoolSettings.key], set: { value } });
+}

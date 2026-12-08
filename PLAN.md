@@ -1,0 +1,384 @@
+# VPS School ERP — Build Plan (with checklist)
+
+> Source: *VPS School ERP — System Design & Flow Document* (Dec 7, 2026, 32 pages).
+> Stack: **Next.js 16 (App Router) · TypeScript · PostgreSQL 16 · Drizzle ORM · Tailwind CSS 4**.
+> Live status of every item lives in [`PROGRESS.md`](./PROGRESS.md). This file is the *what* and *why*; PROGRESS is the *where are we*.
+
+---
+
+## 1. What the document asks for (analysis)
+
+### 1.1 The product in one paragraph
+VPS is a **multi-tenant School ERP**: one platform and one codebase serve many schools, and every school's data is kept apart by its own `school_id`. Five surfaces sit on **one versioned API** and **one shared PostgreSQL schema**. A person has **one account tied to one mobile number**; what they see depends on **which app they log in from**, not on the account.
+
+### 1.2 The five surfaces
+
+| Surface | Users | Scope | How we build it in Next.js |
+|---|---|---|---|
+| Platform console | VPS team (super admin) | All schools (audited) | `/platform` — desktop web |
+| School admin panel | Principal, school admin, office staff | One school, limited by role | `/admin` — desktop web, sidebar layout |
+| Teacher app | Teachers | One school at a time, own classes only | `/teacher` — mobile-first installable PWA |
+| School-branded parent/student app | Parents & students of one school | Children in that school | `/family` opened through the school's client (`?school=CODE` / sub-domain) — school logo & colours |
+| VPS common app | Parents with children in several VPS schools | Every child linked to the number | `/family` opened through the common client — children grouped by school |
+
+All five call the same module services. A versioned REST API (`/api/{auth|platform|admin|teacher|family}/v1/...`) is exposed for future native (React Native/Expo) apps; the web surfaces call the services directly through Server Components and Server Actions.
+
+### 1.3 Key rules extracted from the document
+1. **Five layers of tenant isolation**: token scope → tenant middleware → repository adds `school_id` → **PostgreSQL row-level security** → files/cache/jobs prefixed with `school_id`.
+2. A `school_id` in a URL/body is **never trusted alone**; it must match the token.
+3. Only two paths read across schools: the **platform console (audited, with a reason)** and the **family service** (only the parent's linked students, each read under that student's own school scope).
+4. **Parents never sign up**: importing/admitting a student with a guardian mobile creates the account + link automatically; siblings are detected ("Link as sibling of …?").
+5. **Every yearly record carries `session_id`** next to `school_id`; closed sessions are read-only (`session.edit_closed` + audit to change).
+6. **Modules own their tables**, talk only through the **core** (spine, people, calendar) and **events via an outbox** written in the same transaction.
+7. **Each school switches modules on/off** (`school_modules`); a disabled module answers `MODULE_NOT_ENABLED` and disappears from menus.
+8. **Two-step permission check**: *can this person do the action?* (role → permission) and *on which data?* (teacher assignments).
+9. API conventions: camelCase JSON, UUIDs, cursor pagination, ISO-8601 dates, one error shape, idempotency keys on submit actions, `X-Client-Id`, `X-App-Version`, `Accept-Language`, `/config` with `minSupportedVersion`/`latestVersion`, `Deprecation`/`Sunset` headers.
+10. Security: 15-minute access tokens, one rotating refresh token per device, sign-out-all, OTP rate limits, bcrypt/argon2, signed expiring file links, admin second step + idle logout, audit log, tenant-isolation tests in CI.
+11. UX: most common task in **≤ 3 taps**; home screen is **"Today"** cards; **≤ 5 bottom-nav items**; plain school words; **English + Hindi**; large tap targets; empty states explain what will appear; one status colour set (green = present/approved, red = absent/rejected, amber = pending/late); confirm summary on final actions; drafts autosave.
+
+### 1.4 What we add beyond the document: Roles & Permissions management
+The document defines the *model* (permission keys, default roles, `roles`/`role_permissions`/`user_roles`). We turn it into a **full feature**:
+- A **permission registry** where every module declares its permissions (key, label, description, whether it supports *assigned-only* scope).
+- **Per-permission scope**: `school` (all data) or `assigned` (limited by the person's class-/subject-teacher assignments). This is how "Teacher as class teacher" vs "Teacher as subject teacher" works without two roles.
+- **Roles screen**: list, create, duplicate, rename, delete custom roles; system roles protected; visual **permission matrix** grouped by module with scope dropdowns.
+- **Assign roles to staff** (a person can hold several roles); **effective permissions** preview ("what can Mrs. Sharma do?").
+- **Lock-out protection**: the last Principal can never lose `roles.manage`.
+- **Platform roles** for the VPS team (Super admin, Onboarding manager, Support agent).
+- Every role/permission change is **audited**; UI hides what you can't do, the **server still checks every call**.
+
+### 1.5 Open decisions → defaults we build with (changeable later)
+
+| Decision (doc p.31–32) | Default chosen for the build |
+|---|---|
+| Fees in first build? | **No** — kept as Module 11 (later phase); the spine leaves room for it |
+| Teacher app common or branded? | **One common VPS Teacher app** with a school switcher; branding hook kept |
+| Separate student login? | **Optional, off by default**; parent sets the student password (admission no. + password) |
+| iOS branded apps | Web PWA works everywhere today; native apps are a later phase |
+| Attendance daily or period-wise | **Daily** at launch; period-wise is a later phase |
+| Who publishes test results | **School setting** (teacher or admin) + optional verify step |
+| Admin panel address | **School code on the login page** (works everywhere) + sub-domain mapping supported |
+| Leavers' read-only access | School setting, default **365 days** |
+| SMS / OTP provider | Provider **adapter**; dev provider prints OTP to the console/UI; MSG91/Twilio adapter later |
+| Stack | **Next.js 16 + TypeScript + PostgreSQL 16 + Drizzle ORM** |
+
+---
+
+## 2. Architecture
+
+### 2.1 Modular monolith inside one Next.js app
+```
+School-ERP/
+├─ PLAN.md · PROGRESS.md · README.md
+├─ drizzle/                         # generated SQL migrations
+├─ scripts/                         # db setup, RLS apply, seed, outbox worker
+├─ src/
+│  ├─ app/
+│  │  ├─ (public)/                  # landing + login screens for every surface
+│  │  ├─ platform/                  # Platform console (VPS team)
+│  │  ├─ admin/                     # School admin panel
+│  │  ├─ teacher/                   # Teacher app (mobile-first PWA)
+│  │  ├─ family/                    # Parent / student app (common + branded)
+│  │  └─ api/{auth,platform,admin,teacher,family}/v1/…   # versioned REST surfaces
+│  ├─ components/ui/                # design-system primitives
+│  ├─ components/shell/             # sidebars, top bar, bottom nav, child bar, session picker
+│  ├─ lib/                          # utils, i18n (en, hi), formatting, constants
+│  └─ server/
+│     ├─ db/                        # drizzle client, tenant transaction helper
+│     ├─ core/
+│     │  ├─ tenancy/   identity/   rbac/   academics/   people/
+│     │  ├─ notifications/   files/   events/   audit/   platform/   settings/
+│     └─ modules/
+│        ├─ attendance/  assessments/  marks/  diary/  timetable/
+│        ├─ announcements/  requests/  calendar/   (fees/ later)
+│        └─ each: schema.ts · service.ts (only public entry) · permissions.ts · events.ts · actions.ts
+└─ tests/  (unit · isolation · e2e)
+```
+
+### 2.2 Tenant isolation (five layers, as the document requires)
+1. **Token scope** — JWT carries `scope: { kind: 'school', schoolId } | { kind: 'family', clientId, studentIds } | { kind: 'platform' }`.
+2. **Tenant context** — `getContext()` derives the school from the token only; any `schoolId` in input must equal it.
+3. **Repository layer** — every school-owned query runs inside `withTenant(ctx, tx => …)` and adds `school_id = ctx.schoolId`.
+4. **PostgreSQL RLS** — `ENABLE` + `FORCE ROW LEVEL SECURITY` on *every* table that has a `school_id` column (applied automatically by `scripts/rls.sql`); policy compares to `current_setting('app.school_id')`. App connects as the non-owner role `vps_app`; a forgotten filter returns nothing.
+5. **Files / cache / jobs** — files stored under `storage/{school_id}/…`, served by HMAC-signed links that expire; outbox rows and cache keys carry `school_id`.
+
+### 2.3 Events & notifications
+`emit(tx, 'StudentMarkedAbsent', payload)` writes to `outbox_events` **in the same transaction**. After commit the dispatcher runs registered handlers (in-process), and `npm run worker` / `/api/internal/outbox` drains anything left. All alerts leave through **one Notifications service** (in-app inbox now; push/SMS adapters; daily digest; templates; en/hi).
+
+### 2.4 Auth model
+- `users` is global (one row per mobile). Links: `school_memberships` (staff) and `guardian_links` (parent ↔ student).
+- `app_clients`: `vps-platform`, `vps-admin`, `vps-teacher`, `vps-family-common`, plus one `family-{schoolCode}` per branded app — each mapped to one school or "all schools", with `minSupportedVersion`.
+- Access JWT 15 min + **rotating refresh token per device** (hashed in DB). Web uses httpOnly cookies refreshed by `proxy.ts`; API uses `Authorization: Bearer`.
+
+### 2.5 Design system (premium, simple)
+- **Geist** typeface (+ Noto Sans Devanagari for Hindi), soft neutral surfaces, one accent colour that **each school can override with its brand colour**.
+- Status colours everywhere: **green** present/approved · **red** absent/rejected · **amber** pending/late · **blue** info.
+- Admin/platform: grouped left sidebar (Students, Staff, Academics, Communication, Reports, Settings), global search / ⌘K command palette, session picker, notification bell.
+- Teacher/family: phone-first column, **Today** cards, bottom nav (≤ 5), child bar (sibling switch), big tap targets, friendly empty states, skeleton loaders, light/dark themes.
+
+### 2.6 Quality gates (every module)
+- [ ] `npm run typecheck` and `npm run lint` clean
+- [ ] Unit tests for services; **tenant-isolation test** (School A token never reaches School B) for every new school-owned table/endpoint
+- [ ] Permission checks on every server action and API route
+- [ ] Empty, loading and error states for every screen; mobile check for teacher/family screens
+- [ ] `PROGRESS.md` updated (done / pending / decisions)
+
+---
+
+## 3. The 10 modules (build order)
+
+Each module is independently shippable and builds on the ones before it. Modules 1–3 are the **foundation**; 4–6 put a real school on the system; 7–10 are the daily-life and academic features.
+
+```
+ 1 Foundation ─┬─ 2 Identity & Auth ─┬─ 3 Roles & Permissions ─┬─ 4 Platform & Onboarding
+               │                      │                          ├─ 5 Academic Spine & Sessions
+               │                      │                          └─ 6 People (students/staff/guardians)
+               │                      └──────────────────────────────┬─ 7 Calendar & Attendance
+               │                                                     ├─ 8 Timetable & Diary
+               │                                                     ├─ 9 Tests, Exams, Marks & Report cards
+               └─────────────────────────────────────────────────────└─ 10 Announcements, Requests & Notification centre
+ (11 Fees — later phase)
+```
+
+---
+
+### Module 1 — Project Foundation, Multi-tenant Core & Design System
+**Goal:** a running Next.js app with the database, tenant isolation, events, audit, files and a premium UI kit that every later module reuses.
+**Doc refs:** Overview, Multi-tenancy model, Five layers, Backend layout, Module rules, API conventions, Guard rails, Security.
+
+Checklist
+- [ ] Next.js 16 + TypeScript (strict) + Tailwind 4 + ESLint; path aliases; `.env.example`
+- [ ] PostgreSQL setup script: database, owner role, **non-owner app role `vps_app`**
+- [ ] Drizzle ORM config, migrations folder, `db:generate` / `db:migrate` / `db:rls` / `db:seed` scripts
+- [ ] Platform tables: `schools`, `school_modules`, `plans`, `app_clients`
+- [ ] `withTenant(ctx, fn)` transaction helper setting `app.school_id`, `app.user_id`, `app.platform`
+- [ ] Auto-RLS script: enable + force RLS and `tenant_isolation` policy on every table with `school_id`
+- [ ] Events core: `outbox_events`, `emit()`, handler registry, dispatcher, worker script
+- [ ] Audit core: `audit_logs` (who, what, entity, before, after, reason, ip, when) + `audit()` helper
+- [ ] Files core: local storage under `storage/{schoolId}/…`, HMAC signed URLs with expiry, download route
+- [ ] Settings core: `school_settings` key/value with typed defaults
+- [ ] API toolkit: error shape `{ error: { code, message } }`, zod validation, cursor pagination, idempotency keys table, version headers, `Deprecation`/`Sunset` support
+- [ ] Module registry (`module key`, name, icon, permissions, menu entries, default on/off)
+- [ ] Design system: tokens (light/dark, school brand colour), Button, Input, Select, Textarea, Checkbox, Switch, Badge, Card, Dialog, Sheet, Dropdown, Tabs, Table, Avatar, Tooltip, Toast, Skeleton, EmptyState, StatCard, Progress, Command palette
+- [ ] Shells: AdminShell (sidebar + top bar), MobileShell (header + bottom nav), PublicShell
+- [ ] Landing page with surface chooser
+- [ ] i18n scaffolding (English + Hindi dictionaries)
+- [ ] README with local setup
+
+Acceptance: app boots, migrations + RLS apply, a raw query without tenant context returns 0 rows for a school-owned table, UI kit demo looks premium in light & dark.
+
+---
+
+### Module 2 — Identity, Login & App Scope
+**Goal:** one account per mobile number; every surface can log in; tokens are scoped to the calling app.
+**Doc refs:** Identity, login & app scope; Login methods; What each app shows; Sibling switch; Edge cases; Security.
+
+Checklist
+- [ ] Tables: `users`, `devices`, `refresh_tokens`, `otp_codes`, `school_memberships`, `guardian_links` (core), `login_attempts`
+- [ ] OTP service: 6-digit, hashed, 5-minute expiry, max attempts, rate limit per number & per IP; provider adapter (dev console provider)
+- [ ] Password hashing (bcrypt) + password login (admin: username/email; teacher: employee ID)
+- [ ] Access JWT (15 min) + rotating refresh token per device; reuse detection revokes the family of tokens
+- [ ] Scope builder: collects user links, keeps only what the `app_client` allows, issues the token (School A token can never contain a School B student)
+- [ ] `proxy.ts` refreshes web cookies transparently; surface guards (`requireAdmin`, `requireTeacher`, `requireFamily`, `requirePlatform`)
+- [ ] Login screens: Admin (school code + username/email + password → OTP second step), Teacher (mobile + OTP or employee ID + password), Parent (mobile + OTP; common vs branded client), Platform (email + password + OTP)
+- [ ] "This number is not registered with School A. Please contact the school office." message
+- [ ] Teacher school switcher (one account, two memberships)
+- [ ] Family child bar: photo, name, class; grouped by school in the common app; remembers last child
+- [ ] Admin idle auto-logout; "Sign out of all devices"; mobile-number change revokes sessions
+- [ ] Optional student login (admission no. + password set by parent) — school setting, default off
+- [ ] REST: `POST /api/auth/v1/otp/send`, `POST /api/auth/v1/otp/verify`, `POST /api/auth/v1/password/login`, `POST /api/auth/v1/token/refresh`, `POST /api/auth/v1/logout`, `GET /api/{surface}/v1/config`
+- [ ] Audit logins
+
+Acceptance: a parent with a child in School A and one in School B sees both in the common app, only one in each branded app.
+
+---
+
+### Module 3 — Roles & Permissions (RBAC)  ★ added feature
+**Goal:** role-based access with assignment scope, fully manageable from the admin panel.
+**Doc refs:** Roles & permissions; Roles; Permission matrix; How it is stored and extended.
+
+Checklist
+- [ ] Permission registry: each module declares `{ key, label, description, supportsAssignedScope }` in its `permissions.ts`
+- [ ] Tables: `roles` (school, name, description, system/custom, colour), `role_permissions` (role, key, scope `school|assigned`), `user_roles` (user, school, role)
+- [ ] Default roles seeded per school: **Principal**, **School admin**, **Teacher**, **Office staff**, (**Accountant** placeholder for fees); Parent & Student shown as fixed implicit roles
+- [ ] Permission engine: `can(ctx, key, target?)` → role check + assignment check (`class_teacher`, `subject_teacher`, `any_teacher` rules); cached per request
+- [ ] `requirePermission()` for server actions/API; `<Can>` component and menu filtering
+- [ ] Roles page: list with member counts, create / duplicate / edit / delete custom role, colour tag
+- [ ] Permission matrix editor grouped by module with toggles + scope dropdown, "select all in module", search
+- [ ] Assign roles to staff (multi-role), effective-permissions preview per person
+- [ ] Lock-out guard: last Principal keeps `roles.manage`; system roles cannot be deleted
+- [ ] Platform roles: Super admin, Onboarding manager, Support agent
+- [ ] Audit every role change
+- [ ] Tests: default matrix from the document (class teacher vs subject teacher vs admin vs principal)
+
+Acceptance: the permission matrix on doc p.9–10 is reproduced exactly by the seeded roles; a custom "Exam coordinator" role can be built in the UI and works immediately.
+
+---
+
+### Module 4 — Platform Console & New-School Onboarding
+**Goal:** the VPS team creates a school; the school completes a guided setup checklist.
+**Doc refs:** New school onboarding (Stage 1 & 2); Platform console; Cross-school rules; School-branded app builds.
+
+Checklist
+- [ ] Platform dashboard: schools count, active users, modules usage, recent activity
+- [ ] Schools list with search/filter/status; school detail page
+- [ ] Create-school wizard: name, short code, board, address, contact, time zone, logo, brand colours → plan & modules → first Principal (credentials via SMS/email adapter) → app clients (admin sub-domain, branded app config, common-app listing) → seed defaults (roles, grading scale, attendance statuses, request types, notification templates)
+- [ ] Plans (Starter / Standard / Premium) with module bundles; per-school module switches
+- [ ] App clients registry (client ID, type, school, min/latest version)
+- [ ] **Audited support access**: open a school's data only with a reason; time-boxed; written to audit log
+- [ ] Suspend / reactivate school; data export request placeholder
+- [ ] Stage 2 **setup checklist** on admin dashboard with progress bar; required steps block "Go live"
+- [ ] Go live: welcome messages to parents & teachers (notification adapter)
+- [ ] Platform audit log viewer
+
+Acceptance: a new school can be created end-to-end and its Principal can log in and see the checklist.
+
+---
+
+### Module 5 — Academic Spine & Sessions
+**Goal:** school → session → class → section/subject → enrollment → teacher assignment.
+**Doc refs:** Academic sessions & the academic spine; Rules for session-wise data; Year-end rollover.
+
+Checklist
+- [ ] Tables: `academic_sessions`, `classes`, `sections`, `subjects`, `enrollments`, `teacher_assignments`
+- [ ] Sessions page: create (e.g. 2027-28, 1 Apr–31 Mar), statuses upcoming/current/closed, one current per school, "Make current" (raises `SessionMadeCurrent`)
+- [ ] Session picker in admin & family apps; past sessions read-only; `session.edit_closed` + audit
+- [ ] Classes (Nursery → 12, display order) — bulk "add standard classes"
+- [ ] Sections per class per session (A, B, C…) with class teacher
+- [ ] Subjects per class per session (name, code, colour) — copy subjects to other classes
+- [ ] Teacher assignments: class teacher per section; subject teacher per subject per section; matrix view
+- [ ] Enrollment service: one active enrollment per student per session; mid-year section change closes old, opens new; `StudentEnrolled` / `StudentLeft` events
+- [ ] Year-end rollover wizard: create upcoming session → copy classes/sections/subjects/bell schedule → promotion screen per section (Promote / Detained / Left / TC) → roll numbers (alphabetical or previous order) → copy assignments as draft → Make current
+- [ ] Tests: closed session blocks writes; isolation
+
+Acceptance: a school can run 2026-27, roll over to 2027-28, and still read 2026-27 data.
+
+---
+
+### Module 6 — People: Students, Staff & Guardians
+**Goal:** profiles, admissions, Excel import and family linking.
+**Doc refs:** Profile module; Stage 2 steps 4–5; One account, many links; Sibling switch; Privacy.
+
+Checklist
+- [ ] Tables: `students` (admission no. unique per school, name, DOB, gender, photo, address, blood group, status, soft delete), `staff` (user, employee no., designation, qualifications, joining date, status), `student_documents`
+- [ ] Students list: search by name / admission no. / mobile, filters (class, section, status), bulk actions, Excel export
+- [ ] Admit student form: details → enrollment (class, section, roll no.) → guardians (relation, mobile, primary); **"Link as sibling of …?"** when the guardian number already exists
+- [ ] Auto-create parent account + `guardian_links` from guardian mobile
+- [ ] Student profile page: overview, guardians, class history by session, documents, attendance/marks summary tabs (filled by later modules)
+- [ ] Staff list / add / edit / deactivate; creates `users` + `school_memberships` + default Teacher role
+- [ ] **Excel import with preview** (students & staff): template download, upload, validation (duplicate admission nos., missing mobiles, unknown classes/sections), fix-up preview, commit
+- [ ] Guardian management: add/remove guardian, change mobile (OTP-verified, sessions revoked), close links when a student leaves (read-only window)
+- [ ] Teacher self-service: change own photo & contact; everything else via admin
+- [ ] Parent "Request correction" hook (handled in Module 10)
+- [ ] Privacy: parents never see other parents' numbers; teachers see guardian contacts only for own sections (school setting can hide)
+- [ ] Family app: child profile screen; Teacher app: own profile + students of own sections
+
+Acceptance: importing a 40-row Excel sheet creates students, enrollments, parent accounts and sibling links with a clean preview.
+
+---
+
+### Module 7 — Academic Calendar & Attendance
+**Goal:** working days from the calendar; attendance in under a minute.
+**Doc refs:** Attendance; Academic calendar; Events (HolidayAdded, StudentMarkedAbsent, LeaveApproved).
+
+Checklist
+- [ ] Tables: `calendar_events` (type holiday/event/exam/test/PTM, start, end, audience), `attendance_records` (section, student, date unique, status P/A/L/LV, marked by, marked at)
+- [ ] Calendar admin: month + list views, add/edit holidays, events, PTMs; colour by type; `HolidayAdded` event
+- [ ] Calendar view for teachers & parents (month + list), upcoming tests/exams from events
+- [ ] Teacher home card "Mark attendance: 7-B" until done
+- [ ] Marking screen: everyone **Present** by default; tap = Absent, second tap = Late, third = Leave; counters; submit shows summary to confirm
+- [ ] Rules: once per section per day; holidays block marking; approved leaves pre-fill **Leave**; teacher can edit until end of day, then admin only (audited)
+- [ ] Offline-tolerant marking (local draft + retry with idempotency key)
+- [ ] `StudentMarkedAbsent` → guardians notified the same day
+- [ ] Admin: today's attendance % dashboard tile, section-wise daily status, edit past days (audited), monthly register report, defaulters list, export
+- [ ] Parent: month calendar coloured by status + session attendance % (holidays excluded)
+- [ ] REST: `GET/PUT /api/teacher/v1/sections/{id}/attendance/{date}`, `GET /api/family/v1/students/{id}/attendance?month=`
+
+Acceptance: the "One day, end to end" steps 1–2 work exactly as written in the document.
+
+---
+
+### Module 8 — Timetable & Diary
+**Goal:** bell schedules, a clash-checked timetable grid, and homework/classwork diary.
+**Doc refs:** Timetable; Diary; DiaryPosted event.
+
+Checklist
+- [ ] Tables: `bell_schedules`, `bell_periods` (period no., start, end, break), `timetable_slots` (section, day, period, subject, teacher), `diary_entries` (section, subject, date, type Homework/Classwork/Note, text, attachments, due date, posted by), `diary_seen`
+- [ ] Bell schedule editor per session (periods, timings, breaks; junior/senior wings)
+- [ ] Timetable grid per section (day × period) with subject + teacher pickers; **clash check** (teacher in two sections same period); copy day/section
+- [ ] Teacher "My timetable" assembled across sections; today's periods on home
+- [ ] Parent: child's class timetable; today's subjects on home
+- [ ] Diary: teacher posts for own section/subject (photo/PDF attachments via signed links), class teacher general note; edit/delete own
+- [ ] Parent diary by date grouped by subject; "Seen" acknowledgement (optional)
+- [ ] `DiaryPosted` → daily digest at school-set time
+- [ ] Admin diary monitor across sections
+- [ ] REST: `GET /api/teacher/v1/me/today`, `GET /api/family/v1/students/{id}/diary?date=`
+
+Acceptance: placing a teacher in two sections in the same period is blocked with a clear message.
+
+---
+
+### Module 9 — Tests, Exams, Marks & Report Cards
+**Goal:** one marks pipeline for tests and exam papers, through publishing and PDF report cards.
+**Doc refs:** Test; Exam; Marks; TestScheduled, DateSheetPublished, ResultsPublished.
+
+Checklist
+- [ ] Tables: `exams` (term name, classes, weight, status), `assessments` (type test/exam_paper, exam, subject, section, date, time, max, passing marks, syllabus), `marks` (assessment, student unique, value, flag AB/EX, status draft/submitted/verified/published), `grading_scales`
+- [ ] Teacher: create class test for own subject & section → `TestScheduled` (calendar)
+- [ ] Admin: create exam term, classes covered, **date sheet** builder (subject, date, time, max, passing), weight; publish → `DateSheetPublished` (calendar + notify)
+- [ ] Marks entry grid: student list with max marks, AB / EX, autosave draft, keyboard-friendly, reject > max; submit when complete
+- [ ] Optional verify step (class teacher / exam coordinator — school setting)
+- [ ] Publish (admin, or teacher for tests per setting) with confirm summary → `ResultsPublished` → notify
+- [ ] After publish: change needs `marks.edit_published`, audited
+- [ ] Grading scale editor (marks → grade)
+- [ ] Report card: per-school template (board format), weighted terms, grades, attendance %, printable/downloadable PDF
+- [ ] Parent: upcoming tests, date sheet, published results, report card download
+- [ ] Admin: marks completion tracker per exam/section, results analysis
+- [ ] REST: `POST /api/admin/v1/exams/{id}/results/publish`
+
+Acceptance: a half-yearly exam goes from date sheet → marks entry → publish → parent report card.
+
+---
+
+### Module 10 — Announcements, Parent Requests & Notification Centre
+**Goal:** school ↔ family communication with routing, statuses and one notification pipeline.
+**Doc refs:** Announcements; Parent request; Notifications core; LeaveApproved, AnnouncementPublished, ProfileCorrectionApproved.
+
+Checklist
+- [ ] Tables: `announcements`, `announcement_audiences`, `announcement_reads`; `request_types`, `requests`, `request_comments`; `notifications` (inbox), `notification_templates`, `notification_preferences`
+- [ ] Announcement composer: audience (whole school, staff only, parents only, classes, sections, chosen students), title, message, attachment, "Acknowledge" button, schedule time, urgent (SMS fallback per setting)
+- [ ] Teacher announcements to own sections/subject sections; staff notices inbox for teachers
+- [ ] Read & acknowledged counts for the sender; school tag in the common app
+- [ ] Request types per school (Leave, Profile correction, Certificate, Meeting, General query) with routing rules
+- [ ] Parent: raise request in ≤ 3 taps (child → type → short form), track status, comment thread
+- [ ] Routing: leave/meeting/query → class teacher; certificate/profile → office; reminders when waiting longer than the school limit
+- [ ] Status flow: Submitted → In review → Approved / Rejected / Resolved; parent notified on every change
+- [ ] `LeaveApproved` → attendance writes **Leave**; `ProfileCorrectionApproved` → profile updated
+- [ ] Notification centre: in-app inbox with deep links to the exact item & child, unread badge, mark all read; push (web-push) & SMS adapters; daily digest job; en/hi templates
+- [ ] REST: `POST /api/family/v1/students/{id}/requests`, announcements & inbox endpoints
+
+Acceptance: the "One day, end to end" steps 3–6 work exactly as written in the document.
+
+---
+
+### Module 11 — Fees (later phase, not in the first build)
+Fee heads (tuition, transport, admission, exam, late fine), structures per class, concessions, instalments, online payment, receipts — plugs into the same spine (enrollment per session) with no change to other modules.
+
+---
+
+## 4. Cross-cutting checklist (applies across modules)
+- [ ] English + Hindi for teacher & family surfaces, switchable on the profile screen
+- [ ] Three-screen first-launch tour (teacher & family)
+- [ ] PWA manifest + icons (installable teacher & family apps)
+- [ ] Every notification opens the exact item on the right child
+- [ ] Privacy notice on a parent's first login (DPDP)
+- [ ] Tenant-isolation test suite covering every school-owned table
+- [ ] Contract-friendly API: zod schemas per endpoint, OpenAPI generation (later)
+- [ ] Backups / export of one school's data (ops runbook)
+
+## 5. Mapping to the document's roadmap
+| Doc phase | Our modules | Gate |
+|---|---|---|
+| Phase 0 Foundation | 1, 2, 3, 4, 5, 6 | Isolation tests pass |
+| Phase 1 Daily school life | 7, 8, 10 (+ teacher/family shells from 2) | Pilot school runs one month |
+| Phase 2 Academics | 9, rollover (5) | One term of results published |
+| Phase 3 Scale | Branded native builds, Fees (11), period attendance, substitution, analytics, self-service linking | — |
