@@ -33,6 +33,12 @@ export function Label({ className, ...props }: React.ComponentProps<"label">) {
   return <label className={cn("text-[13px] font-medium text-foreground/90 leading-none", className)} {...props} />;
 }
 
+const LABELLABLE = new Set<unknown>(["input", "textarea", "select"]);
+
+/**
+ * Label + control + hint/error. A single Input/Textarea/Select child is wired
+ * to the label automatically (id, aria-invalid, aria-describedby).
+ */
 export function Field({
   label,
   hint,
@@ -50,20 +56,40 @@ export function Field({
   htmlFor?: string;
   children: React.ReactNode;
 }) {
+  const autoId = React.useId();
+  let controlId = htmlFor;
+  let content = children;
+  const messageId = `${autoId}-msg`;
+  if (!htmlFor && React.isValidElement<{ id?: string; "aria-invalid"?: boolean; "aria-describedby"?: string }>(children) && LABELLABLE.has(children.type)) {
+    controlId = children.props.id ?? autoId;
+    content = React.cloneElement(children, {
+      id: controlId,
+      "aria-invalid": error ? true : children.props["aria-invalid"],
+      "aria-describedby": error || hint ? messageId : children.props["aria-describedby"],
+    });
+  }
   return (
     <div className={cn("grid gap-1.5", className)}>
       {label && (
-        <Label htmlFor={htmlFor}>
+        <Label htmlFor={controlId}>
           {label}
           {required && <span className="text-danger ml-0.5">*</span>}
         </Label>
       )}
-      {children}
+      {content}
       {error ? (
-        <p className="text-xs text-danger">{error}</p>
+        <p id={messageId} className="text-xs text-danger">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p id={messageId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
       ) : null}
     </div>
   );
 }
+
+LABELLABLE.add(Input);
+LABELLABLE.add(Textarea);
+LABELLABLE.add(Select);

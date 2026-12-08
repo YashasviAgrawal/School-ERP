@@ -66,3 +66,20 @@ export const appClients = pgTable("app_clients", {
   active: boolean().notNull().default(true),
   createdAt: createdAt(),
 });
+
+/**
+ * Audited support access: a VPS team member may open a school's data only with
+ * a reason, for a limited time. Every grant and every view is audited in the
+ * school's own log, so the school can see when VPS looked and why.
+ */
+export const supportGrants = pgTable("support_grants", {
+  id: id(),
+  schoolId: uuid().notNull().references(() => schools.id, { onDelete: "cascade" }),
+  userId: uuid().notNull(),
+  userName: text().notNull(),
+  reason: text().notNull(),
+  ticketRef: text(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  revokedAt: timestamp({ withTimezone: true }),
+  createdAt: createdAt(),
+});

@@ -9,6 +9,8 @@ import { withAdmin } from "@/server/context/admin";
 import { students, staff } from "@/server/core/people/schema";
 import { sections } from "@/server/core/academics/schema";
 import { greeting, fmtDate, todayISO } from "@/lib/dates";
+import { getSetupChecklist } from "@/server/core/platform/setup";
+import { SetupChecklist } from "@/components/admin/setup-checklist";
 
 export default async function AdminDashboard() {
   const data = await withAdmin(async (tx, ctx) => {
@@ -18,7 +20,8 @@ export default async function AdminDashboard() {
       tx.select({ n: count() }).from(staff).where(and(eq(staff.schoolId, sid), eq(staff.status, "active"))),
       ctx.session ? tx.select({ n: count() }).from(sections).where(and(eq(sections.schoolId, sid), eq(sections.sessionId, ctx.session.id))) : Promise.resolve([{ n: 0 }]),
     ]);
-    return { ctx, students: st.n, staff: sf.n, sections: sec.n };
+    const checklist = ctx.school.status === "onboarding" ? await getSetupChecklist(tx, sid, ctx.perms.enabledModules) : null;
+    return { ctx, students: st.n, staff: sf.n, sections: sec.n, checklist };
   });
   const { ctx } = data;
   return (
@@ -28,6 +31,15 @@ export default async function AdminDashboard() {
         title={`${greeting(ctx.school.timeZone)}, ${firstName(ctx.user.name)}`}
         description={`Here's what's happening at ${ctx.school.name} today.`}
       />
+      {data.checklist && (
+        <SetupChecklist
+          schoolName={ctx.school.shortName || ctx.school.name}
+          steps={data.checklist.steps}
+          requiredDone={data.checklist.requiredDone}
+          requiredTotal={data.checklist.requiredTotal}
+          canGoLive={data.checklist.canGoLive}
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Active students" value={data.students.toLocaleString("en-IN")} icon={Users} tone="primary" hint={ctx.session ? `Session ${ctx.session.name}` : "No session yet"} />
         <StatCard label="Staff" value={data.staff} icon={UserCog} tone="info" />

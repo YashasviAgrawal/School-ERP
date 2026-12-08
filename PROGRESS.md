@@ -11,7 +11,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 1 | Project Foundation, Multi-tenant Core & Design System | ✅ | i18n dictionaries moved to cross-cutting work |
 | 2 | Identity, Login & App Scope | ✅ | Student login deferred (setting defaults off); mobile-change UI lands with Module 6 |
 | 3 | Roles & Permissions (RBAC) ★ | ✅ | Accountant role arrives with Fees (Module 11) |
-| 4 | Platform Console & New-School Onboarding | ⬜ | |
+| 4 | Platform Console & New-School Onboarding | ✅ | Data export is a recorded request for now; automatic export later |
 | 5 | Academic Spine & Sessions | ⬜ | |
 | 6 | People: Students, Staff & Guardians | ⬜ | |
 | 7 | Academic Calendar & Attendance | ⬜ | |
@@ -23,6 +23,49 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-08 · Module 4 — Platform console & new-school onboarding
+- **Platform console** (`/platform`):
+  - Overview: schools (live / onboarding), active students, staff · parents, people signed in this week.
+  - Onboarding list with setup progress, module usage bars, recent activity.
+- **Schools** (`/platform/schools`): search, status filter, student/staff counts and setup progress per row.
+- **School detail**:
+  - Setup checklist, module switches, plan picker, principal card with "Reset password", apps (admin sub-domain, branded parent app, common apps), recent activity.
+  - Header actions: Support access, Edit profile, Suspend/Reactivate (reason required; staff are signed out at once), **Export** (a recorded request for now).
+- **Onboard-a-school wizard** (`/platform/schools/new`), 5 steps:
+  - School (code suggested from the name) → Brand & apps (colour picker, live phone preview) → Plan & modules → Principal → Review.
+  - The success screen shows the temporary password once, with copy buttons.
+  - If the principal's mobile already has a VPS login, that login is kept, no new password is issued and the screen says so.
+  - Creates the school, modules, branded family app client and default roles, runs module seeders and sends the principal an SMS.
+- **Plans & modules** (`/platform/plans`): edit each plan's module bundle.
+- **App clients** (`/platform/clients`): minimum and latest versions per client; these drive `updateRequired` in `/config`.
+- **Audited support access** (`/platform/support`):
+  - A reason (10+ characters) and an optional ticket reference are required; access is limited to 30 min, 1 h or 4 h.
+  - The read-only viewer shows a banner with the expiry and an "End access" button.
+  - Opening, every view and closing are written to the school's own audit log.
+  - Backed by a new table `support_grants` (migration `0001_support_access`).
+- **Platform audit log** (`/platform/audit`): cross-school, school filter chips, search, expandable before/after, "Load older".
+- **School side**:
+  - Admin dashboard shows the **setup checklist** while the school is onboarding:
+    - 8 required steps and 1 optional step, each with a Start/Open button.
+    - **Go live** stays locked until every required step is done.
+    - Going live welcomes every teacher and parent in the app and by SMS.
+  - **Settings** (`/admin/settings`):
+    - Logo upload (PNG/JPG/WebP, max 2 MB) served from a public `/api/schools/{code}/logo` route.
+    - School profile and brand colour.
+    - Grouped preferences (attendance, marks, diary, privacy, year-end), with module-aware hiding.
+    - Read-only module list.
+  - **Audit log** (`/admin/audit`): says plainly when VPS support looked at the school's data, and why.
+- **Setup-step registry** (`registerSetupStep`): later modules add their own steps without touching the checklist.
+- **Fixes:**
+  - `Field` now links its label to the input (`id`, `aria-invalid`, `aria-describedby`), which improves accessibility and makes tests reliable.
+  - All timestamps (audit rows, dates) are shown in India time whatever the server's time zone.
+- **Tests:** `tests/platform.test.ts` (8 tests):
+  - Onboarding: plan-filtered modules, principal signs in with the temporary password and holds every permission, unique code, existing account kept.
+  - Go-live is blocked until setup is complete, then works once.
+  - Support grants are validated, visible only to their owner, can be ended and are audited for the school.
+  - Suspending a school revokes its refresh tokens.
+- Verified in the browser: onboarded "Sunrise International School", signed in as its new principal and saw the checklist; opened and viewed support access for Green Valley and saw it in Green Valley's own audit log; requested an export.
 
 ### 2026-12-08 · Module 3 — Roles & Permissions ★ (added feature)
 - **Roles page** (`/admin/roles`):
@@ -101,11 +144,11 @@ _Newest first. Each entry: date · module · what changed._
 - Created this tracker.
 
 ## Pending (next up)
-- **Module 4** (next) — Platform console & onboarding wizard, school setup checklist.
-- Module 5 — Academic spine CRUD & rollover.
+- **Module 5** (next) — Academic spine CRUD & rollover (setup-checklist links already point to `/admin/academics/*`).
 - Module 6 — People (students, staff, guardians, Excel import).
 - Modules 7–10 — attendance & calendar, timetable & diary, assessments, communication.
 - Cross-cutting: Hindi dictionaries, first-launch tour, privacy notice, PWA icons.
+- Later: automatic data export (Excel per module, signed link), logo/brand applied to branded native app builds.
 
 ## Decisions log
 | Date | Decision | Why |
@@ -122,3 +165,7 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-08 | Principal = every permission, enforced in the engine (not only stored rows) | New modules' permissions reach the principal automatically; a school can never lock itself out |
 | 2026-12-08 | Assignment rules `class_teacher` / `section` / `subject` per permission | Encodes the doc's "class teacher vs subject teacher" rules without extra roles |
 | 2026-12-08 | Permission changes apply on the next page load (no token re-issue) | Permissions are loaded per request from the database; tokens carry identity and app scope only |
+| 2026-12-08 | Support access = a time-boxed `support_grants` row; the viewer runs under the school's own tenant context | VPS staff never get a general bypass; each visit is limited, read-only and visible to the school |
+| 2026-12-08 | If a principal's mobile already has a login, onboarding keeps it (no new temp password) | One person, one login across schools; avoids overwriting a password someone already uses |
+| 2026-12-08 | Setup checklist is a registry of steps | Each module adds its own go-live requirement without editing the checklist |
+| 2026-12-08 | School logos are served from a public route (only keys under that school's folder) | Login screens and parent apps show the logo before anyone signs in |

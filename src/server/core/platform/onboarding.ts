@@ -130,14 +130,21 @@ export async function upsertUserByMobile(
   return { user, created: true };
 }
 
-/** Step 3 of Stage 1: create the first Principal; login details go out by SMS (and email adapter later). */
+/**
+ * Step 3 of Stage 1: create the first Principal; login details go out by SMS.
+ * One account per mobile: if the number already has a VPS account with a
+ * password (e.g. principal of a second school), that login keeps working and
+ * no new password is issued.
+ */
 export async function createPrincipal(
   tx: Tx,
   schoolId: string,
   input: { name: string; mobile: string; email: string; employeeNo?: string },
   roleId: string,
 ) {
-  const tempPassword = `Vps@${randomToken(4).replace(/[^a-zA-Z0-9]/g, "").slice(0, 5)}`;
+  const mobile = normalizeMobile(input.mobile);
+  const [existing] = mobile ? await tx.select().from(users).where(eq(users.mobile, mobile)) : [];
+  const tempPassword = existing?.passwordHash ? null : `Vps@${randomToken(4).replace(/[^a-zA-Z0-9]/g, "").slice(0, 5)}`;
   const { user } = await upsertUserByMobile(tx, { ...input, password: tempPassword });
   const [member] = await tx
     .insert(staff)
@@ -148,9 +155,11 @@ export async function createPrincipal(
   const [school] = await tx.select().from(schools).where(eq(schools.id, schoolId));
   await smsProvider().send({
     to: user.mobile!,
-    text: `Welcome to VPS! ${school.name} admin panel — school code ${school.code}, login ${user.email}, temporary password ${tempPassword}`,
+    text: tempPassword
+      ? `Welcome to VPS! ${school.name} admin panel — school code ${school.code}, login ${user.email}, temporary password ${tempPassword}`
+      : `VPS: you are now Principal of ${school.name} (school code ${school.code}). Sign in with your existing VPS login ${user.email ?? user.mobile}.`,
   });
-  return { user, staff: member, tempPassword };
+  return { user, staff: member, tempPassword, existingAccount: !!existing };
 }
 
 export async function setSchoolModule(tx: Tx, schoolId: string, moduleKey: string, enabled: boolean) {

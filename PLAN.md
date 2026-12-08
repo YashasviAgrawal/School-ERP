@@ -220,16 +220,16 @@ Acceptance: the permission matrix on doc p.9–10 is reproduced exactly by the s
 **Doc refs:** New school onboarding (Stage 1 & 2); Platform console; Cross-school rules; School-branded app builds.
 
 Checklist
-- [ ] Platform dashboard: schools count, active users, modules usage, recent activity
-- [ ] Schools list with search/filter/status; school detail page
-- [ ] Create-school wizard: name, short code, board, address, contact, time zone, logo, brand colours → plan & modules → first Principal (credentials via SMS/email adapter) → app clients (admin sub-domain, branded app config, common-app listing) → seed defaults (roles, grading scale, attendance statuses, request types, notification templates)
-- [ ] Plans (Starter / Standard / Premium) with module bundles; per-school module switches
-- [ ] App clients registry (client ID, type, school, min/latest version)
-- [ ] **Audited support access**: open a school's data only with a reason; time-boxed; written to audit log
-- [ ] Suspend / reactivate school; data export request placeholder
-- [ ] Stage 2 **setup checklist** on admin dashboard with progress bar; required steps block "Go live"
-- [ ] Go live: welcome messages to parents & teachers (notification adapter)
-- [ ] Platform audit log viewer
+- [x] Platform dashboard: schools count, active users, modules usage, recent activity
+- [x] Schools list with search/filter/status; school detail page
+- [x] Create-school wizard: name, short code, board, address, contact, time zone, logo, brand colours → plan & modules → first Principal (credentials via SMS/email adapter) → app clients (admin sub-domain, branded app config, common-app listing) → seed defaults (roles, grading scale, attendance statuses, request types, notification templates)
+- [x] Plans (Starter / Standard / Premium) with module bundles; per-school module switches
+- [x] App clients registry (client ID, type, school, min/latest version)
+- [x] **Audited support access**: open a school's data only with a reason; time-boxed; written to audit log
+- [x] Suspend / reactivate school; data export request placeholder
+- [x] Stage 2 **setup checklist** on admin dashboard with progress bar; required steps block "Go live"
+- [x] Go live: welcome messages to parents & teachers (notification adapter)
+- [x] Platform audit log viewer
 
 Acceptance: a new school can be created end-to-end and its Principal can log in and see the checklist.
 

@@ -30,11 +30,18 @@ export function fmtDate(iso: string | Date, style: "short" | "medium" | "long" |
           : style === "dayMonth"
             ? { day: "numeric", month: "long" }
             : { day: "numeric", month: "short", year: "numeric" };
-  return new Intl.DateTimeFormat("en-IN", opts).format(d);
+  // A plain calendar date stays as written; a timestamp is shown in school time.
+  const calendarDate = typeof iso === "string" && iso.length === 10;
+  return new Intl.DateTimeFormat("en-IN", calendarDate ? opts : { ...opts, timeZone: DEFAULT_TZ }).format(d);
 }
 
 export function fmtTime(iso: string | Date, tz = DEFAULT_TZ) {
   return new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: tz }).format(parse(iso));
+}
+
+/** A moment in time (audit rows, notifications) shown in the school's time zone, wherever the server or browser runs. */
+export function fmtDateTime(iso: string | Date, tz = DEFAULT_TZ) {
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz }).format(parse(iso));
 }
 
 export function fmtRelative(iso: string | Date) {

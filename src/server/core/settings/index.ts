@@ -17,6 +17,7 @@ export const SETTING_DEFAULTS = {
   "auth.studentLogin": false as boolean,
   "announcements.smsForUrgent": false as boolean,
   "rollover.rollNumberRule": "alphabetical" as "alphabetical" | "previous",
+  "branding.logoKey": "" as string,
 } satisfies Record<string, unknown>;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
