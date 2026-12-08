@@ -99,6 +99,11 @@ export const enrollments = pgTable(
     status: text({ enum: ["active", "transferred", "promoted", "detained", "left", "completed"] })
       .notNull()
       .default("active"),
+    /**
+     * Year-end decision recorded during rollover. The enrollment stays active
+     * until the next session is made current, then closes with this status.
+     */
+    outcome: text({ enum: ["promoted", "detained", "left", "completed"] }),
     createdAt: createdAt(),
   },
   (t) => [

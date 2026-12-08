@@ -240,16 +240,16 @@ Acceptance: a new school can be created end-to-end and its Principal can log in 
 **Doc refs:** Academic sessions & the academic spine; Rules for session-wise data; Year-end rollover.
 
 Checklist
-- [ ] Tables: `academic_sessions`, `classes`, `sections`, `subjects`, `enrollments`, `teacher_assignments`
-- [ ] Sessions page: create (e.g. 2027-28, 1 Apr–31 Mar), statuses upcoming/current/closed, one current per school, "Make current" (raises `SessionMadeCurrent`)
-- [ ] Session picker in admin & family apps; past sessions read-only; `session.edit_closed` + audit
-- [ ] Classes (Nursery → 12, display order) — bulk "add standard classes"
-- [ ] Sections per class per session (A, B, C…) with class teacher
-- [ ] Subjects per class per session (name, code, colour) — copy subjects to other classes
-- [ ] Teacher assignments: class teacher per section; subject teacher per subject per section; matrix view
-- [ ] Enrollment service: one active enrollment per student per session; mid-year section change closes old, opens new; `StudentEnrolled` / `StudentLeft` events
-- [ ] Year-end rollover wizard: create upcoming session → copy classes/sections/subjects/bell schedule → promotion screen per section (Promote / Detained / Left / TC) → roll numbers (alphabetical or previous order) → copy assignments as draft → Make current
-- [ ] Tests: closed session blocks writes; isolation
+- [x] Tables: `academic_sessions`, `classes`, `sections`, `subjects`, `enrollments`, `teacher_assignments`
+- [x] Sessions page: create (e.g. 2027-28, 1 Apr–31 Mar), statuses upcoming/current/closed, one current per school, "Make current" (raises `SessionMadeCurrent`)
+- [x] Session picker in admin app; past sessions read-only; `session.edit_closed` + audit _(family app reads past years through Results — lands with Module 9)_
+- [x] Classes (Nursery → 12, display order) — bulk "add standard classes"
+- [x] Sections per class per session (A, B, C…) with class teacher
+- [x] Subjects per class per session (name, code, colour) — copy subjects to other classes
+- [x] Teacher assignments: class teacher per section; subject teacher per subject per section; matrix view
+- [x] Enrollment service: one active enrollment per student per session; mid-year section change closes old, opens new; `StudentEnrolled` / `StudentLeft` events
+- [x] Year-end rollover wizard: create upcoming session → copy classes/sections/subjects/bell schedule → promotion screen per section (Promote / Detained / Left / TC) → roll numbers (alphabetical or previous order) → copy assignments as draft → Make current _(bell schedule plugs in through `registerRolloverCopier` with Module 8)_
+- [x] Tests: closed session blocks writes; isolation
 
 Acceptance: a school can run 2026-27, roll over to 2027-28, and still read 2026-27 data.
 

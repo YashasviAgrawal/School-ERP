@@ -12,7 +12,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 2 | Identity, Login & App Scope | ✅ | Student login deferred (setting defaults off); mobile-change UI lands with Module 6 |
 | 3 | Roles & Permissions (RBAC) ★ | ✅ | Accountant role arrives with Fees (Module 11) |
 | 4 | Platform Console & New-School Onboarding | ✅ | Data export is a recorded request for now; automatic export later |
-| 5 | Academic Spine & Sessions | ⬜ | |
+| 5 | Academic Spine & Sessions | ✅ | Family app shows past years through Results (Module 9); moving a student between sections is on the student profile (Module 6) |
 | 6 | People: Students, Staff & Guardians | ⬜ | |
 | 7 | Academic Calendar & Attendance | ⬜ | |
 | 8 | Timetable & Diary | ⬜ | |
@@ -23,6 +23,45 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-08 · Module 5 — Academic spine & sessions
+- **Services** (`src/server/core/academics/`):
+  - `sessions`: create (the first one becomes current), edit, delete upcoming, **Make current**.
+    - Make current closes last year, applies the year-end decisions, activates draft assignments and raises `SessionMadeCurrent`.
+    - Overlapping dates and duplicate names are refused.
+  - `structure`: classes (standard Nursery → Class 12 list, custom, rename, reorder, remove if never used), sections per session (letters, room, capacity), subjects per class per session (presets by wing, copy to other classes).
+  - `assignments`: one class teacher per section and one teacher per subject per section; the board shows gaps and each teacher's load; drafts can be confirmed together.
+  - `enrollment`:
+    - One active enrollment per student per session; a mid-year move closes the old one ("transferred") the day before.
+    - A student leaving mid-year (TC) keeps their history.
+    - Raises `StudentEnrolled` / `StudentLeft`.
+    - Roll numbers: alphabetical or last year's order.
+  - `rollover`: create next year, copy the structure (sections, subjects, assignments as drafts), per-section promotions and a progress summary.
+    - `registerRolloverCopier` lets Timetable copy bell schedules later.
+  - Every write checks the session: a closed session is read-only unless the person has `session.edit_closed`, and such corrections are marked in the audit log.
+- **New column** `enrollments.outcome` (migration `0002_rollover_outcome`): the decision is stored during rollover but the current year's enrollment stays active until Make current, so attendance keeps working through March.
+- **Screens** (`/admin/academics/*`, with a shared tab strip):
+  - **Sessions**: a timeline with year progress, "starts in N days", per-session counts, and Make current with a plain-language confirmation.
+  - **Classes & sections**:
+    - Classes grouped by wing, with section cards (room, students against capacity, class teacher).
+    - One-tap "+ Section" letters, plus a picker to add the standard classes.
+  - **Subjects**: a class rail, colour badges, a teacher per section for each subject, preset chips, "Copy to classes".
+  - **Teachers**: an assignment grid per class (sections × class teacher + subjects).
+    - Uses a searchable picker that shows each teacher's load.
+    - Has a "By teacher" view, and drafts are shown with dashed borders.
+  - **Year-end rollover**: a 5-step guide (next session → copy → promotions → roll numbers → make current) with a promotion tile per section.
+  - **Promotion sheet**:
+    - Promote / Detain / Leaving for each student, with a target section and "Promote everyone else".
+    - The final class completes school and becomes alumni.
+    - A save bar with "Save & next section" and a warning about unsaved changes.
+- **Common**: `ConfirmDialog` (shows a server error inside the dialog); the session picker labels closed sessions "Closed".
+- **Past years stay readable**: section counts and rosters of a closed session show who finished the year there.
+- **Tests:** `tests/academics.test.ts` (11 tests) runs a full year:
+  - Sessions, classes, sections, subjects, assignments, enrollment moves and a mid-year leaver.
+  - Isolation from another school.
+  - A complete rollover into 2027-28: promote, detain, leave, graduate, roll numbers, Make current.
+  - The closed year is locked, but can be corrected (with an audit entry) by someone holding `session.edit_closed`.
+- Verified in the browser: Green Valley rolled over end-to-end from 2026-27 to 2027-28 (14 Class 8 students graduated, 87 placed); viewed the closed 2026-27 year; changed a subject teacher at St. Anthony's from the picker.
 
 ### 2026-12-08 · Module 4 — Platform console & new-school onboarding
 - **Platform console** (`/platform`):
@@ -144,8 +183,7 @@ _Newest first. Each entry: date · module · what changed._
 - Created this tracker.
 
 ## Pending (next up)
-- **Module 5** (next) — Academic spine CRUD & rollover (setup-checklist links already point to `/admin/academics/*`).
-- Module 6 — People (students, staff, guardians, Excel import).
+- **Module 6** (next) — People: students (admit with sibling prompt, profile, move section, leave/TC), staff, guardians, Excel import.
 - Modules 7–10 — attendance & calendar, timetable & diary, assessments, communication.
 - Cross-cutting: Hindi dictionaries, first-launch tour, privacy notice, PWA icons.
 - Later: automatic data export (Excel per module, signed link), logo/brand applied to branded native app builds.
@@ -169,3 +207,6 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-08 | If a principal's mobile already has a login, onboarding keeps it (no new temp password) | One person, one login across schools; avoids overwriting a password someone already uses |
 | 2026-12-08 | Setup checklist is a registry of steps | Each module adds its own go-live requirement without editing the checklist |
 | 2026-12-08 | School logos are served from a public route (only keys under that school's folder) | Login screens and parent apps show the logo before anyone signs in |
+| 2026-12-08 | Year-end decisions stored on the enrollment (`outcome`) and applied at Make current | The current year keeps running normally while next year is prepared |
+| 2026-12-08 | Copied teacher assignments start as drafts; drafts become active at Make current | The office reviews last year's assignments instead of retyping them |
+| 2026-12-08 | A principal can correct closed sessions (they hold every permission); others need `session.edit_closed` | Matches the doc's "read-only unless allowed"; every correction is audited |

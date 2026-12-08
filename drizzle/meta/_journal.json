@@ -15,6 +15,13 @@
       "when": 1796735784175,
       "tag": "0001_support_access",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796736911628,
+      "tag": "0002_rollover_outcome",
+      "breakpoints": true
     }
   ]
 }

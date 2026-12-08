@@ -109,7 +109,7 @@ function SessionPicker({ sessions, sessionId }: { sessions: { id: string; name: 
         <Button variant="outline" size="sm" className="gap-2" loading={pending}>
           <CalendarRange className="text-muted-foreground" />
           <span className="font-semibold">{current?.name ?? "Session"}</span>
-          {current?.status === "closed" && <Badge tone="neutral">Read-only</Badge>}
+          {current?.status === "closed" && <Badge tone="neutral">Closed</Badge>}
           <ChevronDown className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
