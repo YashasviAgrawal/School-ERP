@@ -30,10 +30,22 @@ async function demoTeacherFixups(tx: Tx, a: SeededSchool) {
     .select({ id: subjects.id })
     .from(subjects)
     .where(and(eq(subjects.sessionId, a.currentSessionId), eq(subjects.name, "Mathematics")));
+  const mathIds = mathSubjects.map((m) => m.id);
+  // Hand Neha's other subject classes to a colleague so the demo story stays simple.
+  const colleague = a.staffByEmp.get("EMP011")!.staffId;
+  const others = await tx
+    .select({ id: teacherAssignments.id, sectionId: teacherAssignments.sectionId, subjectId: teacherAssignments.subjectId })
+    .from(teacherAssignments)
+    .where(and(eq(teacherAssignments.staffId, neha), eq(teacherAssignments.sessionId, a.currentSessionId)));
+  for (const r of others) {
+    if (!r.subjectId) continue;
+    if (maths.includes(r.sectionId) && mathIds.includes(r.subjectId)) continue;
+    await tx.update(teacherAssignments).set({ staffId: colleague }).where(eq(teacherAssignments.id, r.id));
+  }
   await tx
     .update(teacherAssignments)
     .set({ staffId: neha })
-    .where(and(inArray(teacherAssignments.sectionId, maths), inArray(teacherAssignments.subjectId, mathSubjects.map((m) => m.id))));
+    .where(and(inArray(teacherAssignments.sectionId, maths), inArray(teacherAssignments.subjectId, mathIds)));
 }
 
 /** A friendly first alert in each demo inbox; feature modules add real ones through events. */

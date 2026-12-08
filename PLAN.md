@@ -198,18 +198,18 @@ Acceptance: a parent with a child in School A and one in School B sees both in t
 **Doc refs:** Roles & permissions; Roles; Permission matrix; How it is stored and extended.
 
 Checklist
-- [ ] Permission registry: each module declares `{ key, label, description, supportsAssignedScope }` in its `permissions.ts`
-- [ ] Tables: `roles` (school, name, description, system/custom, colour), `role_permissions` (role, key, scope `school|assigned`), `user_roles` (user, school, role)
-- [ ] Default roles seeded per school: **Principal**, **School admin**, **Teacher**, **Office staff**, (**Accountant** placeholder for fees); Parent & Student shown as fixed implicit roles
-- [ ] Permission engine: `can(ctx, key, target?)` → role check + assignment check (`class_teacher`, `subject_teacher`, `any_teacher` rules); cached per request
-- [ ] `requirePermission()` for server actions/API; `<Can>` component and menu filtering
-- [ ] Roles page: list with member counts, create / duplicate / edit / delete custom role, colour tag
-- [ ] Permission matrix editor grouped by module with toggles + scope dropdown, "select all in module", search
-- [ ] Assign roles to staff (multi-role), effective-permissions preview per person
-- [ ] Lock-out guard: last Principal keeps `roles.manage`; system roles cannot be deleted
-- [ ] Platform roles: Super admin, Onboarding manager, Support agent
-- [ ] Audit every role change
-- [ ] Tests: default matrix from the document (class teacher vs subject teacher vs admin vs principal)
+- [x] Permission registry: each module declares `{ key, label, description, supportsAssignedScope }` in its `permissions.ts`
+- [x] Tables: `roles` (school, name, description, system/custom, colour), `role_permissions` (role, key, scope `school|assigned`), `user_roles` (user, school, role)
+- [x] Default roles seeded per school: **Principal**, **School admin**, **Teacher**, **Office staff**, (**Accountant** placeholder for fees); Parent & Student shown as fixed implicit roles
+- [x] Permission engine: `can(ctx, key, target?)` → role check + assignment check (`class_teacher`, `subject_teacher`, `any_teacher` rules); cached per request
+- [x] `requirePermission()` for server actions/API; `<Can>` component and menu filtering
+- [x] Roles page: list with member counts, create / duplicate / edit / delete custom role, colour tag
+- [x] Permission matrix editor grouped by module with toggles + scope dropdown, "select all in module", search
+- [x] Assign roles to staff (multi-role), effective-permissions preview per person
+- [x] Lock-out guard: last Principal keeps `roles.manage`; system roles cannot be deleted
+- [x] Platform roles: Super admin, Onboarding manager, Support agent
+- [x] Audit every role change
+- [x] Tests: default matrix from the document (class teacher vs subject teacher vs admin vs principal)
 
 Acceptance: the permission matrix on doc p.9–10 is reproduced exactly by the seeded roles; a custom "Exam coordinator" role can be built in the UI and works immediately.
 

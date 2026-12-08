@@ -1,4 +1,4 @@
-import type { ModuleDef, PermissionDef } from "./types";
+import type { AssignedRule, ModuleDef, PermissionDef } from "./types";
 
 /**
  * Each module declares its own permissions. A new module brings its
@@ -273,3 +273,14 @@ export const DEFAULT_PLANS = [
     sortOrder: 3,
   },
 ];
+
+/* ------------------------------------------------------------------------
+ * UI helpers shared by server and client.
+ * ---------------------------------------------------------------------- */
+export const ASSIGNED_RULE_TEXT: Record<AssignedRule, string> = {
+  class_teacher: "Only sections where they are the class teacher",
+  section: "Only sections they teach or are class teacher of",
+  subject: "Only subjects they teach (a class teacher covers every subject of their section)",
+};
+
+export const ROLE_COLORS = ["#7c3aed", "#2563eb", "#0891b2", "#059669", "#65a30d", "#d97706", "#dc2626", "#db2777", "#475569"];

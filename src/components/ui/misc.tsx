@@ -84,12 +84,12 @@ export function PopoverContent({ className, align = "start", sideOffset = 6, ...
 }
 
 /* Progress ----------------------------------------------------------------- */
-export function Progress({ value, className, indicatorClassName }: { value: number; className?: string; indicatorClassName?: string }) {
+export function Progress({ value, className, indicatorClassName, color }: { value: number; className?: string; indicatorClassName?: string; color?: string }) {
   return (
     <ProgressPrimitive.Root className={cn("relative h-2 w-full overflow-hidden rounded-full bg-muted", className)} value={value}>
       <ProgressPrimitive.Indicator
         className={cn("h-full rounded-full bg-primary transition-all duration-500", indicatorClassName)}
-        style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
+        style={{ width: `${Math.max(0, Math.min(100, value))}%`, ...(color ? { background: color } : {}) }}
       />
     </ProgressPrimitive.Root>
   );

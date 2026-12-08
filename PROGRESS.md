@@ -10,7 +10,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 |---|---|---|---|
 | 1 | Project Foundation, Multi-tenant Core & Design System | ✅ | i18n dictionaries moved to cross-cutting work |
 | 2 | Identity, Login & App Scope | ✅ | Student login deferred (setting defaults off); mobile-change UI lands with Module 6 |
-| 3 | Roles & Permissions (RBAC) ★ | ⬜ | |
+| 3 | Roles & Permissions (RBAC) ★ | ✅ | Accountant role arrives with Fees (Module 11) |
 | 4 | Platform Console & New-School Onboarding | ⬜ | |
 | 5 | Academic Spine & Sessions | ⬜ | |
 | 6 | People: Students, Staff & Guardians | ⬜ | |
@@ -23,6 +23,41 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-08 · Module 3 — Roles & Permissions ★ (added feature)
+- **Roles page** (`/admin/roles`):
+  - Role cards with colour, built-in/custom badge, a permission meter and member avatars.
+  - Explainer strip ("Roles say what · Assignments say where · Always safe").
+  - "Add a custom role" tile.
+  - Fixed Parent/Student roles shown for clarity.
+- **Create / rename / duplicate / delete:**
+  - New roles can start blank or as a copy of any role.
+  - Names are unique per school, ignoring case.
+  - Built-in roles can't be deleted.
+- **Permission matrix** (`/admin/roles/[id]`):
+  - Grouped by module, with a "select all in module" switch and search.
+  - Per-permission scope: **Whole school** or **Assigned only**, with the assignment rule spelled out.
+  - "Module off" badges when the school's plan doesn't include a module.
+  - Changed rows are highlighted; a floating save bar offers discard/save and warns before leaving with unsaved changes.
+- **Staff access** (`/admin/roles/people`): search, filter chips by role (including "No role"), multi-role assignment dialog.
+- **Effective access** (`/admin/roles/people/[userId]`):
+  - Every permission with its scope and the role(s) it comes from.
+  - The person's teaching assignments in words ("Class teacher: 7-B · Mathematics: 6-A, 6-B…").
+  - Which apps they can use.
+- **Guards:**
+  - The Principal role always has every permission, including permissions added by future modules (enforced in the engine). Its matrix is read-only.
+  - At least one active staff member must keep "Manage roles & permissions".
+  - You can't remove your own access; another principal must do it.
+  - "Assigned only" is refused for permissions that are always school-wide.
+- **Audit:** `role.created`, `role.updated`, `role.permissions_changed` (with a +added/−removed summary and before/after), `role.deleted`, `staff.roles_changed`.
+- **Client helpers:** `PermissionsProvider`, `useCan()`, `<Can>` for client components (the server re-checks every action). Reusable `UrlSearch` box.
+- **Teacher app:** "Open the admin panel" link for teachers whose roles include school-wide work (e.g. an Exam coordinator).
+- **Tests:** 34 new.
+  - The doc's matrix checked across principal, school admin, class teacher, subject teacher and office staff.
+  - Assignment rules and module-off denial.
+  - A custom "Exam coordinator" role working immediately.
+  - Name clash, locked principal, system-role delete, invalid scope, last role manager, self-lockout, and cross-school access.
+- **Demo seed:** Neha (EMP010) is now exactly class teacher of 7-B and Maths teacher of 6-A to 8-B.
 
 ### 2026-12-08 · Module 2 — Identity, login & app scope
 - **Accounts:** one `users` row per mobile number; `devices`, `refresh_tokens`, `otp_codes`, `platform_staff`. The `staff` table is the school membership (one account can belong to two schools).
@@ -66,8 +101,7 @@ _Newest first. Each entry: date · module · what changed._
 - Created this tracker.
 
 ## Pending (next up)
-- **Module 3 — Roles & Permissions UI:** roles list, create/duplicate/edit/delete, permission matrix with scope dropdowns, assign roles to staff, effective-permissions preview, lock-out guard, audit, tests.
-- Module 4 — Platform console & onboarding wizard, school setup checklist.
+- **Module 4** (next) — Platform console & onboarding wizard, school setup checklist.
 - Module 5 — Academic spine CRUD & rollover.
 - Module 6 — People (students, staff, guardians, Excel import).
 - Modules 7–10 — attendance & calendar, timetable & diary, assessments, communication.
@@ -85,3 +119,6 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-08 | RLS policies applied by `scripts/rls.sql` after every migration (no separate `db:rls`) | New tables with `school_id` can never be missed |
 | 2026-12-08 | Student login deferred | Doc open decision; setting `auth.studentLogin` exists and defaults off |
 | 2026-12-08 | Custom JWT (jose) + rotating refresh tokens instead of an auth library | Per-app scope, device-bound refresh and reuse detection are core requirements |
+| 2026-12-08 | Principal = every permission, enforced in the engine (not only stored rows) | New modules' permissions reach the principal automatically; a school can never lock itself out |
+| 2026-12-08 | Assignment rules `class_teacher` / `section` / `subject` per permission | Encodes the doc's "class teacher vs subject teacher" rules without extra roles |
+| 2026-12-08 | Permission changes apply on the next page load (no token re-issue) | Permissions are loaded per request from the database; tokens carry identity and app scope only |

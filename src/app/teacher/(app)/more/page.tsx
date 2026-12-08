@@ -1,4 +1,4 @@
-import { Briefcase, Mail, Phone } from "lucide-react";
+import { Briefcase, LayoutDashboard, Mail, Phone } from "lucide-react";
 import { getTeacherContext } from "@/server/context/teacher";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
@@ -24,6 +24,20 @@ export default async function TeacherMore() {
         <ListRow icon={Mail} title={ctx.user.email ?? "No email"} subtitle="Email" />
         <ListRow icon={Briefcase} title={ctx.school.name} subtitle="School" />
       </div>
+      {ctx.perms.canUseAdminPanel() && (
+        <>
+          <SectionTitle>School work</SectionTitle>
+          <div className="rounded-2xl border bg-card px-3 shadow-soft">
+            <ListRow
+              href={`/admin/login?school=${ctx.school.code}`}
+              icon={LayoutDashboard}
+              tone="bg-primary/10 text-primary"
+              title="Open the admin panel"
+              subtitle="Your role includes school-wide work — best on a computer"
+            />
+          </div>
+        </>
+      )}
       <SectionTitle>Account</SectionTitle>
       <AccountActions surface="teacher" />
     </div>

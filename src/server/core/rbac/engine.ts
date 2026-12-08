@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
-import { rolePermissions, userRoles } from "./schema";
-import { MODULES, PERMISSION_INDEX } from "./registry";
+import { rolePermissions, roles, userRoles } from "./schema";
+import { ALL_PERMISSIONS, MODULES, PERMISSION_INDEX } from "./registry";
 import type { PermissionScope } from "./types";
 import { staff } from "@/server/core/people/schema";
 import { teacherAssignments } from "@/server/core/academics/schema";
@@ -103,13 +103,26 @@ export async function loadEnabledModules(tx: Tx, schoolId: string) {
 }
 
 export async function loadGrants(tx: Tx, schoolId: string, userId: string) {
+  const grants = new Map<string, PermissionScope>();
+  // The Principal role always holds every permission (including ones added by
+  // new modules later), so a school can never lock itself out.
+  const principal = await tx
+    .select({ id: roles.id })
+    .from(userRoles)
+    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .where(and(eq(userRoles.schoolId, schoolId), eq(userRoles.userId, userId), eq(roles.systemKey, "principal")))
+    .limit(1);
+  if (principal.length) {
+    for (const p of ALL_PERMISSIONS) grants.set(p.key, "school");
+    return grants;
+  }
   const rows = await tx
     .select({ key: rolePermissions.permissionKey, scope: rolePermissions.scope })
     .from(userRoles)
     .innerJoin(rolePermissions, eq(rolePermissions.roleId, userRoles.roleId))
     .where(and(eq(userRoles.schoolId, schoolId), eq(userRoles.userId, userId)));
-  const grants = new Map<string, PermissionScope>();
   for (const r of rows) {
+    if (!PERMISSION_INDEX.has(r.key)) continue; // permission retired from the registry
     // "school" beats "assigned" when two roles grant the same permission
     if (grants.get(r.key) !== "school") grants.set(r.key, r.scope);
   }

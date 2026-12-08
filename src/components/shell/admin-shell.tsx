@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { PermissionsProvider } from "./permissions";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Command } from "cmdk";
@@ -314,7 +315,11 @@ export function AdminShell({ surface, grants, modules, school, user, sessions, s
           </div>
         </header>
         {banner}
-        <main className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 animate-fade-in">{children}</main>
+        <main className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 animate-fade-in">
+          <PermissionsProvider grants={grants} modules={modules}>
+            {children}
+          </PermissionsProvider>
+        </main>
       </div>
       <CommandPalette nav={nav} open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
