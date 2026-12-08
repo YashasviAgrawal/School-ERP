@@ -5,6 +5,10 @@ import { schoolSettings } from "./schema";
 /** Typed school settings with defaults. Modules read these; admins change them in Settings. */
 export const SETTING_DEFAULTS = {
   "attendance.teacherCanEditUntil": "end_of_day" as "end_of_day" | "never",
+  /** students below this attendance % show up as defaulters */
+  "attendance.defaulterBelow": 75 as number,
+  /** weekly days off; holidays come from the calendar */
+  "calendar.weeklyOff": "sun" as "sun" | "sun_2_4_sat" | "sun_sat",
   "marks.testResultsPublishedBy": "teacher" as "teacher" | "admin",
   "marks.verifyStep": false as boolean,
   "marks.verifyBy": "class_teacher" as "class_teacher" | "exam_coordinator",

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, CalendarCheck, CalendarClock, CalendarDays, Inbox, Megaphone, NotebookPen, type LucideIcon } from "lucide-react";
+import { Award, CalendarClock, Inbox, Megaphone, NotebookPen, type LucideIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/display";
 import { Button } from "@/components/ui/button";
 import { MobilePageTitle } from "@/components/mobile/bits";
@@ -11,8 +11,6 @@ import { MobilePageTitle } from "@/components/mobile/bits";
  * else stays a normal 404.
  */
 const SOON: Record<string, { title: string; icon: LucideIcon; family: string; teacher: string }> = {
-  attendance: { title: "Attendance", icon: CalendarCheck, family: "See each day your child was present, late or on leave.", teacher: "Mark your class in under a minute — everyone starts as present." },
-  calendar: { title: "Calendar", icon: CalendarDays, family: "Holidays, events and PTMs for the year.", teacher: "Holidays, events and PTMs for the year." },
   timetable: { title: "Timetable", icon: CalendarClock, family: "Your child’s periods for each day of the week.", teacher: "Your periods for the day and the week." },
   diary: { title: "Diary", icon: NotebookPen, family: "Homework and class notes from teachers, every day.", teacher: "Send homework and class notes to your sections." },
   results: { title: "Results", icon: Award, family: "Test marks and report cards, including past years.", teacher: "Enter marks for your tests and exams." },
@@ -21,7 +19,8 @@ const SOON: Record<string, { title: string; icon: LucideIcon; family: string; te
 };
 
 export function ComingSoon({ surface, slug }: { surface: "family" | "teacher"; slug: string[] }) {
-  const item = slug.length === 1 ? SOON[slug[0]] : undefined;
+  // "/teacher/diary/new" lands on the diary placeholder too
+  const item = slug.length <= 2 ? SOON[slug[0]] : undefined;
   if (!item) notFound();
   return (
     <div>

@@ -1,7 +1,11 @@
 import { firstName } from "@/lib/utils";
 import Link from "next/link";
 import { count, eq, and, isNull } from "drizzle-orm";
-import { ArrowRight, GraduationCap, Layers, UserCog, Users } from "lucide-react";
+import { ArrowRight, CalendarCheck, CalendarDays, GraduationCap, Layers, UserCog, Users } from "lucide-react";
+import { dayOverview } from "@/server/modules/attendance/service";
+import { upcoming } from "@/server/core/calendar";
+import { UpcomingList } from "@/components/calendar/agenda";
+import { Progress } from "@/components/ui/misc";
 import { PageHeader, StatCard } from "@/components/ui/display";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,7 +25,11 @@ export default async function AdminDashboard() {
       ctx.session ? tx.select({ n: count() }).from(sections).where(and(eq(sections.schoolId, sid), eq(sections.sessionId, ctx.session.id))) : Promise.resolve([{ n: 0 }]),
     ]);
     const checklist = ctx.school.status === "onboarding" ? await getSetupChecklist(tx, sid, ctx.perms.enabledModules) : null;
-    return { ctx, students: st.n, staff: sf.n, sections: sec.n, checklist };
+    const today = todayISO(ctx.school.timeZone);
+    const live = ctx.session && ctx.session.id === ctx.currentSession?.id ? ctx.session : null;
+    const attendance = live && ctx.perms.has("attendance.view") && ctx.perms.schoolWide("attendance.view") ? (await dayOverview(tx, sid, live, today)).summary : null;
+    const next = live && ctx.perms.moduleEnabled("calendar") ? await upcoming(tx, sid, live.id, today, "all", 30, 5) : [];
+    return { ctx, students: st.n, staff: sf.n, sections: sec.n, checklist, attendance, next, today };
   });
   const { ctx } = data;
   return (
@@ -46,6 +54,74 @@ export default async function AdminDashboard() {
         <StatCard label="Sections" value={data.sections} icon={Layers} tone="success" />
         <StatCard label="Your roles" value={ctx.roles.length} icon={GraduationCap} tone="warning" hint={ctx.roles.map((r) => r.name).join(", ")} />
       </div>
+      {(data.attendance || data.next.length > 0) && (
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          {data.attendance && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <CalendarCheck className="size-4 text-success" /> Attendance today
+                  </CardTitle>
+                  <CardDescription>{data.attendance.schoolDay ? `${data.attendance.marked} of ${data.attendance.sections} registers taken` : `No school today${data.attendance.dayTitle ? ` — ${data.attendance.dayTitle}` : ""}`}</CardDescription>
+                </div>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/admin/attendance">
+                    Open <ArrowRight />
+                  </Link>
+                </Button>
+              </CardHeader>
+              {data.attendance.schoolDay && (
+                <CardContent>
+                  <div className="flex items-end gap-6">
+                    <div>
+                      <p className="text-4xl font-semibold tracking-tight tabular-nums">{data.attendance.percent === null ? "–" : `${data.attendance.percent}%`}</p>
+                      <p className="text-xs text-muted-foreground">in school</p>
+                    </div>
+                    <div className="flex gap-4 pb-1 text-sm">
+                      <span>
+                        <b className="tabular-nums text-danger">{data.attendance.counts.absent}</b> absent
+                      </span>
+                      <span>
+                        <b className="tabular-nums text-warning">{data.attendance.counts.late}</b> late
+                      </span>
+                      <span>
+                        <b className="tabular-nums text-info">{data.attendance.counts.leave}</b> on leave
+                      </span>
+                    </div>
+                  </div>
+                  <Progress value={data.attendance.sections ? (data.attendance.marked / data.attendance.sections) * 100 : 0} className="mt-4" />
+                  {data.attendance.marked < data.attendance.sections && (
+                    <Link href="/admin/attendance?show=pending" className="mt-2 inline-block text-xs font-medium text-warning hover:underline">
+                      {data.attendance.sections - data.attendance.marked} class{data.attendance.sections - data.attendance.marked > 1 ? "es" : ""} not taken yet
+                    </Link>
+                  )}
+                </CardContent>
+              )}
+            </Card>
+          )}
+          {data.next.length > 0 && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <CalendarDays className="size-4 text-rose-500" /> Coming up
+                  </CardTitle>
+                  <CardDescription>The next 30 days on the school calendar</CardDescription>
+                </div>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/admin/calendar">
+                    Calendar <ArrowRight />
+                  </Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <UpcomingList items={data.next} today={data.today} showAudience />
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
       <Card className="mt-6">
         <CardHeader>
           <div>

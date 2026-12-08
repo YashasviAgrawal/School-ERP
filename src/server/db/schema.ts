@@ -10,3 +10,5 @@ export * from "@/server/core/files/schema";
 export * from "@/server/core/settings/schema";
 export * from "@/server/core/http/schema";
 export * from "@/server/core/notifications/schema";
+export * from "@/server/core/calendar/schema";
+export * from "@/server/modules/attendance/schema";

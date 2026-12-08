@@ -4,6 +4,9 @@ import { ArrowLeft, Award, CalendarCheck, Droplet, FileText, GraduationCap, Home
 import { getAdminContext, withAdmin } from "@/server/context/admin";
 import { contactVisibility, getStudentProfile, sectionOptions } from "@/server/core/people/students";
 import { getSettings } from "@/server/core/settings";
+import { access, attendanceTotals, studentMonth } from "@/server/modules/attendance/service";
+import { StudentMonthGrid } from "@/components/attendance/month-bits";
+import { STATUS_STYLE } from "@/components/calendar/styles";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/misc";
 import { NoAccess } from "@/components/common/states";
@@ -40,7 +43,17 @@ export default async function StudentProfilePage({ params, searchParams }: { par
     if (!profile) return null;
     const placeIn = ctx.session?.status === "closed" ? ctx.currentSession : ctx.session;
     const [settings, sections] = await Promise.all([getSettings(tx, ctx.school.id), placeIn ? sectionOptions(tx, ctx.school.id, placeIn.id) : []]);
-    return { profile, settings, sections };
+    // This year's attendance, for anyone who may see this student's class register.
+    const attSection = profile.current?.sectionId ?? profile.history[0]?.sectionId ?? null;
+    const showAttendance = ctx.perms.moduleEnabled("attendance") && !!profile.session && !!attSection && access(ctx.perms, attSection).view;
+    const day = todayISO(ctx.school.timeZone);
+    const attendance = showAttendance
+      ? {
+          totals: (await attendanceTotals(tx, ctx.school.id, { sessionId: profile.session!.id, studentIds: [id] })).get(id) ?? null,
+          month: await studentMonth(tx, ctx.school.id, id, day.slice(0, 7), day),
+        }
+      : null;
+    return { profile, settings, sections, attendance };
   });
   if (!data) notFound();
   const { student, current, history, guardians, siblings, documents } = data.profile;
@@ -154,9 +167,59 @@ export default async function StudentProfilePage({ params, searchParams }: { par
                   ))}
                 </dl>
               </section>
+              {data.attendance && (
+                <section className="rounded-2xl border bg-card shadow-soft">
+                  <div className="flex items-center justify-between border-b px-5 py-3">
+                    <h2 className="flex items-center gap-2 text-sm font-semibold">
+                      <CalendarCheck className="size-4 text-primary" /> Attendance this year
+                    </h2>
+                    {current && (
+                      <Link href={`/admin/reports/attendance?section=${current.sectionId}`} className="text-xs font-medium text-primary hover:underline">
+                        Class register
+                      </Link>
+                    )}
+                  </div>
+                  <div className="grid gap-5 p-5 md:grid-cols-[1fr_260px]">
+                    <div>
+                      {data.attendance.totals?.days ? (
+                        <>
+                          <p
+                            className={cn(
+                              "text-4xl font-semibold tracking-tight tabular-nums",
+                              (data.attendance.totals.percent ?? 0) < data.settings["attendance.defaulterBelow"] ? "text-danger" : "text-success",
+                            )}
+                          >
+                            {data.attendance.totals.percent}%
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            In school {data.attendance.totals.present + data.attendance.totals.late} of {data.attendance.totals.days} days
+                            {(data.attendance.totals.percent ?? 0) < data.settings["attendance.defaulterBelow"] && ` · below the ${data.settings["attendance.defaulterBelow"]}% requirement`}
+                          </p>
+                          <div className="mt-4 grid grid-cols-4 gap-2">
+                            {(["present", "absent", "late", "leave"] as const).map((k) => (
+                              <div key={k} className="rounded-xl bg-muted/60 px-2 py-2 text-center">
+                                <p className="text-lg font-semibold tabular-nums">{data.attendance!.totals![k]}</p>
+                                <p className="flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
+                                  <span className={cn("size-1.5 rounded-full", STATUS_STYLE[k].dot)} /> {STATUS_STYLE[k].label}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">No attendance marked for this student yet this session.</p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs font-medium text-muted-foreground">{fmtDate(`${today.slice(0, 7)}-01`, "dayMonth").split(" ")[1]} so far</p>
+                      <StudentMonthGrid month={data.attendance.month.month} days={data.attendance.month.days} today={today} />
+                    </div>
+                  </div>
+                </section>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 {[
-                  { icon: CalendarCheck, title: "Attendance", text: "This year's attendance appears here once the school marks it in VPS." },
+                  ...(data.attendance ? [] : [{ icon: CalendarCheck, title: "Attendance", text: "This year's attendance appears here once the school marks it in VPS." }]),
                   { icon: Award, title: "Marks & report cards", text: "Test marks and report cards appear here once results are published." },
                 ].map((c) => (
                   <div key={c.title} className="rounded-2xl border border-dashed bg-card/50 p-4">

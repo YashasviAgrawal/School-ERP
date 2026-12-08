@@ -282,19 +282,19 @@ Acceptance: importing a 40-row Excel sheet creates students, enrollments, parent
 **Doc refs:** Attendance; Academic calendar; Events (HolidayAdded, StudentMarkedAbsent, LeaveApproved).
 
 Checklist
-- [ ] Tables: `calendar_events` (type holiday/event/exam/test/PTM, start, end, audience), `attendance_records` (section, student, date unique, status P/A/L/LV, marked by, marked at)
-- [ ] Calendar admin: month + list views, add/edit holidays, events, PTMs; colour by type; `HolidayAdded` event
-- [ ] Calendar view for teachers & parents (month + list), upcoming tests/exams from events
-- [ ] Teacher home card "Mark attendance: 7-B" until done
-- [ ] Marking screen: everyone **Present** by default; tap = Absent, second tap = Late, third = Leave; counters; submit shows summary to confirm
-- [ ] Rules: once per section per day; holidays block marking; approved leaves pre-fill **Leave**; teacher can edit until end of day, then admin only (audited)
-- [ ] Offline-tolerant marking (local draft + retry with idempotency key)
-- [ ] `StudentMarkedAbsent` → guardians notified the same day
-- [ ] Admin: today's attendance % dashboard tile, section-wise daily status, edit past days (audited), monthly register report, defaulters list, export
-- [ ] Parent: month calendar coloured by status + session attendance % (holidays excluded)
-- [ ] REST: `GET/PUT /api/teacher/v1/sections/{id}/attendance/{date}`, `GET /api/family/v1/students/{id}/attendance?month=`
+- [x] Tables: `calendar_events` (type holiday/event/exam/test/PTM, start, end, audience), `attendance_records` (section, student, date unique, status P/A/L/LV, marked by, marked at)
+- [x] Calendar admin: month + list views, add/edit holidays, events, PTMs; colour by type; `HolidayAdded` event
+- [x] Calendar view for teachers & parents (month + list), upcoming tests/exams from events (tests via `TestScheduled`; exam papers arrive with `DateSheetPublished` in Module 9)
+- [x] Teacher home card "Mark attendance: 7-B" until done
+- [x] Marking screen: everyone **Present** by default; tap = Absent, second tap = Late, third = Leave; counters; submit shows summary to confirm
+- [x] Rules: once per section per day; holidays block marking; approved leaves pre-fill **Leave**; teacher can edit until end of day, then admin only (audited)
+- [x] Offline-tolerant marking (local draft + retry with idempotency key)
+- [x] `StudentMarkedAbsent` → guardians notified the same day
+- [x] Admin: today's attendance % dashboard tile, section-wise daily status, edit past days (audited), monthly register report, defaulters list, export
+- [x] Parent: month calendar coloured by status + session attendance % (holidays excluded)
+- [x] REST: `GET/PUT /api/teacher/v1/sections/{id}/attendance/{date}`, `GET /api/family/v1/students/{id}/attendance?month=`
 
-Acceptance: the "One day, end to end" steps 1–2 work exactly as written in the document.
+Acceptance: the "One day, end to end" steps 1–2 work exactly as written in the document. ✅ (`tests/attendance.test.ts`; also checked in the browser)
 
 ---
 

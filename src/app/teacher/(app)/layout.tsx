@@ -1,6 +1,7 @@
 import { MobileShell, TeacherHeader } from "@/components/shell/mobile-shell";
 import { getTeacherContext } from "@/server/context/teacher";
 import { unreadCount } from "@/server/core/notifications";
+import { AttendanceSync } from "@/components/attendance/attendance-sync";
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getTeacherContext();
@@ -19,6 +20,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
       }
     >
       {children}
+      {ctx.perms.moduleEnabled("attendance") && <AttendanceSync />}
     </MobileShell>
   );
 }

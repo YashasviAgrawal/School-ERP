@@ -1,4 +1,4 @@
-import { Briefcase, LayoutDashboard, Mail, Phone, UserPen } from "lucide-react";
+import { Briefcase, CalendarCheck, CalendarDays, LayoutDashboard, Mail, Phone, UserPen } from "lucide-react";
 import { getTeacherContext } from "@/server/context/teacher";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
@@ -18,6 +18,13 @@ export default async function TeacherMore() {
             {ctx.staff?.designation ?? "Teacher"} · {ctx.staff?.employeeNo}
           </div>
         </div>
+      </div>
+      <SectionTitle>My work</SectionTitle>
+      <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        {ctx.perms.moduleEnabled("attendance") && (
+          <ListRow href="/teacher/attendance" icon={CalendarCheck} tone="bg-success-soft text-success" title="Attendance" subtitle="Mark your class and see each month" />
+        )}
+        <ListRow href="/teacher/calendar" icon={CalendarDays} tone="bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" title="School calendar" subtitle="Holidays, events, PTMs and exams" />
       </div>
       <SectionTitle>Contact</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">

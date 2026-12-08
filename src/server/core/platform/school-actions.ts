@@ -59,6 +59,8 @@ export async function removeLogoAction() {
 
 const settingsSchema = z.object({
   "attendance.teacherCanEditUntil": z.enum(["end_of_day", "never"]),
+  "attendance.defaulterBelow": z.number().int().min(10).max(100),
+  "calendar.weeklyOff": z.enum(["sun", "sun_2_4_sat", "sun_sat"]),
   "marks.testResultsPublishedBy": z.enum(["teacher", "admin"]),
   "marks.verifyStep": z.boolean(),
   "marks.reportCardTemplate": z.enum(["cbse", "icse", "state", "simple"]),

@@ -14,7 +14,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 4 | Platform Console & New-School Onboarding | ✅ | Data export is a recorded request for now; automatic export later |
 | 5 | Academic Spine & Sessions | ✅ | Family app shows past years through Results (Module 9); moving a student between sections is on the student profile (Module 6) |
 | 6 | People: Students, Staff & Guardians | ✅ | Parent correction requests are sent from Module 10; attendance/marks tabs fill in with Modules 7 and 9 |
-| 7 | Academic Calendar & Attendance | ⬜ | |
+| 7 | Academic Calendar & Attendance | ✅ | Exam papers reach the calendar with Module 9 (`DateSheetPublished`); leave requests are sent from Module 10 (`LeaveApproved` is already handled) |
 | 8 | Timetable & Diary | ⬜ | |
 | 9 | Tests, Exams, Marks & Report Cards | ⬜ | |
 | 10 | Announcements, Parent Requests & Notification Centre | ⬜ | |
@@ -23,6 +23,75 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-08 · Module 7 — Academic calendar & attendance
+- **Tables** (migration `0003_calendar_attendance`, RLS on all three):
+  - `calendar_events`: holidays, events, PTMs, exams and tests. Each item is for the whole school or chosen sections, with optional times, and records where it came from (typed by the office, or placed by Tests / Exams).
+  - `attendance_days`: one row per section per day, with counts, who took it and who changed it.
+  - `attendance_records`: one row per student per day (P / A / L / LV), with `alertedAt` so a parent is told only once.
+- **Calendar** (shared core, `src/server/core/calendar/`):
+  - Working days come from the weekly off (new setting `calendar.weeklyOff`: Sundays; Sundays + 2nd & 4th Saturdays; Saturdays & Sundays), holidays (whole school or some classes) and the session dates.
+  - Add, edit or delete holidays, events and PTMs. Each change is audited and can optionally notify parents and staff.
+  - `HolidayAdded` is raised for a new or widened holiday.
+  - Class tests are placed on the calendar by `TestScheduled` and are read-only there.
+- **Attendance service** (`src/server/modules/attendance/`):
+  - The register opens with everyone **Present**; approved leave pre-fills **Leave**.
+  - Only the class teacher (`attendance.mark`) or people with `attendance.edit_past` can save.
+  - Holidays, weekly offs, future days and closed sessions are blocked.
+  - Teachers can correct until midnight (or never, per `attendance.teacherCanEditUntil`). Yesterday's register can still be sent late, for phones that were offline. Older days belong to the office.
+  - Every change after the first save is audited with names ("Riya absent → present"). A per-section-day lock stops two phones overlapping.
+  - **Absence alerts** go to every linked parent the same day, at most once per child. If the teacher corrects a mistake that day, the family gets a "Correction: … is in school today" notice.
+  - `LeaveApproved` turns that day's Absent into Leave and pre-fills the following days.
+  - Percent = (present + late) ÷ days marked. Holidays added later and days never taken are left out.
+  - Reports: the office's day view, a class's month register, a child's month, below-threshold students (new setting `attendance.defaulterBelow`, 75%).
+  - Idempotency keys (`once()`): a retried submission gets the first answer back.
+- **Teacher app:**
+  - Home has an "Attendance" card (Mark now / taken with counts / holiday) and "Coming up" from the calendar.
+  - `/teacher/attendance` lists the classes you mark, plus other classes you teach (view only).
+  - **Marking screen**:
+    - Tap a name to cycle Present → Absent → Late → Leave; the counters double as filters; "All present" and "Undo".
+    - The submit bar sits above the tabs, and a confirm sheet names the absent children ("Parents of 2 absent students will get a notification now").
+    - After saving, a success screen shows counts and how many parents were told.
+  - **Offline**:
+    - The draft is kept on the phone.
+    - A submit with no network is queued with its key and sent automatically when the phone is back online ("Saved on this phone").
+    - A pill shows registers still waiting.
+  - Month view: a heat-map of the month (tap a day to open its register) and each student's month and year %.
+  - Calendar: month grid with dots and a list of the month's items.
+- **Parent app:**
+  - Home has a "Today" card (in school / absent / late / on leave / holiday / not marked yet) and "Coming up".
+  - `/family/attendance`: the year's % with counts and a warning below the school's requirement; the month calendar coloured by status; a list of days away or late.
+  - `/family/calendar`: what the child's class sees.
+- **Admin:**
+  - Dashboard tiles: "Attendance today" (% in school, absent / late / leave, registers taken) and "Coming up".
+  - `/admin/calendar`:
+    - Month grid with coloured chips; click a day to add, click an item to edit.
+    - Year list, type filters, and stat cards (school days, holidays, events, weekly off).
+    - The add/edit dialog has a whole-school or per-class audience picker and a "Let parents and staff know now" switch.
+  - `/admin/attendance`: date picker, stat tiles, every section's register status and counts, and a "Not taken" filter.
+  - `/admin/attendance/[sectionId]`: the office's register with P/A/L/LV buttons per student; a reason is required for past days.
+  - `/admin/reports/attendance`:
+    - Monthly register: students × days, a daily "in school" row, links to each day, and an Excel export.
+    - Below threshold: by class, with an Excel export.
+    - Both exports are audited.
+  - The student profile's "Attendance this year" card shows %, counts and the month.
+  - Settings group renamed "Calendar & attendance".
+- **REST** (for native apps):
+  - `GET` / `PUT /api/teacher/v1/sections/{id}/attendance/{date}`, using an `Idempotency-Key` header.
+  - `GET /api/family/v1/students/{id}/attendance?month=`
+  - New helpers `withTeacherApi` and `withStudentApi`: the token's school or child scope is checked again against live memberships and links.
+- **Demo data**:
+  - The 2026-27 calendar for both schools (Diwali break, Sports Day, mid-year PTM, a 7-A/7-B field trip, winter break…).
+  - Five weeks of registers at St. Anthony's and two at Green Valley, with a few chronic absentees.
+  - Today is taken in most classes and left open in 7-B, so Neha can mark it.
+- **Tests:** `tests/attendance.test.ts` has 21 tests covering:
+  - Weekly offs; holidays (including holidays for some classes only).
+  - The "one day, end to end" steps 1–2; a same-day correction; the "never" setting; blocked days; late and past edits.
+  - Idempotent retries; roster checks; `LeaveApproved`; reports with a holiday declared later; a leaver dropping off; RLS.
+  - The REST endpoints, including a forged family token.
+- Verified in the browser:
+  - Neha marked 7-B offline; it was sent on reconnect and two parents were alerted. She then corrected one child, and that family got a correction.
+  - The principal added a 7-B-only holiday, marked a class from the office, changed a past day with a reason, and exported the reports.
 
 ### 2026-12-08 · Module 6 — People: students, staff & guardians
 - **Services** (`src/server/core/people/`):
@@ -232,8 +301,8 @@ _Newest first. Each entry: date · module · what changed._
 - Created this tracker.
 
 ## Pending (next up)
-- **Module 7** (next) — Academic calendar & attendance.
-- Modules 8–10 — timetable & diary, assessments, communication (including parent correction requests from the child profile).
+- **Module 8** (next) — Timetable & diary (bell schedules, clash-checked grid, homework diary, daily digest).
+- Modules 9–10 — assessments (exam papers onto the calendar via `DateSheetPublished`), communication (leave requests → `LeaveApproved`, parent correction requests from the child profile).
 - Cross-cutting: Hindi dictionaries, first-launch tour, privacy notice, PWA icons.
 - Later: automatic data export (Excel per module, signed link), logo/brand applied to branded native app builds.
 
@@ -265,3 +334,8 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-08 | Student/staff updates are patches | Two people editing different fields can't wipe each other's changes |
 | 2026-12-08 | Photos stored as `file:<key>`, signed when shown | Files stay private to the school; links expire |
 | 2026-12-08 | Template example rows are refused on import | A forgotten example row would otherwise create a real parent login and send an SMS to a made-up number |
+| 2026-12-08 | Holidays are read when attendance is marked and reported, not written into the registers | A holiday declared after the fact (rain, mourning) needs no data change, and deleting it restores the days |
+| 2026-12-08 | Late counts as attended; Leave does not; holidays and days never taken are left out of % | Matches common Indian school practice and the doc's "holidays excluded" rule |
+| 2026-12-08 | Absence alerts only on the same day, once per child, with a correction notice if withdrawn | Parents shouldn't get a "marked absent" alert for last week's back-dated edit, or two alerts for one day |
+| 2026-12-08 | Teachers may send yesterday's register if it was never sent | A phone that marked offline yesterday can still deliver it; anything older goes through the office and the audit log |
+| 2026-12-08 | The phone makes the idempotency key per submission | The same key survives the offline queue, so a slow first attempt and its retry save once |

@@ -49,6 +49,8 @@ export default async function SettingsPage() {
           modules={enabled}
           initial={{
             "attendance.teacherCanEditUntil": settings["attendance.teacherCanEditUntil"],
+            "attendance.defaulterBelow": settings["attendance.defaulterBelow"],
+            "calendar.weeklyOff": settings["calendar.weeklyOff"],
             "marks.testResultsPublishedBy": settings["marks.testResultsPublishedBy"],
             "marks.verifyStep": settings["marks.verifyStep"],
             "marks.reportCardTemplate": settings["marks.reportCardTemplate"],

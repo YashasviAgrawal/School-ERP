@@ -78,3 +78,34 @@ export function monthBounds(month: string) {
   const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   return { start, end };
 }
+
+/** "2026-12" → "December 2026" */
+export function fmtMonth(month: string) {
+  return new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+}
+
+/** "2026-12" + 1 → "2027-01" */
+export function addMonths(month: string, n: number) {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+export function isMonth(v: string | undefined | null): v is string {
+  return !!v && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+}
+
+export function isISODate(v: string | undefined | null): v is string {
+  return !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+}
+
+/** Weeks (Monday first) covering the month; days outside it are null. */
+export function monthMatrix(month: string): (string | null)[][] {
+  const { start, end } = monthBounds(month);
+  const lead = (weekday(start) + 6) % 7;
+  const cells: (string | null)[] = [...Array(lead).fill(null), ...eachDay(start, end)];
+  while (cells.length % 7) cells.push(null);
+  const weeks: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}

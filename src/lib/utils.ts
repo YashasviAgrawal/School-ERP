@@ -53,3 +53,8 @@ export function prettyMobile(mobile: string | null | undefined): string | null;
 export function prettyMobile(mobile: string | null | undefined) {
   return mobile ? mobile.replace(/^(\d{5})(\d{5})$/, "$1 $2") : null;
 }
+
+/** A well-formed UUID (route params are checked before they reach a uuid column). */
+export function isUuid(v: string | null | undefined): v is string {
+  return !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+}

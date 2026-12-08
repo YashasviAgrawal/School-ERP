@@ -1,4 +1,4 @@
-import { Phone, School, UserRound } from "lucide-react";
+import { CalendarCheck, CalendarDays, Phone, School, UserRound } from "lucide-react";
 import { getFamilyContext } from "@/server/context/family";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
@@ -27,6 +27,13 @@ export default async function FamilyMore() {
             subtitle={`${c.classLabel ? `Class ${c.classLabel}` : "Not enrolled"} · ${c.school.name}`}
           />
         ))}
+      </div>
+      <SectionTitle>{ctx.child.firstName}&apos;s school</SectionTitle>
+      <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        {ctx.child.modules.includes("attendance") && (
+          <ListRow href="/family/attendance" icon={CalendarCheck} tone="bg-success-soft text-success" title="Attendance" subtitle="Each day present, absent, late or on leave" />
+        )}
+        <ListRow href="/family/calendar" icon={CalendarDays} tone="bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" title="School calendar" subtitle="Holidays, events, PTMs and exams" />
       </div>
       <SectionTitle>Help</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">

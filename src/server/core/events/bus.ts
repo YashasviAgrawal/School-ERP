@@ -6,6 +6,8 @@ import type { Tx } from "@/server/db/client";
  */
 export type EventMap = {
   StudentMarkedAbsent: { date: string; sectionId: string; studentIds: string[] };
+  /** an absence already sent to the family was corrected the same day */
+  StudentAbsenceWithdrawn: { date: string; sectionId: string; studentIds: string[] };
   LeaveApproved: { requestId: string; studentId: string; fromDate: string; toDate: string };
   TestScheduled: { assessmentId: string; sectionId: string; date: string; title: string };
   DateSheetPublished: { examId: string };

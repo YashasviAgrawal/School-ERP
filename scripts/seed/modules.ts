@@ -4,6 +4,7 @@ import { subjects, teacherAssignments } from "@/server/core/academics/schema";
 import { users } from "@/server/core/identity/schema";
 import { notify } from "@/server/core/notifications";
 import type { SeededSchool } from "./core";
+import { seedCalendarAndAttendance } from "./attendance";
 
 export type SeedContext = {
   a: SeededSchool;
@@ -92,5 +93,6 @@ async function welcomeNotifications(tx: Tx, ctx: SeedContext) {
 /** Feature modules add their demo data here (attendance history, timetable, diary…). */
 export async function runModuleSeeds(tx: Tx, ctx: SeedContext) {
   await demoTeacherFixups(tx, ctx.a);
+  await seedCalendarAndAttendance(tx, ctx.a, ctx.b);
   await welcomeNotifications(tx, ctx);
 }

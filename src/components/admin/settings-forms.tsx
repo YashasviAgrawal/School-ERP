@@ -74,6 +74,8 @@ export function LogoUploader({ logoUrl, name, color }: { logoUrl: string | null;
 
 type Settings = {
   "attendance.teacherCanEditUntil": "end_of_day" | "never";
+  "attendance.defaulterBelow": number;
+  "calendar.weeklyOff": "sun" | "sun_2_4_sat" | "sun_sat";
   "marks.testResultsPublishedBy": "teacher" | "admin";
   "marks.verifyStep": boolean;
   "marks.reportCardTemplate": "cbse" | "icse" | "state" | "simple";
@@ -94,8 +96,10 @@ type Row =
 
 const GROUPS: { title: string; rows: Row[] }[] = [
   {
-    title: "Attendance",
+    title: "Calendar & attendance",
     rows: [
+      { key: "calendar.weeklyOff", kind: "select", label: "Weekly off", hint: "School is closed on these days every week. Holidays are added in the calendar.", options: [["sun", "Sundays"], ["sun_2_4_sat", "Sundays, 2nd & 4th Saturdays"], ["sun_sat", "Saturdays & Sundays"]] },
+      { key: "attendance.defaulterBelow", kind: "number", module: "attendance", label: "Flag students whose attendance is below", hint: "They appear in the defaulters list.", suffix: "%" },
       { key: "attendance.teacherCanEditUntil", kind: "select", module: "attendance", label: "Teachers can correct attendance", hint: "After this, only people allowed to edit past days can change it.", options: [["end_of_day", "Until the end of the day"], ["never", "Never — ask the office"]] },
     ],
   },
