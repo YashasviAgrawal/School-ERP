@@ -1,0 +1,159 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import {
+  completeSecondFactor,
+  familyRequestOtp,
+  familyVerifyOtp,
+  platformPasswordLogin,
+  resendSecondFactor,
+  staffPasswordLogin,
+  switchTeacherSchool,
+  teacherRequestOtp,
+  teacherVerifyOtp,
+} from "@/server/core/identity/service";
+import { revokeAllForUser, revokeRefreshToken, type Surface } from "@/server/core/identity/tokens";
+import { COMMON_CLIENTS, getBrandedFamilyClient } from "@/server/core/platform/schools";
+import { baseCookieOptions, FAMILY_CLIENT_COOKIE, loginPath } from "./cookies";
+import { clearSessionCookies, getClaims, readRefreshCookie, requestMeta, setSessionCookies } from "./web";
+import { runAction } from "./run-action";
+
+function safeNext(next: string | null | undefined, surface: Surface) {
+  return next && next.startsWith(`/${surface}`) && !next.startsWith("//") ? next : `/${surface}`;
+}
+
+/* Family ----------------------------------------------------------------- */
+
+async function resolveFamilyClient(schoolCode?: string | null) {
+  if (schoolCode) {
+    const branded = await getBrandedFamilyClient(schoolCode);
+    if (branded) return branded.id;
+  }
+  return COMMON_CLIENTS.family;
+}
+
+export async function familySendOtpAction(input: { mobile: string; schoolCode?: string | null }) {
+  return runAction(async () => {
+    const { ip } = await requestMeta();
+    const clientId = await resolveFamilyClient(input.schoolCode);
+    return familyRequestOtp({ mobile: input.mobile, clientId, ip });
+  });
+}
+
+export async function familyVerifyOtpAction(input: { mobile: string; code: string; schoolCode?: string | null; next?: string }) {
+  const res = await runAction(async () => {
+    const meta = await requestMeta();
+    const clientId = await resolveFamilyClient(input.schoolCode);
+    const session = await familyVerifyOtp({ mobile: input.mobile, code: input.code, clientId, ...meta });
+    await setSessionCookies("family", session);
+    (await cookies()).set(FAMILY_CLIENT_COOKIE, clientId, { ...baseCookieOptions(), maxAge: 400 * 24 * 3600 });
+  });
+  if (res.ok) redirect(safeNext(input.next, "family"));
+  return res;
+}
+
+/* Teacher ---------------------------------------------------------------- */
+
+export async function teacherSendOtpAction(input: { mobile: string }) {
+  return runAction(async () => {
+    const { ip } = await requestMeta();
+    return teacherRequestOtp({ mobile: input.mobile, ip });
+  });
+}
+
+export async function teacherVerifyOtpAction(input: { mobile: string; code: string; next?: string }) {
+  const res = await runAction(async () => {
+    const meta = await requestMeta();
+    const session = await teacherVerifyOtp({ mobile: input.mobile, code: input.code, ...meta });
+    await setSessionCookies("teacher", session);
+  });
+  if (res.ok) redirect(safeNext(input.next, "teacher"));
+  return res;
+}
+
+export async function teacherPasswordAction(input: { schoolCode: string; employeeId: string; password: string; next?: string }) {
+  const res = await runAction(async () => {
+    const meta = await requestMeta();
+    const result = await staffPasswordLogin({
+      surface: "teacher",
+      schoolCode: input.schoolCode,
+      identifier: input.employeeId,
+      password: input.password,
+      ...meta,
+    });
+    if (result.kind === "session") await setSessionCookies("teacher", result.session);
+  });
+  if (res.ok) redirect(safeNext(input.next, "teacher"));
+  return res;
+}
+
+export async function teacherSwitchSchoolAction(schoolId: string) {
+  const res = await runAction(async () => {
+    const claims = await getClaims("teacher");
+    if (!claims) throw new Error("Not signed in");
+    const meta = await requestMeta();
+    const session = await switchTeacherSchool(claims.sub, schoolId, meta);
+    await setSessionCookies("teacher", session);
+  });
+  if (res.ok) redirect("/teacher");
+  return res;
+}
+
+/* Admin ------------------------------------------------------------------ */
+
+export async function adminPasswordAction(input: { schoolCode: string; identifier: string; password: string }) {
+  return runAction(async () => {
+    const meta = await requestMeta();
+    const result = await staffPasswordLogin({ surface: "admin", ...input, ...meta });
+    if (result.kind !== "second_factor") throw new Error("Unexpected login state");
+    return { pending: result.pending, maskedMobile: result.maskedMobile, devCode: result.devCode };
+  });
+}
+
+export async function secondFactorAction(input: { surface: "admin" | "platform"; pending: string; code: string; next?: string }) {
+  const res = await runAction(async () => {
+    const meta = await requestMeta();
+    const session = await completeSecondFactor({ pending: input.pending, code: input.code, ...meta });
+    await setSessionCookies(input.surface, session);
+  });
+  if (res.ok) redirect(safeNext(input.next, input.surface));
+  return res;
+}
+
+export async function resendSecondFactorAction(pending: string) {
+  return runAction(async () => {
+    const { ip } = await requestMeta();
+    return resendSecondFactor(pending, ip);
+  });
+}
+
+/* Platform --------------------------------------------------------------- */
+
+export async function platformPasswordAction(input: { email: string; password: string }) {
+  return runAction(async () => {
+    const { ip } = await requestMeta();
+    return platformPasswordLogin({ ...input, ip });
+  });
+}
+
+/* Logout ----------------------------------------------------------------- */
+
+export async function logoutAction(surface: Surface) {
+  await revokeRefreshToken(await readRefreshCookie(surface));
+  await clearSessionCookies(surface);
+  let target = loginPath(surface);
+  if (surface === "family") {
+    const client = (await cookies()).get(FAMILY_CLIENT_COOKIE)?.value;
+    if (client?.startsWith("family-")) target += `?school=${client.slice("family-".length)}`;
+  }
+  redirect(target);
+}
+
+/** "Sign out of all devices" on the profile screen. */
+export async function signOutEverywhereAction(surface: Surface) {
+  const claims = await getClaims(surface);
+  if (claims) await revokeAllForUser(claims.sub);
+  await clearSessionCookies(surface);
+  redirect(loginPath(surface));
+}

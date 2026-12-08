@@ -72,6 +72,15 @@ BEGIN
     CREATE POLICY self_read ON public.staff FOR SELECT
       USING (user_id = app.current_user_id());
   END IF;
+  -- A person's own inbox spans every school they belong to (common parent app).
+  IF to_regclass('public.notifications') IS NOT NULL THEN
+    DROP POLICY IF EXISTS self_read ON public.notifications;
+    CREATE POLICY self_read ON public.notifications FOR SELECT
+      USING (user_id = app.current_user_id());
+    DROP POLICY IF EXISTS self_update ON public.notifications;
+    CREATE POLICY self_update ON public.notifications FOR UPDATE
+      USING (user_id = app.current_user_id()) WITH CHECK (user_id = app.current_user_id());
+  END IF;
 END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO vps_app;

@@ -116,6 +116,7 @@
   --animate-slide-in-right: slide-in-right 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   --animate-slide-in-left: slide-in-left 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   --animate-slide-in-bottom: slide-in-bottom 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-shake: shake 0.32s ease-in-out;
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -136,6 +137,11 @@
   @keyframes slide-in-left {
     from { transform: translateX(-100%); }
     to { transform: translateX(0); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
   }
   @keyframes slide-in-bottom {
     from { transform: translateY(100%); }

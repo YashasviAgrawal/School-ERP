@@ -1,0 +1,73 @@
+/** Dates are ISO 8601 (YYYY-MM-DD); times are shown in the school's time zone. */
+export const DEFAULT_TZ = "Asia/Kolkata";
+
+export function todayISO(tz = DEFAULT_TZ, d = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+export function hourIn(tz = DEFAULT_TZ, d = new Date()) {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hour12: false }).format(d));
+}
+
+export function greeting(tz = DEFAULT_TZ) {
+  const h = hourIn(tz);
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+function parse(iso: string | Date) {
+  return typeof iso === "string" ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso) : iso;
+}
+
+export function fmtDate(iso: string | Date, style: "short" | "medium" | "long" | "weekday" | "dayMonth" = "medium") {
+  const d = parse(iso);
+  const opts: Intl.DateTimeFormatOptions =
+    style === "short"
+      ? { day: "numeric", month: "short" }
+      : style === "long"
+        ? { weekday: "long", day: "numeric", month: "long", year: "numeric" }
+        : style === "weekday"
+          ? { weekday: "long", day: "numeric", month: "long" }
+          : style === "dayMonth"
+            ? { day: "numeric", month: "long" }
+            : { day: "numeric", month: "short", year: "numeric" };
+  return new Intl.DateTimeFormat("en-IN", opts).format(d);
+}
+
+export function fmtTime(iso: string | Date, tz = DEFAULT_TZ) {
+  return new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: tz }).format(parse(iso));
+}
+
+export function fmtRelative(iso: string | Date) {
+  const d = parse(iso);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
+  if (diff < 7 * 86400) return `${Math.floor(diff / 86400)} d ago`;
+  return fmtDate(d, "short");
+}
+
+export function addDays(iso: string, n: number) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** 0 = Sunday … 6 = Saturday, for an ISO date. */
+export function weekday(iso: string) {
+  return new Date(`${iso}T00:00:00Z`).getUTCDay();
+}
+
+export function eachDay(from: string, to: string) {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+export function monthBounds(month: string) {
+  // month = YYYY-MM
+  const [y, m] = month.split("-").map(Number);
+  const start = `${month}-01`;
+  const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  return { start, end };
+}

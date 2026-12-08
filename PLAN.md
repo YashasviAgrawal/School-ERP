@@ -146,23 +146,23 @@ Each module is independently shippable and builds on the ones before it. Modules
 **Doc refs:** Overview, Multi-tenancy model, Five layers, Backend layout, Module rules, API conventions, Guard rails, Security.
 
 Checklist
-- [ ] Next.js 16 + TypeScript (strict) + Tailwind 4 + ESLint; path aliases; `.env.example`
-- [ ] PostgreSQL setup script: database, owner role, **non-owner app role `vps_app`**
-- [ ] Drizzle ORM config, migrations folder, `db:generate` / `db:migrate` / `db:rls` / `db:seed` scripts
-- [ ] Platform tables: `schools`, `school_modules`, `plans`, `app_clients`
-- [ ] `withTenant(ctx, fn)` transaction helper setting `app.school_id`, `app.user_id`, `app.platform`
-- [ ] Auto-RLS script: enable + force RLS and `tenant_isolation` policy on every table with `school_id`
-- [ ] Events core: `outbox_events`, `emit()`, handler registry, dispatcher, worker script
-- [ ] Audit core: `audit_logs` (who, what, entity, before, after, reason, ip, when) + `audit()` helper
-- [ ] Files core: local storage under `storage/{schoolId}/…`, HMAC signed URLs with expiry, download route
-- [ ] Settings core: `school_settings` key/value with typed defaults
-- [ ] API toolkit: error shape `{ error: { code, message } }`, zod validation, cursor pagination, idempotency keys table, version headers, `Deprecation`/`Sunset` support
-- [ ] Module registry (`module key`, name, icon, permissions, menu entries, default on/off)
-- [ ] Design system: tokens (light/dark, school brand colour), Button, Input, Select, Textarea, Checkbox, Switch, Badge, Card, Dialog, Sheet, Dropdown, Tabs, Table, Avatar, Tooltip, Toast, Skeleton, EmptyState, StatCard, Progress, Command palette
-- [ ] Shells: AdminShell (sidebar + top bar), MobileShell (header + bottom nav), PublicShell
-- [ ] Landing page with surface chooser
+- [x] Next.js 16 + TypeScript (strict) + Tailwind 4 + ESLint; path aliases; `.env.example`
+- [x] PostgreSQL setup script: database, owner role, **non-owner app role `vps_app`**
+- [x] Drizzle ORM config, migrations folder, `db:generate` / `db:migrate` / `db:rls` / `db:seed` scripts
+- [x] Platform tables: `schools`, `school_modules`, `plans`, `app_clients`
+- [x] `withTenant(ctx, fn)` transaction helper setting `app.school_id`, `app.user_id`, `app.platform`
+- [x] Auto-RLS script: enable + force RLS and `tenant_isolation` policy on every table with `school_id`
+- [x] Events core: `outbox_events`, `emit()`, handler registry, dispatcher, worker script
+- [x] Audit core: `audit_logs` (who, what, entity, before, after, reason, ip, when) + `audit()` helper
+- [x] Files core: local storage under `storage/{schoolId}/…`, HMAC signed URLs with expiry, download route
+- [x] Settings core: `school_settings` key/value with typed defaults
+- [x] API toolkit: error shape `{ error: { code, message } }`, zod validation, cursor pagination, idempotency keys table, version headers, `Deprecation`/`Sunset` support
+- [x] Module registry (`module key`, name, icon, permissions, menu entries, default on/off)
+- [x] Design system: tokens (light/dark, school brand colour), Button, Input, Select, Textarea, Checkbox, Switch, Badge, Card, Dialog, Sheet, Dropdown, Tabs, Table, Avatar, Tooltip, Toast, Skeleton, EmptyState, StatCard, Progress, Command palette
+- [x] Shells: AdminShell (sidebar + top bar), MobileShell (header + bottom nav), PublicShell
+- [x] Landing page with surface chooser
 - [ ] i18n scaffolding (English + Hindi dictionaries)
-- [ ] README with local setup
+- [x] README with local setup
 
 Acceptance: app boots, migrations + RLS apply, a raw query without tenant context returns 0 rows for a school-owned table, UI kit demo looks premium in light & dark.
 
@@ -173,20 +173,21 @@ Acceptance: app boots, migrations + RLS apply, a raw query without tenant contex
 **Doc refs:** Identity, login & app scope; Login methods; What each app shows; Sibling switch; Edge cases; Security.
 
 Checklist
-- [ ] Tables: `users`, `devices`, `refresh_tokens`, `otp_codes`, `school_memberships`, `guardian_links` (core), `login_attempts`
-- [ ] OTP service: 6-digit, hashed, 5-minute expiry, max attempts, rate limit per number & per IP; provider adapter (dev console provider)
-- [ ] Password hashing (bcrypt) + password login (admin: username/email; teacher: employee ID)
-- [ ] Access JWT (15 min) + rotating refresh token per device; reuse detection revokes the family of tokens
-- [ ] Scope builder: collects user links, keeps only what the `app_client` allows, issues the token (School A token can never contain a School B student)
-- [ ] `proxy.ts` refreshes web cookies transparently; surface guards (`requireAdmin`, `requireTeacher`, `requireFamily`, `requirePlatform`)
-- [ ] Login screens: Admin (school code + username/email + password → OTP second step), Teacher (mobile + OTP or employee ID + password), Parent (mobile + OTP; common vs branded client), Platform (email + password + OTP)
-- [ ] "This number is not registered with School A. Please contact the school office." message
-- [ ] Teacher school switcher (one account, two memberships)
-- [ ] Family child bar: photo, name, class; grouped by school in the common app; remembers last child
-- [ ] Admin idle auto-logout; "Sign out of all devices"; mobile-number change revokes sessions
+- [x] Tables: `users`, `devices`, `refresh_tokens`, `otp_codes`, `school_memberships`, `guardian_links` (core), `login_attempts`
+- [x] OTP service: 6-digit, hashed, 5-minute expiry, max attempts, rate limit per number & per IP; provider adapter (dev console provider)
+- [x] Password hashing (bcrypt) + password login (admin: username/email; teacher: employee ID)
+- [x] Access JWT (15 min) + rotating refresh token per device; reuse detection revokes the family of tokens
+- [x] Scope builder: collects user links, keeps only what the `app_client` allows, issues the token (School A token can never contain a School B student)
+- [x] `proxy.ts` refreshes web cookies transparently; surface guards (`requireAdmin`, `requireTeacher`, `requireFamily`, `requirePlatform`)
+- [x] Login screens: Admin (school code + username/email + password → OTP second step), Teacher (mobile + OTP or employee ID + password), Parent (mobile + OTP; common vs branded client), Platform (email + password + OTP)
+- [x] "This number is not registered with School A. Please contact the school office." message
+- [x] Teacher school switcher (one account, two memberships)
+- [x] Family child bar: photo, name, class; grouped by school in the common app; remembers last child
+- [x] Admin idle auto-logout; "Sign out of all devices"
+- [ ] Mobile-number change revokes sessions (service `revokeAllForUser` ready; UI comes with Module 6 profile edits)
 - [ ] Optional student login (admission no. + password set by parent) — school setting, default off
-- [ ] REST: `POST /api/auth/v1/otp/send`, `POST /api/auth/v1/otp/verify`, `POST /api/auth/v1/password/login`, `POST /api/auth/v1/token/refresh`, `POST /api/auth/v1/logout`, `GET /api/{surface}/v1/config`
-- [ ] Audit logins
+- [x] REST: `POST /api/auth/v1/otp/send`, `POST /api/auth/v1/otp/verify`, `POST /api/auth/v1/password/login`, `POST /api/auth/v1/token/refresh`, `POST /api/auth/v1/logout`, `GET /api/{surface}/v1/config`
+- [x] Audit logins
 
 Acceptance: a parent with a child in School A and one in School B sees both in the common app, only one in each branded app.
 

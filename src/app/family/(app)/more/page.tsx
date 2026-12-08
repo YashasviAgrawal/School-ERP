@@ -1,0 +1,40 @@
+import { Phone, School, UserRound } from "lucide-react";
+import { getFamilyContext } from "@/server/context/family";
+import { Avatar } from "@/components/ui/misc";
+import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
+import { AccountActions } from "@/components/mobile/account-actions";
+
+export default async function FamilyMore() {
+  const ctx = await getFamilyContext();
+  return (
+    <div>
+      <MobilePageTitle title="More" />
+      <div className="flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-soft">
+        <Avatar name={ctx.user.name} src={ctx.user.photoUrl} size={56} />
+        <div>
+          <div className="text-lg font-semibold">{ctx.user.name}</div>
+          <div className="text-sm text-muted-foreground">+91 {ctx.user.mobile}</div>
+        </div>
+      </div>
+      <SectionTitle>My children</SectionTitle>
+      <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        {ctx.children.map((c) => (
+          <ListRow
+            key={c.id}
+            href={`/family/child/${c.id}`}
+            icon={UserRound}
+            title={c.name}
+            subtitle={`${c.classLabel ? `Class ${c.classLabel}` : "Not enrolled"} · ${c.school.name}`}
+          />
+        ))}
+      </div>
+      <SectionTitle>Help</SectionTitle>
+      <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        <ListRow icon={School} title="Wrong details?" subtitle="Ask the school to correct your child's profile from Requests." href="/family/requests" />
+        <ListRow icon={Phone} title="Contact the school office" subtitle={ctx.child.school.name} />
+      </div>
+      <SectionTitle>Account</SectionTitle>
+      <AccountActions surface="family" />
+    </div>
+  );
+}

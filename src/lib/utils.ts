@@ -39,3 +39,10 @@ export function percent(part: number, total: number) {
   if (!total) return 0;
   return Math.round((part / total) * 1000) / 10;
 }
+
+const HONORIFICS = new Set(["dr", "dr.", "mr", "mr.", "mrs", "mrs.", "ms", "ms.", "prof", "prof.", "shri", "smt", "smt."]);
+/** "Dr. Meera Kapoor" → "Meera" */
+export function firstName(name: string | null | undefined) {
+  const parts = (name ?? "").trim().split(/\s+/);
+  return parts.find((p) => !HONORIFICS.has(p.toLowerCase())) ?? parts[0] ?? "";
+}

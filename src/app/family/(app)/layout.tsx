@@ -1,0 +1,36 @@
+import { firstName } from "@/lib/utils";
+import { ChildBar, MobileShell } from "@/components/shell/mobile-shell";
+import { SchoolMark, LogoMark } from "@/components/shell/logo";
+import { getFamilyContext } from "@/server/context/family";
+import { unreadCount } from "@/server/core/notifications";
+
+export default async function FamilyLayout({ children }: { children: React.ReactNode }) {
+  const ctx = await getFamilyContext();
+  const unread = await unreadCount(ctx.user.id, "family", ctx.branded?.id);
+  const brand = ctx.branded ?? (ctx.isCommonApp ? null : ctx.child.school);
+  return (
+    <MobileShell
+      app="family"
+      brandColor={brand?.brandColor ?? ctx.child.school.brandColor}
+      header={
+        <ChildBar
+          items={ctx.children}
+          selectedId={ctx.child.id}
+          groupBySchool={ctx.isCommonApp && new Set(ctx.children.map((c) => c.schoolId)).size > 1}
+          unread={unread}
+          title={
+            <div className="flex items-center gap-2.5">
+              {brand ? <SchoolMark name={brand.name} logoUrl={brand.logoUrl} className="size-8 rounded-lg text-xs" /> : <LogoMark className="size-8" />}
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-sm font-semibold">{brand ? brand.name : "VPS Parent"}</div>
+                <div className="text-xs text-muted-foreground">Hello, {firstName(ctx.user.name)}</div>
+              </div>
+            </div>
+          }
+        />
+      }
+    >
+      {children}
+    </MobileShell>
+  );
+}
