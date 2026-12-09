@@ -24,6 +24,17 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-09 · Cross-cutting — Endpoint isolation tests and CI (the doc's Phase-0 gate)
+- **Checked the whole document against the build** and listed what was still missing in "Pending" below. Modules 1–10 match the document; the gaps are cross-cutting.
+- **`tests/api-isolation.test.ts`** (18 tests): two identical schools, each with a principal, a teacher, a parent, a child, a class test, an exam, a diary post, a notice, a request and an alert. School B's names all contain "Zeta".
+  - Every REST endpoint is called with School A's logins: with School A's ids it must work, and with School B's ids it must answer 403 or 404 with nothing of School B's in the reply.
+  - Writes are checked in the database too: no comment, acknowledgement, diary "seen", mark or attendance row lands in School B.
+  - Login scope: School A's branded app never puts the shared parent's School B child in the token (the common app has both), refresh keeps the scope, logout revokes it, and a number with no child in School A gets the document's "not registered" message.
+  - Signed file links can't be re-pointed at another school's file, and the public logo route serves only the school's own folder.
+  - A coverage test lists every `route.ts` under `src/app/api`, so a new endpoint fails CI until it is added to the suite.
+  - Checked that the suite catches a real leak: with the parent-scope check removed from `withStudentApi`, two tests fail.
+- **CI** (`.github/workflows/ci.yml`): on every push and pull request, PostgreSQL 16 → setup → migrate (with RLS) → seed → type check → lint → all tests → production build.
+
 ### 2026-12-09 · Module 10 — Announcements, parent requests & notification centre
 - **Tables** (migration `0006_communication`, RLS on all of them):
   - `announcements`: title, message, one photo or PDF, urgent, asks for acknowledgement, scheduled time, status (scheduled, sent, withdrawn).
@@ -494,9 +505,18 @@ _Newest first. Each entry: date · module · what changed._
 - Created this tracker.
 
 ## Pending (next up)
-- Cross-cutting (next): Hindi screen dictionaries (alerts are already in Hindi), first-launch tour, privacy notice on a parent's first login, PWA manifest and icons.
+From checking the document page by page against the build (in this order):
+- ⬜ Cursor pagination on every REST list ("Every list is paginated with cursor and limit").
+- ⬜ Privacy notice on a parent's first login (DPDP).
+- ⬜ English and Hindi screens for the teacher and parent apps, switchable on the profile screen (alerts are already in Hindi).
+- ⬜ Three-screen tour on first launch, and short help on each main screen.
+- ⬜ 4-digit app PIN (or fingerprint) after the first login, for parents and teachers.
+- ⬜ Session picker in the parent app to view past years read-only.
+- ⬜ Full export of one school's data on request, deletion on request, and the backup and breach-response runbook.
+- ⬜ Excel export on every admin list, and bulk actions.
+- ⬜ OpenAPI spec per surface and version, with contract tests in CI.
+- ⬜ PWA icons; optional student login (setting `auth.studentLogin`); then Fees (Module 11, later phase).
 - Push provider: plug FCM or web-push into `pushProvider()` when the native apps or PWA keys are ready (the console provider logs pushes until then).
-- Later: automatic data export (Excel per module, signed link), logo/brand applied to branded native app builds.
 
 ## Decisions log
 | Date | Decision | Why |
@@ -558,3 +578,5 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-09 | A class with no class teacher sends its requests to the office | A request must never wait on nobody |
 | 2026-12-09 | Teachers send only to sections they teach (or chosen students in them) | Matches the doc's "teacher announcements to own sections"; whole-school notices stay with the office |
 | 2026-12-09 | The seed back-dates rows by matching `created_at = now()` inside the seeding transaction | Postgres `now()` is fixed per transaction, so this reaches exactly the rows the service just wrote, without changing the services for demo data |
+| 2026-12-09 | The common app logins (`vps-family`, `vps-teacher`) come from the seed, so CI seeds before testing | They are platform rows every environment needs; the seed is also exercised on every push |
+| 2026-12-09 | Isolation tests check both the answer and the database | A 404 alone doesn't prove nothing was written into the other school |

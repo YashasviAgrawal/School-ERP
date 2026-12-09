@@ -1,0 +1,58 @@
+# The design doc's Phase-0 gate: "Tenant-isolation tests in CI call every endpoint with a
+# School A token and try to reach School B's data." Every push and pull request runs the
+# type check, lint, the full test suite (including tests/api-isolation.test.ts and
+# tests/tenant-isolation.test.ts) and a production build against a real PostgreSQL.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PG_SUPER_URL: postgres://postgres:postgres@localhost:5432/postgres
+      DATABASE_URL: postgres://vps_app:vps_app_dev@localhost:5432/vps_erp
+      DATABASE_ADMIN_URL: postgres://vps_owner:vps_owner_dev@localhost:5432/vps_erp
+      AUTH_SECRET: ci-only-secret-for-signing-test-tokens-0123456789abcdef
+      FILES_SECRET: ci-only-secret-for-signing-file-links-0123456789abcdef
+      APP_URL: http://localhost:3000
+      OTP_PROVIDER: console
+      SMS_PROVIDER: console
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Create the database and its two roles
+        run: npm run db:setup
+      - name: Migrate (and apply row-level security)
+        run: npm run db:migrate
+      - name: Seed the demo schools
+        run: npm run db:seed
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Tests (tenant isolation, RBAC and every module)
+        run: npm test
+      - run: npm run build
