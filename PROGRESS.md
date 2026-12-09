@@ -24,6 +24,18 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-09 · Cross-cutting — Hindi for the parent app (teacher app next)
+- **English and हिन्दी, switchable on the profile screen** (doc, UX rules: "English and Hindi from day one, switchable on the profile screen"; app layout: `i18n/ English, Hindi`):
+  - `src/lib/i18n/en.ts` holds every word of the apps; `hi.ts` must have the same shape, so TypeScript refuses a half-translated screen. Strings that take a value are small functions (`inSchool(name)`), so word order is right in both languages.
+  - The language is the user's own setting (`users.preferred_language`, the same one alerts and SMS already used), not part of the URL. One switch at the top of More changes the app, the alerts and the SMS; it also sits in Notification settings.
+  - Dates and times follow the language ("गुरुवार, 10 दिसंबर", "5 मिनट पहले"), with Latin digits.
+  - What people typed stays as they wrote it: names, subjects, notices, diary entries, event titles. The school's default request types ("Leave application" and so on) show in Hindi until the school renames them.
+  - Plain school words, as the doc asks: गृहकार्य, छुट्टी, परिणाम, सूचना.
+- **Every parent screen is translated:** Home, attendance, diary, results and exam results, notices, requests (list, the raise form with its quick-pick chips, the request and its thread), calendar, timetable, the child's profile, More, notifications and their settings, and the privacy notice. The admin panel stays in English.
+- **How:** server pages get `t` from the family context; shared components take an optional `t` (English by default, so admin screens are unchanged); client components use `useT()` from a provider in the mobile shell.
+- **Tests:** `tests/i18n.test.ts` (7 tests): the same keys in both languages, every Hindi string actually in Devanagari, nothing empty, values placed in the sentence, dates in Hindi, and the default request types.
+- Browser-checked in Hindi on a phone screen: switched from More, walked all twelve parent screens, and applied for a day's leave from the quick-pick chips through to the request page. No console errors. The admin panel was checked to still read in English.
+
 ### 2026-12-09 · Cross-cutting — Privacy notice on a parent's first login (DPDP)
 - **The notice** (doc, Security & privacy: "a privacy notice on a parent's first login"), in English and Hindi:
   - who is responsible (the school, under the DPDP Act 2023; the software provider acts on its instructions), what is kept, and why;
@@ -532,7 +544,7 @@ _Newest first. Each entry: date · module · what changed._
 ## Pending (next up)
 From checking the document page by page against the build (in this order):
 - ✅ Privacy notice on a parent's first login (DPDP).
-- ⬜ English and Hindi screens for the teacher and parent apps, switchable on the profile screen (alerts are already in Hindi).
+- 🟡 English and Hindi screens, switchable on the profile screen: the parent app is done; the teacher app is next.
 - ⬜ Three-screen tour on first launch, and short help on each main screen.
 - ⬜ 4-digit app PIN (or fingerprint) after the first login, for parents and teachers.
 - ⬜ Session picker in the parent app to view past years read-only.
@@ -558,6 +570,7 @@ From checking the document page by page against the build (in this order):
 | 2026-12-08 | Assignment rules `class_teacher` / `section` / `subject` per permission | Encodes the doc's "class teacher vs subject teacher" rules without extra roles |
 | 2026-12-08 | Permission changes apply on the next page load (no token re-issue) | Permissions are loaded per request from the database; tokens carry identity and app scope only |
 | 2026-12-09 | The privacy notice is versioned in code, and read once per version per person | A wording change parents must see bumps the version; one acknowledgement covers every school, but each school's audit log records it |
+| 2026-12-09 | The language is the user's setting, not a URL prefix; dictionaries are typed objects | One switch changes the app, alerts and SMS together; TypeScript stops a missing Hindi string; no `[lang]` routes to keep in step |
 | 2026-12-08 | Support access = a time-boxed `support_grants` row; the viewer runs under the school's own tenant context | VPS staff never get a general bypass; each visit is limited, read-only and visible to the school |
 | 2026-12-08 | If a principal's mobile already has a login, onboarding keeps it (no new temp password) | One person, one login across schools; avoids overwriting a password someone already uses |
 | 2026-12-08 | Setup checklist is a registry of steps | Each module adds its own go-live requirement without editing the checklist |

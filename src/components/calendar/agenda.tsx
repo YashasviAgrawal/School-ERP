@@ -1,6 +1,7 @@
 import { Clock } from "lucide-react";
 import { TYPE_STYLE, type CalType } from "@/components/calendar/styles";
-import { addDays, fmtDate, monthMatrix } from "@/lib/dates";
+import { addDays, monthMatrix } from "@/lib/dates";
+import { EN, type T } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type AgendaItem = {
@@ -20,13 +21,13 @@ function daysBetween(a: string, b: string) {
 }
 
 /** "Today", "Tomorrow", "In 5 days", "Now" (for a range already started). */
-export function whenLabel(item: { startDate: string; endDate: string }, today: string) {
-  if (item.startDate <= today && item.endDate >= today) return item.startDate === item.endDate ? "Today" : "On now";
+export function whenLabel(item: { startDate: string; endDate: string }, today: string, t: T = EN) {
+  if (item.startDate <= today && item.endDate >= today) return item.startDate === item.endDate ? t.common.today : t.calendar.onNow;
   const n = daysBetween(today, item.startDate);
-  if (n === 1) return "Tomorrow";
-  if (n < 7) return `In ${n} days`;
-  if (n < 14) return "Next week";
-  return `In ${Math.round(n / 7)} weeks`;
+  if (n === 1) return t.common.tomorrow;
+  if (n < 7) return t.calendar.inDays(n);
+  if (n < 14) return t.common.nextWeek;
+  return t.calendar.inWeeks(Math.round(n / 7));
 }
 
 function time12(t: string) {
@@ -35,20 +36,20 @@ function time12(t: string) {
 }
 
 /** "Sat · 10:00 AM" or "till 11 Nov" — the date itself is in the badge beside it. */
-function shortWhen(item: { startDate: string; endDate: string; startTime: string | null }, today: string) {
-  if (item.startDate !== item.endDate) return item.startDate <= today ? `till ${fmtDate(item.endDate, "short")}` : `${fmtDate(item.startDate, "short")} – ${fmtDate(item.endDate, "short")}`;
-  const day = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "UTC" }).format(new Date(`${item.startDate}T00:00:00Z`));
+function shortWhen(item: { startDate: string; endDate: string; startTime: string | null }, today: string, t: T) {
+  if (item.startDate !== item.endDate) return item.startDate <= today ? t.calendar.till(t.date(item.endDate, "short")) : `${t.date(item.startDate, "short")} – ${t.date(item.endDate, "short")}`;
+  const day = t.days.short[((new Date(`${item.startDate}T00:00:00Z`).getUTCDay() + 6) % 7) + 1];
   return item.startTime ? `${day} · ${time12(item.startTime)}` : day;
 }
 
-export function rangeText(item: { startDate: string; endDate: string; startTime: string | null; endTime: string | null }) {
-  const dates = item.startDate === item.endDate ? fmtDate(item.startDate, "weekday") : `${fmtDate(item.startDate, "short")} – ${fmtDate(item.endDate, "short")}`;
+export function rangeText(item: { startDate: string; endDate: string; startTime: string | null; endTime: string | null }, t: T = EN) {
+  const dates = item.startDate === item.endDate ? t.date(item.startDate, "weekday") : `${t.date(item.startDate, "short")} – ${t.date(item.endDate, "short")}`;
   const time = item.startTime ? ` · ${time12(item.startTime)}${item.endTime ? `–${time12(item.endTime)}` : ""}` : "";
   return dates + time;
 }
 
 /** A compact list of what's coming, for home screens. */
-export function UpcomingList({ items, today, showAudience = false }: { items: AgendaItem[]; today: string; showAudience?: boolean }) {
+export function UpcomingList({ items, today, showAudience = false, t = EN }: { items: AgendaItem[]; today: string; showAudience?: boolean; t?: T }) {
   return (
     <ul className="space-y-2">
       {items.map((it) => {
@@ -58,16 +59,16 @@ export function UpcomingList({ items, today, showAudience = false }: { items: Ag
           <li key={it.id} className="flex items-center gap-3">
             <span className={cn("flex size-11 shrink-0 flex-col items-center justify-center rounded-xl leading-none", st.chip)}>
               <span className="text-[15px] font-semibold">{Number(d.slice(8))}</span>
-              <span className="mt-0.5 text-[10px] font-medium uppercase">{fmtDate(d, "short").split(" ")[1]}</span>
+              <span className="mt-0.5 text-[10px] font-medium uppercase">{t.date(d, "short").split(" ")[1]}</span>
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-medium">{it.title}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {st.label} · {shortWhen(it, today)}
+                {t.calType[it.type]} · {shortWhen(it, today, t)}
                 {showAudience && it.audienceLabel !== "Whole school" && ` · ${it.audienceLabel}`}
               </p>
             </div>
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">{whenLabel(it, today)}</span>
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">{whenLabel(it, today, t)}</span>
           </li>
         );
       })}
@@ -81,7 +82,7 @@ type DayShade = { kind: "working" | "holiday" | "weekly_off" | "outside_session"
  * A month for the phone: a small calendar with a dot per item, then every item of the
  * month as a list. Tapping a day jumps to its items.
  */
-export function MobileMonth({ month, items, kinds, today }: { month: string; items: AgendaItem[]; kinds: Map<string, DayShade>; today: string }) {
+export function MobileMonth({ month, items, kinds, today, t = EN }: { month: string; items: AgendaItem[]; kinds: Map<string, DayShade>; today: string; t?: T }) {
   const byDay = new Map<string, AgendaItem[]>();
   for (const it of items)
     for (let d = it.startDate; d <= it.endDate; d = addDays(d, 1)) {
@@ -93,7 +94,7 @@ export function MobileMonth({ month, items, kinds, today }: { month: string; ite
     <div className="space-y-4">
       <div className="rounded-3xl border bg-card p-3 shadow-soft">
         <div className="grid grid-cols-7 text-center text-[11px] font-medium text-muted-foreground">
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+          {t.days.short.slice(1).map((d) => (
             <span key={d} className="py-1.5">
               {d}
             </span>
@@ -122,8 +123,8 @@ export function MobileMonth({ month, items, kinds, today }: { month: string; ite
                 >
                   {Number(date.slice(8))}
                   <span className="mt-0.5 flex h-1.5 gap-0.5">
-                    {[...new Set(list.map((i) => i.type))].slice(0, 3).map((t) => (
-                      <span key={t} className={cn("size-1.5 rounded-full", isToday ? "bg-primary-foreground" : TYPE_STYLE[t].dot)} />
+                    {[...new Set(list.map((i) => i.type))].slice(0, 3).map((k) => (
+                      <span key={k} className={cn("size-1.5 rounded-full", isToday ? "bg-primary-foreground" : TYPE_STYLE[k].dot)} />
                     ))}
                   </span>
                 </Cell>
@@ -132,10 +133,10 @@ export function MobileMonth({ month, items, kinds, today }: { month: string; ite
           </div>
         ))}
         <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 border-t pt-2.5 text-[11px] text-muted-foreground">
-          {(Object.keys(TYPE_STYLE) as CalType[]).map((t) => (
-            <span key={t} className="flex items-center gap-1">
-              <span className={cn("size-2 rounded-full", TYPE_STYLE[t].dot)} />
-              {TYPE_STYLE[t].label}
+          {(Object.keys(TYPE_STYLE) as CalType[]).map((k) => (
+            <span key={k} className="flex items-center gap-1">
+              <span className={cn("size-2 rounded-full", TYPE_STYLE[k].dot)} />
+              {t.calType[k]}
             </span>
           ))}
         </div>
@@ -156,13 +157,13 @@ export function MobileMonth({ month, items, kinds, today }: { month: string; ite
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold leading-snug">{it.title}</p>
                     <p className="mt-0.5 flex items-center gap-1 text-[13px] text-muted-foreground">
-                      <Clock className="size-3.5" /> {rangeText(it)}
+                      <Clock className="size-3.5" /> {rangeText(it, t)}
                     </p>
                     {it.description && <p className="mt-1.5 text-sm text-foreground/80">{it.description}</p>}
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", st.chip)}>{st.label}</span>
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{it.audienceLabel}</span>
-                      {!past && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">{whenLabel(it, today)}</span>}
+                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", st.chip)}>{t.calType[it.type]}</span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{it.audienceLabel === "Whole school" ? t.calendar.wholeSchool : it.audienceLabel}</span>
+                      {!past && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium">{whenLabel(it, today, t)}</span>}
                     </div>
                   </div>
                 </div>
@@ -171,7 +172,7 @@ export function MobileMonth({ month, items, kinds, today }: { month: string; ite
           })}
         </ul>
       ) : (
-        <p className="rounded-2xl bg-muted/60 px-4 py-6 text-center text-sm text-muted-foreground">Nothing on the calendar this month.</p>
+        <p className="rounded-2xl bg-muted/60 px-4 py-6 text-center text-sm text-muted-foreground">{t.calendar.nothingMonth}</p>
       )}
     </div>
   );

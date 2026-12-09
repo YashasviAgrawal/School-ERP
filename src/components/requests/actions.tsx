@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { decideRequestAction, familyReplyAction, schoolReplyAction, startReviewAction, withdrawRequestAction } from "@/server/modules/requests/actions";
 import { fieldLabel } from "@/components/requests/styles";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 type Decision = "approve" | "reject" | "resolve";
 type Kind = "leave" | "profile_correction" | "certificate" | "meeting" | "query";
@@ -174,6 +175,7 @@ export function HandlerPanel({
 
 /** A reply in the thread, from either side. */
 export function ReplyBox({ who, id, placeholder }: { who: { kind: "school"; surface: "admin" | "teacher" } | { kind: "family"; studentId: string }; id: string; placeholder?: string }) {
+  const t = useT();
   const router = useRouter();
   const [text, setText] = React.useState("");
   const [pending, start] = React.useTransition();
@@ -194,11 +196,11 @@ export function ReplyBox({ who, id, placeholder }: { who: { kind: "school"; surf
         }}
         rows={1}
         maxLength={2000}
-        placeholder={placeholder ?? "Write a reply"}
-        aria-label="Reply"
+        placeholder={placeholder ?? t.requests.writeReply}
+        aria-label={t.requests.reply}
         className="max-h-40 min-h-10 flex-1 resize-none bg-transparent py-2.5 text-[15px] outline-none [field-sizing:content] placeholder:text-muted-foreground/70"
       />
-      <Button size="icon" className="size-10 shrink-0 rounded-xl" onClick={send} loading={pending} disabled={!text.trim()} aria-label="Send reply">
+      <Button size="icon" className="size-10 shrink-0 rounded-xl" onClick={send} loading={pending} disabled={!text.trim()} aria-label={t.requests.sendReply}>
         <SendHorizontal />
       </Button>
     </div>
@@ -207,24 +209,25 @@ export function ReplyBox({ who, id, placeholder }: { who: { kind: "school"; surf
 
 /** The parent takes back a request that hasn't been decided. */
 export function WithdrawRequest({ studentId, id }: { studentId: string; id: string }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   return (
     <>
       <Button variant="ghost" className="w-full text-muted-foreground" onClick={() => setOpen(true)}>
-        <Undo2 /> Withdraw this request
+        <Undo2 /> {t.requests.withdrawThis}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title="Withdraw this request?"
-        description="The school won't act on it. You can raise a new one any time."
-        confirmLabel="Withdraw"
+        title={t.requests.withdrawTitle}
+        description={t.requests.withdrawText}
+        confirmLabel={t.common.withdraw}
         tone="danger"
         onConfirm={async () => {
           const res = await withdrawRequestAction(studentId, id);
           if (res.ok) {
-            toast.success("Request withdrawn");
+            toast.success(t.requests.withdrawn);
             router.refresh();
           }
           return res;

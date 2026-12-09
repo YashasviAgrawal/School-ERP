@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { STATUS_STYLE, type Status } from "@/components/calendar/styles";
-import { addMonths, fmtDate, fmtMonth, monthMatrix } from "@/lib/dates";
+import { addMonths, fmtDate, monthMatrix } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { EN, type T } from "@/lib/i18n";
 
 type Counts = Record<Status, number>;
 type Day = { date: string; kind: "working" | "holiday" | "weekly_off" | "outside_session"; title?: string };
 
 const WEEK = ["M", "T", "W", "T", "F", "S", "S"];
 
-export function MonthNav({ month, href, min, max, className }: { month: string; href: (m: string) => string; min?: string; max?: string; className?: string }) {
+export function MonthNav({ month, href, min, max, className, t = EN }: { month: string; href: (m: string) => string; min?: string; max?: string; className?: string; t?: T }) {
   const prev = addMonths(month, -1);
   const next = addMonths(month, 1);
   const canPrev = !min || prev >= min;
@@ -18,7 +19,7 @@ export function MonthNav({ month, href, min, max, className }: { month: string; 
   return (
     <div className={cn("flex items-center gap-1", className)}>
       {canPrev ? (
-        <Link href={href(prev)} aria-label="Previous month" className={btn}>
+        <Link href={href(prev)} aria-label={t.common.previousMonth} className={btn}>
           <ChevronLeft className="size-4" />
         </Link>
       ) : (
@@ -26,9 +27,9 @@ export function MonthNav({ month, href, min, max, className }: { month: string; 
           <ChevronLeft className="size-4" />
         </span>
       )}
-      <h2 className="min-w-[8.5rem] text-center text-lg font-semibold tracking-tight">{fmtMonth(month)}</h2>
+      <h2 className="min-w-[8.5rem] text-center text-lg font-semibold tracking-tight">{t.month(month)}</h2>
       {canNext ? (
-        <Link href={href(next)} aria-label="Next month" className={btn}>
+        <Link href={href(next)} aria-label={t.common.nextMonth} className={btn}>
           <ChevronRight className="size-4" />
         </Link>
       ) : (
@@ -153,12 +154,12 @@ function Legend({ cls, label }: { cls: string; label: string }) {
 type StudentDay = Day & { status: Status | null; approvedLeave?: boolean; future: boolean; enrolled: boolean };
 
 /** One child's month, for parents: green present, red absent, amber late, blue leave. */
-export function StudentMonthGrid({ month, days, today }: { month: string; days: StudentDay[]; today: string }) {
+export function StudentMonthGrid({ month, days, today, t = EN }: { month: string; days: StudentDay[]; today: string; t?: T }) {
   const byDate = new Map(days.map((d) => [d.date, d]));
   return (
     <div>
       <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-muted-foreground">
-        {WEEK.map((d, i) => (
+        {t.days.letter.slice(1).map((d, i) => (
           <span key={i} className="py-1">
             {d}
           </span>
@@ -193,12 +194,12 @@ export function StudentMonthGrid({ month, days, today }: { month: string; days: 
                 );
               if (d.status)
                 return (
-                  <span key={di} title={`${STATUS_STYLE[d.status].label}${d.approvedLeave ? " (approved)" : ""}`} className={cn(base, STATUS_STYLE[d.status].cell, d.future && "opacity-60")}>
+                  <span key={di} title={`${t.status[d.status]}${d.approvedLeave ? t.attendance.approvedLeave : ""}`} className={cn(base, STATUS_STYLE[d.status].cell, d.future && "opacity-60")}>
                     {n}
                   </span>
                 );
               return (
-                <span key={di} title={d.future ? undefined : "Not marked"} className={cn(base, d.future ? "text-foreground/70" : "border border-dashed border-border text-muted-foreground")}>
+                <span key={di} title={d.future ? undefined : t.attendance.notMarked} className={cn(base, d.future ? "text-foreground/70" : "border border-dashed border-border text-muted-foreground")}>
                   {n}
                 </span>
               );

@@ -1,5 +1,5 @@
 import { BookOpenCheck, CalendarClock, Eye, FileText, NotebookPen, StickyNote } from "lucide-react";
-import { fmtDate, fmtTime } from "@/lib/dates";
+import { EN, type T } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type EntryView = {
@@ -24,12 +24,12 @@ export const DIARY_STYLE = {
   note: { label: "Note", icon: StickyNote, chip: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
 } as const;
 
-function dueText(due: string, today: string) {
+function dueText(due: string, today: string, t: T) {
   const diff = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-  if (diff === 0) return "Due today";
-  if (diff === 1) return "Due tomorrow";
-  if (diff < 0) return `Was due ${fmtDate(due, "dayMonth")}`;
-  return `Due ${fmtDate(due, "weekday").split(",")[0]}, ${fmtDate(due, "dayMonth")}`;
+  if (diff === 0) return t.diary.due.today;
+  if (diff === 1) return t.diary.due.tomorrow;
+  if (diff < 0) return t.diary.due.was(t.date(due, "dayMonth"));
+  return t.diary.due.on(t.days.long[((new Date(`${due}T00:00:00Z`).getUTCDay() + 6) % 7) + 1], t.date(due, "dayMonth"));
 }
 
 /** One diary entry, for teachers (with "Seen by") and parents (with their own tick). */
@@ -41,6 +41,7 @@ export function EntryCard({
   families,
   action,
   className,
+  t = EN,
 }: {
   e: EntryView;
   today: string;
@@ -50,6 +51,7 @@ export function EntryCard({
   families?: number;
   action?: React.ReactNode;
   className?: string;
+  t?: T;
 }) {
   const st = DIARY_STYLE[e.type];
   const images = e.files.filter((f) => f.isImage);
@@ -59,7 +61,7 @@ export function EntryCard({
       <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 font-semibold">
-            {show === "class" && <span>Class {e.sectionLabel}</span>}
+            {show === "class" && <span>{t.common.classLabel(e.sectionLabel)}</span>}
             {show === "class" && <span className="text-muted-foreground/50">·</span>}
             {e.subject ? (
               <span className="flex min-w-0 items-center gap-1.5">
@@ -67,12 +69,12 @@ export function EntryCard({
                 <span className="truncate">{e.subject.name}</span>
               </span>
             ) : (
-              <span>From the class teacher</span>
+              <span>{t.diary.fromClassTeacher}</span>
             )}
           </p>
         </div>
         <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", st.chip)}>
-          <st.icon className="size-3" /> {st.label}
+          <st.icon className="size-3" /> {t.diaryType[e.type]}
         </span>
         {action}
       </header>
@@ -81,7 +83,7 @@ export function EntryCard({
 
       {e.dueDate && (
         <p className={cn("mt-2.5 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium", e.dueDate <= today ? "bg-warning-soft text-warning" : "bg-muted text-foreground/80")}>
-          <CalendarClock className="size-3.5" /> {dueText(e.dueDate, today)}
+          <CalendarClock className="size-3.5" /> {dueText(e.dueDate, today, t)}
         </p>
       )}
 
@@ -112,12 +114,12 @@ export function EntryCard({
       <footer className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>
           {show === "subject" ? `${e.postedBy.name} · ` : ""}
-          {fmtTime(e.createdAt, timeZone)}
-          {e.editedAt ? " · edited" : ""}
+          {t.time(e.createdAt, timeZone)}
+          {e.editedAt ? ` · ${t.diary.edited}` : ""}
         </span>
         {families !== undefined && (
           <span className="flex items-center gap-1">
-            <Eye className="size-3.5" /> Seen by {e.seen} of {families}
+            <Eye className="size-3.5" /> {t.diary.seenBy(e.seen, families)}
           </span>
         )}
       </footer>

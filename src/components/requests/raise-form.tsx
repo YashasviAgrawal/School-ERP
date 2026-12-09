@@ -8,22 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { KIND_STYLE, KindIcon, fieldLabel } from "@/components/requests/styles";
 import { raiseRequestAction } from "@/server/modules/requests/actions";
-import { addDays, eachDay, fmtDate } from "@/lib/dates";
+import { addDays, eachDay } from "@/lib/dates";
+import { useT } from "@/lib/i18n/client";
 import { shrinkImage } from "@/lib/shrink-image";
-import { cn, pluralize } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 type Kind = keyof typeof KIND_STYLE;
 type TypeChoice = { id: string; kind: Kind; name: string; description: string | null; route: "class_teacher" | "office" };
 
-const LEAVE_REASONS = ["Fever / unwell", "Doctor's appointment", "Family function", "Out of town", "Religious occasion"];
-const CERTIFICATES = [
-  { v: "bonafide", label: "Bonafide" },
-  { v: "character", label: "Character" },
-  { v: "tc", label: "Transfer (TC)" },
-  { v: "other", label: "Other" },
-];
-const PURPOSES = ["Passport", "Bank account", "Scholarship", "Sports trial", "Visa"];
-const MEETING_TIMES = ["Before school", "During school hours", "After school"];
+const CERTIFICATES = ["bonafide", "character", "tc", "other"];
 const FIELDS = ["firstName", "lastName", "dateOfBirth", "gender", "bloodGroup", "addressLine", "city", "state", "pincode"] as const;
 
 export function RaiseForm({
@@ -43,6 +36,12 @@ export function RaiseForm({
   profile: Record<string, string | null>;
   classTeacher: string | null;
 }) {
+  const tr = useT();
+  const F = tr.requests.form;
+  // the quick-pick chips are in the parent's language; what they pick is sent as they read it
+  const LEAVE_REASONS = F.reasons;
+  const PURPOSES = F.purposes;
+  const MEETING_TIMES = F.times;
   const router = useRouter();
   const [typeId, setTypeId] = React.useState<string | null>(types.find((t) => t.id === presetTypeId)?.id ?? null);
   const type = types.find((t) => t.id === typeId) ?? null;
@@ -83,9 +82,9 @@ export function RaiseForm({
   const addFile = async (list: FileList | null) => {
     const f = list?.[0];
     if (!f) return;
-    if (!/^image\/|^application\/pdf$/.test(f.type)) return toast.error(`“${f.name}” isn't a photo or PDF.`);
+    if (!/^image\/|^application\/pdf$/.test(f.type)) return toast.error(F.notPhoto(f.name));
     const small = await shrinkImage(f);
-    if (small.size > 10 * 1024 * 1024) return toast.error(`“${f.name}” is larger than 10 MB.`);
+    if (small.size > 10 * 1024 * 1024) return toast.error(F.tooLarge(f.name));
     setFile(small);
   };
 
@@ -121,7 +120,7 @@ export function RaiseForm({
       if (file) form.set("file", file);
       const res = await raiseRequestAction(studentId, form);
       if (!res.ok) return setError(res.error.message);
-      toast.success("Request sent", { description: res.data.route === "office" ? "The school office will reply here." : `${classTeacher ?? "The class teacher"} will reply here.` });
+      toast.success(F.sent, { description: res.data.route === "office" ? F.officeReplies : F.teacherReplies(classTeacher ?? F.theTeacher) });
       router.push(`/family/requests/${res.data.id}`);
       router.refresh();
     });
@@ -144,7 +143,7 @@ export function RaiseForm({
       </div>
     );
 
-  const goesTo = type.route === "office" || !classTeacher ? "the school office" : `${classTeacher} (class teacher)`;
+  const goesTo = type.route === "office" || !classTeacher ? F.office : F.teacherOf(classTeacher);
 
   return (
     <div className="space-y-5 pb-28">
@@ -152,22 +151,22 @@ export function RaiseForm({
         <KindIcon kind={type.kind} className="size-9" />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{type.name}</span>
-          <span className="block text-xs text-muted-foreground">Goes to {goesTo}</span>
+          <span className="block text-xs text-muted-foreground">{F.goesTo(goesTo)}</span>
         </span>
         <span className="flex items-center gap-1 text-xs font-medium text-primary">
-          <ArrowLeft className="size-3.5" /> Change
+          <ArrowLeft className="size-3.5" /> {tr.requests.change}
         </span>
       </button>
 
       {type.kind === "leave" && (
         <>
-          <Block title={`Which days will ${childName} be away?`}>
+          <Block title={F.whichDays(childName)}>
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  ["today", `Today, ${fmtDate(today, "short")}`],
-                  ["tomorrow", `Tomorrow, ${fmtDate(addDays(today, 1), "short")}`],
-                  ["pick", "More days"],
+                  ["today", F.todayOn(tr.date(today, "short"))],
+                  ["tomorrow", F.tomorrowOn(tr.date(addDays(today, 1), "short"))],
+                  ["pick", F.moreDays],
                 ] as const
               ).map(([v, label]) => (
                 <button key={v} type="button" onClick={() => pickDays(v)} className={chip(days === v)} aria-pressed={days === v}>
@@ -178,22 +177,22 @@ export function RaiseForm({
             {days === "pick" && (
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <label className="text-xs font-medium text-muted-foreground">
-                  From
+                  {F.from}
                   <Input type="date" value={from} min={addDays(today, -7)} max={addDays(today, 90)} onChange={(e) => (setFrom(e.target.value), to < e.target.value && setTo(e.target.value))} className="mt-1" />
                 </label>
                 <label className="text-xs font-medium text-muted-foreground">
-                  To
+                  {F.to}
                   <Input type="date" value={to} min={from} max={addDays(today, 90)} onChange={(e) => setTo(e.target.value)} className="mt-1" />
                 </label>
               </div>
             )}
             {leaveDays > 0 && (
               <p className="mt-2 text-sm text-muted-foreground">
-                {from === to ? fmtDate(from, "weekday") : `${fmtDate(from, "short")} to ${fmtDate(to, "short")}`} · <b className="text-foreground">{pluralize(leaveDays, "day")}</b>
+                {from === to ? tr.date(from, "weekday") : tr.requests.detail.to(tr.date(from, "short"), tr.date(to, "short"))} · <b className="text-foreground">{tr.common.days(leaveDays)}</b>
               </p>
             )}
           </Block>
-          <Block title="Why?">
+          <Block title={F.why}>
             <div className="flex flex-wrap gap-2">
               {LEAVE_REASONS.map((r) => (
                 <button key={r} type="button" onClick={() => setReason(r)} className={chip(reason === r)} aria-pressed={reason === r}>
@@ -201,36 +200,36 @@ export function RaiseForm({
                 </button>
               ))}
             </div>
-            <Textarea value={LEAVE_REASONS.includes(reason) ? "" : reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder="Or write a reason" className="mt-3" />
+            <Textarea value={LEAVE_REASONS.includes(reason) ? "" : reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder={F.orReason} className="mt-3" />
           </Block>
         </>
       )}
 
       {type.kind === "profile_correction" && (
         <>
-          <Block title="What needs correcting?" hint="Tap each detail that's wrong in the school's records.">
+          <Block title={F.whatWrong} hint={F.whatWrongHint}>
             <div className="flex flex-wrap gap-2">
               {FIELDS.map((f) => (
                 <button key={f} type="button" onClick={() => setFields((l) => (l.includes(f) ? l.filter((x) => x !== f) : [...l, f]))} className={chip(fields.includes(f))} aria-pressed={fields.includes(f)}>
-                  {fieldLabel(f)}
+                  {fieldLabel(f, tr)}
                 </button>
               ))}
             </div>
           </Block>
           {fields.length > 0 && (
-            <Block title="The right details">
+            <Block title={F.rightDetails}>
               <div className="space-y-3">
                 {fields.map((f) => (
                   <div key={f} className="rounded-xl border p-3">
-                    <p className="text-xs font-medium text-muted-foreground">{fieldLabel(f)}</p>
+                    <p className="text-xs font-medium text-muted-foreground">{fieldLabel(f, tr)}</p>
                     <p className="mb-2 text-sm">
-                      Now: <span className="text-muted-foreground">{profile[f] ? (f === "dateOfBirth" ? fmtDate(profile[f]!, "medium") : profile[f]) : "Not set"}</span>
+                      {F.now} <span className="text-muted-foreground">{profile[f] ? (f === "dateOfBirth" ? tr.date(profile[f]!, "medium") : f === "gender" ? (F.genders[profile[f]!] ?? profile[f]) : profile[f]) : tr.common.notSet}</span>
                     </p>
                     {f === "gender" ? (
                       <div className="flex gap-2">
                         {["Male", "Female", "Other"].map((g) => (
                           <button key={g} type="button" onClick={() => setValues((v) => ({ ...v, [f]: g }))} className={chip(values[f] === g)}>
-                            {g}
+                            {F.genders[g]}
                           </button>
                         ))}
                       </div>
@@ -249,14 +248,14 @@ export function RaiseForm({
                         max={f === "dateOfBirth" ? today : undefined}
                         value={values[f] ?? ""}
                         onChange={(e) => setValues((v) => ({ ...v, [f]: e.target.value }))}
-                        placeholder="Correct value"
-                        aria-label={`Correct ${fieldLabel(f)}`}
+                        placeholder={F.correctValue}
+                        aria-label={F.correctField(fieldLabel(f, tr))}
                       />
                     )}
                   </div>
                 ))}
               </div>
-              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder="Anything the office should know (optional)" className="mt-3" />
+              <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder={F.officeNote} className="mt-3" />
             </Block>
           )}
         </>
@@ -264,16 +263,16 @@ export function RaiseForm({
 
       {type.kind === "certificate" && (
         <>
-          <Block title="Which certificate?">
+          <Block title={F.whichCertificate}>
             <div className="flex flex-wrap gap-2">
               {CERTIFICATES.map((c) => (
-                <button key={c.v} type="button" onClick={() => setCertificate(c.v)} className={chip(certificate === c.v)} aria-pressed={certificate === c.v}>
-                  {c.label}
+                <button key={c} type="button" onClick={() => setCertificate(c)} className={chip(certificate === c)} aria-pressed={certificate === c}>
+                  {F.certificateKinds[c]}
                 </button>
               ))}
             </div>
           </Block>
-          <Block title="What is it for?">
+          <Block title={F.whatFor}>
             <div className="flex flex-wrap gap-2">
               {PURPOSES.map((p) => (
                 <button key={p} type="button" onClick={() => setPurpose(p)} className={chip(purpose === p)} aria-pressed={purpose === p}>
@@ -281,27 +280,27 @@ export function RaiseForm({
                 </button>
               ))}
             </div>
-            <Input value={PURPOSES.includes(purpose) ? "" : purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={300} placeholder="Or write the purpose" className="mt-3" />
+            <Input value={PURPOSES.includes(purpose) ? "" : purpose} onChange={(e) => setPurpose(e.target.value)} maxLength={300} placeholder={F.orPurpose} className="mt-3" />
           </Block>
         </>
       )}
 
       {type.kind === "meeting" && (
         <>
-          <Block title="What would you like to talk about?">
-            <Textarea value={topic} onChange={(e) => setTopic(e.target.value)} rows={3} maxLength={300} placeholder={`e.g. ${childName}'s progress in Maths`} />
+          <Block title={F.talkAbout}>
+            <Textarea value={topic} onChange={(e) => setTopic(e.target.value)} rows={3} maxLength={300} placeholder={F.talkExample(childName)} />
           </Block>
-          <Block title="When suits you?" hint="The teacher will confirm a time.">
+          <Block title={F.whenSuits} hint={F.whenHint}>
             <div className="flex flex-wrap gap-2">
               {[
-                { v: null, label: "Any day" },
-                { v: addDays(today, 1), label: "Tomorrow" },
+                { v: null, label: F.anyDay },
+                { v: addDays(today, 1), label: tr.common.tomorrow },
               ].map((d) => (
                 <button key={d.label} type="button" onClick={() => setMeetDay(d.v)} className={chip(meetDay === d.v)}>
                   {d.label}
                 </button>
               ))}
-              <Input type="date" value={meetDay ?? ""} min={today} max={addDays(today, 60)} onChange={(e) => setMeetDay(e.target.value || null)} className="h-10 w-40" aria-label="Pick a day" />
+              <Input type="date" value={meetDay ?? ""} min={today} max={addDays(today, 60)} onChange={(e) => setMeetDay(e.target.value || null)} className="h-10 w-40" aria-label={F.pickDay} />
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {MEETING_TIMES.map((t) => (
@@ -315,24 +314,24 @@ export function RaiseForm({
       )}
 
       {type.kind === "query" && (
-        <Block title="Your question">
-          <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={5} maxLength={2000} placeholder="Write it the way you'd say it to the school." />
+        <Block title={F.yourQuestion}>
+          <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={5} maxLength={2000} placeholder={F.questionHint} />
         </Block>
       )}
 
-      <Block title={type.kind === "leave" ? "Doctor's note (optional)" : type.kind === "profile_correction" ? "Proof (helps the office)" : "Attachment (optional)"}>
+      <Block title={type.kind === "leave" ? F.doctorsNote : type.kind === "profile_correction" ? F.proof : F.attachment}>
         {file ? (
           <span className="flex items-center gap-2 rounded-xl border bg-card py-2 pl-3 pr-1.5 text-sm">
             <FileText className="size-4 shrink-0 text-primary" />
             <span className="min-w-0 flex-1 truncate">{file.name}</span>
-            <button type="button" aria-label="Remove attachment" onClick={() => setFile(null)} className="flex size-7 items-center justify-center rounded-full hover:bg-muted">
+            <button type="button" aria-label={F.removeFile} onClick={() => setFile(null)} className="flex size-7 items-center justify-center rounded-full hover:bg-muted">
               <X className="size-4" />
             </button>
           </span>
         ) : (
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => photoRef.current?.click()}>
-              <Camera /> Photo
+              <Camera /> {tr.requests.photo}
             </Button>
             <Button type="button" variant="outline" onClick={() => fileRef.current?.click()}>
               <Paperclip /> PDF
@@ -341,7 +340,7 @@ export function RaiseForm({
         )}
         <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (void addFile(e.target.files), (e.target.value = ""))} />
         <input ref={fileRef} type="file" accept="application/pdf,image/*" hidden onChange={(e) => (void addFile(e.target.files), (e.target.value = ""))} />
-        {type.kind === "profile_correction" && !file && <p className="mt-2 text-xs text-muted-foreground">A photo of the birth certificate or Aadhaar helps the office approve it quickly.</p>}
+        {type.kind === "profile_correction" && !file && <p className="mt-2 text-xs text-muted-foreground">{F.proofHint}</p>}
       </Block>
 
       {error && (
@@ -353,7 +352,7 @@ export function RaiseForm({
       <div className="fixed inset-x-0 z-30 border-t bg-background/95 px-4 py-3 backdrop-blur" style={{ bottom: "calc(env(safe-area-inset-bottom) + 64px)" }}>
         <div className="mx-auto max-w-lg">
           <Button className="h-12 w-full text-base" onClick={submit} loading={pending} disabled={!ready}>
-            {ready ? <Send /> : <Check />} {type.kind === "leave" && leaveDays ? `Apply for ${pluralize(leaveDays, "day")} of leave` : "Send request"}
+            {ready ? <Send /> : <Check />} {type.kind === "leave" && leaveDays ? F.applyDays(leaveDays) : F.send}
           </Button>
         </div>
       </div>

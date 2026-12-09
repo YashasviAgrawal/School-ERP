@@ -11,6 +11,7 @@ export default async function FamilyLayout({ children }: { children: React.React
   return (
     <MobileShell
       app="family"
+      lang={ctx.t.lang}
       brandColor={brand?.brandColor ?? ctx.child.school.brandColor}
       header={
         <ChildBar
@@ -23,7 +24,7 @@ export default async function FamilyLayout({ children }: { children: React.React
               {brand ? <SchoolMark name={brand.name} logoUrl={brand.logoUrl} className="size-8 rounded-lg text-xs" /> : <LogoMark className="size-8" />}
               <div className="min-w-0 leading-tight">
                 <div className="truncate text-sm font-semibold">{brand ? brand.name : "VPS Parent"}</div>
-                <div className="text-xs text-muted-foreground">Hello, {firstName(ctx.user.name)}</div>
+                <div className="text-xs text-muted-foreground">{ctx.t.lang === "hi" ? `नमस्ते, ${firstName(ctx.user.name)}` : `Hello, ${firstName(ctx.user.name)}`}</div>
               </div>
             </div>
           }

@@ -9,16 +9,20 @@ export function hourIn(tz = DEFAULT_TZ, d = new Date()) {
   return Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hour12: false }).format(d));
 }
 
-export function greeting(tz = DEFAULT_TZ) {
+export function greeting(tz = DEFAULT_TZ, lang: "en" | "hi" = "en") {
   const h = hourIn(tz);
+  if (lang === "hi") return h < 12 ? "सुप्रभात" : h < 17 ? "नमस्ते" : "शुभ संध्या";
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
+
+/** The app's two languages map to Indian locales: dates read "9 Dec" or "9 दिस॰" with Latin digits either way. */
+const locale = (lang?: "en" | "hi") => (lang === "hi" ? "hi-IN" : "en-IN");
 
 function parse(iso: string | Date) {
   return typeof iso === "string" ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso) : iso;
 }
 
-export function fmtDate(iso: string | Date, style: "short" | "medium" | "long" | "weekday" | "dayMonth" = "medium") {
+export function fmtDate(iso: string | Date, style: "short" | "medium" | "long" | "weekday" | "dayMonth" = "medium", lang?: "en" | "hi") {
   const d = parse(iso);
   const opts: Intl.DateTimeFormatOptions =
     style === "short"
@@ -32,21 +36,28 @@ export function fmtDate(iso: string | Date, style: "short" | "medium" | "long" |
             : { day: "numeric", month: "short", year: "numeric" };
   // A plain calendar date stays as written; a timestamp is shown in school time.
   const calendarDate = typeof iso === "string" && iso.length === 10;
-  return new Intl.DateTimeFormat("en-IN", calendarDate ? opts : { ...opts, timeZone: DEFAULT_TZ }).format(d);
+  return new Intl.DateTimeFormat(locale(lang), calendarDate ? opts : { ...opts, timeZone: DEFAULT_TZ }).format(d);
 }
 
-export function fmtTime(iso: string | Date, tz = DEFAULT_TZ) {
-  return new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: tz }).format(parse(iso));
+export function fmtTime(iso: string | Date, tz = DEFAULT_TZ, lang?: "en" | "hi") {
+  return new Intl.DateTimeFormat(locale(lang), { hour: "numeric", minute: "2-digit", timeZone: tz }).format(parse(iso));
 }
 
 /** A moment in time (audit rows, notifications) shown in the school's time zone, wherever the server or browser runs. */
-export function fmtDateTime(iso: string | Date, tz = DEFAULT_TZ) {
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz }).format(parse(iso));
+export function fmtDateTime(iso: string | Date, tz = DEFAULT_TZ, lang?: "en" | "hi") {
+  return new Intl.DateTimeFormat(locale(lang), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz }).format(parse(iso));
 }
 
-export function fmtRelative(iso: string | Date) {
+export function fmtRelative(iso: string | Date, lang?: "en" | "hi") {
   const d = parse(iso);
   const diff = (Date.now() - d.getTime()) / 1000;
+  if (lang === "hi") {
+    if (diff < 60) return "अभी";
+    if (diff < 3600) return `${Math.floor(diff / 60)} मिनट पहले`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} घंटे पहले`;
+    if (diff < 7 * 86400) return `${Math.floor(diff / 86400)} दिन पहले`;
+    return fmtDate(d, "short", lang);
+  }
   if (diff < 60) return "just now";
   if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
   if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
@@ -80,8 +91,8 @@ export function monthBounds(month: string) {
 }
 
 /** "2026-12" → "December 2026" */
-export function fmtMonth(month: string) {
-  return new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+export function fmtMonth(month: string, lang?: "en" | "hi") {
+  return new Intl.DateTimeFormat(locale(lang), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 }
 
 /** "2026-12" + 1 → "2027-01" */

@@ -5,7 +5,7 @@ import { getFamilyContext, withChild } from "@/server/context/family";
 import { studentResults } from "@/server/modules/assessments/results";
 import { SectionTitle } from "@/components/mobile/bits";
 import { ScoreRing } from "@/components/marks/score-ring";
-import { fmtDate, todayISO } from "@/lib/dates";
+import { todayISO } from "@/lib/dates";
 import { fmtMarks } from "@/lib/grades";
 import { cn, isUuid } from "@/lib/utils";
 
@@ -14,7 +14,7 @@ export const metadata = { title: "Exam result" };
 export default async function FamilyExamResult({ params }: { params: Promise<{ examId: string }> }) {
   const { examId } = await params;
   if (!isUuid(examId)) notFound();
-  const { child } = await getFamilyContext();
+  const { child, t } = await getFamilyContext();
   const sessionId = child.sessionId;
   if (!child.modules.includes("marks") || !sessionId) notFound();
   const data = await withChild(child.id, (tx) => studentResults(tx, child.schoolId, child.id, sessionId, todayISO()));
@@ -25,7 +25,7 @@ export default async function FamilyExamResult({ params }: { params: Promise<{ e
   return (
     <div>
       <Link href="/family/results" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> Results
+        <ArrowLeft className="size-4" /> {t.results.title}
       </Link>
       <div className="brand-gradient relative overflow-hidden rounded-3xl p-5 shadow-lifted">
         <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
@@ -33,11 +33,11 @@ export default async function FamilyExamResult({ params }: { params: Promise<{ e
           <ScoreRing percent={exam.percent} grade={exam.grade} size={96} />
           <div className="min-w-0">
             <p className="text-sm opacity-85">
-              {child.firstName} · Class {data.section.label}
+              {child.firstName} · {t.common.classLabel(data.section.label)}
             </p>
             <h1 className="text-2xl font-semibold tracking-tight">{exam.name}</h1>
             <p className="mt-0.5 text-sm opacity-85">
-              {fmtMarks(exam.got)} of {fmtMarks(exam.max)} marks
+              {t.common.marksOf(fmtMarks(exam.got), fmtMarks(exam.max))}
             </p>
           </div>
         </div>
@@ -47,11 +47,11 @@ export default async function FamilyExamResult({ params }: { params: Promise<{ e
           rel="noopener"
           className="mt-4 flex h-11 items-center justify-center gap-2 rounded-xl bg-white/95 text-sm font-semibold text-foreground shadow-soft transition active:scale-[0.99]"
         >
-          <FileText className="size-4" /> Download report card
+          <FileText className="size-4" /> {t.results.downloadReportCard}
         </a>
       </div>
 
-      <SectionTitle>Subjects</SectionTitle>
+      <SectionTitle>{t.results.subjects}</SectionTitle>
       <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
         {exam.papers.map((p) => {
           const low = p.passing != null && p.flag !== "EX" && (p.value ?? 0) < p.passing;
@@ -61,13 +61,13 @@ export default async function FamilyExamResult({ params }: { params: Promise<{ e
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: p.color }} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-medium">{p.subject}</p>
-                  <p className="text-[13px] text-muted-foreground">{fmtDate(p.date, "dayMonth")}</p>
+                  <p className="text-[13px] text-muted-foreground">{t.date(p.date, "dayMonth")}</p>
                 </div>
                 <div className="text-right">
                   <p className={cn("text-lg font-semibold leading-tight tabular-nums", low && "text-warning")}>
-                    {p.flag === "AB" ? <span className="text-danger">Absent</span> : p.flag === "EX" ? <span className="text-info">Exempt</span> : `${fmtMarks(p.value)}/${fmtMarks(p.max)}`}
+                    {p.flag === "AB" ? <span className="text-danger">{t.common.absent}</span> : p.flag === "EX" ? <span className="text-info">{t.common.exempt}</span> : `${fmtMarks(p.value)}/${fmtMarks(p.max)}`}
                   </p>
-                  {p.grade && <p className="text-xs font-medium text-muted-foreground">Grade {p.grade}</p>}
+                  {p.grade && <p className="text-xs font-medium text-muted-foreground">{t.common.grade(p.grade)}</p>}
                 </div>
               </div>
               {p.percent != null && (
@@ -76,7 +76,7 @@ export default async function FamilyExamResult({ params }: { params: Promise<{ e
                     <div className={cn("h-full rounded-full", low ? "bg-warning" : "bg-primary")} style={{ width: `${Math.min(100, p.percent)}%` }} />
                     {p.classAverage != null && <div className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/60" style={{ left: `${Math.min(100, (p.classAverage / p.max) * 100)}%` }} />}
                   </div>
-                  {p.classAverage != null && <p className="mt-1 text-[11px] text-muted-foreground">Class average {fmtMarks(p.classAverage)}</p>}
+                  {p.classAverage != null && <p className="mt-1 text-[11px] text-muted-foreground">{t.common.classAverage(fmtMarks(p.classAverage))}</p>}
                 </div>
               )}
             </div>
@@ -85,10 +85,10 @@ export default async function FamilyExamResult({ params }: { params: Promise<{ e
       </div>
       {failed.length > 0 && (
         <p className="mt-3 rounded-xl bg-warning-soft px-3.5 py-3 text-sm">
-          Below the pass mark in {failed.map((p) => p.subject).join(", ")}. The class teacher can suggest how to help.
+          {t.results.belowPass(failed.map((p) => p.subject).join(", "))}
         </p>
       )}
-      <p className="mt-3 px-1 text-xs text-muted-foreground">The line on each bar is the class average. Absent counts as 0; exempt papers are left out of the total.</p>
+      <p className="mt-3 px-1 text-xs text-muted-foreground">{t.results.averageNote}</p>
     </div>
   );
 }

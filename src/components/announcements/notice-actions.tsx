@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CircleCheck, Pencil, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { acknowledgeNoticeAction, readNoticeAction, readStaffNoticeAction, withdrawAnnouncementAction } from "@/server/modules/announcements/actions";
-import { fmtDateTime } from "@/lib/dates";
 
 /** Edit and withdraw, for the sender (or the office). */
 export function SenderActions({ surface, id, status, editHref, afterHref, size = "md" }: { surface: "admin" | "teacher"; id: string; status: "sent" | "scheduled"; editHref: string; afterHref: string; size?: "md" | "sm" }) {
@@ -64,6 +64,7 @@ export function MarkRead({ studentId, id, staff }: { studentId?: string; id: str
 
 /** "Acknowledge" on a notice that asks for it. */
 export function AcknowledgeButton({ studentId, id, acknowledgedAt, timeZone, childName }: { studentId: string; id: string; acknowledgedAt: string | null; timeZone: string; childName: string }) {
+  const t = useT();
   const router = useRouter();
   const [pending, start] = React.useTransition();
   const [done, setDone] = React.useState<string | null>(acknowledgedAt);
@@ -72,15 +73,15 @@ export function AcknowledgeButton({ studentId, id, acknowledgedAt, timeZone, chi
       <div className="flex items-center gap-3 border-t bg-success-soft/50 px-5 py-4">
         <CircleCheck className="size-6 shrink-0 text-success" />
         <div className="text-sm">
-          <p className="font-semibold">You acknowledged this</p>
-          <p className="text-xs text-muted-foreground">{fmtDateTime(done, timeZone)} · the school can see it</p>
+          <p className="font-semibold">{t.notices.acknowledged}</p>
+          <p className="text-xs text-muted-foreground">{t.notices.schoolCanSee(t.dateTime(done, timeZone))}</p>
         </div>
       </div>
     );
   return (
     <div className="border-t bg-warning-soft/40 px-5 py-4">
       <p className="mb-3 text-sm">
-        The school has asked parents to confirm they&apos;ve read this{childName ? ` for ${childName}` : ""}.
+        {t.notices.askedToConfirm(childName)}
       </p>
       <Button
         className="h-12 w-full text-base"
@@ -90,12 +91,12 @@ export function AcknowledgeButton({ studentId, id, acknowledgedAt, timeZone, chi
             const res = await acknowledgeNoticeAction(studentId, id);
             if (!res.ok) return void toast.error(res.error.message);
             setDone(res.data.acknowledgedAt);
-            toast.success("Acknowledged", { description: "Thank you. The school can see you've read it." });
+            toast.success(t.notices.thanks, { description: t.notices.thanksHint });
             router.refresh();
           })
         }
       >
-        <CircleCheck /> Acknowledge
+        <CircleCheck /> {t.notices.acknowledge}
       </Button>
     </div>
   );

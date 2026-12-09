@@ -16,7 +16,7 @@ import {
 import { EmptyState } from "@/components/ui/display";
 import { Badge } from "@/components/ui/badge";
 import { ScoreRing } from "@/components/marks/score-ring";
-import { fmtDate, todayISO } from "@/lib/dates";
+import { todayISO } from "@/lib/dates";
 import { fmtMarks } from "@/lib/grades";
 import { clock12 } from "@/lib/timetable";
 import { cn } from "@/lib/utils";
@@ -24,15 +24,15 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Results" };
 
 export default async function FamilyResults() {
-  const { child } = await getFamilyContext();
+  const { child, t } = await getFamilyContext();
   if (!child.modules.includes("marks"))
     return (
       <div>
-        <MobilePageTitle title="Results" />
+        <MobilePageTitle title={t.results.title} />
         <EmptyState
           icon={Award}
-          title="Not used by the school"
-          description={`${child.school.name} doesn't share marks through the app.`}
+          title={t.common.notUsed}
+          description={t.results.notShared(child.school.name)}
         />
       </div>
     );
@@ -45,11 +45,11 @@ export default async function FamilyResults() {
   if (!data)
     return (
       <div>
-        <MobilePageTitle title="Results" />
+        <MobilePageTitle title={t.results.title} />
         <EmptyState
           icon={Award}
-          title="Not in a class yet"
-          description={`${child.firstName} isn't placed in a class for this session.`}
+          title={t.common.notInClassYet}
+          description={t.common.notPlaced(child.firstName)}
         />
       </div>
     );
@@ -60,8 +60,8 @@ export default async function FamilyResults() {
   return (
     <div className="space-y-1">
       <MobilePageTitle
-        title="Results"
-        subtitle={`${child.firstName} · Class ${data.section.label}`}
+        title={t.results.title}
+        subtitle={`${child.firstName} · ${t.common.classLabel(data.section.label)}`}
       />
 
       {latest && (
@@ -72,15 +72,15 @@ export default async function FamilyResults() {
           <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
           <ScoreRing percent={latest.percent} grade={latest.grade} />
           <div className="min-w-0 flex-1">
-            <p className="text-sm opacity-85">Latest exam</p>
+            <p className="text-sm opacity-85">{t.results.latestExam}</p>
             <p className="text-xl font-semibold tracking-tight">
               {latest.name}
             </p>
             <p className="mt-0.5 text-sm opacity-85">
-              {fmtMarks(latest.got)} of {fmtMarks(latest.max)} marks
+              {t.common.marksOf(fmtMarks(latest.got), fmtMarks(latest.max))}
             </p>
             <p className="mt-2 inline-flex items-center gap-1 text-sm font-medium">
-              See every subject <ChevronRight className="size-4" />
+              {t.results.everySubject} <ChevronRight className="size-4" />
             </p>
           </div>
         </Link>
@@ -91,7 +91,7 @@ export default async function FamilyResults() {
         if (!left.length) return null;
         return (
           <section key={e.id}>
-            <SectionTitle>{e.name} date sheet</SectionTitle>
+            <SectionTitle>{t.results.dateSheet(e.name)}</SectionTitle>
             <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
               {e.papers.map((p) => {
                 const past = p.date < today;
@@ -108,7 +108,7 @@ export default async function FamilyResults() {
                       style={{ background: p.color }}
                     >
                       <span className="text-[10px] font-medium uppercase leading-none opacity-85">
-                        {fmtDate(p.date, "short").split(" ")[1]}
+                        {t.date(p.date, "short").split(" ")[1]}
                       </span>
                       <span className="text-base font-semibold leading-tight">
                         {Number(p.date.slice(8))}
@@ -118,15 +118,15 @@ export default async function FamilyResults() {
                       <p className="flex items-center gap-2 text-[15px] font-medium">
                         {p.subject}
                         {p.date === today && (
-                          <Badge tone="primary">Today</Badge>
+                          <Badge tone="primary">{t.common.today}</Badge>
                         )}
                       </p>
                       <p className="text-[13px] text-muted-foreground">
-                        {fmtDate(p.date, "weekday")}
+                        {t.date(p.date, "weekday")}
                         {p.startTime
                           ? ` · ${clock12(p.startTime)}–${clock12(p.endTime!)}`
                           : ""}{" "}
-                        · {fmtMarks(p.max)} marks
+                        · {t.common.marks(fmtMarks(p.max))}
                       </p>
                       {p.syllabus && (
                         <p className="mt-1 text-[13px] leading-snug text-foreground/80">
@@ -144,7 +144,7 @@ export default async function FamilyResults() {
 
       {soon.length > 0 && (
         <section>
-          <SectionTitle>Tests coming up</SectionTitle>
+          <SectionTitle>{t.results.testsSoon}</SectionTitle>
           <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
             {soon.map((s) => (
               <div
@@ -162,8 +162,8 @@ export default async function FamilyResults() {
                     {s.subject} · {s.title}
                   </p>
                   <p className="text-[13px] text-muted-foreground">
-                    {s.date === today ? "Today" : fmtDate(s.date, "weekday")} ·
-                    out of {fmtMarks(s.max)}
+                    {s.date === today ? t.common.today : t.date(s.date, "weekday")} ·{" "}
+                    {t.common.outOf(fmtMarks(s.max))}
                   </p>
                   {s.syllabus && (
                     <p className="mt-1 text-[13px] leading-snug text-foreground/80">
@@ -178,64 +178,64 @@ export default async function FamilyResults() {
       )}
 
       <section>
-        <SectionTitle>Class tests</SectionTitle>
+        <SectionTitle>{t.results.classTests}</SectionTitle>
         {data.tests.length ? (
           <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
-            {data.tests.map((t) => {
+            {data.tests.map((x) => {
               const avgPct =
-                t.classAverage != null
-                  ? Math.min(100, (t.classAverage / t.max) * 100)
+                x.classAverage != null
+                  ? Math.min(100, (x.classAverage / x.max) * 100)
                   : null;
               return (
-                <div key={t.id} className="border-b px-3 py-3 last:border-0">
+                <div key={x.id} className="border-b px-3 py-3 last:border-0">
                   <div className="flex items-start gap-3">
                     <span
                       className="mt-1.5 size-2.5 shrink-0 rounded-full"
-                      style={{ background: t.color }}
+                      style={{ background: x.color }}
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-medium">
-                        {t.subject} · {t.title}
+                        {x.subject} · {x.title}
                       </p>
                       <p className="text-[13px] text-muted-foreground">
-                        {fmtDate(t.date, "dayMonth")}
+                        {t.date(x.date, "dayMonth")}
                       </p>
                     </div>
                     <div className="text-right">
                       <p className="text-lg font-semibold leading-tight tabular-nums">
-                        {t.flag === "AB" ? (
-                          <span className="text-danger">Absent</span>
-                        ) : t.flag === "EX" ? (
-                          <span className="text-info">Exempt</span>
+                        {x.flag === "AB" ? (
+                          <span className="text-danger">{t.common.absent}</span>
+                        ) : x.flag === "EX" ? (
+                          <span className="text-info">{t.common.exempt}</span>
                         ) : (
-                          `${fmtMarks(t.value)}/${fmtMarks(t.max)}`
+                          `${fmtMarks(x.value)}/${fmtMarks(x.max)}`
                         )}
                       </p>
-                      {t.grade && (
+                      {x.grade && (
                         <p className="text-xs font-medium text-muted-foreground">
-                          Grade {t.grade}
+                          {t.common.grade(x.grade)}
                         </p>
                       )}
                     </div>
                   </div>
-                  {t.percent != null && (
+                  {x.percent != null && (
                     <div className="mt-2 pl-5">
                       <div className="relative h-1.5 rounded-full bg-muted">
                         <div
                           className="h-full rounded-full bg-primary"
-                          style={{ width: `${Math.min(100, t.percent)}%` }}
+                          style={{ width: `${Math.min(100, x.percent)}%` }}
                         />
                         {avgPct != null && (
                           <div
                             className="absolute -top-1 h-3.5 w-0.5 rounded bg-foreground/60"
                             style={{ left: `${avgPct}%` }}
-                            title="Class average"
+                            title={t.common.classAverage("")}
                           />
                         )}
                       </div>
-                      {t.classAverage != null && (
+                      {x.classAverage != null && (
                         <p className="mt-1 text-[11px] text-muted-foreground">
-                          Class average {fmtMarks(t.classAverage)}
+                          {t.common.classAverage(fmtMarks(x.classAverage))}
                         </p>
                       )}
                     </div>
@@ -246,15 +246,14 @@ export default async function FamilyResults() {
           </div>
         ) : (
           <MobileEmpty>
-            No test results yet. They appear here when the teacher publishes
-            them.
+            {t.results.noTests}
           </MobileEmpty>
         )}
       </section>
 
       {data.exams.length > 0 && (
         <section>
-          <SectionTitle>Exams and report cards</SectionTitle>
+          <SectionTitle>{t.results.examsAndCards}</SectionTitle>
           <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
             {data.exams.map((e) => (
               <div
@@ -274,7 +273,7 @@ export default async function FamilyResults() {
                     </span>
                     <span className="block text-[13px] text-muted-foreground">
                       {e.percent != null ? `${e.percent}%` : "–"}
-                      {e.grade ? ` · Grade ${e.grade}` : ""}
+                      {e.grade ? ` · ${t.common.grade(e.grade)}` : ""}
                     </span>
                   </span>
                 </Link>
@@ -284,7 +283,7 @@ export default async function FamilyResults() {
                   rel="noopener"
                   className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold text-primary transition active:scale-95"
                 >
-                  <FileText className="size-3.5" /> Report card
+                  <FileText className="size-3.5" /> {t.results.reportCard}
                 </a>
               </div>
             ))}

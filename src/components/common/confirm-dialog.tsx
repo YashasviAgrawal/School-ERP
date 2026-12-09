@@ -4,6 +4,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ActionResult } from "@/lib/action";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Ask before doing something that is hard to undo. `onConfirm` returns the
@@ -30,6 +31,7 @@ export function ConfirmDialog({
   icon?: React.ReactNode;
   onConfirm: () => Promise<ActionResult<unknown> | void>;
 }) {
+  const t = useT();
   const [pending, start] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
   const change = (next: boolean) => {
@@ -47,7 +49,7 @@ export function ConfirmDialog({
         {error && <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => change(false)}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button
             variant={tone === "danger" ? "destructive" : "default"}

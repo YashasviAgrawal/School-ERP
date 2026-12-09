@@ -8,12 +8,12 @@ import { NoticeRow } from "@/components/announcements/notice-card";
 export const metadata = { title: "Notices" };
 
 export default async function FamilyNotices() {
-  const { child, user, isCommonApp } = await getFamilyContext();
+  const { child, user, isCommonApp, t } = await getFamilyContext();
   if (!child.modules.includes("announcements"))
     return (
       <div>
-        <MobilePageTitle title="Notices" />
-        <EmptyState icon={Megaphone} title="Not used by the school" description={`${child.school.name} doesn't send notices through the app.`} />
+        <MobilePageTitle title={t.notices.title} />
+        <EmptyState icon={Megaphone} title={t.common.notUsed} description={t.notices.notSent(child.school.name)} />
       </div>
     );
   const list = await withChild(child.id, (tx) => inbox(tx, child.schoolId, { userId: user.id, role: "family", studentId: child.id }, { limit: 100 }));
@@ -21,25 +21,25 @@ export default async function FamilyNotices() {
   const rest = list.filter((n) => !(n.needsAck && !n.acknowledgedAt));
   return (
     <div>
-      <MobilePageTitle title="Notices" subtitle={`For ${child.firstName}${isCommonApp ? ` · ${child.school.shortName ?? child.school.name}` : ""}`} />
+      <MobilePageTitle title={t.notices.title} subtitle={`${t.common.forName(child.firstName)}${isCommonApp ? ` · ${child.school.shortName ?? child.school.name}` : ""}`} />
       {!list.length ? (
-        <EmptyState icon={Megaphone} title="No notices yet" description={`Notices from ${child.school.shortName ?? child.school.name} and ${child.firstName}'s teachers show up here, with an alert on your phone.`} />
+        <EmptyState icon={Megaphone} title={t.notices.none} description={t.notices.noneHint(child.school.shortName ?? child.school.name, child.firstName)} />
       ) : (
         <>
           {toAck.length > 0 && (
             <>
-              <SectionTitle>Please acknowledge</SectionTitle>
+              <SectionTitle>{t.notices.pleaseAck}</SectionTitle>
               <div className="space-y-2.5">
                 {toAck.map((n) => (
-                  <NoticeRow key={n.id} n={n} href={`/family/notices/${n.id}`} />
+                  <NoticeRow key={n.id} n={n} href={`/family/notices/${n.id}`} t={t} />
                 ))}
               </div>
-              {rest.length > 0 && <SectionTitle>All notices</SectionTitle>}
+              {rest.length > 0 && <SectionTitle>{t.notices.all}</SectionTitle>}
             </>
           )}
           <div className="space-y-2.5">
             {rest.map((n) => (
-              <NoticeRow key={n.id} n={n} href={`/family/notices/${n.id}`} />
+              <NoticeRow key={n.id} n={n} href={`/family/notices/${n.id}`} t={t} />
             ))}
           </div>
         </>

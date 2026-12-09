@@ -6,7 +6,6 @@ import { classTeacherOf, getStudentProfile } from "@/server/core/people/students
 import { maskMobile } from "@/server/core/identity/crypto";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, SectionTitle } from "@/components/mobile/bits";
-import { fmtDate } from "@/lib/dates";
 import { prettyMobile } from "@/lib/utils";
 
 export const metadata = { title: "Profile" };
@@ -24,7 +23,7 @@ export default async function ChildProfile({ params }: { params: Promise<{ id: s
   if (!data) notFound();
   const { student, guardians } = data.p;
   const siblings = ctx.children.filter((c) => c.id !== id && c.schoolId === child.schoolId);
-  const rel = { father: "Father", mother: "Mother", guardian: "Guardian" } as const;
+  const t = ctx.t;
 
   return (
     <div>
@@ -34,56 +33,56 @@ export default async function ChildProfile({ params }: { params: Promise<{ id: s
           <Avatar name={student.name} src={student.photo} size={88} className="ring-4" />
           <h1 className="mt-3 text-xl font-semibold tracking-tight">{student.name}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {child.classLabel ? `Class ${child.classLabel}` : "Not in a class"} · {child.school.name}
+            {child.classLabel ? t.common.classLabel(child.classLabel) : t.common.notInClass} · {child.school.name}
           </p>
         </div>
       </div>
       {child.readOnly && (
         <p className="mt-3 rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground">
-          {student.firstName} has left the school. You can still see past records for a while.
+          {t.child.left(student.firstName)}
         </p>
       )}
 
       {data.teacher && (
         <>
-          <SectionTitle>Class teacher</SectionTitle>
+          <SectionTitle>{t.child.classTeacher}</SectionTitle>
           <div className="flex items-center gap-3 rounded-2xl border bg-card p-3 shadow-soft">
             <Avatar name={data.teacher.name} src={data.teacher.photo} size={44} />
             <div>
               <p className="font-medium">{data.teacher.name}</p>
-              <p className="text-sm text-muted-foreground">Class {child.classLabel}</p>
+              <p className="text-sm text-muted-foreground">{t.common.classLabel(child.classLabel ?? "")}</p>
             </div>
           </div>
         </>
       )}
 
-      <SectionTitle>Details</SectionTitle>
+      <SectionTitle>{t.child.details}</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
-        <ListRow icon={GraduationCap} title={child.classLabel ? `${child.className} · Section ${child.classLabel.split("-").pop()}` : "Not in a class"} subtitle={data.p.current?.rollNumber != null ? `Roll no. ${data.p.current.rollNumber}` : "Class"} />
-        <ListRow icon={Cake} title={student.dateOfBirth ? fmtDate(student.dateOfBirth, "long") : "Not added"} subtitle="Date of birth" />
-        <ListRow icon={Droplet} title={student.bloodGroup ?? "Not added"} subtitle="Blood group" />
-        <ListRow icon={Hash} title={student.admissionNo} subtitle="Admission no." />
-        <ListRow icon={Home} title={[student.addressLine, student.city, student.pincode].filter(Boolean).join(", ") || "Not added"} subtitle="Address" />
+        <ListRow icon={GraduationCap} title={child.classLabel ? t.child.section(child.className ?? "", child.classLabel.split("-").pop() ?? "") : t.common.notInClass} subtitle={data.p.current?.rollNumber != null ? t.child.roll(data.p.current.rollNumber) : t.child.classWord} />
+        <ListRow icon={Cake} title={student.dateOfBirth ? t.date(student.dateOfBirth, "long") : t.common.notAdded} subtitle={t.child.dob} />
+        <ListRow icon={Droplet} title={student.bloodGroup ?? t.common.notAdded} subtitle={t.child.blood} />
+        <ListRow icon={Hash} title={student.admissionNo} subtitle={t.child.admission} />
+        <ListRow icon={Home} title={[student.addressLine, student.city, student.pincode].filter(Boolean).join(", ") || t.common.notAdded} subtitle={t.child.address} />
       </div>
 
-      <SectionTitle>Parents on the app</SectionTitle>
+      <SectionTitle>{t.child.parents}</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
         {guardians.map((g) => (
           <ListRow
             key={g.linkId}
             icon={UserRound}
-            title={`${g.name}${g.userId === ctx.user.id ? " (you)" : ""}`}
-            subtitle={`${rel[g.relation]}${g.mobile ? ` · ${g.userId === ctx.user.id ? prettyMobile(g.mobile) : maskMobile(g.mobile)}` : ""}`}
+            title={`${g.name}${g.userId === ctx.user.id ? t.child.you : ""}`}
+            subtitle={`${t.relation[g.relation]}${g.mobile ? ` · ${g.userId === ctx.user.id ? prettyMobile(g.mobile) : maskMobile(g.mobile)}` : ""}`}
           />
         ))}
       </div>
 
       {siblings.length > 0 && (
         <>
-          <SectionTitle>Brothers & sisters</SectionTitle>
+          <SectionTitle>{t.child.siblings}</SectionTitle>
           <div className="rounded-2xl border bg-card px-3 shadow-soft">
             {siblings.map((s) => (
-              <ListRow key={s.id} href={`/family/child/${s.id}`} icon={UserRound} title={s.name} subtitle={s.classLabel ? `Class ${s.classLabel}` : "Not in a class"} />
+              <ListRow key={s.id} href={`/family/child/${s.id}`} icon={UserRound} title={s.name} subtitle={s.classLabel ? t.common.classLabel(s.classLabel) : t.common.notInClass} />
             ))}
           </div>
         </>
@@ -92,8 +91,8 @@ export default async function ChildProfile({ params }: { params: Promise<{ id: s
       <Link href="/family/requests" className="mt-5 flex items-center gap-3 rounded-2xl border border-dashed bg-card/60 p-4 text-sm">
         <MessageSquareWarning className="size-5 shrink-0 text-primary" />
         <span>
-          <span className="block font-medium">Something wrong?</span>
-          <span className="text-muted-foreground">Ask the school office to correct {student.firstName}&apos;s details.</span>
+          <span className="block font-medium">{t.child.wrong}</span>
+          <span className="text-muted-foreground">{t.child.wrongHint(student.firstName)}</span>
         </span>
       </Link>
     </div>

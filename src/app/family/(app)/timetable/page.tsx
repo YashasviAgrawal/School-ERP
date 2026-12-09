@@ -4,22 +4,22 @@ import { sectionWeek } from "@/server/modules/timetable/service";
 import { MobilePageTitle } from "@/components/mobile/bits";
 import { EmptyState } from "@/components/ui/display";
 import { ClassDay, DayChips } from "@/components/timetable/week-view";
-import { DAY_NAMES, isoDay, nowMinutes } from "@/lib/timetable";
+import { isoDay, nowMinutes } from "@/lib/timetable";
 import { DEFAULT_TZ, todayISO } from "@/lib/dates";
 
 export const metadata = { title: "Timetable" };
 
 export default async function FamilyTimetable({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
   const sp = await searchParams;
-  const { child } = await getFamilyContext();
+  const { child, t } = await getFamilyContext();
   if (!child.modules.includes("timetable") || !child.sectionId)
     return (
       <div>
-        <MobilePageTitle title="Timetable" />
+        <MobilePageTitle title={t.timetable.title} />
         <EmptyState
           icon={CalendarClock}
-          title={child.sectionId ? "Not used by the school" : "Not in a class yet"}
-          description={child.sectionId ? `${child.school.name} doesn't share the timetable in the app.` : `${child.firstName} isn't placed in a class for this session.`}
+          title={child.sectionId ? t.common.notUsed : t.common.notInClassYet}
+          description={child.sectionId ? t.timetable.notShared(child.school.name) : t.common.notPlaced(child.firstName)}
         />
       </div>
     );
@@ -34,14 +34,14 @@ export default async function FamilyTimetable({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle title="Timetable" subtitle={`${child.firstName} · Class ${child.classLabel}`} />
+      <MobilePageTitle title={t.timetable.title} subtitle={`${child.firstName} · ${t.common.classLabel(child.classLabel ?? "")}`} />
       {!week.filled ? (
-        <EmptyState icon={CalendarClock} title="Not published yet" description="The school hasn't put up this class's timetable yet." />
+        <EmptyState icon={CalendarClock} title={t.timetable.notPublished} description={t.timetable.notPublishedHint} />
       ) : (
         <>
-          <DayChips days={days} selected={day} today={todayDay} href={(d) => `/family/timetable?day=${d}`} />
-          <h2 className="px-1 text-lg font-semibold">{day === todayDay ? "Today" : DAY_NAMES[day]}</h2>
-          <ClassDay rows={rows} isToday={day === todayDay} now={nowMinutes(DEFAULT_TZ)} />
+          <DayChips days={days} selected={day} today={todayDay} href={(d) => `/family/timetable?day=${d}`} t={t} />
+          <h2 className="px-1 text-lg font-semibold">{day === todayDay ? t.common.today : t.days.long[day]}</h2>
+          <ClassDay rows={rows} isToday={day === todayDay} now={nowMinutes(DEFAULT_TZ)} t={t} />
         </>
       )}
     </div>

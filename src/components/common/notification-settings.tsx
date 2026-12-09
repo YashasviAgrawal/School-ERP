@@ -6,6 +6,8 @@ import { Award, CalendarCheck, CalendarDays, Inbox, Megaphone, NotebookPen, type
 import { Switch } from "@/components/ui/checkbox";
 import { savePreferencesAction } from "@/server/core/notifications/actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
+import { LanguageSwitch } from "@/components/common/language-switch";
 
 type Category = "attendance" | "diary" | "results" | "notices" | "requests" | "calendar";
 
@@ -29,11 +31,11 @@ const FOR: Record<"family" | "teacher" | "admin", Category[]> = {
  * everything still lands in the app's notifications.
  */
 export function NotificationSettings({ surface, initial }: { surface: "family" | "teacher" | "admin"; initial: { language: "en" | "hi"; muted: string[] } }) {
+  const t = useT();
   const [muted, setMuted] = React.useState(new Set(initial.muted));
-  const [language, setLanguage] = React.useState(initial.language);
   const [, start] = React.useTransition();
 
-  const save = (next: { language?: "en" | "hi"; muted?: Category[] }, undo: () => void, done: string) =>
+  const save = (next: { muted: Category[] }, undo: () => void, done: string) =>
     start(async () => {
       const res = await savePreferencesAction(surface, next);
       if (!res.ok) {
@@ -49,41 +51,15 @@ export function NotificationSettings({ surface, initial }: { surface: "family" |
     if (on) after.delete(c);
     else after.add(c);
     setMuted(after);
-    save({ muted: [...after] as Category[] }, () => setMuted(before), on ? `${CATEGORY[c].title} alerts on` : `${CATEGORY[c].title} alerts off`);
+    save({ muted: [...after] as Category[] }, () => setMuted(before), on ? t.alerts.turnedOn(t.alerts[c].title) : t.alerts.turnedOff(t.alerts[c].title));
   };
 
   return (
     <div className="space-y-5">
-      <section>
-        <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Language of alerts</h2>
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Language">
-          {[
-            { v: "en" as const, label: "English", sample: surface === "family" ? "Aarav is marked absent today" : "New leave request for Aarav" },
-            { v: "hi" as const, label: "हिन्दी", sample: surface === "family" ? "आरव आज अनुपस्थित हैं" : "आरव के लिए नया छुट्टी अनुरोध" },
-          ].map((o) => (
-            <button
-              key={o.v}
-              type="button"
-              role="radio"
-              aria-checked={language === o.v}
-              onClick={() => {
-                if (language === o.v) return;
-                const before = language;
-                setLanguage(o.v);
-                save({ language: o.v }, () => setLanguage(before), o.v === "hi" ? "अब सूचनाएँ हिन्दी में आएँगी" : "Alerts will come in English");
-              }}
-              className={cn("rounded-2xl border p-3.5 text-left transition active:scale-[0.98]", language === o.v ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "bg-card")}
-            >
-              <span className="block text-base font-semibold">{o.label}</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">{o.sample}</span>
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 px-1 text-xs text-muted-foreground">Alerts and SMS come in this language. Notices are shown as the school wrote them.</p>
-      </section>
+      <LanguageSwitch surface={surface} initial={initial.language} />
 
       <section>
-        <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Alerts on this phone</h2>
+        <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t.alerts.onPhone}</h2>
         <div className="divide-y rounded-2xl border bg-card shadow-soft">
           {FOR[surface].map((c) => {
             const k = CATEGORY[c];
@@ -94,16 +70,16 @@ export function NotificationSettings({ surface, initial }: { surface: "family" |
                   <k.icon className="size-[18px]" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-medium">{k.title}</span>
-                  <span className="block text-[13px] leading-snug text-muted-foreground">{surface === "family" ? k.family : k.teacher}</span>
-                  {!on && k.always && <span className="mt-1 block text-xs font-medium text-warning">{k.always}</span>}
+                  <span className="block text-[15px] font-medium">{t.alerts[c].title}</span>
+                  <span className="block text-[13px] leading-snug text-muted-foreground">{surface === "family" ? t.alerts[c].family : t.alerts[c].teacher}</span>
+                  {!on && t.alerts[c].always && <span className="mt-1 block text-xs font-medium text-warning">{t.alerts[c].always}</span>}
                 </span>
-                <Switch checked={on} onCheckedChange={(v) => flip(c, v)} aria-label={`${k.title} alerts`} className="mt-1.5" />
+                <Switch checked={on} onCheckedChange={(v) => flip(c, v)} aria-label={t.alerts.alertsFor(t.alerts[c].title)} className="mt-1.5" />
               </label>
             );
           })}
         </div>
-        <p className="mt-2 px-1 text-xs text-muted-foreground">Turning an alert off only stops the buzz. You&apos;ll still find everything under Notifications in the app.</p>
+        <p className="mt-2 px-1 text-xs text-muted-foreground">{t.alerts.offHint}</p>
       </section>
     </div>
   );

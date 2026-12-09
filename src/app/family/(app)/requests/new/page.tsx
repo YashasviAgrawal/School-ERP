@@ -9,22 +9,23 @@ import { MobilePageTitle } from "@/components/mobile/bits";
 import { EmptyState } from "@/components/ui/display";
 import { RaiseForm } from "@/components/requests/raise-form";
 import { todayISO } from "@/lib/dates";
+import { typeText } from "@/lib/i18n";
 
 export const metadata = { title: "New request" };
 
 export default async function NewFamilyRequest({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const sp = await searchParams;
-  const { child } = await getFamilyContext();
+  const { child, t } = await getFamilyContext();
   const back = (
     <Link href="/family/requests" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-      <ArrowLeft className="size-4" /> Requests
+      <ArrowLeft className="size-4" /> {t.requests.title}
     </Link>
   );
   if (!child.modules.includes("requests") || child.readOnly || !child.sessionId)
     return (
       <div>
         {back}
-        <EmptyState icon={Inbox} title="Requests aren't open" description={child.readOnly ? `${child.firstName} has left the school.` : "Please contact the school office."} />
+        <EmptyState icon={Inbox} title={t.requests.notOpen} description={child.readOnly ? t.requests.left(child.firstName) : t.requests.contactOffice} />
       </div>
     );
   const school = await getSchoolById(child.schoolId);
@@ -43,15 +44,15 @@ export default async function NewFamilyRequest({ searchParams }: { searchParams:
     state: data.s.state,
     pincode: data.s.pincode,
   };
-  const preset = data.types.find((t) => t.id === sp.type);
+  const preset = data.types.find((x) => x.id === sp.type);
   return (
     <div>
       {back}
-      <MobilePageTitle title={preset ? preset.name : "New request"} subtitle={`For ${child.name}`} />
+      <MobilePageTitle title={preset ? typeText(t, preset.name) : t.requests.newRequest} subtitle={t.common.forName(child.name)} />
       <RaiseForm
         studentId={child.id}
         childName={child.firstName}
-        types={data.types.map((t) => ({ id: t.id, kind: t.kind, name: t.name, description: t.description, route: t.route }))}
+        types={data.types.map((x) => ({ id: x.id, kind: x.kind, name: typeText(t, x.name), description: x.description ? typeText(t, x.description) : null, route: x.route }))}
         today={todayISO(school?.timeZone)}
         presetTypeId={preset?.id}
         profile={profile}

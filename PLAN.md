@@ -161,7 +161,7 @@ Checklist
 - [x] Design system: tokens (light/dark, school brand colour), Button, Input, Select, Textarea, Checkbox, Switch, Badge, Card, Dialog, Sheet, Dropdown, Tabs, Table, Avatar, Tooltip, Toast, Skeleton, EmptyState, StatCard, Progress, Command palette
 - [x] Shells: AdminShell (sidebar + top bar), MobileShell (header + bottom nav), PublicShell
 - [x] Landing page with surface chooser
-- [ ] i18n scaffolding (English + Hindi dictionaries)
+- [x] i18n scaffolding (English + Hindi dictionaries) — `src/lib/i18n` (typed `en`/`hi`, `translator()`, `useT()`)
 - [x] README with local setup
 
 Acceptance: app boots, migrations + RLS apply, a raw query without tenant context returns 0 rows for a school-owned table, UI kit demo looks premium in light & dark.
@@ -367,7 +367,7 @@ Fee heads (tuition, transport, admission, exam, late fine), structures per class
 ---
 
 ## 4. Cross-cutting checklist (applies across modules)
-- [ ] English + Hindi for teacher & family surfaces, switchable on the profile screen
+- [ ] English + Hindi for teacher & family surfaces, switchable on the profile screen _(family app done, with the switch on More; teacher app next)_
 - [ ] Three-screen first-launch tour (teacher & family)
 - [ ] PWA manifest + icons (installable teacher & family apps)
 - [x] Every notification opens the exact item on the right child _(opening an alert switches the parent app to the child it is about, then opens the item)_

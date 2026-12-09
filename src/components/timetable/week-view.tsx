@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Coffee, Sparkles } from "lucide-react";
-import { DAY_NAMES, DAY_SHORT, clock, periodState, teacherTimeline, toMinutes, type BellRow, type Period } from "@/lib/timetable";
+import { DAY_NAMES, clock, periodState, teacherTimeline, toMinutes, type BellRow, type Period } from "@/lib/timetable";
 import { cn } from "@/lib/utils";
+import { EN, type T } from "@/lib/i18n";
 
 /** The coloured tile used for a lesson everywhere (subject colour as a soft wash). */
 export function subjectWash(color: string | undefined | null, strength = 13) {
@@ -45,7 +46,7 @@ export function WeekColumns({ plan, todayDay }: { plan: { day: number; periods: 
 }
 
 /** Phone: day chips. Today is marked with a dot. */
-export function DayChips({ days, selected, today, href }: { days: number[]; selected: number; today: number; href: (d: number) => string }) {
+export function DayChips({ days, selected, today, href, t = EN }: { days: number[]; selected: number; today: number; href: (d: number) => string; t?: T }) {
   return (
     <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
       {days.map((d) => (
@@ -60,7 +61,7 @@ export function DayChips({ days, selected, today, href }: { days: number[]; sele
             d === selected ? "border-primary bg-primary text-primary-foreground shadow-soft" : "bg-card",
           )}
         >
-          {DAY_SHORT[d]}
+          {t.days.short[d]}
           {d === today && <span className={cn("mt-1 size-1.5 rounded-full", d === selected ? "bg-primary-foreground" : "bg-primary")} />}
         </Link>
       ))}
@@ -71,7 +72,7 @@ export function DayChips({ days, selected, today, href }: { days: number[]; sele
 type Row = BellRow & { subject: { id: string; name: string; color: string } | null; teacher: { id: string; name: string } | null; slotLabel: string | null };
 
 /** Phone: one class's day, bell by bell (for parents and the class teacher). */
-export function ClassDay({ rows, isToday, now, showTeacher = true }: { rows: Row[]; isToday: boolean; now: number; showTeacher?: boolean }) {
+export function ClassDay({ rows, isToday, now, showTeacher = true, t = EN }: { rows: Row[]; isToday: boolean; now: number; showTeacher?: boolean; t?: T }) {
   const periods = rows.filter((r) => r.kind === "period");
   const next = isToday ? (periods.find((r) => toMinutes(r.start) > now)?.start ?? null) : null;
   return (
@@ -82,7 +83,7 @@ export function ClassDay({ rows, isToday, now, showTeacher = true }: { rows: Row
             <li key={i} className="flex items-center gap-3 px-2 py-1 text-xs text-muted-foreground">
               <span className="w-12 text-right tabular-nums">{clock(r.start)}</span>
               <Coffee className="size-3.5" />
-              <span className="font-medium">{r.label || "Break"}</span>
+              <span className="font-medium">{r.label || t.timetable.break}</span>
               <span className="h-px flex-1 bg-border" />
             </li>
           );
@@ -106,11 +107,11 @@ export function ClassDay({ rows, isToday, now, showTeacher = true }: { rows: Row
                   {showTeacher && r.teacher && <p className="truncate text-xs text-muted-foreground">{r.teacher.name}</p>}
                 </>
               ) : (
-                <p className="font-medium text-muted-foreground">{r.slotLabel ?? "Free period"}</p>
+                <p className="font-medium text-muted-foreground">{r.slotLabel ?? t.timetable.free}</p>
               )}
             </div>
-            {state === "now" && <span className="self-center rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">Now</span>}
-            {state === "next" && <span className="self-center rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">Next</span>}
+            {state === "now" && <span className="self-center rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">{t.common.now}</span>}
+            {state === "next" && <span className="self-center rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">{t.common.next}</span>}
           </li>
         );
       })}

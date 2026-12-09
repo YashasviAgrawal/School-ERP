@@ -1,6 +1,7 @@
 import { CalendarOff, FileBadge, Handshake, MessageCircleQuestion, UserPen, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { RequestKind, RequestStatus } from "@/server/modules/requests/schema";
+import { EN, type T } from "@/lib/i18n";
 
 export const KIND_STYLE: Record<RequestKind, { icon: LucideIcon; tone: string; label: string }> = {
   leave: { icon: CalendarOff, tone: "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300", label: "Leave" },
@@ -19,17 +20,17 @@ const STATUS: Record<RequestStatus, { label: string; tone: "info" | "warning" | 
   withdrawn: { label: "Withdrawn", tone: "neutral" },
 };
 
-export function StatusBadge({ status, className }: { status: RequestStatus; className?: string }) {
+export function StatusBadge({ status, className, t = EN }: { status: RequestStatus; className?: string; t?: T }) {
   const s = STATUS[status];
   return (
     <Badge tone={s.tone} dot className={className}>
-      {s.label}
+      {t.requestStatus[status]}
     </Badge>
   );
 }
 
-export function statusText(status: RequestStatus) {
-  return STATUS[status].label;
+export function statusText(status: RequestStatus, t: T = EN) {
+  return t.requestStatus[status];
 }
 
 export function KindIcon({ kind, className }: { kind: RequestKind; className?: string }) {
@@ -53,6 +54,6 @@ const CORRECTABLE: Record<string, string> = {
   pincode: "PIN code",
 };
 
-export function fieldLabel(field: string) {
-  return CORRECTABLE[field] ?? field;
+export function fieldLabel(field: string, t: T = EN) {
+  return t.requests.fields[field] ?? CORRECTABLE[field] ?? field;
 }

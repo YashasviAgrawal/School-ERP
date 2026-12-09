@@ -9,8 +9,12 @@ import { SchoolMark } from "@/components/shell/logo";
 import { brandStyle, cn } from "@/lib/utils";
 import { selectChildAction } from "@/server/auth/session-actions";
 import { teacherSwitchSchoolAction } from "@/server/auth/actions";
+import { LangProvider, useT } from "@/lib/i18n/client";
+import { translator, type Lang } from "@/lib/i18n";
 
 export type TabItem = { href: string; label: string; icon: LucideIcon; exact?: boolean; badge?: number };
+type TabKey = keyof ReturnType<typeof translator>["nav"];
+type Tab = Omit<TabItem, "label"> & { label: TabKey };
 
 export function BottomNav({ items }: { items: TabItem[] }) {
   const pathname = usePathname();
@@ -44,20 +48,20 @@ export function BottomNav({ items }: { items: TabItem[] }) {
 }
 
 /** Bottom navigation has at most five items; everything else sits under "More". */
-const TABS: Record<"teacher" | "family", TabItem[]> = {
+const TABS: Record<"teacher" | "family", Tab[]> = {
   teacher: [
-    { href: "/teacher", label: "Home", icon: House, exact: true },
-    { href: "/teacher/classes", label: "My classes", icon: Users },
-    { href: "/teacher/timetable", label: "Timetable", icon: CalendarClock },
-    { href: "/teacher/requests", label: "Requests", icon: Inbox },
-    { href: "/teacher/more", label: "More", icon: Ellipsis },
+    { href: "/teacher", label: "home", icon: House, exact: true },
+    { href: "/teacher/classes", label: "myClasses", icon: Users },
+    { href: "/teacher/timetable", label: "timetable", icon: CalendarClock },
+    { href: "/teacher/requests", label: "requests", icon: Inbox },
+    { href: "/teacher/more", label: "more", icon: Ellipsis },
   ],
   family: [
-    { href: "/family", label: "Home", icon: House, exact: true },
-    { href: "/family/diary", label: "Diary", icon: NotebookPen },
-    { href: "/family/results", label: "Results", icon: Award },
-    { href: "/family/requests", label: "Requests", icon: Inbox },
-    { href: "/family/more", label: "More", icon: Ellipsis },
+    { href: "/family", label: "home", icon: House, exact: true },
+    { href: "/family/diary", label: "diary", icon: NotebookPen },
+    { href: "/family/results", label: "results", icon: Award },
+    { href: "/family/requests", label: "requests", icon: Inbox },
+    { href: "/family/more", label: "more", icon: Ellipsis },
   ],
 };
 
@@ -66,23 +70,29 @@ export function MobileShell({
   header,
   app,
   badges,
+  lang = "en",
   children,
 }: {
   brandColor?: string | null;
   header: React.ReactNode;
   app: "teacher" | "family";
   badges?: Record<string, number>;
+  /** the user's own language (doc: "English and Hindi from day one, switchable on the profile screen") */
+  lang?: Lang;
   children: React.ReactNode;
 }) {
-  const tabs = TABS[app].map((t) => ({ ...t, badge: badges?.[t.href] }));
+  const t = translator(lang);
+  const tabs = TABS[app].map((tab) => ({ ...tab, label: t.nav[tab.label], badge: badges?.[tab.href] }));
   return (
-    <div style={brandStyle(brandColor)} className="bg-canvas min-h-dvh">
+    <LangProvider lang={lang}>
+    <div lang={lang} style={brandStyle(brandColor)} className="bg-canvas min-h-dvh">
       <div className="relative mx-auto min-h-dvh max-w-[480px] bg-background shadow-[0_0_0_1px_var(--border),0_30px_80px_-20px_rgb(0_0_0/0.15)]">
         {header}
         <main className="px-4 pb-28 pt-3 animate-fade-in">{children}</main>
         <BottomNav items={tabs} />
       </div>
     </div>
+    </LangProvider>
   );
 }
 
@@ -185,6 +195,7 @@ export function ChildBar({
   unread: number;
   title: React.ReactNode;
 }) {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const [pending, start] = React.useTransition();
@@ -236,7 +247,7 @@ export function ChildBar({
                 <div className="leading-tight">
                   <div className="text-sm font-semibold">{c.firstName}</div>
                   <div className={cn("text-[11px]", on ? "opacity-85" : "text-muted-foreground")}>
-                    {c.classLabel ? `Class ${c.classLabel}` : "Not enrolled"}
+                    {c.classLabel ? t.common.classLabel(c.classLabel) : t.common.notEnrolled}
                     {groupBySchool && ` · ${c.school.shortName ?? c.school.name}`}
                   </div>
                 </div>

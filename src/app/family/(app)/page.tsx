@@ -8,18 +8,17 @@ import { dueOn, sectionDiary } from "@/server/modules/diary/service";
 import { studentResults } from "@/server/modules/assessments/results";
 import { inbox } from "@/server/modules/announcements/service";
 import { NoticeRow } from "@/components/announcements/notice-card";
-import { DIARY_STYLE } from "@/components/diary/entry-card";
 import { isoDay, clock } from "@/lib/timetable";
 import { Avatar } from "@/components/ui/misc";
 import { MobileEmpty, TodayCard } from "@/components/mobile/bits";
 import { UpcomingList } from "@/components/calendar/agenda";
 import { STATUS_STYLE } from "@/components/calendar/styles";
-import { addDays, fmtDate, fmtTime, todayISO } from "@/lib/dates";
+import { addDays, todayISO } from "@/lib/dates";
 import { fmtMarks } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
 export default async function FamilyHome() {
-  const { child, user } = await getFamilyContext();
+  const { child, user, t } = await getFamilyContext();
   const today = todayISO();
   const attendanceOn = child.modules.includes("attendance");
   const timetableOn = child.modules.includes("timetable") && !!child.sectionId;
@@ -56,11 +55,11 @@ export default async function FamilyHome() {
   const recent = [
     ...(data.results?.exams ?? [])
       .filter((e) => fresh(e.publishedAt))
-      .map((e) => ({ id: e.id, href: `/family/results/exam/${e.id}`, color: "var(--primary)", title: `${e.name} results`, score: e.percent != null ? `${e.percent}%` : "" })),
+      .map((e) => ({ id: e.id, href: `/family/results/exam/${e.id}`, color: "var(--primary)", title: t.home.examResults(e.name), score: e.percent != null ? `${e.percent}%` : "" })),
     ...(data.results?.tests ?? [])
-      .filter((t) => fresh(t.publishedAt))
+      .filter((x) => fresh(x.publishedAt))
       .slice(0, 3)
-      .map((t) => ({ id: t.id, href: "/family/results", color: t.color, title: `${t.subject} · ${t.title}`, score: t.flag === "AB" ? "Absent" : t.flag === "EX" ? "Exempt" : `${fmtMarks(t.value)}/${fmtMarks(t.max)}` })),
+      .map((x) => ({ id: x.id, href: "/family/results", color: x.color, title: `${x.subject} · ${x.title}`, score: x.flag === "AB" ? t.common.absent : x.flag === "EX" ? t.common.exempt : `${fmtMarks(x.value)}/${fmtMarks(x.max)}` })),
   ];
   // unread, plus any still waiting for an acknowledgement
   const unreadNotices = data.notices.filter((n) => !n.read || (n.needsAck && !n.acknowledgedAt));
@@ -71,45 +70,45 @@ export default async function FamilyHome() {
         <div className="flex items-center gap-4">
           <Avatar name={child.name} src={child.photoUrl} size={56} className="ring-white/30" />
           <div className="min-w-0">
-            <p className="text-sm opacity-85">{fmtDate(today, "weekday")}</p>
+            <p className="text-sm opacity-85">{t.date(today, "weekday")}</p>
             <h1 className="truncate text-xl font-semibold tracking-tight">{child.name}</h1>
             <p className="text-sm opacity-85">
-              {child.classLabel ? `Class ${child.classLabel}` : "Not enrolled this session"} · {child.school.shortName ?? child.school.name}
+              {child.classLabel ? t.common.classLabel(child.classLabel) : t.common.notEnrolledSession} · {child.school.shortName ?? child.school.name}
             </p>
           </div>
         </div>
       </div>
 
       {attendanceOn && (
-        <TodayCard title="Today" icon={CalendarCheck} tone={att?.status === "absent" ? "danger" : "success"} href="/family/attendance" action="Attendance">
+        <TodayCard title={t.home.today} icon={CalendarCheck} tone={att?.status === "absent" ? "danger" : "success"} href="/family/attendance" action={t.home.attendance}>
           {!att?.day ? (
-            <MobileEmpty>{child.firstName} isn&apos;t in a class this session.</MobileEmpty>
+            <MobileEmpty>{t.home.notInClass(child.firstName)}</MobileEmpty>
           ) : att.day.kind !== "working" ? (
             <div className="flex items-center gap-3 rounded-xl bg-rose-50/70 px-3.5 py-3 dark:bg-rose-500/10">
               {att.day.kind === "holiday" ? <PartyPopper className="size-5 text-rose-600" /> : <Sun className="size-5 text-muted-foreground" />}
-              <p className="text-sm font-medium">{att.day.kind === "holiday" ? `School is closed — ${att.day.title}` : att.day.kind === "weekly_off" ? `No school today (${att.day.title})` : "No school today"}</p>
+              <p className="text-sm font-medium">{att.day.kind === "holiday" ? t.home.closed(att.day.title ?? t.common.holiday) : att.day.kind === "weekly_off" ? t.home.weeklyOff(att.day.title ?? "") : t.home.noSchool}</p>
             </div>
           ) : att.status ? (
             <div className={cn("flex items-center gap-3 rounded-xl px-3.5 py-3", STATUS_STYLE[att.status].row || "bg-success-soft/60")}>
               <span className={cn("flex size-9 items-center justify-center rounded-full", STATUS_STYLE[att.status].cell)}>
-                {att.status === "present" ? <Check className="size-5" strokeWidth={3} /> : <span className="text-xs font-bold">{STATUS_STYLE[att.status].short}</span>}
+                {att.status === "present" ? <Check className="size-5" strokeWidth={3} /> : <span className="text-xs font-bold">{t.statusShort[att.status]}</span>}
               </span>
               <div>
                 <p className="font-semibold">
-                  {att.status === "present" ? `${child.firstName} is in school` : att.status === "absent" ? `${child.firstName} is marked absent` : att.status === "late" ? `${child.firstName} came in late` : `${child.firstName} is on leave`}
+                  {att.status === "present" ? t.home.inSchool(child.firstName) : att.status === "absent" ? t.home.markedAbsent(child.firstName) : att.status === "late" ? t.home.cameLate(child.firstName) : t.home.onLeave(child.firstName)}
                 </p>
-                <p className="text-xs text-muted-foreground">{att.markedAt ? `Marked at ${fmtTime(att.markedAt)}` : att.approvedLeave ? "Leave approved by the school" : ""}</p>
+                <p className="text-xs text-muted-foreground">{att.markedAt ? t.home.markedAt(t.time(att.markedAt)) : att.approvedLeave ? t.home.leaveApproved : ""}</p>
               </div>
             </div>
           ) : (
-            <MobileEmpty>The class teacher hasn&apos;t marked today&apos;s attendance yet.</MobileEmpty>
+            <MobileEmpty>{t.home.notMarkedYet}</MobileEmpty>
           )}
         </TodayCard>
       )}
       {timetableOn && (
-        <TodayCard title="Today's periods" icon={Clock} tone="info" href="/family/timetable" action="Week">
+        <TodayCard title={t.home.periods} icon={Clock} tone="info" href="/family/timetable" action={t.common.week}>
           {!schoolToday ? (
-            <MobileEmpty>No classes today.</MobileEmpty>
+            <MobileEmpty>{t.home.noClasses}</MobileEmpty>
           ) : periods.length ? (
             <>
               <div className="flex flex-wrap gap-1.5">
@@ -126,16 +125,16 @@ export default async function FamilyHome() {
                 ))}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {periods.length} periods · {clock(periods[0].start)} to {clock(periods.at(-1)!.end)}
+                {t.home.periodsSpan(periods.length, clock(periods[0].start), clock(periods.at(-1)!.end))}
               </p>
             </>
           ) : (
-            <MobileEmpty>The class timetable will appear here once the school publishes it.</MobileEmpty>
+            <MobileEmpty>{t.home.timetableSoon}</MobileEmpty>
           )}
         </TodayCard>
       )}
       {diaryOn && (
-        <TodayCard title="Diary" icon={NotebookPen} tone="primary" href="/family/diary" action="Open">
+        <TodayCard title={t.home.diary} icon={NotebookPen} tone="primary" href="/family/diary" action={t.common.open}>
           {data.diary.length || data.due.length ? (
             <ul className="space-y-2">
               {data.diary.slice(0, 3).map((e) => (
@@ -143,26 +142,26 @@ export default async function FamilyHome() {
                   <span className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: e.subject?.color ?? "var(--muted-foreground)" }} />
                   <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-medium">
-                      {e.subject?.name ?? "Class teacher"} <span className="text-xs font-normal text-muted-foreground">· {DIARY_STYLE[e.type].label}</span>
+                      {e.subject?.name ?? t.home.classTeacher} <span className="text-xs font-normal text-muted-foreground">· {t.diaryType[e.type]}</span>
                     </p>
                     <p className="line-clamp-1 text-sm text-muted-foreground">{e.body}</p>
                   </div>
                 </li>
               ))}
-              {data.diary.length > 3 && <li className="text-xs font-medium text-primary">+{data.diary.length - 3} more today</li>}
+              {data.diary.length > 3 && <li className="text-xs font-medium text-primary">{t.home.moreToday(data.diary.length - 3)}</li>}
               {data.due.length > 0 && (
                 <li className="rounded-xl bg-warning-soft/70 px-3 py-2 text-sm font-medium text-warning">
-                  {data.due.length} homework due today ({[...new Set(data.due.map((e) => e.subject?.name ?? "Class"))].join(", ")})
+                  {t.home.dueToday(data.due.length, [...new Set(data.due.map((e) => e.subject?.name ?? t.home.classWord))].join(", "))}
                 </li>
               )}
             </ul>
           ) : (
-            <MobileEmpty>Nothing in the diary yet today. Teachers post homework through the day.</MobileEmpty>
+            <MobileEmpty>{t.home.diaryEmpty}</MobileEmpty>
           )}
         </TodayCard>
       )}
       {recent.length > 0 && (
-        <TodayCard title="New results" icon={Award} tone="success" href="/family/results" action="Results">
+        <TodayCard title={t.home.newResults} icon={Award} tone="success" href="/family/results" action={t.nav.results}>
           <div className="space-y-2">
             {recent.map((r) => (
               <Link key={r.id} href={r.href} className="flex items-center gap-3 rounded-xl bg-muted/60 px-3 py-2.5 transition active:scale-[0.99]">
@@ -176,26 +175,26 @@ export default async function FamilyHome() {
       )}
       {noticesOn && (
         <TodayCard
-          title={unreadNotices.length ? `${unreadNotices.length} new notice${unreadNotices.length > 1 ? "s" : ""}` : "Notices"}
+          title={unreadNotices.length ? t.home.newNotices(unreadNotices.length) : t.home.notices}
           icon={Megaphone}
           tone={unreadNotices.some((n) => n.urgent) ? "danger" : "warning"}
           href="/family/notices"
-          action="All"
+          action={t.common.all}
         >
           {unreadNotices.length ? (
             <div className="space-y-2">
               {unreadNotices.slice(0, 2).map((n) => (
-                <NoticeRow key={n.id} n={n} href={`/family/notices/${n.id}`} />
+                <NoticeRow key={n.id} n={n} href={`/family/notices/${n.id}`} t={t} />
               ))}
-              {unreadNotices.length > 2 && <p className="px-1 text-xs font-medium text-primary">+{unreadNotices.length - 2} more</p>}
+              {unreadNotices.length > 2 && <p className="px-1 text-xs font-medium text-primary">{t.common.moreCount(unreadNotices.length - 2)}</p>}
             </div>
           ) : (
-            <MobileEmpty>{data.notices.length ? `You've read everything. Latest: “${data.notices[0].title}”.` : "No notices from the school yet."}</MobileEmpty>
+            <MobileEmpty>{data.notices.length ? t.home.allRead(data.notices[0].title) : t.home.noNotices}</MobileEmpty>
           )}
         </TodayCard>
       )}
-      <TodayCard title="Coming up" icon={Sparkles} tone="info" href="/family/calendar" action="Calendar">
-        {data.next.length ? <UpcomingList items={data.next} today={today} /> : <MobileEmpty>Nothing on the calendar for the next few weeks.</MobileEmpty>}
+      <TodayCard title={t.home.comingUp} icon={Sparkles} tone="info" href="/family/calendar" action={t.home.calendar}>
+        {data.next.length ? <UpcomingList items={data.next} today={today} t={t} /> : <MobileEmpty>{t.home.nothingSoon}</MobileEmpty>}
       </TodayCard>
     </div>
   );

@@ -30,12 +30,13 @@ export default async function FamilyNotice({ params }: { params: Promise<{ id: s
   return (
     <div className="space-y-4">
       <Link href="/family/notices" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> Notices
+        <ArrowLeft className="size-4" /> {ctx.t.notices.title}
       </Link>
       {!n.read && <MarkRead studentId={child.id} id={n.id} />}
-      {others && <p className="px-1 text-xs font-medium text-muted-foreground">About {child.firstName} · {child.school.shortName ?? child.school.name}</p>}
+      {others && <p className="px-1 text-xs font-medium text-muted-foreground">{ctx.t.notices.about(child.firstName, child.school.shortName ?? child.school.name)}</p>}
       <NoticeBody
         n={n}
+        t={ctx.t}
         footer={n.needsAck ? <AcknowledgeButton studentId={child.id} id={n.id} acknowledgedAt={n.acknowledgedAt} timeZone={DEFAULT_TZ} childName={others ? child.firstName : ""} /> : undefined}
       />
     </div>

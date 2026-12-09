@@ -17,6 +17,7 @@ import { requireClaims } from "@/server/auth/web";
 import { CHILD_COOKIE } from "@/server/auth/cookies";
 import { photoSrc } from "@/server/core/files";
 import { PRIVACY_NOTICE_VERSION } from "@/server/core/privacy/notice";
+import { translator } from "@/lib/i18n";
 
 export type Child = {
   id: string;
@@ -102,7 +103,9 @@ export const loadFamilyContext = cache(async () => {
   const child = children.find((c) => c.id === pickedId) ?? children[0];
   const branded = client?.schoolId ? children.find((c) => c.schoolId === client.schoolId)?.school ?? null : null;
 
-  return { claims, user, client, children, child, branded, isCommonApp: !client?.schoolId };
+  // the parent's own language for every screen (switchable on the More screen)
+  const t = translator(user.preferredLanguage);
+  return { claims, user, client, children, child, branded, isCommonApp: !client?.schoolId, t };
 });
 
 /**

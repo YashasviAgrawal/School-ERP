@@ -7,16 +7,17 @@ import { EmptyState } from "@/components/ui/display";
 import { Button } from "@/components/ui/button";
 import { KindIcon } from "@/components/requests/styles";
 import { RequestList } from "@/components/requests/view";
+import { typeText } from "@/lib/i18n";
 
 export const metadata = { title: "Requests" };
 
 export default async function FamilyRequests() {
-  const { child } = await getFamilyContext();
+  const { child, t } = await getFamilyContext();
   if (!child.modules.includes("requests"))
     return (
       <div>
-        <MobilePageTitle title="Requests" />
-        <EmptyState icon={Inbox} title="Not used by the school" description={`${child.school.name} doesn't take requests in the app. Please contact the school office.`} />
+        <MobilePageTitle title={t.requests.title} />
+        <EmptyState icon={Inbox} title={t.common.notUsed} description={t.requests.notTaken(child.school.name)} />
       </div>
     );
   const { types, list } = await withChild(child.id, async (tx) => ({
@@ -25,17 +26,17 @@ export default async function FamilyRequests() {
   }));
   const open = list.filter((r) => r.status === "submitted" || r.status === "in_review");
   const done = list.filter((r) => !(r.status === "submitted" || r.status === "in_review"));
-  const leave = types.find((t) => t.kind === "leave");
+  const leave = types.find((x) => x.kind === "leave");
   return (
     <div>
       <MobilePageTitle
-        title="Requests"
-        subtitle={`For ${child.firstName}`}
+        title={t.requests.title}
+        subtitle={t.common.forName(child.firstName)}
         action={
           types.length ? (
             <Button asChild size="sm">
               <Link href="/family/requests/new">
-                <Plus /> New
+                <Plus /> {t.requests.new}
               </Link>
             </Button>
           ) : undefined
@@ -50,19 +51,19 @@ export default async function FamilyRequests() {
                 <CalendarOff className="size-6" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-base font-semibold">Apply for leave</span>
-                <span className="block text-sm opacity-85">{child.firstName} will be away? It takes a few seconds.</span>
+                <span className="block text-base font-semibold">{t.requests.applyLeave}</span>
+                <span className="block text-sm opacity-85">{t.requests.applyLeaveHint(child.firstName)}</span>
               </span>
               <ChevronRight className="size-5 opacity-80" />
             </Link>
           )}
           {types
-            .filter((t) => t.id !== leave?.id)
+            .filter((x) => x.id !== leave?.id)
             .slice(0, 4)
-            .map((t) => (
-              <Link key={t.id} href={`/family/requests/new?type=${t.id}`} className="flex flex-col gap-2 rounded-2xl border bg-card p-3.5 shadow-soft transition active:scale-[0.98]">
-                <KindIcon kind={t.kind} className="size-9" />
-                <span className="text-sm font-semibold leading-tight">{t.name}</span>
+            .map((x) => (
+              <Link key={x.id} href={`/family/requests/new?type=${x.id}`} className="flex flex-col gap-2 rounded-2xl border bg-card p-3.5 shadow-soft transition active:scale-[0.98]">
+                <KindIcon kind={x.kind} className="size-9" />
+                <span className="text-sm font-semibold leading-tight">{typeText(t, x.name)}</span>
               </Link>
             ))}
         </div>
@@ -70,20 +71,20 @@ export default async function FamilyRequests() {
 
       {!list.length ? (
         <div className="mt-6">
-          <EmptyState icon={Inbox} title="No requests yet" description={child.readOnly ? `${child.firstName} has left the school.` : "Anything you send the school shows up here, with its replies."} />
+          <EmptyState icon={Inbox} title={t.requests.none} description={child.readOnly ? t.requests.left(child.firstName) : t.requests.noneHint} />
         </div>
       ) : (
         <>
           {open.length > 0 && (
             <>
-              <SectionTitle>Waiting for the school</SectionTitle>
-              <RequestList rows={open} hrefFor={(id) => `/family/requests/${id}`} show="type" />
+              <SectionTitle>{t.requests.waiting}</SectionTitle>
+              <RequestList rows={open} hrefFor={(id) => `/family/requests/${id}`} show="type" t={t} />
             </>
           )}
           {done.length > 0 && (
             <>
-              <SectionTitle>Earlier</SectionTitle>
-              <RequestList rows={done} hrefFor={(id) => `/family/requests/${id}`} show="type" />
+              <SectionTitle>{t.requests.earlier}</SectionTitle>
+              <RequestList rows={done} hrefFor={(id) => `/family/requests/${id}`} show="type" t={t} />
             </>
           )}
         </>

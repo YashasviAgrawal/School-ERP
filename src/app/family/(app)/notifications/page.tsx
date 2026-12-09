@@ -15,10 +15,10 @@ export default async function FamilyNotifications() {
   return (
     <div>
       <MobilePageTitle
-        title="Notifications"
-        subtitle={ctx.children.length > 1 ? "For all your children" : undefined}
+        title={ctx.t.notifications.title}
+        subtitle={ctx.children.length > 1 ? ctx.t.notifications.allChildren : undefined}
         action={
-          <Link href="/family/notifications/settings" aria-label="Notification settings" className="flex size-10 items-center justify-center rounded-full border bg-card shadow-soft transition active:scale-95">
+          <Link href="/family/notifications/settings" aria-label={ctx.t.notifications.settings} className="flex size-10 items-center justify-center rounded-full border bg-card shadow-soft transition active:scale-95">
             <Settings2 className="size-[18px]" />
           </Link>
         }

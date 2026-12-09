@@ -11,9 +11,9 @@ export const metadata = { title: "Calendar" };
 
 export default async function FamilyCalendar({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const sp = await searchParams;
-  const { child } = await getFamilyContext();
+  const { child, t } = await getFamilyContext();
   const today = todayISO();
-  if (!child.sessionId) return <MobileEmpty>The school hasn&apos;t started a session yet.</MobileEmpty>;
+  if (!child.sessionId) return <MobileEmpty>{t.calendar.noSession}</MobileEmpty>;
   const sessionId = child.sessionId;
   const data = await withChild(child.id, async (tx) => {
     const [session] = await tx.select().from(academicSessions).where(eq(academicSessions.id, sessionId));
@@ -30,9 +30,9 @@ export default async function FamilyCalendar({ searchParams }: { searchParams: P
   });
   return (
     <div>
-      <MobilePageTitle title="Calendar" subtitle={child.classLabel ? `${child.firstName} · Class ${child.classLabel}` : data.sessionName} />
-      <MonthNav month={data.month} href={(m) => `/family/calendar?month=${m}`} min={data.first} max={data.last} className="mb-3 justify-center" />
-      <MobileMonth month={data.month} items={data.items} kinds={data.kinds} today={today} />
+      <MobilePageTitle title={t.calendar.title} subtitle={child.classLabel ? `${child.firstName} · ${t.common.classLabel(child.classLabel)}` : data.sessionName} />
+      <MonthNav month={data.month} href={(m) => `/family/calendar?month=${m}`} min={data.first} max={data.last} className="mb-3 justify-center" t={t} />
+      <MobileMonth month={data.month} items={data.items} kinds={data.kinds} today={today} t={t} />
     </div>
   );
 }
