@@ -50,6 +50,11 @@ export function api<T>(options: Options, handler: (ctx: ApiContext) => Promise<T
         params: (await route.params) ?? {},
         ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
       });
+      // a handler may answer with a file (a PDF report card) instead of JSON
+      if (data instanceof Response) {
+        for (const [k, v] of Object.entries(headers)) data.headers.set(k, v);
+        return data;
+      }
       return NextResponse.json(data ?? { ok: true }, { headers });
     } catch (err) {
       const { status, body } = toErrorBody(err);

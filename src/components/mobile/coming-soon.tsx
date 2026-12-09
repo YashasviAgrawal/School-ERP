@@ -1,17 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, Inbox, Megaphone, type LucideIcon } from "lucide-react";
+import { Inbox, Megaphone, type LucideIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/display";
 import { Button } from "@/components/ui/button";
 import { MobilePageTitle } from "@/components/mobile/bits";
 
 /**
  * Tabs and links in the teacher and parent apps that point at screens still being built
- * (Modules 7–10). The real pages take over these paths as each module lands; anything
+ * (Module 10). The real pages take over these paths as each module lands; anything
  * else stays a normal 404.
  */
 const SOON: Record<string, { title: string; icon: LucideIcon; family: string; teacher: string }> = {
-  results: { title: "Results", icon: Award, family: "Test marks and report cards, including past years.", teacher: "Enter marks for your tests and exams." },
   requests: { title: "Requests", icon: Inbox, family: "Apply for leave or ask the school office to correct details.", teacher: "Leave applications and requests from parents." },
   announcements: { title: "Announcements", icon: Megaphone, family: "Messages from the school and your child’s teachers.", teacher: "Messages to your classes." },
 };

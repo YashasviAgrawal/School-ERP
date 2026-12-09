@@ -1,16 +1,19 @@
-import { CalendarCheck, Check, Clock, Megaphone, NotebookPen, PartyPopper, Sparkles, Sun } from "lucide-react";
+import Link from "next/link";
+import { Award, CalendarCheck, Check, Clock, Megaphone, NotebookPen, PartyPopper, Sparkles, Sun } from "lucide-react";
 import { getFamilyContext, withChild } from "@/server/context/family";
 import { upcoming } from "@/server/core/calendar";
 import { todayForStudents } from "@/server/modules/attendance/service";
 import { sectionWeek } from "@/server/modules/timetable/service";
 import { dueOn, sectionDiary } from "@/server/modules/diary/service";
+import { studentResults } from "@/server/modules/assessments/results";
 import { DIARY_STYLE } from "@/components/diary/entry-card";
 import { isoDay, clock } from "@/lib/timetable";
 import { Avatar } from "@/components/ui/misc";
 import { MobileEmpty, TodayCard } from "@/components/mobile/bits";
 import { UpcomingList } from "@/components/calendar/agenda";
 import { STATUS_STYLE } from "@/components/calendar/styles";
-import { fmtDate, fmtTime, todayISO } from "@/lib/dates";
+import { addDays, fmtDate, fmtTime, todayISO } from "@/lib/dates";
+import { fmtMarks } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
 export default async function FamilyHome() {
@@ -19,16 +22,18 @@ export default async function FamilyHome() {
   const attendanceOn = child.modules.includes("attendance");
   const timetableOn = child.modules.includes("timetable") && !!child.sectionId;
   const diaryOn = child.modules.includes("diary") && !!child.sectionId;
+  const marksOn = child.modules.includes("marks") && !!child.sectionId && !!child.sessionId;
   const sectionId = child.sectionId;
   const data = await withChild(child.id, async (tx) => {
-    const [att, next, week, diary, due] = await Promise.all([
+    const [att, next, week, diary, due, results] = await Promise.all([
       attendanceOn ? todayForStudents(tx, child.schoolId, [{ studentId: child.id, sectionId: child.sectionId }], today) : null,
       child.sessionId ? upcoming(tx, child.schoolId, child.sessionId, today, child.sectionId ? [child.sectionId] : [], 30, 4) : [],
       timetableOn ? sectionWeek(tx, child.schoolId, sectionId!) : null,
       diaryOn ? sectionDiary(tx, child.schoolId, sectionId!, today, child.id) : [],
       diaryOn ? dueOn(tx, child.schoolId, sectionId!, today, child.id) : [],
+      marksOn ? studentResults(tx, child.schoolId, child.id, child.sessionId!, today) : null,
     ]);
-    return { att: att?.get(child.id) ?? null, next, week, diary, due };
+    return { att: att?.get(child.id) ?? null, next, week, diary, due, results };
   });
   const att = data.att;
   const schoolToday = !att?.day || att.day.kind === "working";
@@ -41,6 +46,18 @@ export default async function FamilyHome() {
     if (last && last.name === name) last.n++;
     else chips.push({ key: `${chips.length}`, name, color: r.subject?.color ?? null, n: 1 });
   }
+  // results published in the last fortnight
+  const since = addDays(today, -14);
+  const fresh = (d: Date | string | null) => !!d && new Date(d).toISOString().slice(0, 10) >= since;
+  const recent = [
+    ...(data.results?.exams ?? [])
+      .filter((e) => fresh(e.publishedAt))
+      .map((e) => ({ id: e.id, href: `/family/results/exam/${e.id}`, color: "var(--primary)", title: `${e.name} results`, score: e.percent != null ? `${e.percent}%` : "" })),
+    ...(data.results?.tests ?? [])
+      .filter((t) => fresh(t.publishedAt))
+      .slice(0, 3)
+      .map((t) => ({ id: t.id, href: "/family/results", color: t.color, title: `${t.subject} · ${t.title}`, score: t.flag === "AB" ? "Absent" : t.flag === "EX" ? "Exempt" : `${fmtMarks(t.value)}/${fmtMarks(t.max)}` })),
+  ];
   return (
     <div className="space-y-4">
       <div className="brand-gradient relative overflow-hidden rounded-3xl p-5 shadow-lifted">
@@ -136,6 +153,19 @@ export default async function FamilyHome() {
           ) : (
             <MobileEmpty>Nothing in the diary yet today. Teachers post homework through the day.</MobileEmpty>
           )}
+        </TodayCard>
+      )}
+      {recent.length > 0 && (
+        <TodayCard title="New results" icon={Award} tone="success" href="/family/results" action="Results">
+          <div className="space-y-2">
+            {recent.map((r) => (
+              <Link key={r.id} href={r.href} className="flex items-center gap-3 rounded-xl bg-muted/60 px-3 py-2.5 transition active:scale-[0.99]">
+                <span className="size-2.5 shrink-0 rounded-full" style={{ background: r.color }} />
+                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{r.title}</span>
+                <span className="text-[15px] font-semibold tabular-nums">{r.score}</span>
+              </Link>
+            ))}
+          </div>
         </TodayCard>
       )}
       <TodayCard title="New notices" icon={Megaphone} tone="warning">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn, firstName } from "@/lib/utils";
-import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Check, Megaphone, NotebookPen, PartyPopper, Plus, Sparkles, Sun, Users } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Check, Megaphone, NotebookPen, PartyPopper, PenLine, Plus, Sparkles, Sun, Users } from "lucide-react";
 import { getTeacherContext, withTeacher } from "@/server/context/teacher";
 import { upcoming } from "@/server/core/calendar";
 import { todayForSections } from "@/server/modules/attendance/service";
@@ -32,6 +32,7 @@ export default async function TeacherHome() {
   const left = lessons.filter((l) => toMinutes(l.end) > now);
   const shown = (left.length ? left : lessons).slice(0, 4);
   const diaryToDo = day.pending.filter((p) => p.type === "diary");
+  const marksToDo = day.pending.filter((p) => p.type === "marks" || p.type === "check");
   return (
     <div className="space-y-4">
       <div className="brand-gradient relative overflow-hidden rounded-3xl p-5 shadow-lifted">
@@ -110,6 +111,33 @@ export default async function TeacherHome() {
         </TodayCard>
       )}
 
+      {marksToDo.length > 0 && (
+        <TodayCard title="Marks" icon={PenLine} tone="warning" href="/teacher/marks" action="All">
+          <div className="space-y-2">
+            {marksToDo.slice(0, 4).map((m) =>
+              m.type === "marks" || m.type === "check" ? (
+                <Link
+                  key={m.assessmentId}
+                  href={`/teacher/marks/${m.assessmentId}`}
+                  className="flex items-center gap-3 rounded-xl bg-muted/60 px-3 py-2.5 transition active:scale-[0.99]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">
+                      {m.label} · {m.subject}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {m.title} · {m.type === "check" ? "submitted, needs your check" : m.type === "marks" && m.returned ? "sent back for changes" : m.type === "marks" && m.left ? `${m.left} marks to enter` : "ready to submit"}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-soft">{m.type === "check" ? "Check" : "Enter"}</span>
+                </Link>
+              ) : null,
+            )}
+            {marksToDo.length > 4 && <p className="px-1 text-xs text-muted-foreground">and {marksToDo.length - 4} more</p>}
+          </div>
+        </TodayCard>
+      )}
+
       {diaryToDo.length > 0 ? (
         <TodayCard title="Diary to post" icon={NotebookPen} tone="warning" href="/teacher/diary" action="Diary">
           <div className="flex flex-wrap gap-2">
@@ -127,9 +155,10 @@ export default async function TeacherHome() {
           </div>
         </TodayCard>
       ) : (
-        !toDo.length && (
+        !toDo.length &&
+        !marksToDo.length && (
           <TodayCard title="Pending" icon={Sparkles} tone="warning">
-            <MobileEmpty>You&apos;re all caught up. Marks entry and requests will appear here when they need you.</MobileEmpty>
+            <MobileEmpty>You&apos;re all caught up. Marks to enter and requests will appear here when they need you.</MobileEmpty>
           </TodayCard>
         )
       )}

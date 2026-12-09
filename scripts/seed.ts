@@ -8,6 +8,7 @@ import "dotenv/config";
 import "@/server/bootstrap";
 import { sqlClient } from "@/server/db/client";
 import { withSystem } from "@/server/db/tenant";
+import { drainOutbox } from "@/server/core/events/dispatcher";
 import { schools } from "@/server/core/platform/schema";
 import { seedDemoFamily, seedPlatform, seedSchool } from "./seed/core";
 import { runModuleSeeds } from "./seed/modules";
@@ -88,6 +89,8 @@ async function main() {
     await runModuleSeeds(tx, { a, b, family });
     return { a, b };
   });
+  // what the seed set off (calendar entries for tests and papers, notifications to families)
+  while (await drainOutbox(500));
   console.timeEnd("seed");
   console.log(`✓ Seeded ${result.a.code} and ${result.b.code}`);
   await sqlClient.end();

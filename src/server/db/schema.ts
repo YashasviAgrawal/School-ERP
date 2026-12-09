@@ -14,3 +14,4 @@ export * from "@/server/core/calendar/schema";
 export * from "@/server/modules/attendance/schema";
 export * from "@/server/modules/timetable/schema";
 export * from "@/server/modules/diary/schema";
+export * from "@/server/modules/assessments/schema";

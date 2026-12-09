@@ -9,9 +9,20 @@ export type EventMap = {
   /** an absence already sent to the family was corrected the same day */
   StudentAbsenceWithdrawn: { date: string; sectionId: string; studentIds: string[] };
   LeaveApproved: { requestId: string; studentId: string; fromDate: string; toDate: string };
+  /** raised again when a scheduled test is moved or renamed */
   TestScheduled: { assessmentId: string; sectionId: string; date: string; title: string };
-  DateSheetPublished: { examId: string };
-  ResultsPublished: { examId?: string; assessmentIds: string[] };
+  TestCancelled: { assessmentId: string };
+  /** papers carry what the calendar needs; raised again when the date sheet changes */
+  DateSheetPublished: {
+    examId: string;
+    name: string;
+    papers: { paperId: string; title: string; date: string; startTime: string | null; endTime: string | null; sectionIds: string[] }[];
+    removedPaperIds: string[];
+    /** false when only a correction is being re-sent (parents were told the first time) */
+    notify: boolean;
+  };
+  /** `corrected`: marks changed after publishing; only those families hear about it */
+  ResultsPublished: { examId?: string; assessmentIds: string[]; sectionIds: string[]; corrected?: { studentIds: string[] } };
   DiaryPosted: { entryId: string; sectionId: string; date: string };
   AnnouncementPublished: { announcementId: string };
   HolidayAdded: { eventId: string; startDate: string; endDate: string };

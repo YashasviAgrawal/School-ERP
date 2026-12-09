@@ -4,6 +4,7 @@ import { dayInfo } from "@/server/core/calendar";
 import { todayForSections } from "@/server/modules/attendance/service";
 import { teacherWeek } from "@/server/modules/timetable/service";
 import { diaryGaps } from "@/server/modules/diary/service";
+import { teacherSheets } from "@/server/modules/assessments/results";
 import { todayISO } from "@/lib/dates";
 import { isoDay, nowMinutes, toMinutes, type BellRow, type Period } from "@/lib/timetable";
 
@@ -19,7 +20,9 @@ export type TodayInput = {
 
 export type PendingTask =
   | { type: "attendance"; sectionId: string; label: string }
-  | { type: "diary"; sectionId: string; label: string; subjectId: string; subject: string; after: string };
+  | { type: "diary"; sectionId: string; label: string; subjectId: string; subject: string; after: string }
+  | { type: "marks"; assessmentId: string; sectionId: string; label: string; subject: string; title: string; date: string; left: number; returned: boolean }
+  | { type: "check"; assessmentId: string; sectionId: string; label: string; subject: string; title: string; date: string };
 
 /**
  * A teacher's day in one call (home screen and GET /me/today): the periods they teach
@@ -52,6 +55,12 @@ export async function teacherToday(tx: Tx, t: TodayInput, now = new Date()) {
       .filter((p) => p.subject && toMinutes(p.start) <= minute && t.perms.can("diary.post", { sectionId: p.section.id, subjectId: p.subject.id }))
       .map((p) => ({ sectionId: p.section.id, label: p.section.label, subjectId: p.subject!.id, subject: p.subject!.name, after: p.end }));
     for (const g of await diaryGaps(tx, t.schoolId, lessons, date)) pending.push({ type: "diary", ...g });
+  }
+  if (t.session && t.perms.moduleEnabled("marks")) {
+    const sheets = await teacherSheets(tx, t.schoolId, t.session.id, t.perms, date);
+    for (const r of sheets.toEnter)
+      pending.push({ type: "marks", assessmentId: r.id, sectionId: r.sectionId, label: r.sectionLabel, subject: r.subject, title: r.title, date: r.date, left: Math.max(0, r.strength - r.entered), returned: !!r.returnNote });
+    for (const r of sheets.toCheck) pending.push({ type: "check", assessmentId: r.id, sectionId: r.sectionId, label: r.sectionLabel, subject: r.subject, title: r.title, date: r.date });
   }
   return { date, day, periods, rows, pending };
 }

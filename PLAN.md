@@ -323,20 +323,20 @@ Acceptance: placing a teacher in two sections in the same period is blocked with
 **Doc refs:** Test; Exam; Marks; TestScheduled, DateSheetPublished, ResultsPublished.
 
 Checklist
-- [ ] Tables: `exams` (term name, classes, weight, status), `assessments` (type test/exam_paper, exam, subject, section, date, time, max, passing marks, syllabus), `marks` (assessment, student unique, value, flag AB/EX, status draft/submitted/verified/published), `grading_scales`
-- [ ] Teacher: create class test for own subject & section → `TestScheduled` (calendar)
-- [ ] Admin: create exam term, classes covered, **date sheet** builder (subject, date, time, max, passing), weight; publish → `DateSheetPublished` (calendar + notify)
-- [ ] Marks entry grid: student list with max marks, AB / EX, autosave draft, keyboard-friendly, reject > max; submit when complete
-- [ ] Optional verify step (class teacher / exam coordinator — school setting)
-- [ ] Publish (admin, or teacher for tests per setting) with confirm summary → `ResultsPublished` → notify
-- [ ] After publish: change needs `marks.edit_published`, audited
-- [ ] Grading scale editor (marks → grade)
-- [ ] Report card: per-school template (board format), weighted terms, grades, attendance %, printable/downloadable PDF
-- [ ] Parent: upcoming tests, date sheet, published results, report card download
-- [ ] Admin: marks completion tracker per exam/section, results analysis
-- [ ] REST: `POST /api/admin/v1/exams/{id}/results/publish`
+- [x] Tables: `exams` (term name, classes, weight, status), `assessments` (type test/exam_paper, exam, subject, section, date, time, max, passing marks, syllabus), `marks` (assessment, student unique, value, flag AB/EX, status draft/submitted/verified/published), `grading_scales` _(the sheet's status lives on the assessment, so a class's marks move together; `marks` keeps value, flag and who entered it)_
+- [x] Teacher: create class test for own subject & section → `TestScheduled` (calendar) _(class teachers can set tests in any subject of their class; a test can be planned ahead or recorded up to 60 days after it was held)_
+- [x] Admin: create exam term, classes covered, **date sheet** builder (subject, date, time, max, passing), weight; publish → `DateSheetPublished` (calendar + notify) _(quick fill spaces papers N days apart and skips Sundays; a date sheet can be copied to other classes; edits after publishing update the calendar quietly)_
+- [x] Marks entry grid: student list with max marks, AB / EX, autosave draft, keyboard-friendly, reject > max; submit when complete _(Enter moves to the next student; a draft made offline is kept on the device and sent when the network is back; marks open on the paper's date)_
+- [x] Optional verify step (class teacher / exam coordinator — school setting) _(checkers can send a sheet back with a note)_
+- [x] Publish (admin, or teacher for tests per setting) with confirm summary → `ResultsPublished` → notify _(an exam publishes class by class, and only once every paper of the class is ready)_
+- [x] After publish: change needs `marks.edit_published`, audited _(a correction needs a reason, and only the families whose marks changed are told)_
+- [x] Grading scale editor (marks → grade) _(one scale for the school; the report card format in Settings gives the default)_
+- [x] Report card: per-school template (board format), weighted terms, grades, attendance %, printable/downloadable PDF _(each report card adds the session's earlier exams by their weights; AB counts as 0 and EX is left out)_
+- [x] Parent: upcoming tests, date sheet, published results, report card download _(tests show the class average; "New results" on home for 14 days)_
+- [x] Admin: marks completion tracker per exam/section, results analysis _(plus a marksheet export to Excel and a "Waiting for you" list)_
+- [x] REST: `POST /api/admin/v1/exams/{id}/results/publish` _(plus teacher `GET/PUT/POST /api/teacher/v1/assessments…` and family `GET …/results` and `…/reportcards/{examId}` as PDF)_
 
-Acceptance: a half-yearly exam goes from date sheet → marks entry → publish → parent report card.
+Acceptance: a half-yearly exam goes from date sheet → marks entry → publish → parent report card. ✅ (`tests/assessments.test.ts`; also checked in the browser with the seeded Half-yearly)
 
 ---
 

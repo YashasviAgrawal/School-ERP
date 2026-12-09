@@ -16,13 +16,74 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 6 | People: Students, Staff & Guardians | ✅ | Parent correction requests are sent from Module 10; attendance/marks tabs fill in with Modules 7 and 9 |
 | 7 | Academic Calendar & Attendance | ✅ | Exam papers reach the calendar with Module 9 (`DateSheetPublished`); leave requests are sent from Module 10 (`LeaveApproved` is already handled) |
 | 8 | Timetable & Diary | ✅ | Copying one section's timetable onto another is left out (every lesson would clash); test dates on the diary arrive with Module 9 |
-| 9 | Tests, Exams, Marks & Report Cards | ⬜ | |
+| 9 | Tests, Exams, Marks & Report Cards | ✅ | Report card templates beyond CBSE marks-and-grades (co-scholastic areas, remarks per subject) can be added per board later |
 | 10 | Announcements, Parent Requests & Notification Centre | ⬜ | |
 | 11 | Fees | ⏭️ | Later phase (struck out in the sketch) |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-09 · Module 9 — Tests, exams, marks & report cards
+- **Tables** (migration `0005_assessments`, RLS on all five):
+  - `exams`: term name, weight and status (draft, date sheet out, results out).
+  - `exam_papers`: one row per class and subject in an exam's date sheet, with date, time, out of, pass marks and syllabus.
+  - `assessments`: one marks sheet per section, either a class test or an exam paper. The sheet carries the status (open, submitted, checked, published), so a class's marks move together.
+  - `marks`: one row per student and sheet, holding a value or AB / EX, and who entered it.
+  - `grading_scales`: one scale per school.
+- **Service** (`src/server/modules/assessments/`):
+  - **Class tests**: a subject teacher sets a test for their own subject; a class teacher can set one in any subject of their class. A test can be planned ahead or recorded up to 60 days after it was held. `TestScheduled` puts it on the class calendar, moving a test moves it there, and deleting it takes it off (`TestCancelled`).
+  - **Exams**: name, classes covered and weight. The date sheet builder keeps dates inside the session, refuses two papers for one class at the same time, and checks times and pass marks. Lowering a paper's maximum below a mark already given is refused. Publishing raises `DateSheetPublished`: every paper goes on the calendar, and parents get one message per child listing the papers. Edits after that move the papers on the calendar without messaging anyone again.
+  - **Marks entry**: marks open on the paper's or test's date. Values over the maximum are refused, up to two decimal places are allowed (such as 17.5), AB counts as 0 and EX is left out. Students not in the class are refused. A sheet can be submitted only when every student has a mark, and the message names who is missing.
+  - **Checking** (setting `marks.verifyStep`): the class teacher, or whoever holds `marks.verify`, checks a sheet or sends it back with a note.
+  - **Publishing**: test results go out from the subject teacher or the office (setting `marks.testResultsPublishedBy`). An exam publishes class by class, and only once every paper of the class is ready. `ResultsPublished` tells each family the child's own mark.
+  - **After publishing**: a change needs `marks.edit_published` and a reason, is audited with before and after, and only the families whose marks changed are told.
+  - **Grading scale**: starts from the report card format's scale (CBSE 8-point), and can be edited or reset.
+  - **Report card PDF** (`pdf-lib`): school header, student details, one column per exam so far with weights, total and grade, a weighted overall result, attendance using the attendance module's rule, and signature lines. Each report card adds the session's earlier exams by their weights.
+- **Admin:**
+  - `/admin/exams`: exam cards with status and progress.
+  - Exam pages with three tabs:
+    - **Date sheet**: per-class editor with quick fill (one paper every N days, skipping Sundays), copy to other classes, and a "still to do" banner before publishing.
+    - **Marks progress**: a class × subject grid (entered, submitted, overdue) and the publish panel (Ready / Waiting / Published).
+    - **Results**: averages by class and subject, pass rates, top three per class, grade spread, and a marksheet export to Excel.
+  - `/admin/tests`: every class test with status and a class filter; the office can add, edit or delete tests.
+  - `/admin/marks`: a "Waiting for you" list, overdue marks and exam status.
+  - `/admin/marks/grading`: grading scale editor.
+  - `/admin/marks/reportcards`: per-class report card PDFs, opening on the first class with results.
+- **Teacher app:**
+  - Home shows a Marks card (sheets to enter or check).
+  - `/teacher/marks`: To check, To enter, Coming up, and Submitted (the latest 8, with "Show all").
+  - `/teacher/marks/new`: new test form with name and "out of" chips.
+  - The marks sheet has big tap targets, AB / EX buttons, Enter to move to the next student, autosave, an offline draft that is sent when the network is back, and a submit bar above the tabs.
+  - A student's profile lists their report cards.
+- **Parent app:**
+  - `/family/results`: latest exam with a score ring, the date sheet, tests coming up, class tests with the class average marked on each bar, and exams with report card downloads.
+  - `/family/results/exam/[id]`: every subject, with grades and class averages.
+  - Home shows "New results" for 14 days.
+- **REST** (for native apps):
+  - Admin: `POST /api/admin/v1/exams/{id}/results/publish` (idempotent; office only).
+  - Teacher: `GET /api/teacher/v1/assessments`, `GET …/{id}`, `PUT …/{id}/marks` (idempotent), `POST …/{id}/submit`.
+  - Family: `GET /api/family/v1/students/{id}/results` and `GET …/reportcards/{examId}` (PDF).
+  - `api()` now passes a file response through with the version header.
+- **Demo data** (St. Anthony's, classes 3–8):
+  - Periodic Test 1 is fully published.
+  - Half-yearly is published for every class except 8-B, whose Science marks are still being entered.
+  - Annual is a draft with Class 7's date sheet started.
+  - 37 class tests: Maths unit tests across 6-A to 8-B, plus English, Science, EVS and Maths in 7-B and 3-A, and a few still to enter, submitted or coming up.
+  - The seed now runs the outbox at the end, so calendars and notifications are filled in.
+- **Tests:** `tests/assessments.test.ts` has 22 tests covering:
+  - The grading scale.
+  - Class tests: calendar, marks entry rules, teacher publishing, and the check step with send back.
+  - The half-yearly acceptance run, step by step: date sheet → calendar and parents → marks open on the paper date → entry and submit → class-by-class publish → parent's report card → audited correction → analysis → cumulative report card.
+  - Tenancy.
+  - REST: the teacher sheet flow with safe retries, the admin publish endpoint (office only, idempotent), and the parent's results and PDF (own child only).
+- **Fixes found while testing:**
+  - Report card attendance now counts days the same way as the attendance module (leave days were being dropped from the total).
+  - A teacher holding report card access for a class could see sheets before they were published; they now see only published sheets.
+- Verified in the browser:
+  - Office: date sheet editor, marks progress, results analysis, the Excel export and report cards.
+  - Neha: marks list, a sheet in progress and the new test form.
+  - Anita: Aarav's results, the Half-yearly detail and the report card PDF.
 
 ### 2026-12-09 · Module 8 — Timetable & diary
 - **Tables** (migration `0004_timetable_diary`, RLS on all seven):
@@ -363,8 +424,7 @@ _Newest first. Each entry: date · module · what changed._
 - Created this tracker.
 
 ## Pending (next up)
-- **Module 9** (next) — Tests, exams, marks & report cards (exam papers onto the calendar via `DateSheetPublished`; tests show on the diary day).
-- Module 10 — Communication: announcements, leave requests → `LeaveApproved`, parent correction requests from the child profile, and the full notification centre.
+- **Module 10** (next) — Communication: announcements, leave requests → `LeaveApproved`, parent correction requests from the child profile, and the full notification centre.
 - Cross-cutting: Hindi dictionaries, first-launch tour, privacy notice, PWA icons.
 - Later: automatic data export (Excel per module, signed link), logo/brand applied to branded native app builds.
 
@@ -408,3 +468,14 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-09 | "Diary to post" lists only lessons that have already started | Nobody posts homework for a lesson not yet taught; an early-morning list of every lesson would be noise |
 | 2026-12-09 | The office can remove diary posts (soft delete, audited) but not edit them | Wrong or inappropriate posts can be taken down at once, while the words stay the teacher's own |
 | 2026-12-09 | Copying one section's timetable onto another is not offered | The same teachers would clash in every period; copying a day and the rollover draft cover the real need |
+| 2026-12-09 | A marks sheet's status lives on the sheet (assessment), not on each mark | A class's marks are submitted, checked and published together; one row to lock and audit |
+| 2026-12-09 | One grading scale per school, defaulting to the report card format's scale | Report cards and results must agree; schools rarely run two scales side by side |
+| 2026-12-09 | An exam publishes class by class, and only when every paper of the class is ready | Parents never get half a result; one slow paper doesn't hold the whole school back |
+| 2026-12-09 | AB counts as 0; EX is left out of the total | Matches common board practice: an absence is a missed paper, an exemption isn't a paper at all |
+| 2026-12-09 | Report cards are cumulative, weighted by each exam's weight | The Annual report card shows the whole year, as CBSE-style formats expect |
+| 2026-12-09 | Corrections after publishing notify only the families whose marks changed | Everyone else would get a confusing second message |
+| 2026-12-09 | Date sheet edits after publishing update the calendar without a new message | Parents were told once; the calendar always shows the current date |
+| 2026-12-09 | Marks entry opens on the paper's or test's date | Nobody enters marks for a paper not yet written |
+| 2026-12-09 | Tests can be recorded up to 60 days after they were held | Teachers can catch up on a missed test, but old records aren't quietly rewritten |
+| 2026-12-09 | Other teachers see a sheet only once it is published | Draft marks stay with the subject teacher and the checker |
+| 2026-12-09 | Report card attendance uses the attendance module's rule | The percentage on the report card matches the one parents see in the app |

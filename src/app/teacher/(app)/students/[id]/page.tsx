@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Cake, Droplet, Hash, Home, Phone } from "lucide-react";
+import { ArrowLeft, Cake, Droplet, FileText, Hash, Home, Phone } from "lucide-react";
 import { getTeacherContext, withTeacher } from "@/server/context/teacher";
 import { contactVisibility, getStudentProfile } from "@/server/core/people/students";
 import { getSettings } from "@/server/core/settings";
+import { reportCardsFor } from "@/server/modules/assessments/results";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobileEmpty, SectionTitle } from "@/components/mobile/bits";
 import { fmtDate, todayISO } from "@/lib/dates";
@@ -17,7 +18,10 @@ export default async function TeacherStudent({ params }: { params: Promise<{ id:
   const ctx = await getTeacherContext();
   const data = await withTeacher(async (tx) => {
     const p = await getStudentProfile(tx, ctx.school.id, id);
-    return p ? { p, settings: await getSettings(tx, ctx.school.id) } : null;
+    if (!p) return null;
+    const sid = p.current?.sectionId;
+    const cards = sid && ctx.session && ctx.perms.moduleEnabled("marks") && ctx.perms.can("reportcards.view", { sectionId: sid }) ? await reportCardsFor(tx, ctx.school.id, id, ctx.session.id) : [];
+    return { p, settings: await getSettings(tx, ctx.school.id), cards };
   });
   // Teachers see only students of the sections they teach.
   const sectionId = data?.p.current?.sectionId ?? null;
@@ -67,6 +71,25 @@ export default async function TeacherStudent({ params }: { params: Promise<{ id:
         <MobileEmpty>No parent added yet. The school office can add one.</MobileEmpty>
       )}
       {!canCall && guardians.length > 0 && <p className="mt-2 px-1 text-xs text-muted-foreground">Phone numbers are visible to the school office only.</p>}
+
+      {data.cards.length > 0 && (
+        <>
+          <SectionTitle>Report cards</SectionTitle>
+          <div className="rounded-2xl border bg-card px-3 shadow-soft">
+            {data.cards.map((c) => (
+              <a key={c.id} href={`/teacher/marks/reportcard?student=${student.id}&exam=${c.id}`} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-xl px-1 py-2.5 transition active:bg-muted">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <FileText className="size-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-medium">As of {c.name}</span>
+                  <span className="block text-[13px] text-muted-foreground">PDF</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

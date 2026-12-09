@@ -41,3 +41,23 @@ export async function withStudentApi<T>(claims: AccessClaims, studentId: string,
   if (!link) throw Errors.forbidden("see this student");
   return withTenant({ schoolId: link.schoolId, userId: claims.sub }, (tx) => fn(tx, link.schoolId));
 }
+
+export type AdminApiCtx = TeacherApiCtx & { sessionId: string | null };
+
+/**
+ * REST calls with an admin-panel token: the person must still be active staff with a role
+ * that opens the admin panel. Work happens in the school's current session.
+ */
+export async function withAdminApi<T>(claims: AccessClaims, fn: (tx: Tx, ctx: AdminApiCtx) => Promise<T>) {
+  if (!claims.sch) throw Errors.forbidden("use the admin panel without a school");
+  const school = await getSchoolById(claims.sch);
+  if (!school || school.status === "suspended") throw Errors.forbidden("use this school");
+  if (!(await staffMemberships(claims.sub)).some((m) => m.schoolId === school.id)) throw Errors.forbidden("use this school");
+  return withTenant({ schoolId: school.id, userId: claims.sub }, async (tx) => {
+    const [user] = await tx.select({ name: users.name }).from(users).where(eq(users.id, claims.sub));
+    const session = await getCurrentSession(tx, school.id);
+    const perms = await loadPermissionSet(tx, school.id, claims.sub, session?.id ?? null);
+    if (!perms.canUseAdminPanel()) throw Errors.forbidden("use the admin panel");
+    return fn(tx, { schoolId: school.id, userId: claims.sub, name: user?.name ?? "Staff", timeZone: school.timeZone, perms, sessionId: session?.id ?? null });
+  });
+}
