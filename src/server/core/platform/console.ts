@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gt, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Tx } from "@/server/db/client";
+import { requestExport } from "@/server/core/data/export";
 import { audit } from "@/server/core/audit";
 import { auditLogs } from "@/server/core/audit/schema";
 import { Errors } from "@/server/core/http/errors";
@@ -228,6 +229,7 @@ export async function setSchoolStatus(tx: Tx, actor: PlatformActor, schoolId: st
   const [school] = await tx.select().from(schools).where(eq(schools.id, schoolId));
   if (!school) throw Errors.notFound("School");
   if (school.status === status) return;
+  if (status === "active" && school.deletionDueAt) throw Errors.conflict("DELETION_SCHEDULED", "This school's data is being deleted. Cancel the deletion first.");
   await tx
     .update(schools)
     .set({ status, goLiveAt: status === "active" ? (school.goLiveAt ?? new Date()) : school.goLiveAt })
@@ -239,16 +241,13 @@ export async function setSchoolStatus(tx: Tx, actor: PlatformActor, schoolId: st
   await record(tx, actor, schoolId, status === "suspended" ? "school.suspended" : "school.reactivated", `${status === "suspended" ? "Suspended" : "Reactivated"} ${school.name}`, { reason });
 }
 
-/**
- * Placeholder for the full data export (CSV/Excel of every module, delivered by
- * a signed link). For now the request is recorded so the VPS team can fulfil it
- * by hand and the school sees it in its audit log.
- */
+/** VPS starts a full export for the school (it asked by email or letter); the reason is in the school's log. */
 export async function requestDataExport(tx: Tx, actor: PlatformActor, schoolId: string, reason: string) {
   if (reason.trim().length < 5) throw Errors.validation("Give a short reason (at least 5 characters).");
   const [school] = await tx.select({ name: schools.name }).from(schools).where(eq(schools.id, schoolId));
   if (!school) throw Errors.notFound("School");
-  await record(tx, actor, schoolId, "school.export_requested", `Data export requested for ${school.name}`, { reason });
+  const row = await requestExport(tx, actor, schoolId, "platform", reason);
+  return { id: row.id, status: row.status };
 }
 
 export async function changePlan(tx: Tx, actor: PlatformActor, schoolId: string, planKey: string, applyModules: boolean) {

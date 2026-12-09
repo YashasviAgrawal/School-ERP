@@ -1,28 +1,4 @@
-import {
-  Award,
-  BarChart3,
-  BookOpen,
-  CalendarCheck,
-  CalendarDays,
-  ClipboardList,
-  Clock,
-  FileSpreadsheet,
-  GraduationCap,
-  History,
-  Inbox,
-  LayoutDashboard,
-  Layers,
-  Megaphone,
-  NotebookPen,
-  Repeat,
-  Settings,
-  ShieldCheck,
-  Upload,
-  UserCog,
-  UserPlus,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { Award, BarChart3, BookOpen, CalendarCheck, CalendarDays, ClipboardList, Clock, DatabaseBackup, FileSpreadsheet, GraduationCap, History, Inbox, Layers, LayoutDashboard, Megaphone, NotebookPen, Repeat, Settings, ShieldCheck, Upload, UserCog, UserPlus, Users, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   href: string;
@@ -90,6 +66,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: "/admin/settings", label: "School settings", icon: Settings, permission: ["settings.manage"] },
       { href: "/admin/roles", label: "Roles & permissions", icon: ShieldCheck, permission: ["roles.manage"] },
       { href: "/admin/audit", label: "Audit log", icon: History, permission: ["audit.view"] },
+      { href: "/admin/settings/data", label: "School data", icon: DatabaseBackup, permission: ["data.export"] },
     ],
   },
 ];

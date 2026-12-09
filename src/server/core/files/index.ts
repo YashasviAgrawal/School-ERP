@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
 import type { Tx } from "@/server/db/client";
 import { files } from "./schema";
@@ -72,8 +72,24 @@ export function verifyFileSignature(key: string, exp: number, sig: string) {
   return expected.length === given.length && timingSafeEqual(expected, given);
 }
 
-export async function readStoredFile(key: string) {
+/** The file on disk for a storage key; never outside the storage folder. */
+export function storagePath(key: string) {
   const path = normalize(join(ROOT, key));
-  if (!path.startsWith(ROOT)) throw new Error("Invalid path");
-  return readFile(path);
+  if (!path.startsWith(ROOT + "/")) throw new Error("Invalid path");
+  return path;
+}
+
+export async function readStoredFile(key: string) {
+  return readFile(storagePath(key));
+}
+
+/** Everything one school has stored (uploads and exports): storage/{schoolId}. */
+export function schoolStorageDir(schoolId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(schoolId)) throw new Error("Invalid school id");
+  return storagePath(schoolId);
+}
+
+/** Removes a school's whole storage folder (deletion on request). */
+export async function removeSchoolStorage(schoolId: string) {
+  await rm(schoolStorageDir(schoolId), { recursive: true, force: true });
 }

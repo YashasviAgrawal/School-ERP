@@ -31,6 +31,7 @@ import { saveExam } from "@/server/modules/assessments/exams";
 import { postEntry } from "@/server/modules/diary/service";
 import { createAnnouncement } from "@/server/modules/announcements/service";
 import { familyActorFor, listTypes, raiseRequest } from "@/server/modules/requests/service";
+import { removeSchoolStorage } from "@/server/core/files";
 import { todayISO } from "@/lib/dates";
 
 export const TZ = "Asia/Kolkata";
@@ -90,6 +91,7 @@ export function twoSchools(tag: { hex: string; code: string; prefix: string }) {
       await tx.delete(users).where(like(users.mobile, `${PREFIX}%`));
       await tx.execute(sql`delete from rate_limit_hits where bucket like ${`%${PREFIX}%`} or bucket like ${"pw:%"}`);
     });
+    for (const id of ids) await removeSchoolStorage(id);
   }
 
   async function build(key: "A" | "B"): Promise<World> {

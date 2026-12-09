@@ -15,6 +15,7 @@ export const MODULES: ModuleDef[] = [
       { key: "settings.manage", label: "Manage school settings", description: "Change school profile, branding and module settings." },
       { key: "roles.manage", label: "Manage roles & permissions", description: "Create roles, change permissions and assign roles to staff." },
       { key: "audit.view", label: "View audit log", description: "See who changed what, and when." },
+      { key: "data.export", label: "Download all school data", description: "A full copy of the school's records and files. Every export and download is in the audit log." },
     ],
   },
   {
@@ -227,6 +228,8 @@ export const PLATFORM_PERMISSIONS = [
   "platform.support_access",
   "platform.audit.view",
   "platform.staff.manage",
+  /** carry out a school's request to delete all its data */
+  "platform.schools.delete",
 ] as const;
 export type PlatformPermission = (typeof PLATFORM_PERMISSIONS)[number];
 

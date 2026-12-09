@@ -226,7 +226,7 @@ Checklist
 - [x] Plans (Starter / Standard / Premium) with module bundles; per-school module switches
 - [x] App clients registry (client ID, type, school, min/latest version)
 - [x] **Audited support access**: open a school's data only with a reason; time-boxed; written to audit log
-- [x] Suspend / reactivate school; data export request placeholder
+- [x] Suspend / reactivate school; full data export of a school (ZIP of CSVs and files) and deletion on the school's request _(cross-cutting, see §4)_
 - [x] Stage 2 **setup checklist** on admin dashboard with progress bar; required steps block "Go live"
 - [x] Go live: welcome messages to parents & teachers (notification adapter)
 - [x] Platform audit log viewer
@@ -377,7 +377,10 @@ Fee heads (tuition, transport, admission, exam, late fine), structures per class
 - [x] Privacy notice on a parent's first login (DPDP) — `/family/privacy`, versioned, English and Hindi, audited per school; `GET/POST /api/family/v1/me/privacy`
 - [x] Tenant-isolation test suite covering every school-owned table _(database: `tests/tenant-isolation.test.ts`; every REST endpoint with a School A login against School B's ids: `tests/api-isolation.test.ts`, which also fails when a new route isn't covered; both run in CI on every push)_
 - [ ] Contract-friendly API: zod schemas per endpoint, OpenAPI generation (later)
-- [ ] Backups / export of one school's data (ops runbook)
+- [x] Backups / export of one school's data (ops runbook) _(`docs/RUNBOOK.md`: Indian region, daily encrypted backups with point-in-time restore, restore drills, one-school restore)_
+- [x] Full export of one school on request _(admin panel → Settings → School data, or platform console → the school → Export; ZIP of one CSV per table plus every uploaded file, read under the school's own row-level security; 7 days; requests and downloads audited; `npm run ops:export`)_
+- [x] Deletion of a school's data on request _(platform console, `platform.schools.delete`: suspended school, code typed, carried out 30 days later by the worker unless cancelled; logins of people at no other school removed; one line kept in the platform log)_
+- [x] Breach response process _(runbook §6: contain, CERT-In within 6 hours, tell schools within 24 hours, DPDP notices, review)_
 
 ## 5. Mapping to the document's roadmap
 | Doc phase | Our modules | Gate |

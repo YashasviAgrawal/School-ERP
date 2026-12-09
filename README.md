@@ -19,7 +19,9 @@ npm run db:seed               # demo schools, staff, students and families
 npm run dev                   # http://localhost:3000
 ```
 
-Run `npm run worker` in a second terminal to process events (absence alerts, digests) outside requests.
+Run `npm run worker` in a second terminal to process events (absence alerts, digests) and scheduled jobs (school data exports, due deletions) outside requests.
+
+Running it in production (hosting, backups and restores, a school's data export and deletion, breach response): [`docs/RUNBOOK.md`](./docs/RUNBOOK.md).
 
 ### Useful scripts
 | Script | What it does |
@@ -28,6 +30,7 @@ Run `npm run worker` in a second terminal to process events (absence alerts, dig
 | `npm run db:reset` | Drop, recreate, migrate and seed |
 | `npm test` | Tenant-isolation and service tests |
 | `npm run typecheck` / `npm run lint` | Static checks |
+| `npm run ops:export -- CODE "reason"` | A full export of one school from the command line (see the runbook) |
 
 ## Project layout
 ```

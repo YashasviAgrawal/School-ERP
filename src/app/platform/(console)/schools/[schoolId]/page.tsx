@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AppWindow, ArrowLeft, CheckCircle2, Circle, ExternalLink, GraduationCap, History, LifeBuoy, Mail, Phone, UserCog, Users } from "lucide-react";
+import { AppWindow, ArrowLeft, CheckCircle2, Circle, ExternalLink, FileArchive, GraduationCap, History, LifeBuoy, Mail, Phone, Trash2, TriangleAlert, UserCog, Users } from "lucide-react";
 import { withSystem } from "@/server/db/tenant";
 import { getPlatformContext } from "@/server/context/platform";
 import { schoolDetail } from "@/server/core/platform/console";
+import { listExports } from "@/server/core/data/export";
+import { ExportList } from "@/components/data/export-list";
+import { exportItems } from "@/components/data/export-items";
 import { AppError } from "@/server/core/http/errors";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +15,7 @@ import { StatCard } from "@/components/ui/display";
 import { Progress } from "@/components/ui/misc";
 import { NoAccess } from "@/components/common/states";
 import { SCHOOL_STATUS, SchoolBadge } from "@/components/platform/school-mark";
-import { EditProfileButton, ExportDataButton, ModuleSwitches, PlanControl, ResetPasswordButton, StatusButton } from "@/components/platform/school-controls";
+import { DeletionControls, EditProfileButton, ExportDataButton, ModuleSwitches, PlanControl, ResetPasswordButton, StatusButton } from "@/components/platform/school-controls";
 import { fmtDate, fmtRelative } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +27,8 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ s
   if (!ctx.can("platform.schools.view")) return <NoAccess what="schools" back="/platform" />;
   const d = await withSystem(async (tx) => {
     try {
-      return await schoolDetail(tx, schoolId);
+      const detail = await schoolDetail(tx, schoolId);
+      return { ...detail, exports: exportItems(await listExports(tx, schoolId, 5)) };
     } catch (e) {
       if (e instanceof AppError && e.code === "NOT_FOUND") return null;
       throw e;
@@ -83,6 +87,18 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ s
         </div>
       </div>
 
+      {school.deletionDueAt && (
+        <div className="mb-6 flex items-start gap-3 rounded-2xl border border-danger/30 bg-danger-soft px-5 py-4 text-danger" data-testid="deletion-banner">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0" />
+          <div className="text-sm">
+            <p className="font-semibold">All of this school&apos;s data will be deleted on {fmtDate(school.deletionDueAt, "long")}.</p>
+            <p className="mt-0.5 opacity-90">
+              Scheduled by {school.deletionRequestedBy} · “{school.deletionReason}”. It can be cancelled until then, under Delete school data.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard label="Active students" value={d.counts.students.toLocaleString("en-IN")} icon={GraduationCap} tone="primary" />
         <StatCard label="Staff" value={d.counts.staff} icon={UserCog} tone="info" />
@@ -129,6 +145,20 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ s
             </header>
             <ModuleSwitches schoolId={school.id} modules={d.modules} planModules={plan?.modules ?? []} canManage={manage} />
           </Card>
+
+          {manage && (
+            <Card className="overflow-hidden">
+              <header className="border-b px-5 py-4">
+                <h2 className="flex items-center gap-2 font-semibold">
+                  <FileArchive className="size-4 text-muted-foreground" /> School data
+                </h2>
+                <p className="text-xs text-muted-foreground">Full exports made for this school, by the school or by VPS. Each is in the school&apos;s audit log.</p>
+              </header>
+              <div className="p-5">
+                <ExportList items={d.exports} downloadBase={`/platform/schools/${school.id}/exports/`} timeZone={school.timeZone} />
+              </div>
+            </Card>
+          )}
 
           <Card className="overflow-hidden">
             <header className="flex items-center gap-2 border-b px-5 py-4">
@@ -217,6 +247,21 @@ export default async function SchoolDetailPage({ params }: { params: Promise<{ s
               </div>
             </dl>
           </Card>
+          {(ctx.can("platform.schools.delete") || school.deletionDueAt) && (
+            <Card className="border-danger/30 p-5">
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-danger">
+                <Trash2 className="size-4" /> Delete school data
+              </h2>
+              <DeletionControls
+                schoolId={school.id}
+                name={school.shortName || school.name}
+                code={school.code}
+                status={school.status}
+                dueAt={school.deletionDueAt?.toISOString() ?? null}
+                canDelete={ctx.can("platform.schools.delete")}
+              />
+            </Card>
+          )}
           {d.grants.length > 0 && (
             <Card className="p-5">
               <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">

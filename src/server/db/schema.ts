@@ -7,6 +7,7 @@ export * from "@/server/core/rbac/schema";
 export * from "@/server/core/events/schema";
 export * from "@/server/core/audit/schema";
 export * from "@/server/core/files/schema";
+export * from "@/server/core/data/schema";
 export * from "@/server/core/settings/schema";
 export * from "@/server/core/http/schema";
 export * from "@/server/core/notifications/schema";

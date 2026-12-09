@@ -35,6 +35,13 @@ export const schools = pgTable("schools", {
   planKey: text().notNull().default("standard"),
   status: text({ enum: ["onboarding", "active", "suspended"] }).notNull().default("onboarding"),
   goLiveAt: timestamp({ withTimezone: true }),
+  /**
+   * Deletion on the school's request: set by VPS on a suspended school, carried out by the
+   * worker once due (30 days later, so a mistake can still be undone).
+   */
+  deletionDueAt: timestamp({ withTimezone: true }),
+  deletionRequestedBy: text(),
+  deletionReason: text(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

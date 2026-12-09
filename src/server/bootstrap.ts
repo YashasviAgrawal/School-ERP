@@ -5,3 +5,4 @@
  */
 import "@/server/core/events/dispatcher";
 import "@/server/modules/handlers";
+import "@/server/core/data/jobs";

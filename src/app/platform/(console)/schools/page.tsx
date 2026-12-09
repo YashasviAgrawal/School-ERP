@@ -91,6 +91,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
                   <TD className="capitalize">{s.planKey}</TD>
                   <TD>
                     <Badge tone={SCHOOL_STATUS[s.status].tone}>{SCHOOL_STATUS[s.status].label}</Badge>
+                    {s.deletionDueAt && <Badge tone="danger" className="ml-1.5">Deleting {fmtDate(s.deletionDueAt, "dayMonth")}</Badge>}
                     {s.setup && (
                       <div className="mt-1.5 flex w-32 items-center gap-2">
                         <Progress value={(s.setup.done / s.setup.total) * 100} className="h-1.5" />

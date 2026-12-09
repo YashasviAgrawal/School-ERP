@@ -26,6 +26,8 @@ import {
   type SchoolProfileInput,
 } from "./console";
 import type { z } from "zod";
+import { cancelDeletion, scheduleDeletion } from "@/server/core/data/deletion";
+import { kickExports } from "@/server/core/data/kick";
 
 /** Every platform action: a signed-in VPS team member with the permission, in platform scope, audited. */
 function platformAction<T>(permission: PlatformPermission, fn: (tx: Tx, actor: PlatformActor) => Promise<T>) {
@@ -52,7 +54,17 @@ export async function setSchoolStatusAction(schoolId: string, status: "active" |
 }
 
 export async function requestDataExportAction(schoolId: string, reason: string) {
-  return platformAction("platform.schools.manage", (tx, actor) => requestDataExport(tx, actor, schoolId, reason));
+  const res = await platformAction("platform.schools.manage", (tx, actor) => requestDataExport(tx, actor, schoolId, reason));
+  if (res.ok) kickExports();
+  return res;
+}
+
+export async function scheduleDeletionAction(schoolId: string, reason: string, confirmCode: string) {
+  return platformAction("platform.schools.delete", (tx, actor) => scheduleDeletion(tx, actor, schoolId, { reason, confirmCode }).then((d) => d.toISOString()));
+}
+
+export async function cancelDeletionAction(schoolId: string) {
+  return platformAction("platform.schools.delete", (tx, actor) => cancelDeletion(tx, actor, schoolId));
 }
 
 export async function changePlanAction(schoolId: string, planKey: string, applyModules: boolean) {
