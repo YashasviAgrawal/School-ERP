@@ -3,6 +3,7 @@ import { z } from "zod";
 import "@/server/bootstrap";
 import { AppError, Errors, toErrorBody } from "@/server/core/http/errors";
 import { verifyAccessToken, type AccessClaims, type Surface } from "@/server/core/identity/tokens";
+import { touchDevice } from "@/server/core/identity/lock";
 
 /**
  * Thin, versioned REST surface for native apps: /api/{surface}/v{n}/…
@@ -40,6 +41,8 @@ export function api<T>(options: Options, handler: (ctx: ApiContext) => Promise<T
         const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
         claims = await verifyAccessToken(token, options.surface);
         if (!claims) throw Errors.unauthenticated();
+        // the app was used on this device (the app lock counts time away from here)
+        if (claims.srf === "teacher" || claims.srf === "family") void touchDevice(claims.did).catch(() => {});
       }
       const data = await handler({
         req,

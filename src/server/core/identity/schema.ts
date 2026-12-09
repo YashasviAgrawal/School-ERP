@@ -30,7 +30,14 @@ export const devices = pgTable("devices", {
   clientId: text().notNull().references(() => appClients.id),
   label: text(),
   pushToken: text(),
+  /** last use of the app on this device; a device with a PIN locks after a while away (doc: "4-digit app PIN ... after the first login") */
   lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /** the app PIN, hashed with this device's id; it unlocks this device only */
+  pinHash: text(),
+  pinSetAt: timestamp({ withTimezone: true }),
+  pinFailures: integer().notNull().default(0),
+  /** "Not now" on the offer to set a PIN after login, so it isn't offered again on this device */
+  pinSkippedAt: timestamp({ withTimezone: true }),
   revokedAt: timestamp({ withTimezone: true }),
   createdAt: createdAt(),
 });

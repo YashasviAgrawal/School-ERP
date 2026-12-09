@@ -31,6 +31,10 @@ import { call, MODULES, TODAY, twoSchools, type Handler, type Res } from "./help
 import { GET as configGET } from "@/app/api/[surface]/v1/config/route";
 import { GET as inboxGET, POST as inboxPOST } from "@/app/api/[surface]/v1/me/notifications/route";
 import { GET as tourGET, POST as tourPOST } from "@/app/api/[surface]/v1/me/tour/route";
+import { GET as pinGET, PUT as pinPUT } from "@/app/api/[surface]/v1/me/pin/route";
+import { POST as pinLockPOST } from "@/app/api/[surface]/v1/me/pin/lock/route";
+import { POST as pinUnlockPOST } from "@/app/api/auth/v1/pin/unlock/route";
+import { POST as pinForgotPOST } from "@/app/api/auth/v1/pin/forgot/route";
 import { POST as publishPOST } from "@/app/api/admin/v1/exams/[id]/results/publish/route";
 import { POST as logoutPOST } from "@/app/api/auth/v1/logout/route";
 import { POST as otpSendPOST } from "@/app/api/auth/v1/otp/send/route";
@@ -154,6 +158,18 @@ describe("shared endpoints", () => {
     expect(Object.fromEntries(seen.map((r) => [r.id, r.s]))).toEqual({ [w.A.teacher]: ["teacher"], [w.B.teacher]: [] });
     // a teacher token can't read or mark the family app's tour
     expect((await call(tourGET, "/api/family/v1/me/tour", { surface: "family" }, { token: t })).status).toBe(401);
+  });
+
+  it("the app PIN only ever touches the caller's own phone", async () => {
+    // these test logins name no real phone, so there is nothing of anyone else's to read or change
+    expect((await call(pinGET, "/api/family/v1/me/pin", { surface: "family" }, { token: await parentA() })).status).toBe(401);
+    expect((await call(pinPUT, "/api/teacher/v1/me/pin", { surface: "teacher" }, { token: await teacherA(), method: "PUT", body: { pin: "2580" } })).status).toBe(401);
+    expect((await call(pinLockPOST, "/api/teacher/v1/me/pin/lock", { surface: "teacher" }, { token: await teacherA(), method: "POST" })).status).toBe(401);
+    // unlocking needs a genuine refresh token for that app
+    expect((await call(pinUnlockPOST, "/api/auth/v1/pin/unlock", {}, { method: "POST", body: { refreshToken: "x.y", surface: "teacher", pin: "2580" } })).status).toBe(401);
+    // "Forgot PIN?" with a made-up token changes nothing and says nothing
+    const forgot = await call(pinForgotPOST, "/api/auth/v1/pin/forgot", {}, { method: "POST", body: { refreshToken: "x.y", surface: "family" } });
+    expect(forgot.json).toEqual({ ok: true });
   });
 
   it("signed file links can't be re-pointed at another school's file", async () => {
@@ -314,12 +330,16 @@ describe("coverage", () => {
   const COVERED = [
     "[surface]/v1/config",
     "[surface]/v1/me/notifications",
+    "[surface]/v1/me/pin",
+    "[surface]/v1/me/pin/lock",
     "[surface]/v1/me/tour",
     "admin/v1/exams/[id]/results/publish",
     "auth/v1/logout",
     "auth/v1/otp/send",
     "auth/v1/otp/verify",
     "auth/v1/password/login",
+    "auth/v1/pin/forgot",
+    "auth/v1/pin/unlock",
     "auth/v1/token/refresh",
     "family/v1/me/children",
     "family/v1/me/privacy",

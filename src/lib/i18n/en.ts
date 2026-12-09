@@ -541,6 +541,42 @@ export const en = {
     },
   },
 
+  /** App lock: the 4-digit PIN (doc, login methods: "4-digit app PIN or fingerprint after the first login") */
+  lock: {
+    unlockTitle: "Enter your PIN",
+    hello: (name: string) => `Welcome back, ${name}`,
+    lockedHint: (min: number) => `The app locks itself after ${min} minutes away.`,
+    wrong: (n: number) => `Wrong PIN. ${n === 1 ? "1 try" : `${n} tries`} left.`,
+    lockedOut: "Too many wrong PINs. Please sign in again with an OTP.",
+    forgot: "Forgot PIN?",
+    forgotTitle: "Sign in again with an OTP?",
+    forgotText: "This phone will be signed out and its PIN cleared. Sign in with the OTP sent to your mobile, then set a new PIN.",
+    forgotGo: "Sign out and sign in again",
+    signIn: "Sign in with OTP",
+    setTitle: "Set a 4-digit PIN",
+    setHint: "Use it to open the app day to day. The OTP is only for signing in on a new phone. The PIN works on this phone only.",
+    confirmTitle: "Enter the same PIN again",
+    mismatch: "The two PINs don't match. Try again.",
+    problem: {
+      PIN_FORMAT: "Use exactly 4 digits.",
+      PIN_SAME_DIGITS: "Pick a PIN that's harder to guess than the same digit four times.",
+      PIN_RUN: "Pick a PIN that's harder to guess than a run like 1234.",
+    },
+    notNow: "Not now",
+    setDone: "PIN set",
+    setDoneHint: (min: number) => `The app asks for it after ${min} minutes away.`,
+    row: "App lock",
+    rowOn: (min: number) => `PIN on · locks after ${min} minutes away`,
+    rowOff: "Set a PIN so only you can open the app",
+    change: "Change PIN",
+    turnOff: "Turn off PIN",
+    turnOffDone: "PIN turned off",
+    lockNow: "Lock now",
+    keypad: "PIN keypad",
+    del: "Delete",
+    entered: (n: number) => `${n} of 4 digits entered`,
+  },
+
   teacher: {
     session: (name: string) => `Session ${name}`,
     pf: {

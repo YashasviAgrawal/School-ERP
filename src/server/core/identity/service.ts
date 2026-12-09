@@ -12,6 +12,7 @@ import { platformStaff, users } from "./schema";
 import { maskMobile, normalizeMobile, verifyPassword } from "./crypto";
 import { sendOtp, verifyOtp } from "./otp";
 import { familyScope, staffMemberships, staffPermissions } from "./scope";
+import { deviceLocked, refreshHolder } from "./lock";
 import {
   ACCESS_TTL_SEC,
   issueRefreshToken,
@@ -97,8 +98,16 @@ async function issueSession(
   return { accessToken, refreshToken: refresh.token, expiresIn: ACCESS_TTL_SEC, deviceId, claims, refreshExpiresAt: refresh.row.expiresAt };
 }
 
-/** Rotate a refresh token and rebuild the scope (a newly linked child appears on the next refresh). */
-export async function refreshSession(rawRefresh: string, surface: Surface): Promise<IssuedSession | null> {
+/**
+ * Rotate a refresh token and rebuild the scope (a newly linked child appears on the next refresh).
+ * A device with an app PIN that has been away too long is refused with PIN_REQUIRED (423):
+ * the app shows its PIN pad, and `unlockWithPin` continues from there.
+ */
+export async function refreshSession(rawRefresh: string, surface: Surface, opts: { unlocked?: boolean } = {}): Promise<IssuedSession | null> {
+  if (!opts.unlocked && (surface === "teacher" || surface === "family")) {
+    const held = await refreshHolder(rawRefresh, surface);
+    if (held && deviceLocked(held.device)) throw new AppError("PIN_REQUIRED", "Enter your app PIN to continue.", 423);
+  }
   const rotated = await rotateRefreshToken(rawRefresh, surface);
   if (!rotated.ok) return null;
   const client = await getClient(rotated.row.clientId);

@@ -6,12 +6,16 @@ import { openCount } from "@/server/modules/requests/service";
 import { AttendanceSync } from "@/components/attendance/attendance-sync";
 import { tourSeen } from "@/server/core/onboarding/tour";
 import { FirstLaunchTour } from "@/components/onboarding/tour";
+import { LockWatcher } from "@/components/lock/pin-pad";
+import { appLockOn } from "@/server/core/identity/pin";
+import { LOCK_AFTER_SEC } from "@/server/core/identity/lock";
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getTeacherContext();
-  const [unread, waiting] = await Promise.all([
+  const [unread, waiting, lockOn] = await Promise.all([
     unreadCount(ctx.user.id, "teacher", ctx.school.id),
     ctx.perms.moduleEnabled("requests") ? withTenant({ schoolId: ctx.school.id, userId: ctx.user.id }, (tx) => openCount(tx, ctx.school.id, ctx.perms)) : 0,
+    appLockOn(ctx.user.id, ctx.claims.did),
   ]);
   return (
     <MobileShell
@@ -30,6 +34,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
     >
       {children}
       {ctx.perms.moduleEnabled("attendance") && <AttendanceSync />}
+      {lockOn && <LockWatcher minutes={LOCK_AFTER_SEC / 60} />}
       {!tourSeen(ctx.user, "teacher") && <FirstLaunchTour app="teacher" />}
     </MobileShell>
   );

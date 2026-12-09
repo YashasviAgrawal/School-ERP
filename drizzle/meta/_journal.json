@@ -64,6 +64,13 @@
       "when": 1796831163268,
       "tag": "0008_first_launch_tour",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796832662799,
+      "tag": "0009_app_pin",
+      "breakpoints": true
     }
   ]
 }

@@ -5,10 +5,13 @@ import { getFamilyContext } from "@/server/context/family";
 import { unreadCount } from "@/server/core/notifications";
 import { tourSeen } from "@/server/core/onboarding/tour";
 import { FirstLaunchTour } from "@/components/onboarding/tour";
+import { LockWatcher } from "@/components/lock/pin-pad";
+import { appLockOn } from "@/server/core/identity/pin";
+import { LOCK_AFTER_SEC } from "@/server/core/identity/lock";
 
 export default async function FamilyLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getFamilyContext();
-  const unread = await unreadCount(ctx.user.id, "family", ctx.branded?.id);
+  const [unread, lockOn] = await Promise.all([unreadCount(ctx.user.id, "family", ctx.branded?.id), appLockOn(ctx.user.id, ctx.claims.did)]);
   const brand = ctx.branded ?? (ctx.isCommonApp ? null : ctx.child.school);
   return (
     <MobileShell
@@ -34,6 +37,7 @@ export default async function FamilyLayout({ children }: { children: React.React
       }
     >
       {children}
+      {lockOn && <LockWatcher minutes={LOCK_AFTER_SEC / 60} />}
       {!tourSeen(ctx.user, "family") && <FirstLaunchTour app="family" kids={ctx.children.map((c) => ({ id: c.id, firstName: c.firstName, photoUrl: c.photoUrl }))} />}
     </MobileShell>
   );

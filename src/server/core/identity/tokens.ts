@@ -141,7 +141,8 @@ export async function registerDevice(userId: string, clientId: string, label?: s
   if (existingId && /^[0-9a-f-]{36}$/i.test(existingId)) {
     const [d] = await db.select().from(devices).where(and(eq(devices.id, existingId), eq(devices.userId, userId)));
     if (d && !d.revokedAt) {
-      await db.update(devices).set({ lastSeenAt: new Date(), clientId }).where(eq(devices.id, d.id));
+      // signing in again (an OTP) clears any wrong-PIN count on this device
+      await db.update(devices).set({ lastSeenAt: new Date(), clientId, pinFailures: 0 }).where(eq(devices.id, d.id));
       return d.id;
     }
   }

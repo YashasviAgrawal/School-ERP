@@ -24,6 +24,17 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-09 · Cross-cutting — App PIN for the parent and teacher apps
+- **A 4-digit PIN opens the app day to day** (doc, Login methods: parents "4-digit app PIN or fingerprint after the first login", teachers "App PIN or fingerprint"). The OTP (or a teacher's password) signs a phone in once; after that the PIN opens it. Fingerprint is the next step.
+- **Offered right after sign-in:** a phone with no PIN gets "Set a 4-digit PIN", entered twice. Runs like 1234 and repeats like 1111 are refused with the reason. "Not now" isn't asked again on that phone; **More → Settings → App lock** always has it: set, change, lock now, turn off.
+- **The server enforces the lock, not the screen.** A phone with a PIN locks after 15 minutes away. That is the access token's life, so a phone that has been away always comes back through a token refresh, and the refresh is refused (`423 PIN_REQUIRED`) until the PIN is entered. The browser goes to the lock screen and returns to the page the person was on. Using the app keeps it open: each phone's last use is noted at most once a minute, and a locked phone is never reopened by a stray request. A tab that was hidden for 15 minutes reloads into the lock screen when it comes back.
+- **Wrong PINs:** the lock screen says how many tries are left. After five, the phone is signed out and its PIN cleared, so a lost phone can't be guessed open. "Forgot PIN?" does the same at once, and an OTP signs back in.
+- **One PIN per phone:** it is stored as a bcrypt hash bound to the phone's device id, so it opens that phone only. A parent can use different PINs on two phones. "Sign out of all devices" retires every phone and its PIN. Set, changed, turned off, forgotten and locked-out are all audited.
+- English and Hindi, in the school's colour, large keys, and typing works on a keyboard too.
+- **REST:** `GET/PUT/DELETE /api/{teacher|family}/v1/me/pin`, `POST /api/{teacher|family}/v1/me/pin/lock`, `POST /api/auth/v1/pin/unlock` (`{ refreshToken, surface, pin }` → tokens, `triesLeft` on a wrong PIN), `POST /api/auth/v1/pin/forgot`. A native app that gets `423 PIN_REQUIRED` from refresh shows its own PIN pad.
+- **Tests:** `tests/app-pin.test.ts` (11 tests): PIN rules; locking only after 15 minutes away and only with a PIN; the offer and "Not now"; REST set, read and turn off; the admin panel, no token and another person's phone refused; a phone in use carrying on; "Lock now"; five wrong PINs; "Forgot PIN?"; a PIN that opens its own phone only. The endpoint isolation suite covers the four new routes and checks a School A login can only ever touch its own phone.
+- **Browser-checked on a phone screen:** teacher sign-in → offer → weak PIN refused → mismatch → PIN set; More → App lock → Lock now → wrong PIN ("4 tries left") → right PIN; 16 minutes away on Marks → lock screen → back on Marks; the lock screen in Hindi; "Forgot PIN?" → sign-in page with the PIN cleared; a parent's "Not now". No console errors. Found and fixed on the way: "Lock now" went home instead of to the lock screen (a server action's redirect renders in the same request, past the proxy's check), and the teacher's settings rows sat under "Contact" (they now have their own Settings section, as in the parent app).
+
 ### 2026-12-09 · Cross-cutting — First-launch tour and help clips
 - **A three-screen tour on first launch** (doc, ease-of-use guidelines: "A three-screen tour on first launch and a short help clip on each main screen"). Each screen is a small animated picture of the real app, with one plain line under it:
   - **Teacher:** your day (lessons left, the register, only the work that needs you); attendance in under a minute (everyone present, tap the absentee, submit; works offline); homework and marks.
@@ -569,7 +580,8 @@ From checking the document page by page against the build (in this order):
 - ✅ Privacy notice on a parent's first login (DPDP).
 - ✅ English and Hindi screens, switchable on the profile screen (parent and teacher apps; the admin panel stays English).
 - ✅ Three-screen tour on first launch, and a short help clip on each main screen.
-- ⬜ 4-digit app PIN (or fingerprint) after the first login, for parents and teachers.
+- ✅ 4-digit app PIN after the first login, for parents and teachers.
+- ⬜ Fingerprint unlock in place of the PIN (WebAuthn).
 - ⬜ Session picker in the parent app to view past years read-only.
 - ⬜ Full export of one school's data on request, deletion on request, and the backup and breach-response runbook.
 - ⬜ Excel export on every admin list, and bulk actions.
@@ -597,6 +609,8 @@ From checking the document page by page against the build (in this order):
 | 2026-12-09 | Server notes that apps show (attendance and marks locks) carry a code next to the English text | The apps say them in the reader's language; the REST API keeps sending the same English, so nothing breaks for other clients |
 | 2026-12-09 | The tour is remembered per person and per app on the server, not on the phone | A teacher who is also a parent sees each app's tour once; a new phone doesn't replay it, and "Take the tour" under More is always there |
 | 2026-12-09 | Help clips are animated steps drawn from the app's own words, not video files | They follow the language switch and the school's colour, cost nothing to download on a slow network, and change when a screen changes |
+| 2026-12-09 | The app lock is enforced at token refresh; it locks after the access token's life (15 min) away | A screen-only lock can be skipped by reloading; tying it to the refresh means no page or API call works on a locked phone, with no extra check on every request |
+| 2026-12-09 | Five wrong PINs sign the phone out instead of a timed lockout | A lost phone can't be guessed open, and the owner gets back in with an OTP they already use |
 | 2026-12-08 | Support access = a time-boxed `support_grants` row; the viewer runs under the school's own tenant context | VPS staff never get a general bypass; each visit is limited, read-only and visible to the school |
 | 2026-12-08 | If a principal's mobile already has a login, onboarding keeps it (no new temp password) | One person, one login across schools; avoids overwriting a password someone already uses |
 | 2026-12-08 | Setup checklist is a registry of steps | Each module adds its own go-live requirement without editing the checklist |

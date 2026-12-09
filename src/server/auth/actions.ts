@@ -18,9 +18,22 @@ import { COMMON_CLIENTS, getBrandedFamilyClient } from "@/server/core/platform/s
 import { baseCookieOptions, FAMILY_CLIENT_COOKIE, loginPath } from "./cookies";
 import { clearSessionCookies, getClaims, readRefreshCookie, requestMeta, setSessionCookies } from "./web";
 import { runAction } from "./run-action";
+import { pinStatus } from "@/server/core/identity/pin";
+import type { IssuedSession } from "@/server/core/identity/service";
 
 function safeNext(next: string | null | undefined, surface: Surface) {
   return next && next.startsWith(`/${surface}`) && !next.startsWith("//") ? next : `/${surface}`;
+}
+
+/**
+ * Where a parent or teacher goes after signing in: the offer to set an app PIN
+ * comes first on a phone that has none (doc: "4-digit app PIN or fingerprint
+ * after the first login"), then the screen they asked for.
+ */
+async function afterSignIn(surface: "family" | "teacher", session: IssuedSession, next?: string) {
+  const to = safeNext(next, surface);
+  const { offer } = await pinStatus(session.claims.sub, session.deviceId);
+  return offer ? `/${surface}/pin?next=${encodeURIComponent(to)}` : to;
 }
 
 /* Family ----------------------------------------------------------------- */
@@ -48,8 +61,9 @@ export async function familyVerifyOtpAction(input: { mobile: string; code: strin
     const session = await familyVerifyOtp({ mobile: input.mobile, code: input.code, clientId, ...meta });
     await setSessionCookies("family", session);
     (await cookies()).set(FAMILY_CLIENT_COOKIE, clientId, { ...baseCookieOptions(), maxAge: 400 * 24 * 3600 });
+    return afterSignIn("family", session, input.next);
   });
-  if (res.ok) redirect(safeNext(input.next, "family"));
+  if (res.ok) redirect(res.data);
   return res;
 }
 
@@ -67,8 +81,9 @@ export async function teacherVerifyOtpAction(input: { mobile: string; code: stri
     const meta = await requestMeta();
     const session = await teacherVerifyOtp({ mobile: input.mobile, code: input.code, ...meta });
     await setSessionCookies("teacher", session);
+    return afterSignIn("teacher", session, input.next);
   });
-  if (res.ok) redirect(safeNext(input.next, "teacher"));
+  if (res.ok) redirect(res.data);
   return res;
 }
 
@@ -82,9 +97,11 @@ export async function teacherPasswordAction(input: { schoolCode: string; employe
       password: input.password,
       ...meta,
     });
-    if (result.kind === "session") await setSessionCookies("teacher", result.session);
+    if (result.kind !== "session") return safeNext(input.next, "teacher");
+    await setSessionCookies("teacher", result.session);
+    return afterSignIn("teacher", result.session, input.next);
   });
-  if (res.ok) redirect(safeNext(input.next, "teacher"));
+  if (res.ok) redirect(res.data);
   return res;
 }
 
