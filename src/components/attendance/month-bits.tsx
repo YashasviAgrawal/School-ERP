@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { STATUS_STYLE, type Status } from "@/components/calendar/styles";
-import { addMonths, fmtDate, monthMatrix } from "@/lib/dates";
+import { addMonths, monthMatrix } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { EN, type T } from "@/lib/i18n";
 
 type Counts = Record<Status, number>;
 type Day = { date: string; kind: "working" | "holiday" | "weekly_off" | "outside_session"; title?: string };
 
-const WEEK = ["M", "T", "W", "T", "F", "S", "S"];
 
 export function MonthNav({ month, href, min, max, className, t = EN }: { month: string; href: (m: string) => string; min?: string; max?: string; className?: string; t?: T }) {
   const prev = addMonths(month, -1);
@@ -62,6 +61,7 @@ export function MonthHeatmap({
   taken,
   today,
   href,
+  t = EN,
 }: {
   month: string;
   days: Day[];
@@ -69,14 +69,16 @@ export function MonthHeatmap({
   taken: Set<string>;
   today: string;
   href?: (date: string) => string;
+  t?: T;
 }) {
+  const A = t.teacher.att;
   const byDate = new Map(days.map((d) => [d.date, d]));
   const working = days.filter((d) => d.kind === "working" && d.date <= today);
   const missing = working.filter((d) => !taken.has(d.date)).length;
   return (
     <div>
       <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted-foreground">
-        {WEEK.map((d, i) => (
+        {t.days.letter.slice(1).map((d, i) => (
           <span key={i} className="py-1">
             {d}
           </span>
@@ -117,7 +119,7 @@ export function MonthHeatmap({
               </>
             );
             const cls = cn(base, taken.has(date) ? (pct !== null ? heat(pct) : "bg-muted") : "border border-dashed border-warning/60 bg-warning-soft/40 text-warning");
-            const label = `${fmtDate(date, "weekday")}: ${taken.has(date) ? `${pct ?? 0}% in school` : "not taken"}`;
+            const label = `${t.date(date, "weekday")}: ${taken.has(date) ? A.pctInSchool(pct ?? 0) : A.notTakenLower}`;
             return href ? (
               <Link key={di} href={href(date)} aria-label={label} className={cn(cls, "transition active:scale-95")}>
                 {body}
@@ -134,9 +136,9 @@ export function MonthHeatmap({
         <Legend cls="bg-success" label="95%+" />
         <Legend cls="bg-success/70" label="85–95%" />
         <Legend cls="bg-warning/80" label="75–85%" />
-        <Legend cls="bg-danger/85" label="Below 75%" />
-        <Legend cls="bg-rose-100 dark:bg-rose-500/30" label="Holiday" />
-        {missing > 0 && <span className="font-medium text-warning">{missing} day{missing > 1 ? "s" : ""} not taken</span>}
+        <Legend cls="bg-danger/85" label={A.below75} />
+        <Legend cls="bg-rose-100 dark:bg-rose-500/30" label={t.common.holiday} />
+        {missing > 0 && <span className="font-medium text-warning">{A.daysNotTaken(missing)}</span>}
       </div>
     </div>
   );

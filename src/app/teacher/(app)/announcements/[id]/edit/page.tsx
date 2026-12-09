@@ -32,13 +32,14 @@ export default async function EditTeacherNotice({ params }: { params: Promise<{ 
   });
   const { a } = data;
   if (a.status === "withdrawn" || !a.mine) redirect(`/teacher/announcements/${id}`);
-  const teaching: TeachingInfo = Object.fromEntries(ctx.teaching.map((t) => [t.sectionId, { isClassTeacher: t.isClassTeacher, subjects: t.subjects.map((s) => s.name) }]));
+  const teaching: TeachingInfo = Object.fromEntries(ctx.teaching.map((x) => [x.sectionId, { isClassTeacher: x.isClassTeacher, subjects: x.subjects.map((s) => s.name) }]));
+  const t = ctx.t;
   return (
     <div>
       <Link href={`/teacher/announcements/${id}`} className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> Back
+        <ArrowLeft className="size-4" /> {t.teacher.rq.back}
       </Link>
-      <MobilePageTitle title="Edit notice" subtitle={a.status === "sent" ? "Fix the wording or the attachment." : "Change anything before it goes out."} />
+      <MobilePageTitle title={t.teacher.nt.editTitle} subtitle={a.status === "sent" ? t.teacher.nt.editSent : t.teacher.nt.editScheduled} />
       <AnnouncementComposer
         surface="teacher"
         choices={data.choices}

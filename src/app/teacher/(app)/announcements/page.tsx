@@ -14,11 +14,13 @@ export const metadata = { title: "Notices" };
 export default async function TeacherNotices({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const sp = await searchParams;
   const ctx = await getTeacherContext();
+  const t = ctx.t;
+  const N = t.teacher.nt;
   if (!ctx.perms.moduleEnabled("announcements"))
     return (
       <div>
-        <MobilePageTitle title="Notices" />
-        <EmptyState icon={Megaphone} title="Not used by the school" description={`${ctx.school.name} doesn't send notices through the app.`} />
+        <MobilePageTitle title={t.notices.title} />
+        <EmptyState icon={Megaphone} title={t.common.notUsed} description={N.notKept(ctx.school.name)} />
       </div>
     );
   const sends = canAnnounce(ctx.perms);
@@ -33,13 +35,13 @@ export default async function TeacherNotices({ searchParams }: { searchParams: P
   return (
     <div className="space-y-4">
       <MobilePageTitle
-        title="Notices"
-        subtitle={sends ? "From the school, and the ones you send to parents" : "From the school"}
+        title={t.notices.title}
+        subtitle={sends ? N.subtitleSends : N.subtitle}
         action={
           sends ? (
             <Button asChild size="sm">
               <Link href="/teacher/announcements/new">
-                <Plus /> New
+                <Plus /> {t.teacher.dy.new}
               </Link>
             </Button>
           ) : undefined
@@ -48,12 +50,12 @@ export default async function TeacherNotices({ searchParams }: { searchParams: P
       {sends && (
         <nav className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
           {[
-            { key: "school", label: "From school", href: "/teacher/announcements", n: unread },
-            { key: "sent", label: "Sent by me", href: "/teacher/announcements?tab=sent", n: 0 },
-          ].map((t) => (
-            <Link key={t.key} href={t.href} className={cn("flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-medium transition", tab === t.key ? "bg-card shadow-soft" : "text-muted-foreground")}>
-              {t.label}
-              {t.n > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">{t.n}</span>}
+            { key: "school", label: N.fromSchool, href: "/teacher/announcements", n: unread },
+            { key: "sent", label: N.sentByMe, href: "/teacher/announcements?tab=sent", n: 0 },
+          ].map((x) => (
+            <Link key={x.key} href={x.href} className={cn("flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-medium transition", tab === x.key ? "bg-card shadow-soft" : "text-muted-foreground")}>
+              {x.label}
+              {x.n > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">{x.n}</span>}
             </Link>
           ))}
         </nav>
@@ -63,23 +65,23 @@ export default async function TeacherNotices({ searchParams }: { searchParams: P
         received.length ? (
           <div className="space-y-2.5">
             {received.map((n) => (
-              <NoticeRow key={n.id} n={n} href={`/teacher/announcements/${n.id}`} timeZone={tz} />
+              <NoticeRow key={n.id} n={n} href={`/teacher/announcements/${n.id}`} timeZone={tz} t={t} />
             ))}
           </div>
         ) : (
-          <EmptyState icon={Megaphone} title="No notices yet" description="Notices the office sends to staff show up here." />
+          <EmptyState icon={Megaphone} title={N.noNotices} description={N.noNoticesHint} />
         )
       ) : sent.length ? (
-        <SentList rows={sent} hrefFor={(id) => `/teacher/announcements/${id}`} timeZone={tz} compact />
+        <SentList rows={sent} hrefFor={(id) => `/teacher/announcements/${id}`} timeZone={tz} compact t={t} />
       ) : (
         <EmptyState
           icon={Megaphone}
-          title="You haven't sent a notice yet"
-          description="Tell the parents of your class about a test, a trip or anything they need to know."
+          title={N.noneSent}
+          description={N.noneSentHint}
           action={
             <Button asChild>
               <Link href="/teacher/announcements/new">
-                <Plus /> New notice
+                <Plus /> {N.newNotice}
               </Link>
             </Button>
           }

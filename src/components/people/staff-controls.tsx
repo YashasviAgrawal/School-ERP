@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Camera, MoreHorizontal, Pencil, Power, RotateCcw, Smartphone, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { Avatar } from "@/components/ui/misc";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -204,9 +205,10 @@ export function StaffPhoto({ staffId, name, src, canEdit, self = false, size = 8
   const router = useRouter();
   const input = React.useRef<HTMLInputElement>(null);
   const [pending, start] = React.useTransition();
+  const P = useT().teacher.pf;
   if (!canEdit) return <Avatar name={name} src={src} size={size} className="ring-4" />;
   return (
-    <button type="button" onClick={() => input.current?.click()} className="group relative shrink-0 rounded-full" aria-label="Change photo">
+    <button type="button" onClick={() => input.current?.click()} className="group relative shrink-0 rounded-full" aria-label={P.changePhoto}>
       <Avatar name={name} src={src} size={size} className="ring-4" />
       {self && (
         <span className="absolute bottom-0 right-0 flex size-7 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground">
@@ -229,7 +231,7 @@ export function StaffPhoto({ staffId, name, src, canEdit, self = false, size = 8
           start(async () => {
             const res = self ? await uploadMyPhotoAction(form) : await uploadStaffPhotoAction(staffId, form);
             if (!res.ok) return void toast.error(res.error.message);
-            toast.success("Photo updated");
+            toast.success(P.photoUpdated);
             router.refresh();
           });
           e.target.value = "";

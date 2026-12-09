@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarClock, ListChecks, Megaphone, Paperclip, Siren, Undo2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { fmtDateTime } from "@/lib/dates";
+import { EN, type T } from "@/lib/i18n";
 import { cn, percent } from "@/lib/utils";
 import type { SentRow } from "@/server/modules/announcements/service";
 
@@ -35,7 +35,8 @@ export function mainCounts(c: { family: Counts; staff: Counts }) {
 }
 
 /** Notices sent from the school, as cards with how many have read them. */
-export function SentList({ rows, hrefFor, timeZone, compact }: { rows: SentRow[]; hrefFor: (id: string) => string; timeZone: string; compact?: boolean }) {
+export function SentList({ rows, hrefFor, timeZone, compact, t = EN }: { rows: SentRow[]; hrefFor: (id: string) => string; timeZone: string; compact?: boolean; t?: T }) {
+  const N = t.teacher.nt;
   return (
     <ul className={cn("grid gap-3", !compact && "xl:grid-cols-2")}>
       {rows.map((r) => {
@@ -66,21 +67,21 @@ export function SentList({ rows, hrefFor, timeZone, compact }: { rows: SentRow[]
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="text-[11px] text-muted-foreground">{r.status === "scheduled" ? `Goes ${fmtDateTime(r.at, timeZone)}` : fmtDateTime(r.at, timeZone)}</span>
+                  <span className="text-[11px] text-muted-foreground">{r.status === "scheduled" ? N.goes(t.dateTime(r.at, timeZone)) : t.dateTime(r.at, timeZone)}</span>
                   <span className="flex items-center gap-1">
-                    {r.hasFile && <Paperclip className="size-3 text-muted-foreground" aria-label="Has an attachment" />}
-                    {r.status === "withdrawn" && <Badge>Withdrawn</Badge>}
-                    {r.status === "scheduled" && <Badge tone="info">Scheduled</Badge>}
-                    {r.edited && r.status === "sent" && <Badge tone="outline">Edited</Badge>}
+                    {r.hasFile && <Paperclip className="size-3 text-muted-foreground" aria-label={t.common.hasAttachment} />}
+                    {r.status === "withdrawn" && <Badge>{N.withdrawn}</Badge>}
+                    {r.status === "scheduled" && <Badge tone="info">{N.scheduled}</Badge>}
+                    {r.edited && r.status === "sent" && <Badge tone="outline">{N.edited}</Badge>}
                   </span>
                 </div>
               </div>
               {!compact && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{r.body}</p>}
               {r.status === "sent" && (
                 <div className={cn("mt-3 grid gap-3", r.needsAck && "grid-cols-2")}>
-                  <ReadMeter label={`Read by ${c.who}`} part={c.read} total={c.total} />
+                  <ReadMeter label={N.readBy(N.who[c.who])} part={c.read} total={c.total} />
                   {r.needsAck && (
-                    <ReadMeter label={<span className="flex items-center gap-1"><ListChecks className="size-3" /> Acknowledged</span>} part={c.acked} total={c.total} tone="success" />
+                    <ReadMeter label={<span className="flex items-center gap-1"><ListChecks className="size-3" /> {N.acknowledged}</span>} part={c.acked} total={c.total} tone="success" />
                   )}
                 </div>
               )}

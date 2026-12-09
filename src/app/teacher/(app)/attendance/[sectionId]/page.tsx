@@ -24,10 +24,10 @@ export default async function TeacherRegister({ params, searchParams }: { params
     <div>
       <div className="mb-3 flex items-center justify-between">
         <Link href="/teacher/attendance" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-          <ArrowLeft className="size-4" /> Attendance
+          <ArrowLeft className="size-4" /> {ctx.t.attendance.title}
         </Link>
         <Link href={`/teacher/attendance/${sectionId}/month`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary">
-          <CalendarRange className="size-4" /> Month view
+          <CalendarRange className="size-4" /> {ctx.t.teacher.att.monthView}
         </Link>
       </div>
       <MarkRegister register={registerView(register)} surface="teacher" basePath={`/teacher/attendance/${sectionId}`} />

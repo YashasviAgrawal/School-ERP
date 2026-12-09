@@ -8,7 +8,9 @@ import { teacherToday } from "@/server/modules/teacher-today";
 import { Badge } from "@/components/ui/badge";
 import { ListRow, MobileEmpty, SectionTitle, TodayCard } from "@/components/mobile/bits";
 import { UpcomingList } from "@/components/calendar/agenda";
-import { fmtDate, fmtTime, greeting, todayISO } from "@/lib/dates";
+import { todayISO } from "@/lib/dates";
+import { typeText } from "@/lib/i18n";
+import { summaryText } from "@/components/requests/view";
 import { clock, nowMinutes, periodState, toMinutes } from "@/lib/timetable";
 import { subjectWash } from "@/components/timetable/week-view";
 import { schoolList } from "@/server/modules/requests/service";
@@ -18,11 +20,13 @@ import { NoticeRow } from "@/components/announcements/notice-card";
 
 export default async function TeacherHome() {
   const ctx = await getTeacherContext();
+  const t = ctx.t;
+  const H = t.teacher.home;
   const tz = ctx.school.timeZone;
   const today = todayISO(tz);
   const mark = ctx.perms.sections("attendance.mark");
-  const markIds = mark === "all" ? ctx.teaching.filter((t) => t.isClassTeacher).map((t) => t.sectionId) : mark;
-  const mine = ctx.teaching.map((t) => t.sectionId);
+  const markIds = mark === "all" ? ctx.teaching.filter((x) => x.isClassTeacher).map((x) => x.sectionId) : mark;
+  const mine = ctx.teaching.map((x) => x.sectionId);
   const session = ctx.session;
   const handles = ctx.perms.moduleEnabled("requests") && ctx.perms.has("requests.act");
   const { registers, next, day, requests, notices } = await withTeacher(async (tx) => ({
@@ -30,7 +34,7 @@ export default async function TeacherHome() {
     notices: ctx.perms.moduleEnabled("announcements") ? (await inbox(tx, ctx.school.id, { userId: ctx.user.id, role: "staff" }, { limit: 10 })).filter((n) => !n.read) : [],
     registers: ctx.perms.moduleEnabled("attendance") ? await todayForSections(tx, ctx.school.id, markIds, today) : [],
     next: session ? await upcoming(tx, ctx.school.id, session.id, today, mine, 21, 4) : [],
-    day: await teacherToday(tx, { schoolId: ctx.school.id, timeZone: tz, session, staffId: ctx.staff?.id ?? null, perms: ctx.perms, classTeacherOf: ctx.teaching.filter((t) => t.isClassTeacher).map((t) => t.sectionId) }),
+    day: await teacherToday(tx, { schoolId: ctx.school.id, timeZone: tz, session, staffId: ctx.staff?.id ?? null, perms: ctx.perms, classTeacherOf: ctx.teaching.filter((x) => x.isClassTeacher).map((x) => x.sectionId) }),
   }));
   const toDo = registers.filter((r) => r.day.kind === "working" && !r.done);
   const now = nowMinutes(tz);
@@ -44,23 +48,23 @@ export default async function TeacherHome() {
     <div className="space-y-4">
       <div className="brand-gradient relative overflow-hidden rounded-3xl p-5 shadow-lifted">
         <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
-        <p className="text-sm opacity-85">{fmtDate(today, "weekday")}</p>
+        <p className="text-sm opacity-85">{t.date(today, "weekday")}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-          {greeting(tz)}, {firstName(ctx.user.name)}
+          {t.greeting(tz)}, {firstName(ctx.user.name)}
         </h1>
         <p className="mt-1 text-sm opacity-85">
-          {ctx.teaching.length ? `You teach ${ctx.teaching.length} section${ctx.teaching.length > 1 ? "s" : ""} this session.` : "You have no classes assigned yet."}
+          {ctx.teaching.length ? H.teachCount(ctx.teaching.length) : H.noClasses}
         </p>
       </div>
 
 
       {ctx.perms.moduleEnabled("timetable") && lessons.length > 0 && (
         <TodayCard
-          title={left.length ? `${left.length} lesson${left.length > 1 ? "s" : ""} left today` : "Lessons done for today"}
+          title={left.length ? H.lessonsLeft(left.length) : H.lessonsDone}
           icon={CalendarClock}
           tone="info"
           href="/teacher/timetable"
-          action="Week"
+          action={t.common.week}
         >
           <ul className="space-y-1.5">
             {shown.map((l, i) => {
@@ -71,8 +75,8 @@ export default async function TeacherHome() {
                   <span className="min-w-0 flex-1 truncate text-[15px] font-medium">
                     {l.section.label} · {l.subject?.name ?? l.label}
                   </span>
-                  {st === "now" && <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">Now</span>}
-                  {st === "next" && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Next</span>}
+                  {st === "now" && <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">{t.common.now}</span>}
+                  {st === "next" && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{t.common.next}</span>}
                 </li>
               );
             })}
@@ -81,7 +85,7 @@ export default async function TeacherHome() {
       )}
 
       {registers.length > 0 && (
-        <TodayCard title="Attendance" icon={CalendarCheck} tone={toDo.length ? "warning" : "success"} href="/teacher/attendance" action="Open">
+        <TodayCard title={H.attendance} icon={CalendarCheck} tone={toDo.length ? "warning" : "success"} href="/teacher/attendance" action={t.common.open}>
           <div className="space-y-2">
             {registers.map((r) => {
               const off = r.day.kind !== "working";
@@ -99,18 +103,18 @@ export default async function TeacherHome() {
                     {off ? r.day.kind === "holiday" ? <PartyPopper className="size-4" /> : <Sun className="size-4" /> : r.done ? <Check className="size-4" strokeWidth={3} /> : <CalendarCheck className="size-4" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">Class {r.label}</p>
+                    <p className="font-semibold">{t.common.classLabel(r.label)}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {off
                         ? r.day.kind === "holiday"
                           ? r.day.title
-                          : "No school today"
+                          : H.noSchool
                         : r.done
-                          ? `${r.done.present + r.done.late} of ${total} in school${r.done.absent ? ` · ${r.done.absent} absent` : ""} · ${fmtTime(r.done.markedAt)}`
-                          : "Not taken yet"}
+                          ? `${H.inSchool(r.done.present + r.done.late, total)}${r.done.absent ? ` · ${H.absent(r.done.absent)}` : ""} · ${t.time(r.done.markedAt)}`
+                          : H.notTaken}
                     </p>
                   </div>
-                  {!off && !r.done && <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-soft">Mark now</span>}
+                  {!off && !r.done && <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-soft">{H.markNow}</span>}
                 </Link>
               );
             })}
@@ -119,17 +123,17 @@ export default async function TeacherHome() {
       )}
 
       {notices.length > 0 && (
-        <TodayCard title={notices.length > 1 ? `${notices.length} new notices from school` : "New notice from school"} icon={Megaphone} tone={notices.some((n) => n.urgent) ? "danger" : "warning"} href="/teacher/announcements" action="All">
+        <TodayCard title={H.newNotices(notices.length)} icon={Megaphone} tone={notices.some((n) => n.urgent) ? "danger" : "warning"} href="/teacher/announcements" action={t.common.all}>
           <div className="space-y-2">
             {notices.slice(0, 2).map((n) => (
-              <NoticeRow key={n.id} n={n} href={`/teacher/announcements/${n.id}`} timeZone={tz} />
+              <NoticeRow key={n.id} n={n} href={`/teacher/announcements/${n.id}`} timeZone={tz} t={t} />
             ))}
           </div>
         </TodayCard>
       )}
 
       {requests.length > 0 && (
-        <TodayCard title={`${requests.length} request${requests.length > 1 ? "s" : ""} from parents`} icon={Inbox} tone="primary" href="/teacher/requests" action="All">
+        <TodayCard title={H.requests(requests.length)} icon={Inbox} tone="primary" href="/teacher/requests" action={t.common.all}>
           <div className="space-y-2">
             {requests.slice(0, 3).map((r) => {
               const K = KIND_STYLE[r.kind];
@@ -140,21 +144,21 @@ export default async function TeacherHome() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">
-                      {r.student.name.split(" ")[0]} · {r.type}
+                      {r.student.name.split(" ")[0]} · {typeText(t, r.type)}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">{r.summary}</p>
+                    <p className="truncate text-xs text-muted-foreground">{summaryText(r, t)}</p>
                   </div>
-                  <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-soft">{r.kind === "query" ? "Answer" : "Review"}</span>
+                  <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-soft">{r.kind === "query" ? H.answer : H.review}</span>
                 </Link>
               );
             })}
-            {requests.length > 3 && <p className="px-1 text-xs text-muted-foreground">and {requests.length - 3} more</p>}
+            {requests.length > 3 && <p className="px-1 text-xs text-muted-foreground">{H.andMore(requests.length - 3)}</p>}
           </div>
         </TodayCard>
       )}
 
       {marksToDo.length > 0 && (
-        <TodayCard title="Marks" icon={PenLine} tone="warning" href="/teacher/marks" action="All">
+        <TodayCard title={H.marks} icon={PenLine} tone="warning" href="/teacher/marks" action={t.common.all}>
           <div className="space-y-2">
             {marksToDo.slice(0, 4).map((m) =>
               m.type === "marks" || m.type === "check" ? (
@@ -168,20 +172,20 @@ export default async function TeacherHome() {
                       {m.label} · {m.subject}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {m.title} · {m.type === "check" ? "submitted, needs your check" : m.type === "marks" && m.returned ? "sent back for changes" : m.type === "marks" && m.left ? `${m.left} marks to enter` : "ready to submit"}
+                      {m.title} · {m.type === "check" ? H.needsCheck : m.type === "marks" && m.returned ? H.sentBack : m.type === "marks" && m.left ? H.toEnter(m.left) : H.readyToSubmit}
                     </p>
                   </div>
-                  <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-soft">{m.type === "check" ? "Check" : "Enter"}</span>
+                  <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-soft">{m.type === "check" ? H.check : H.enter}</span>
                 </Link>
               ) : null,
             )}
-            {marksToDo.length > 4 && <p className="px-1 text-xs text-muted-foreground">and {marksToDo.length - 4} more</p>}
+            {marksToDo.length > 4 && <p className="px-1 text-xs text-muted-foreground">{H.andMore(marksToDo.length - 4)}</p>}
           </div>
         </TodayCard>
       )}
 
       {diaryToDo.length > 0 ? (
-        <TodayCard title="Diary to post" icon={NotebookPen} tone="warning" href="/teacher/diary" action="Diary">
+        <TodayCard title={H.diaryToPost} icon={NotebookPen} tone="warning" href="/teacher/diary" action={t.nav.diary}>
           <div className="flex flex-wrap gap-2">
             {diaryToDo.map((g) =>
               g.type === "diary" ? (
@@ -200,46 +204,46 @@ export default async function TeacherHome() {
         !toDo.length &&
         !marksToDo.length &&
         !requests.length && (
-          <TodayCard title="Pending" icon={Sparkles} tone="warning">
-            <MobileEmpty>You&apos;re all caught up. Marks to enter and requests will appear here when they need you.</MobileEmpty>
+          <TodayCard title={H.pending} icon={Sparkles} tone="warning">
+            <MobileEmpty>{H.caughtUp}</MobileEmpty>
           </TodayCard>
         )
       )}
 
-      <TodayCard title="Coming up" icon={CalendarDays} tone="info" href="/teacher/calendar" action="Calendar">
-        {next.length ? <UpcomingList items={next} today={today} showAudience /> : <MobileEmpty>Nothing on the calendar for the next three weeks.</MobileEmpty>}
+      <TodayCard title={t.home.comingUp} icon={CalendarDays} tone="info" href="/teacher/calendar" action={t.home.calendar}>
+        {next.length ? <UpcomingList items={next} today={today} showAudience t={t} /> : <MobileEmpty>{H.nothingSoon}</MobileEmpty>}
       </TodayCard>
 
-      <SectionTitle>My classes</SectionTitle>
+      <SectionTitle>{H.myClasses}</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 py-1 shadow-soft">
         {ctx.teaching.length ? (
-          ctx.teaching.map((t) => (
+          ctx.teaching.map((x) => (
             <ListRow
-              key={t.sectionId}
-              href={`/teacher/classes/${t.sectionId}`}
+              key={x.sectionId}
+              href={`/teacher/classes/${x.sectionId}`}
               icon={Users}
               tone="bg-primary/10 text-primary"
               title={
                 <span className="flex items-center gap-2">
-                  Class {t.label} {t.isClassTeacher && <Badge tone="primary">Class teacher</Badge>}
+                  {t.common.classLabel(x.label)} {x.isClassTeacher && <Badge tone="primary">{H.classTeacher}</Badge>}
                 </span>
               }
-              subtitle={t.subjects.map((s) => s.name).join(", ") || "Class teacher"}
+              subtitle={x.subjects.map((s) => s.name).join(", ") || H.classTeacher}
             />
           ))
         ) : (
           <div className="py-2">
-            <MobileEmpty>Your school admin hasn&apos;t assigned you to a section yet.</MobileEmpty>
+            <MobileEmpty>{H.noSection}</MobileEmpty>
           </div>
         )}
       </div>
 
-      <SectionTitle>Quick actions</SectionTitle>
+      <SectionTitle>{H.quick}</SectionTitle>
       <div className="grid grid-cols-3 gap-3">
         {[
-          { href: "/teacher/diary/new", label: "Post homework", icon: NotebookPen, on: ctx.perms.moduleEnabled("diary") },
-          { href: "/teacher/announcements/new", label: "Send notice", icon: Megaphone, on: canAnnounce(ctx.perms) },
-          { href: "/teacher/marks", label: "Tests & marks", icon: BookOpen, on: ctx.perms.moduleEnabled("tests") || ctx.perms.moduleEnabled("marks") },
+          { href: "/teacher/diary/new", label: H.postHomework, icon: NotebookPen, on: ctx.perms.moduleEnabled("diary") },
+          { href: "/teacher/announcements/new", label: H.sendNotice, icon: Megaphone, on: canAnnounce(ctx.perms) },
+          { href: "/teacher/marks", label: H.testsMarks, icon: BookOpen, on: ctx.perms.moduleEnabled("tests") || ctx.perms.moduleEnabled("marks") },
         ]
           .filter((a) => a.on)
           .map((a) => (

@@ -16,6 +16,8 @@ export default async function TeacherMonth({ params, searchParams }: { params: P
   if (!isUuid(sectionId)) notFound();
   const ctx = await getTeacherContext();
   if (!ctx.perms.moduleEnabled("attendance") || !access(ctx.perms, sectionId).view) notFound();
+  const t = ctx.t;
+  const A = t.teacher.att;
   const today = todayISO(ctx.school.timeZone);
   const thisMonth = today.slice(0, 7);
   const month = isMonth(sp.month) && sp.month <= thisMonth ? sp.month : thisMonth;
@@ -35,25 +37,25 @@ export default async function TeacherMonth({ params, searchParams }: { params: P
   return (
     <div className="space-y-4">
       <Link href={base} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> Register
+        <ArrowLeft className="size-4" /> {A.register2}
       </Link>
       <div className="rounded-3xl border bg-card p-4 shadow-soft">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
-            <p className="text-sm text-muted-foreground">Class {data.section.label}</p>
-            <MonthNav month={month} href={(m) => `${base}/month?month=${m}`} min={startMonth} max={thisMonth} />
+            <p className="text-sm text-muted-foreground">{t.common.classLabel(data.section.label)}</p>
+            <MonthNav month={month} href={(m) => `${base}/month?month=${m}`} min={startMonth} max={thisMonth} t={t} />
           </div>
           {avg !== null && (
             <div className="text-right">
               <p className="text-2xl font-semibold tabular-nums">{avg}%</p>
-              <p className="text-xs text-muted-foreground">class average</p>
+              <p className="text-xs text-muted-foreground">{A.classAverage}</p>
             </div>
           )}
         </div>
-        <MonthHeatmap month={month} days={data.days} dayCounts={data.dayCounts} taken={data.taken} today={today} href={(d) => `${base}?date=${d}`} />
+        <MonthHeatmap month={month} days={data.days} dayCounts={data.dayCounts} taken={data.taken} today={today} href={(d) => `${base}?date=${d}`} t={t} />
       </div>
 
-      <SectionTitle>Students</SectionTitle>
+      <SectionTitle>{A.students}</SectionTitle>
       {data.students.length ? (
         <ul className="overflow-hidden rounded-2xl border bg-card shadow-soft">
           {data.students.map((s) => {
@@ -64,10 +66,10 @@ export default async function TeacherMonth({ params, searchParams }: { params: P
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{s.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {s.counts.absent ? <span className="font-medium text-danger">{s.counts.absent} absent</span> : "No absences"}
-                    {s.counts.late > 0 && ` · ${s.counts.late} late`}
-                    {s.counts.leave > 0 && ` · ${s.counts.leave} leave`}
-                    {yearly?.percent != null && ` · ${yearly.percent}% this year`}
+                    {s.counts.absent ? <span className="font-medium text-danger">{A.absentN(s.counts.absent)}</span> : A.noAbsences}
+                    {s.counts.late > 0 && A.lateDot(s.counts.late)}
+                    {s.counts.leave > 0 && A.leaveDot(s.counts.leave)}
+                    {yearly?.percent != null && A.yearDot(yearly.percent)}
                   </p>
                 </div>
                 <PercentBadge value={s.percent} below={data.below} />
@@ -76,7 +78,7 @@ export default async function TeacherMonth({ params, searchParams }: { params: P
           })}
         </ul>
       ) : (
-        <MobileEmpty>No students in this class for {month}.</MobileEmpty>
+        <MobileEmpty>{A.noStudentsMonth(t.month(month))}</MobileEmpty>
       )}
     </div>
   );

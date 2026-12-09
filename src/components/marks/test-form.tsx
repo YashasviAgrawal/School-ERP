@@ -11,6 +11,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { createTestAction, deleteTestAction, updateTestAction } from "@/server/modules/assessments/actions";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 export type TestChoice = { id: string; label: string; subjects: { id: string; name: string; color: string }[] };
 type Surface = "teacher" | "admin";
@@ -47,6 +48,8 @@ export function TestForm({
   defaults?: { sectionId?: string; subjectId?: string };
   onDone: (id: string) => void;
 }) {
+  const t = useT();
+  const F = t.teacher.mk.form;
   // editing keeps the test's own class and subject, even if they're not in the list
   const choices = test && !given.some((c) => c.id === test.sectionId) ? [{ id: test.sectionId, label: test.sectionLabel, subjects: [{ id: test.subjectId, name: test.subject, color: test.color }] }, ...given] : given;
   const first = choices.find((c) => c.id === (test?.sectionId ?? defaults?.sectionId)) ?? choices[0];
@@ -70,17 +73,17 @@ export function TestForm({
       const input = { ...v, passingMarks: v.passingMarks === "" ? null : v.passingMarks, syllabus: v.syllabus || null };
       const res = test ? await updateTestAction(test.id, input, surface) : await createTestAction(input, surface);
       if (!res.ok) return setError(res.error.message);
-      toast.success(test ? "Test updated" : "Test added", { description: test ? undefined : "It's on the class calendar. Enter marks once it's done." });
+      toast.success(test ? F.updated : F.added, { description: test ? undefined : F.addedHint });
       onDone(test ? test.id : (res.data as { id: string }).id);
     });
   };
 
-  if (!choices.length) return <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">You aren&apos;t assigned a subject in any class this session.</p>;
+  if (!choices.length) return <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t.teacher.mk.noClassesHint}</p>;
 
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Class" required>
+        <Field label={F.cls} required>
           <Select
             value={v.sectionId}
             disabled={!!test}
@@ -91,19 +94,19 @@ export function TestForm({
           >
             {choices.map((c) => (
               <option key={c.id} value={c.id}>
-                Class {c.label}
+                {t.common.classLabel(c.label)}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Date" required hint={test ? undefined : "Plan ahead, or record one held in the last 60 days"}>
+        <Field label={F.date} required hint={test ? undefined : F.dateHint}>
           <Input type="date" value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} required />
         </Field>
       </div>
 
       <div>
         <p className="mb-2 text-sm font-medium">
-          Subject <span className="text-danger">*</span>
+          {F.subject} <span className="text-danger">*</span>
         </p>
         <div className="flex flex-wrap gap-1.5">
           {section?.subjects.map((s) => {
@@ -126,21 +129,21 @@ export function TestForm({
         </div>
       </div>
 
-      <Field label="Name" required>
-        <Input value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} placeholder="e.g. Unit Test 3" maxLength={60} required />
+      <Field label={F.name} required>
+        <Input value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} placeholder={F.namePh} maxLength={60} required />
       </Field>
       {!test && (
         <div className="-mt-2 flex flex-wrap gap-1.5">
-          {TITLES.map((t) => (
-            <button key={t} type="button" onClick={() => setV({ ...v, title: t })} className="rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground">
-              {t}
+          {TITLES.map((x) => (
+            <button key={x} type="button" onClick={() => setV({ ...v, title: x })} className="rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground">
+              {x}
             </button>
           ))}
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Out of" required>
+        <Field label={F.outOf} required>
           <Input inputMode="decimal" value={v.maxMarks} onChange={(e) => setV({ ...v, maxMarks: e.target.value })} required />
           <div className="mt-1.5 flex flex-wrap gap-1">
             {MAXES.map((m) => (
@@ -150,18 +153,18 @@ export function TestForm({
             ))}
           </div>
         </Field>
-        <Field label="Pass marks" hint="Optional">
+        <Field label={F.pass} hint={F.optional}>
           <Input inputMode="decimal" value={v.passingMarks} onChange={(e) => setV({ ...v, passingMarks: e.target.value })} placeholder="–" />
         </Field>
       </div>
 
-      <Field label="Syllabus" hint="Optional. Parents see this with the date.">
-        <Textarea value={v.syllabus} onChange={(e) => setV({ ...v, syllabus: e.target.value })} rows={2} maxLength={500} placeholder="e.g. Chapter 4: Fractions" />
+      <Field label={F.syllabus} hint={F.syllabusHint}>
+        <Textarea value={v.syllabus} onChange={(e) => setV({ ...v, syllabus: e.target.value })} rows={2} maxLength={500} placeholder={F.syllabusPh} />
       </Field>
 
       {error && <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
       <Button type="submit" loading={pending} disabled={!v.subjectId || v.title.trim().length < 2} className="w-full sm:w-auto">
-        {test ? "Save changes" : "Add test"}
+        {test ? F.save : F.add}
       </Button>
     </form>
   );
@@ -267,23 +270,24 @@ export function TestFormPage(props: { choices: TestChoice[]; today: string; defa
 
 export function DeleteTestButton({ id, title, surface, afterDelete }: { id: string; title: string; surface: Surface; afterDelete: string }) {
   const router = useRouter();
+  const F = useT().teacher.mk.form;
   const [open, setOpen] = React.useState(false);
   return (
     <>
       <Button variant="ghost" className="w-full text-danger hover:bg-danger-soft hover:text-danger" onClick={() => setOpen(true)}>
-        <Trash2 /> Delete this test
+        <Trash2 /> {F.deleteThis}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
         tone="danger"
-        title={`Delete ${title}?`}
-        description="Any marks entered for it are deleted too, and it's taken off the calendar."
-        confirmLabel="Delete test"
+        title={F.deleteTitle(title)}
+        description={F.deleteHint}
+        confirmLabel={F.deleteTest}
         onConfirm={async () => {
           const res = await deleteTestAction(id, surface);
           if (res.ok) {
-            toast.success("Test deleted");
+            toast.success(F.deleted);
             router.replace(afterDelete);
           }
           return res;

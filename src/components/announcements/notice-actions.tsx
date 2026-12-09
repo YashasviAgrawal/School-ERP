@@ -13,32 +13,30 @@ import { acknowledgeNoticeAction, readNoticeAction, readStaffNoticeAction, withd
 /** Edit and withdraw, for the sender (or the office). */
 export function SenderActions({ surface, id, status, editHref, afterHref, size = "md" }: { surface: "admin" | "teacher"; id: string; status: "sent" | "scheduled"; editHref: string; afterHref: string; size?: "md" | "sm" }) {
   const router = useRouter();
+  const t = useT();
+  const N = t.teacher.nt;
   const [open, setOpen] = React.useState(false);
   return (
     <>
       <Button asChild variant="outline" size={size}>
         <Link href={editHref}>
-          <Pencil /> Edit
+          <Pencil /> {N.edit}
         </Link>
       </Button>
       <Button variant="outline" size={size} className="text-danger hover:text-danger" onClick={() => setOpen(true)}>
-        <Undo2 /> {status === "scheduled" ? "Cancel" : "Withdraw"}
+        <Undo2 /> {status === "scheduled" ? t.common.cancel : t.common.withdraw}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
         tone="danger"
-        title={status === "scheduled" ? "Cancel this scheduled notice?" : "Withdraw this notice?"}
-        description={
-          status === "scheduled"
-            ? "It won't go out. Nobody has seen it yet."
-            : "It disappears from everyone's notices. People who already read it may remember it, so send a short correction if something was wrong."
-        }
-        confirmLabel={status === "scheduled" ? "Cancel notice" : "Withdraw"}
+        title={status === "scheduled" ? N.cancelTitle : N.withdrawTitle}
+        description={status === "scheduled" ? N.cancelHint : N.withdrawHint}
+        confirmLabel={status === "scheduled" ? N.cancelNotice : t.common.withdraw}
         onConfirm={async () => {
           const res = await withdrawAnnouncementAction(surface, id);
           if (res.ok) {
-            toast.success(status === "scheduled" ? "Scheduled notice cancelled" : "Notice withdrawn");
+            toast.success(status === "scheduled" ? N.cancelled : N.withdrawnToast);
             router.push(afterHref);
             router.refresh();
           }

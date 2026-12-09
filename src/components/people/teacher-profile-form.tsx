@@ -9,9 +9,11 @@ import { Field, Input } from "@/components/ui/input";
 import { ChangeMobileDialog } from "./change-mobile-dialog";
 import { confirmMyMobileChangeAction, requestMyMobileChangeAction, updateMyProfileAction } from "@/server/core/people/actions";
 import { prettyMobile } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 export function TeacherProfileForm({ initial, mobile }: { initial: { name: string; email: string; qualifications: string }; mobile: string | null }) {
   const router = useRouter();
+  const P = useT().teacher.pf;
   const [v, setV] = React.useState(initial);
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
@@ -19,14 +21,14 @@ export function TeacherProfileForm({ initial, mobile }: { initial: { name: strin
   return (
     <div className="grid gap-4">
       <div className="grid gap-4 rounded-2xl border bg-card p-4 shadow-soft">
-        <Field label="Your name" hint="As parents and students see it">
+        <Field label={P.name} hint={P.nameHint}>
           <Input value={v.name} onChange={(e) => setV((x) => ({ ...x, name: e.target.value }))} className="h-11" />
         </Field>
-        <Field label="Email" hint="Optional">
+        <Field label={P.email} hint={P.optional}>
           <Input type="email" value={v.email} onChange={(e) => setV((x) => ({ ...x, email: e.target.value }))} className="h-11" />
         </Field>
-        <Field label="Qualifications">
-          <Input value={v.qualifications} onChange={(e) => setV((x) => ({ ...x, qualifications: e.target.value }))} placeholder="e.g. M.Sc., B.Ed." className="h-11" />
+        <Field label={P.qualifications}>
+          <Input value={v.qualifications} onChange={(e) => setV((x) => ({ ...x, qualifications: e.target.value }))} placeholder={P.qualificationsPh} className="h-11" />
         </Field>
         <Button
           size="lg"
@@ -36,12 +38,12 @@ export function TeacherProfileForm({ initial, mobile }: { initial: { name: strin
             start(async () => {
               const res = await updateMyProfileAction({ name: v.name, email: v.email || null, qualifications: v.qualifications || null });
               if (!res.ok) return void toast.error(res.error.message);
-              toast.success("Profile saved");
+              toast.success(P.saved);
               router.refresh();
             })
           }
         >
-          Save
+          {P.save}
         </Button>
       </div>
       <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-left shadow-soft transition active:scale-[0.99]">
@@ -49,8 +51,8 @@ export function TeacherProfileForm({ initial, mobile }: { initial: { name: strin
           <Smartphone className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">Change mobile number</span>
-          <span className="block text-sm text-muted-foreground">{mobile ? `Now ${prettyMobile(mobile)}` : "You sign in with this number"}</span>
+          <span className="block font-medium">{P.changeMobile}</span>
+          <span className="block text-sm text-muted-foreground">{mobile ? P.now(prettyMobile(mobile)) : P.signInWith}</span>
         </span>
       </button>
       <ChangeMobileDialog open={open} onOpenChange={setOpen} personName={v.name} currentMobile={mobile} self request={requestMyMobileChangeAction} confirm={confirmMyMobileChangeAction} />

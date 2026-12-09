@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/action";
@@ -33,6 +34,8 @@ export function ChangeMobileDialog({
   confirm: (mobile: string, code: string) => Promise<ActionResult<unknown> | void>;
 }) {
   const router = useRouter();
+  const t = useT();
+  const P = t.teacher.pf;
   const [mobile, setMobile] = React.useState("");
   const [code, setCode] = React.useState("");
   const [sent, setSent] = React.useState<Sent | null>(null);
@@ -62,7 +65,7 @@ export function ChangeMobileDialog({
       setError(null);
       const res = await confirm(mobile, code);
       if (res && !res.ok) return void setError(res.error.message);
-      toast.success(self ? "Mobile number changed — sign in with the new number" : `${personName}'s mobile number changed`, {
+      toast.success(self ? P.changedSelf : `${personName}'s mobile number changed`, {
         description: self ? undefined : "They have been signed out on every device and sign in again with the new number.",
       });
       reset(false);
@@ -73,9 +76,10 @@ export function ChangeMobileDialog({
     <Dialog open={open} onOpenChange={reset}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{self ? "Change your mobile number" : `Change ${personName}'s mobile`}</DialogTitle>
+          <DialogTitle>{self ? P.changeYours : `Change ${personName}'s mobile`}</DialogTitle>
           <DialogDescription>
-            {self ? "Your mobile number is how you sign in." : `${personName} signs in with this number.`} We send a code to the new number to make sure it is right.
+            {self ? P.howYouSignIn : `${personName} signs in with this number.`}
+            {P.weSendCode}
           </DialogDescription>
         </DialogHeader>
 
@@ -84,11 +88,11 @@ export function ChangeMobileDialog({
             {currentMobile && (
               <div className="flex items-center gap-3 rounded-xl border bg-muted/40 px-3 py-2.5 text-sm">
                 <Smartphone className="size-4 text-muted-foreground" />
-                <span className="text-muted-foreground">Now</span>
+                <span className="text-muted-foreground">{P.nowLabel}</span>
                 <span className="font-medium tabular-nums">{currentMobile}</span>
               </div>
             )}
-            <Field label="New mobile number" hint="10 digits">
+            <Field label={P.newMobile} hint={P.tenDigits}>
               <Input inputMode="numeric" autoFocus value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="98765 43210" onKeyDown={(e) => e.key === "Enter" && mobile && send()} />
             </Field>
           </div>
@@ -97,12 +101,13 @@ export function ChangeMobileDialog({
             <div className="flex gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
               <KeyRound className="mt-0.5 size-4 shrink-0 text-primary" />
               <p>
-                We sent a 6-digit code to <span className="font-medium">{sent.maskedMobile}</span>.{" "}
-                {self ? "Type it below." : `Ask ${personName.split(" ")[0]} to read it out to you.`}
-                {sent.devCode && <span className="mt-1 block text-xs text-muted-foreground">Demo mode — the code is {sent.devCode}</span>}
+                {P.sentCodeA}
+                <span className="font-medium">{sent.maskedMobile}</span>
+                {P.sentCodeB} {self ? P.typeBelow : `Ask ${personName.split(" ")[0]} to read it out to you.`}
+                {sent.devCode && <span className="mt-1 block text-xs text-muted-foreground">{P.demoCode(sent.devCode)}</span>}
               </p>
             </div>
-            <Field label="Code">
+            <Field label={P.code}>
               <Input
                 inputMode="numeric"
                 autoFocus
@@ -115,7 +120,7 @@ export function ChangeMobileDialog({
             </Field>
             <p className="flex items-start gap-2 text-xs text-muted-foreground">
               <ShieldCheck className="mt-px size-3.5 shrink-0" />
-              {self ? "You'll be signed out everywhere, including this device." : `${personName.split(" ")[0]} will be signed out on every device, in case the old phone is in someone else's hands.`}
+              {self ? P.signedOutSelf : `${personName.split(" ")[0]} will be signed out on every device, in case the old phone is in someone else's hands.`}
             </p>
           </div>
         )}
@@ -125,19 +130,19 @@ export function ChangeMobileDialog({
           {sent ? (
             <>
               <Button variant="ghost" onClick={() => setSent(null)}>
-                Back
+                {P.back}
               </Button>
               <Button loading={pending} disabled={code.length !== 6} onClick={verify}>
-                Change number
+                {P.changeNumber}
               </Button>
             </>
           ) : (
             <>
               <Button variant="outline" onClick={() => reset(false)}>
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button loading={pending} disabled={mobile.replace(/\D/g, "").length < 10} onClick={send}>
-                Send code
+                {P.sendCode}
               </Button>
             </>
           )}

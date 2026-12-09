@@ -6,7 +6,7 @@ import { dayInfo } from "@/server/core/calendar";
 import { MobilePageTitle } from "@/components/mobile/bits";
 import { EmptyState } from "@/components/ui/display";
 import { ClassDay, DayChips, TeacherDay } from "@/components/timetable/week-view";
-import { DAY_NAMES, isoDay, nowMinutes } from "@/lib/timetable";
+import { isoDay, nowMinutes } from "@/lib/timetable";
 import { todayISO } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -15,18 +15,20 @@ export const metadata = { title: "Timetable" };
 export default async function TeacherTimetable({ searchParams }: { searchParams: Promise<{ day?: string; view?: string }> }) {
   const sp = await searchParams;
   const ctx = await getTeacherContext();
+  const t = ctx.t;
+  const TT = t.teacher.tt;
   if (!ctx.perms.moduleEnabled("timetable"))
     return (
       <div>
-        <MobilePageTitle title="Timetable" />
-        <EmptyState icon={CalendarClock} title="Not used by the school" description={`${ctx.school.name} doesn't keep the timetable in the app.`} />
+        <MobilePageTitle title={t.timetable.title} />
+        <EmptyState icon={CalendarClock} title={t.common.notUsed} description={TT.notKept(ctx.school.name)} />
       </div>
     );
   const session = ctx.session;
   const tz = ctx.school.timeZone;
   const today = todayISO(tz);
   const todayDay = isoDay(today);
-  const myClass = ctx.teaching.find((t) => t.isClassTeacher) ?? null;
+  const myClass = ctx.teaching.find((x) => x.isClassTeacher) ?? null;
   const view = sp.view === "class" && myClass ? "class" : "mine";
 
   const data =
@@ -53,14 +55,14 @@ export default async function TeacherTimetable({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle title="Timetable" subtitle={view === "class" ? `Class ${myClass!.label}'s week` : `${weekTotal} lessons a week`} />
+      <MobilePageTitle title={t.timetable.title} subtitle={view === "class" ? TT.classWeek(myClass!.label) : TT.perWeek(weekTotal)} />
 
       {myClass && (
         <div className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist">
           {(
             [
-              ["mine", "My lessons", `/teacher/timetable?day=${day}`],
-              ["class", `Class ${myClass.label}`, `/teacher/timetable?day=${day}&view=class`],
+              ["mine", TT.myLessons, `/teacher/timetable?day=${day}`],
+              ["class", t.common.classLabel(myClass.label), `/teacher/timetable?day=${day}&view=class`],
             ] as const
           ).map(([k, label, to]) => (
             <Link
@@ -78,28 +80,28 @@ export default async function TeacherTimetable({ searchParams }: { searchParams:
       )}
 
       {!data || !days.length ? (
-        <EmptyState icon={CalendarClock} title="No timetable yet" description="The school office hasn't published the timetable for this session." />
+        <EmptyState icon={CalendarClock} title={TT.noTimetable} description={TT.noTimetableHint} />
       ) : (
         <>
-          <DayChips days={days} selected={day} today={todayDay} href={href} />
+          <DayChips days={days} selected={day} today={todayDay} href={href} t={t} />
           <div className="flex items-baseline justify-between px-1">
-            <h2 className="text-lg font-semibold">{isToday ? "Today" : DAY_NAMES[day]}</h2>
+            <h2 className="text-lg font-semibold">{isToday ? t.common.today : t.days.long[day]}</h2>
             <span className="text-sm text-muted-foreground">
-              {view === "class" ? `${data.cls?.days.find((d) => d.day === day)?.rows.filter((r) => r.subject).length ?? 0} lessons` : `${lessons.length} lessons`}
+              {TT.lessons(view === "class" ? (data.cls?.days.find((d) => d.day === day)?.rows.filter((r) => r.subject).length ?? 0) : lessons.length)}
             </span>
           </div>
           {off && (
             <div className="flex items-center gap-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
               <PartyPopper className="size-5 shrink-0" />
-              {data.info.kind === "holiday" ? `${data.info.title ?? "Holiday"} — no classes today.` : "No school today."}
+              {data.info.kind === "holiday" ? TT.holidayNoClasses(data.info.title ?? t.common.holiday) : TT.noSchoolToday}
             </div>
           )}
           {view === "class" && data.cls ? (
-            <ClassDay rows={data.cls.days.find((d) => d.day === day)?.rows ?? []} isToday={isToday && !off} now={now} />
+            <ClassDay rows={data.cls.days.find((d) => d.day === day)?.rows ?? []} isToday={isToday && !off} now={now} t={t} />
           ) : lessons.length ? (
-            <TeacherDay lessons={lessons} rows={rows} isToday={isToday && !off} now={now} />
+            <TeacherDay lessons={lessons} rows={rows} isToday={isToday && !off} now={now} t={t} />
           ) : (
-            <EmptyState icon={CalendarClock} compact title={`No lessons on ${DAY_NAMES[day]}`} description="Enjoy the free day, or check with the office if this looks wrong." />
+            <EmptyState icon={CalendarClock} compact title={TT.noLessonsOn(t.days.long[day])} description={TT.freeDayHint} />
           )}
         </>
       )}

@@ -15,28 +15,30 @@ export default async function NewTeacherNotice({ searchParams }: { searchParams:
   const sp = await searchParams;
   const ctx = await getTeacherContext();
   const session = ctx.session;
+  const t = ctx.t;
+  const N = t.teacher.nt;
   const back = (
     <Link href="/teacher/announcements?tab=sent" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-      <ArrowLeft className="size-4" /> Notices
+      <ArrowLeft className="size-4" /> {t.notices.title}
     </Link>
   );
   if (!session || !canAnnounce(ctx.perms))
     return (
       <div>
         {back}
-        <MobilePageTitle title="New notice" />
-        <EmptyState icon={Megaphone} title="Nothing to send to" description="You can send notices to the parents of the classes you teach. You aren't assigned to one this session." />
+        <MobilePageTitle title={N.newNotice} />
+        <EmptyState icon={Megaphone} title={N.nothingTo} description={N.nothingToHint} />
       </div>
     );
   const [choices, sms] = await withTeacher((tx) =>
     Promise.all([audienceChoices(tx, { schoolId: ctx.school.id, sessionId: session.id, perms: ctx.perms }), getSetting(tx, ctx.school.id, "announcements.smsForUrgent")]),
   );
-  const teaching: TeachingInfo = Object.fromEntries(ctx.teaching.map((t) => [t.sectionId, { isClassTeacher: t.isClassTeacher, subjects: t.subjects.map((s) => s.name) }]));
+  const teaching: TeachingInfo = Object.fromEntries(ctx.teaching.map((x) => [x.sectionId, { isClassTeacher: x.isClassTeacher, subjects: x.subjects.map((s) => s.name) }]));
   const preset = isUuid(sp.section) ? { kind: "section" as const, ids: [sp.section] } : undefined;
   return (
     <div>
       {back}
-      <MobilePageTitle title="New notice" subtitle="Parents get it in the app, with an alert on their phone." />
+      <MobilePageTitle title={N.newNotice} subtitle={N.newSubtitle} />
       <AnnouncementComposer
         surface="teacher"
         choices={choices}

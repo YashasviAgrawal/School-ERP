@@ -14,9 +14,9 @@ export default async function TeacherNotificationSettings() {
   return (
     <div>
       <Link href="/teacher/notifications" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> Notifications
+        <ArrowLeft className="size-4" /> {ctx.t.notifications.title}
       </Link>
-      <MobilePageTitle title="Notification settings" />
+      <MobilePageTitle title={ctx.t.notifications.settings} />
       <NotificationSettings surface="teacher" initial={prefs} />
     </div>
   );

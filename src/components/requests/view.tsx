@@ -17,6 +17,29 @@ function correctionValue(field: string, v: string | null, t: T) {
   return v;
 }
 
+/**
+ * The one-line summary in the reader's language. The stored summary is English
+ * (the admin panel and the API use it as is); the apps rebuild it from the details.
+ */
+export function summaryText(r: Pick<RequestRow, "kind" | "summary" | "fromDate" | "toDate" | "details">, t: T) {
+  if (t.lang === "en") return r.summary;
+  const d = r.details;
+  const span = (from: string, to: string) =>
+    from === to ? t.date(from, "short") : from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8))}–${t.date(to, "short")}` : `${t.date(from, "short")} – ${t.date(to, "short")}`;
+  switch (r.kind) {
+    case "leave":
+      return r.fromDate && d.reason ? `${span(r.fromDate, r.toDate ?? r.fromDate)} (${t.common.days(eachDay(r.fromDate, r.toDate ?? r.fromDate).length)}) · ${d.reason}` : r.summary;
+    case "profile_correction":
+      return d.changes?.length ? d.changes.map((c) => fieldLabel(c.field, t)).join(", ") : r.summary;
+    case "certificate":
+      return d.certificate ? `${t.requests.certificates[d.certificate as "tc"] ?? d.certificate} · ${d.purpose ?? ""}` : r.summary;
+    case "meeting":
+      return d.topic ? `${d.topic}${r.fromDate ? ` · ${t.date(r.fromDate, "short")}` : ""}${d.preferredTime ? `, ${d.preferredTime}` : ""}` : r.summary;
+    default:
+      return r.summary;
+  }
+}
+
 /** How long it has been waiting, or when it was settled. */
 function waitText(r: RequestRow, t: T) {
   const open = r.status === "submitted" || r.status === "in_review";
@@ -61,11 +84,11 @@ export function RequestList({ rows, hrefFor, show = "student", t = EN }: { rows:
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-sm text-foreground/80">
                   {show === "student" && <span className="font-medium">{typeText(t, r.type)}: </span>}
-                  {r.summary}
+                  {summaryText(r, t)}
                 </p>
                 <p className={cn("mt-1 flex items-center gap-1 text-xs", old ? "font-medium text-warning" : "text-muted-foreground")}>
                   <Clock3 className="size-3" /> {waitText(r, t)}
-                  {show === "student" && <span className="text-muted-foreground"> · by {r.raisedBy}</span>}
+                  {show === "student" && <span className="text-muted-foreground">{t.teacher.rq.by(r.raisedBy)}</span>}
                 </p>
               </div>
             </Link>

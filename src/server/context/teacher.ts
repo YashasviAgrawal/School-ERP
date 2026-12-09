@@ -13,6 +13,7 @@ import { getSchoolById } from "@/server/core/platform/schools";
 import { staffMemberships } from "@/server/core/identity/scope";
 import { requireClaims } from "@/server/auth/web";
 import { photoSrc } from "@/server/core/files";
+import { translator } from "@/lib/i18n";
 
 export type TeachingSection = {
   sectionId: string;
@@ -74,6 +75,8 @@ export const getTeacherContext = cache(async () => {
     session: data.session,
     teaching: data.teaching,
     memberships,
+    // the teacher's own language for every screen (switchable on More)
+    t: translator(user.preferredLanguage),
   };
 });
 

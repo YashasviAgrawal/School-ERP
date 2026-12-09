@@ -32,13 +32,14 @@ export default async function EditTest({ params }: { params: Promise<{ id: strin
   });
   if (!data) notFound();
   const { a } = data;
+  const t = ctx.t;
   if (a.status !== "open" || !ctx.perms.can("tests.create", { sectionId: a.sectionId, subjectId: a.subjectId })) redirect(`/teacher/marks/${a.id}`);
   return (
     <div>
       <Link href={`/teacher/marks/${a.id}`} className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> Back to marks
+        <ArrowLeft className="size-4" /> {t.teacher.mk.backToMarks}
       </Link>
-      <MobilePageTitle title={`Edit ${a.title}`} subtitle={`Class ${data.section.label} · ${data.subject?.name ?? ""}`} />
+      <MobilePageTitle title={t.teacher.mk.editTitle(a.title)} subtitle={`${t.common.classLabel(data.section.label)} · ${data.subject?.name ?? ""}`} />
       <div className="rounded-2xl border bg-card p-4 shadow-soft">
         <TestFormPage
           choices={data.choices}

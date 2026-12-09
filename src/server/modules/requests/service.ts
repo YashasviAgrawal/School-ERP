@@ -526,6 +526,7 @@ function listRow(x: { r: typeof requests.$inferSelect; typeName: string; firstNa
     status: x.r.status,
     route: x.r.route,
     summary: x.r.summary,
+    details: (x.r.details ?? {}) as RequestDetails,
     fromDate: x.r.fromDate,
     toDate: x.r.toDate,
     student: { id: x.r.studentId, name: fullName(x), photo: photoSrc(x.photoUrl), label: x.short ? `${x.short}-${x.section}` : null },

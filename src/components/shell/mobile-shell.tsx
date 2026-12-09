@@ -120,6 +120,7 @@ export function TeacherHeader({
   user: { name: string; photoUrl: string | null };
   unread: number;
 }) {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
   const many = schools.length > 1;
@@ -135,18 +136,18 @@ export function TeacherHeader({
           <div className="flex items-center gap-1 truncate text-sm font-semibold">
             {school.name} {many && <ChevronDown className="size-3.5 text-muted-foreground" />}
           </div>
-          <div className="text-xs text-muted-foreground">VPS Teacher</div>
+          <div className="text-xs text-muted-foreground">{t.teacher.appName}</div>
         </div>
       </button>
       <BellLink href="/teacher/notifications" unread={unread} />
-      <Link href="/teacher/more" aria-label="Profile">
+      <Link href="/teacher/more" aria-label={t.teacher.profile}>
         <Avatar name={user.name} src={user.photoUrl} size={34} />
       </Link>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom">
           <div className="px-5 pb-4 pt-2">
-            <SheetTitle>Switch school</SheetTitle>
-            <p className="mt-1 text-sm text-muted-foreground">Your data is always scoped to the school you pick.</p>
+            <SheetTitle>{t.teacher.switchSchool}</SheetTitle>
+            <p className="mt-1 text-sm text-muted-foreground">{t.teacher.switchHint}</p>
             <ul className="mt-4 space-y-2">
               {schools.map((s) => (
                 <li key={s.schoolId}>

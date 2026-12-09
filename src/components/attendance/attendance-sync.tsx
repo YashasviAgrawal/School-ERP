@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CloudOff, RefreshCw } from "lucide-react";
 import { saveTeacherAttendanceAction } from "@/server/modules/attendance/actions";
+import { useT } from "@/lib/i18n/client";
 import { dequeue, isNetworkError, OUTBOX_EVENT, readOutbox, type QueuedRegister } from "./offline";
 
 /**
@@ -14,6 +15,7 @@ import { dequeue, isNetworkError, OUTBOX_EVENT, readOutbox, type QueuedRegister 
 export function AttendanceSync() {
   const router = useRouter();
   const pathname = usePathname();
+  const t = useT();
   const [waiting, setWaiting] = React.useState<QueuedRegister[]>([]);
   const [sending, setSending] = React.useState(false);
   const busy = React.useRef(false);
@@ -38,12 +40,12 @@ export function AttendanceSync() {
         dequeue(item.key);
         if (res.ok) {
           sent++;
-          toast.success(`Attendance for ${item.label} sent`, {
-            description: res.data.alerted ? `${res.data.alerted} parent${res.data.alerted > 1 ? "s" : ""} told about the absence.` : undefined,
+          toast.success(t.teacher.sync.sent(item.label), {
+            description: res.data.alerted ? t.teacher.att.parentsTold(res.data.alerted) : undefined,
           });
         } else {
           // the server answered and refused (day locked, roster changed): retrying won't help
-          toast.error(`Attendance for ${item.label} wasn't saved`, { description: res.error.message, duration: 12_000 });
+          toast.error(t.teacher.sync.notSaved(item.label), { description: res.error.message, duration: 12_000 });
         }
       }
     } finally {
@@ -52,7 +54,7 @@ export function AttendanceSync() {
       setWaiting(readOutbox());
       if (sent) router.refresh();
     }
-  }, [router]);
+  }, [router, t]);
 
   React.useEffect(() => {
     // first pass after mount, outside the render that mounted us
@@ -81,8 +83,8 @@ export function AttendanceSync() {
         className="pointer-events-auto flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-[13px] font-medium text-background shadow-lifted transition active:scale-[0.97]"
       >
         {sending ? <RefreshCw className="size-4 animate-spin" /> : <CloudOff className="size-4" />}
-        {waiting.length === 1 ? `${waiting[0].label} waiting for network` : `${waiting.length} registers waiting for network`}
-        <span className="opacity-60">· {sending ? "Sending…" : "Retry"}</span>
+        {waiting.length === 1 ? t.teacher.sync.waitingOne(waiting[0].label) : t.teacher.sync.waitingMany(waiting.length)}
+        <span className="opacity-60">· {sending ? t.teacher.sync.sending : t.teacher.sync.retry}</span>
       </button>
     </div>
   );

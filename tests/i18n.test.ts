@@ -8,6 +8,8 @@ import { en } from "@/lib/i18n/en";
 import { hi } from "@/lib/i18n/hi";
 import { EN, translator, typeText } from "@/lib/i18n";
 import { DEFAULT_TYPES } from "@/server/modules/requests/service";
+import { editWindow, type WindowCode } from "@/server/modules/attendance/service";
+import type { SheetLock } from "@/server/modules/assessments/marks";
 
 type Leaf = { path: string; en: unknown; hi: unknown };
 
@@ -23,7 +25,7 @@ const call = (f: unknown) => (typeof f === "function" ? (f as (...a: unknown[]) 
 const DEVANAGARI = /[ऀ-ॿ]/;
 // words a Hindi-speaking family says in English too
 // (requests.ago only joins two translated values)
-const SAME_IN_BOTH = new Set(["language.english", "language.hindi", "calType.ptm", "statusShort.present", "requests.ago"]);
+const SAME_IN_BOTH = new Set(["language.english", "language.hindi", "calType.ptm", "statusShort.present", "requests.ago", "teacher.nt.pdf"]);
 
 describe("dictionaries", () => {
   const all = leaves(en, hi);
@@ -88,5 +90,44 @@ describe("translator", () => {
       expect(typeText(EN, d.name)).toBe(d.name);
     }
     expect(typeText(t, "Bus pass")).toBe("Bus pass");
+  });
+  it("explains a locked attendance register in the teacher's language, matching the English the API sends", () => {
+    const day: Parameters<typeof editWindow>[0]["day"] = { date: "2026-12-09", kind: "working" };
+    const base = { date: "2026-12-09", today: "2026-12-09", day, marked: false, access: { mark: true, editPast: false }, teacherCanEditUntil: "end_of_day" as const, sessionClosed: false };
+    const cases: [Parameters<typeof editWindow>[0], WindowCode | null][] = [
+      [base, null],
+      [{ ...base, marked: true }, "until_midnight"],
+      [{ ...base, marked: true, teacherCanEditUntil: "never" }, "submitted"],
+      [{ ...base, date: "2026-12-08" }, "late"],
+      [{ ...base, date: "2026-12-01" }, "office_only"],
+      [{ ...base, date: "2026-12-10" }, "future"],
+      [{ ...base, access: { mark: false, editPast: false } }, "view_only"],
+      [{ ...base, sessionClosed: true }, "closed"],
+      [{ ...base, day: { date: "2026-12-09", kind: "holiday", title: "Diwali" } }, "holiday"],
+      [{ ...base, day: { date: "2026-12-09", kind: "weekly_off", title: "Sunday" } }, "weekly_off"],
+      [{ ...base, day: { date: "2026-12-09", kind: "outside_session" } }, "outside_session"],
+      [{ ...base, marked: true, access: { mark: true, editPast: true } }, "audit"],
+      [{ ...base, date: "2026-12-01", access: { mark: true, editPast: true } }, "past_edit"],
+    ];
+    for (const [input, code] of cases) {
+      const w = editWindow(input);
+      expect(w.code, JSON.stringify(input)).toBe(code);
+      if (!code) continue;
+      const say = (t: typeof EN) => {
+        const v = t.teacher.att.why[code];
+        return typeof v === "function" ? v(input.day.title) : v;
+      };
+      expect(say(EN)).toBe(w.reason);
+      expect(DEVANAGARI.test(say(translator("hi"))), code).toBe(true);
+    }
+  });
+
+  it("has words for every reason a marks sheet is locked", () => {
+    const codes: SheetLock[] = ["not_held", "submitted_check", "submitted", "verified", "published_edit", "published", "not_yours"];
+    for (const c of codes)
+      for (const t of [EN, translator("hi")]) {
+        const v = t.teacher.mk.lock[c];
+        expect(typeof v === "function" ? v("10 Dec", true) : v, c).toBeTruthy();
+      }
   });
 });

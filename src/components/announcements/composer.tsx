@@ -32,9 +32,10 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { NoticeBody } from "@/components/announcements/notice-card";
 import { rosterAction, sendAnnouncementAction, updateAnnouncementAction } from "@/server/modules/announcements/actions";
-import { addDays, fmtDate, fmtTime, zonedMoment } from "@/lib/dates";
+import { addDays, zonedMoment } from "@/lib/dates";
 import { shrinkImage } from "@/lib/shrink-image";
-import { cn, pluralize } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 
 type Kind = "school" | "parents" | "staff" | "class" | "section" | "student";
 type ClassChoice = { id: string; name: string; short: string; sections: { id: string; label: string; students: number }[] };
@@ -53,21 +54,16 @@ type Existing = {
   file: { name: string; type: string; url: string } | null;
 };
 
-const KINDS: { kind: Kind; label: string; hint: string; icon: LucideIcon; school: boolean }[] = [
-  { kind: "school", label: "Everyone", hint: "All parents and all staff", icon: School, school: true },
-  { kind: "parents", label: "All parents", hint: "Every family in the school", icon: UsersRound, school: true },
-  { kind: "staff", label: "All staff", hint: "Teachers and office", icon: GraduationCap, school: true },
-  { kind: "class", label: "Whole classes", hint: "Every section of a class", icon: Layers, school: true },
-  { kind: "section", label: "Sections", hint: "Parents of chosen sections", icon: Users, school: false },
-  { kind: "student", label: "Chosen students", hint: "Parents of a few children", icon: UserRound, school: false },
+const KINDS: { kind: Kind; icon: LucideIcon; school: boolean }[] = [
+  { kind: "school", icon: School, school: true },
+  { kind: "parents", icon: UsersRound, school: true },
+  { kind: "staff", icon: GraduationCap, school: true },
+  { kind: "class", icon: Layers, school: true },
+  { kind: "section", icon: Users, school: false },
+  { kind: "student", icon: UserRound, school: false },
 ];
 
-const TIME_CHIPS = [
-  { v: "07:30", label: "7:30 am" },
-  { v: "12:00", label: "Noon" },
-  { v: "16:00", label: "4:00 pm" },
-  { v: "19:00", label: "7:00 pm" },
-];
+const TIME_CHIPS = ["07:30", "12:00", "16:00", "19:00"];
 
 export function AnnouncementComposer({
   surface,
@@ -93,6 +89,8 @@ export function AnnouncementComposer({
   backHref: string;
 }) {
   const router = useRouter();
+  const t = useT();
+  const N = t.teacher.nt;
   const kinds = KINDS.filter((k) => choices.school || !k.school);
   const allSections = choices.classes.flatMap((c) => c.sections);
   const locked = existing?.status === "sent";
@@ -158,23 +156,23 @@ export function AnnouncementComposer({
   const allStudents = allSections.reduce((n, s) => n + s.students, 0);
   const reach =
     kind === "school"
-      ? `Parents of ${allStudents} students, and all staff`
+      ? N.reachSchool(allStudents)
       : kind === "parents"
-        ? `Parents of ${allStudents} students`
+        ? N.reachParents(allStudents)
         : kind === "staff"
-          ? "Every staff member with the app"
+          ? N.reachStaff
           : kind === "class"
-            ? `Parents of ${choices.classes.filter((c) => classIds.includes(c.id)).reduce((n, c) => n + c.sections.reduce((m, s) => m + s.students, 0), 0)} students`
+            ? N.reachParents(choices.classes.filter((c) => classIds.includes(c.id)).reduce((n, c) => n + c.sections.reduce((m, s) => m + s.students, 0), 0))
             : kind === "section"
-              ? `Parents of ${sectionIds.reduce((n, id) => n + (sectionSize.get(id) ?? 0), 0)} students`
-              : `Parents of ${pluralize(picked.size, "student")}`;
+              ? N.reachParents(sectionIds.reduce((n, id) => n + (sectionSize.get(id) ?? 0), 0))
+              : N.reachStudents(picked.size);
   const audienceName =
     kind === "school"
-      ? "Whole school"
+      ? N.audWhole
       : kind === "parents"
-        ? "All parents"
+        ? N.audParents
         : kind === "staff"
-          ? "All staff"
+          ? N.audStaff
           : kind === "class"
             ? choices.classes
                 .filter((c) => classIds.includes(c.id))
@@ -188,7 +186,7 @@ export function AnnouncementComposer({
               : [...picked.values()]
                   .slice(0, 2)
                   .map((p) => p.name)
-                  .join(", ") + (picked.size > 2 ? ` and ${picked.size - 2} more` : "");
+                  .join(", ") + (picked.size > 2 ? N.andMore(picked.size - 2) : "");
 
   // what parents will read under the sender's name
   const senderLabel = (() => {
@@ -206,9 +204,9 @@ export function AnnouncementComposer({
   const addFile = async (list: FileList | null) => {
     const f = list?.[0];
     if (!f) return;
-    if (!/^image\/|^application\/pdf$/.test(f.type)) return toast.error(`“${f.name}” isn't a photo or PDF.`);
+    if (!/^image\/|^application\/pdf$/.test(f.type)) return toast.error(N.notPhoto(f.name));
     const small = await shrinkImage(f);
-    if (small.size > 10 * 1024 * 1024) return toast.error(`“${f.name}” is larger than 10 MB.`);
+    if (small.size > 10 * 1024 * 1024) return toast.error(t.teacher.dy.tooBig(f.name));
     setFile({ file: small, preview: small.type.startsWith("image/") ? URL.createObjectURL(small) : null });
     setKeepFile(false);
   };
@@ -232,13 +230,13 @@ export function AnnouncementComposer({
     if (existing) {
       const res = await updateAnnouncementAction(surface, existing.id, form);
       if (!res.ok) return res;
-      toast.success("Notice updated", { description: locked ? "People see the new wording when they open it." : undefined });
+      toast.success(N.updated, { description: locked ? N.updatedHint : undefined });
     } else {
       const res = await sendAnnouncementAction(surface, form);
       if (!res.ok) return res;
       const { scheduledFor, recipients } = res.data;
-      if (scheduledFor) toast.success("Notice scheduled", { description: `Goes out ${fmtDate(new Date(scheduledFor), "weekday")} at ${fmtTime(scheduledFor, timeZone)}.` });
-      else toast.success("Notice sent", { description: `Delivered to ${pluralize(recipients, "person", "people")}.` });
+      if (scheduledFor) toast.success(N.scheduledToast, { description: N.goesOut(t.date(new Date(scheduledFor), "weekday"), t.time(scheduledFor, timeZone)) });
+      else toast.success(N.sent, { description: N.delivered(recipients) });
     }
     router.push(backHref);
     router.refresh();
@@ -263,7 +261,7 @@ export function AnnouncementComposer({
   const shownFile = file ? { name: file.file.name, type: file.file.type, url: file.preview ?? "" } : keepFile ? existing?.file : null;
   const previewNotice = { id: "preview", title, body, urgent, needsAck, publishedAt: null, senderName: sender.name, senderLabel, file: shownFile ?? null };
   const mobile = surface === "teacher";
-  const sendLabel = existing ? "Save changes" : later ? "Schedule" : "Send now";
+  const sendLabel = existing ? N.save : later ? N.schedule : N.sendNow;
 
   return (
     <div className={cn(mobile ? "space-y-5 pb-28" : "grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]")}>
@@ -272,18 +270,20 @@ export function AnnouncementComposer({
           <p className="flex items-start gap-2.5 rounded-2xl border border-info/30 bg-info-soft/60 px-4 py-3 text-sm">
             <Info className="mt-0.5 size-4 shrink-0 text-info" />
             <span>
-              This notice has gone out to <b>{existing!.audience.label}</b>. You can fix the wording or the attachment; people aren&apos;t alerted again.
+              {N.lockedA}
+              <b>{existing!.audience.label}</b>
+              {N.lockedB}
             </span>
           </p>
         )}
 
         {/* 1 · audience */}
-        <Step n={1} title="Who should get it?" done={!needsIds || ids.length > 0} mobile={mobile}>
+        <Step n={1} title={N.step1} done={!needsIds || ids.length > 0} mobile={mobile}>
           {locked ? (
             <p className="text-sm font-medium">{existing!.audience.label}</p>
           ) : (
             <>
-              <div className={cn("grid gap-2", mobile ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3")} role="radiogroup" aria-label="Audience">
+              <div className={cn("grid gap-2", mobile ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3")} role="radiogroup" aria-label={N.audience}>
                 {kinds.map((k) => (
                   <button
                     key={k.kind}
@@ -300,8 +300,8 @@ export function AnnouncementComposer({
                       <k.icon className="size-4" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold">{!choices.school && k.kind === "section" ? "My classes" : k.label}</span>
-                      <span className="block text-xs leading-snug text-muted-foreground">{k.hint}</span>
+                      <span className="block text-sm font-semibold">{!choices.school && k.kind === "section" ? t.nav.myClasses : N.kinds[k.kind][0]}</span>
+                      <span className="block text-xs leading-snug text-muted-foreground">{N.kinds[k.kind][1]}</span>
                     </span>
                   </button>
                 ))}
@@ -335,18 +335,18 @@ export function AnnouncementComposer({
 
               {kind === "student" && (
                 <div className="mt-4 space-y-3">
-                  <Select value={rosterSection} onChange={(e) => loadRoster(e.target.value)} aria-label="Class">
+                  <Select value={rosterSection} onChange={(e) => loadRoster(e.target.value)} aria-label={t.teacher.dy.cls}>
                     {allSections.map((s) => (
                       <option key={s.id} value={s.id}>
-                        Class {s.label}
+                        {t.common.classLabel(s.label)}
                       </option>
                     ))}
                   </Select>
                   <div className="max-h-72 overflow-y-auto rounded-xl border">
                     {rosterLoading || !roster || roster.sectionId !== rosterSection ? (
-                      <p className="p-4 text-sm text-muted-foreground">{rosterLoading ? "Loading students…" : "Pick a class to see its students."}</p>
+                      <p className="p-4 text-sm text-muted-foreground">{rosterLoading ? N.loading : N.pickClass}</p>
                     ) : !roster.list.length ? (
-                      <p className="p-4 text-sm text-muted-foreground">No students in this class yet.</p>
+                      <p className="p-4 text-sm text-muted-foreground">{N.noStudents}</p>
                     ) : (
                       <ul className="divide-y">
                         {roster.list.map((s) => {
@@ -381,7 +381,7 @@ export function AnnouncementComposer({
                           {name}
                           <button
                             type="button"
-                            aria-label={`Remove ${name}`}
+                            aria-label={t.teacher.dy.remove(name)}
                             onClick={() =>
                               setPicked((m) => {
                                 const next = new Map(m);
@@ -404,10 +404,10 @@ export function AnnouncementComposer({
         </Step>
 
         {/* 2 · message */}
-        <Step n={2} title="Write the notice" done={title.trim().length >= 3 && body.trim().length >= 5} mobile={mobile}>
+        <Step n={2} title={N.step2} done={title.trim().length >= 3 && body.trim().length >= 5} mobile={mobile}>
           <div className="space-y-3">
             <div>
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Title, e.g. School closed on Friday" className="h-11 text-base font-medium" aria-label="Title" />
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={N.titlePh} className="h-11 text-base font-medium" aria-label={N.title} />
               <p className="mt-1 text-right text-[11px] text-muted-foreground">{title.length}/120</p>
             </div>
             <div>
@@ -416,8 +416,8 @@ export function AnnouncementComposer({
                 onChange={(e) => setBody(e.target.value)}
                 maxLength={4000}
                 rows={mobile ? 6 : 8}
-                placeholder="Write the message the way you'd say it to parents. Keep the most important line first."
-                aria-label="Message"
+                placeholder={N.bodyPh}
+                aria-label={N.message}
               />
               <p className="mt-1 text-right text-[11px] text-muted-foreground">{body.length}/4000</p>
             </div>
@@ -433,7 +433,7 @@ export function AnnouncementComposer({
                   <span className="max-w-48 truncate">{shownFile.name}</span>
                   <button
                     type="button"
-                    aria-label="Remove attachment"
+                    aria-label={N.removeFile}
                     onClick={() => {
                       setFile(null);
                       setKeepFile(false);
@@ -446,12 +446,12 @@ export function AnnouncementComposer({
               ) : (
                 <>
                   <Button type="button" variant="outline" size="sm" onClick={() => photoRef.current?.click()}>
-                    <Camera /> Photo
+                    <Camera /> {N.photo}
                   </Button>
                   <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-                    <Paperclip /> PDF
+                    <Paperclip /> {N.pdf}
                   </Button>
-                  <span className="text-xs text-muted-foreground">Optional: a circular, form or poster (up to 10 MB)</span>
+                  <span className="text-xs text-muted-foreground">{N.fileHint}</span>
                 </>
               )}
               <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => (void addFile(e.target.files), (e.target.value = ""))} />
@@ -461,13 +461,13 @@ export function AnnouncementComposer({
         </Step>
 
         {/* 3 · options */}
-        <Step n={3} title="How should it go out?" done mobile={mobile}>
+        <Step n={3} title={N.step3} done mobile={mobile}>
           <div className="divide-y rounded-xl border">
             <Toggle
               icon={Siren}
               tone="text-danger bg-danger-soft"
-              title="Urgent"
-              text={`Shown in red at the top, and sent even to people who muted notices.${smsForUrgent && kind !== "staff" ? " Parents also get an SMS." : ""}`}
+              title={N.urgent}
+              text={N.urgentHint(smsForUrgent && kind !== "staff")}
               checked={urgent}
               onChange={setUrgent}
               disabled={locked}
@@ -475,8 +475,8 @@ export function AnnouncementComposer({
             <Toggle
               icon={ListChecks}
               tone="text-primary bg-primary/10"
-              title="Ask parents to acknowledge"
-              text="Parents tap “Acknowledge”, and you see who hasn't yet. Use it for consent and important changes."
+              title={N.ack}
+              text={N.ackHint}
               checked={needsAck}
               onChange={setNeedsAck}
               disabled={locked || kind === "staff"}
@@ -487,11 +487,11 @@ export function AnnouncementComposer({
                   <CalendarClock className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">When</p>
-                  <div className="mt-2 inline-grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label="When">
+                  <p className="text-sm font-semibold">{N.when}</p>
+                  <div className="mt-2 inline-grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label={N.when}>
                     {[
-                      { v: false, label: "Send now" },
-                      { v: true, label: "Schedule" },
+                      { v: false, label: N.sendNow },
+                      { v: true, label: N.schedule },
                     ].map((o) => (
                       <button
                         key={o.label}
@@ -509,18 +509,18 @@ export function AnnouncementComposer({
                   {later && !locked && (
                     <div className="mt-3 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Input type="date" value={date} min={today} max={addDays(today, 60)} onChange={(e) => e.target.value && (setDate(e.target.value), setNow(Date.now()))} className="h-9 w-40" aria-label="Date" />
-                        <Input type="time" value={time} onChange={(e) => e.target.value && (setTime(e.target.value), setNow(Date.now()))} className="h-9 w-32" aria-label="Time" />
+                        <Input type="date" value={date} min={today} max={addDays(today, 60)} onChange={(e) => e.target.value && (setDate(e.target.value), setNow(Date.now()))} className="h-9 w-40" aria-label={t.teacher.dy.date} />
+                        <Input type="time" value={time} onChange={(e) => e.target.value && (setTime(e.target.value), setNow(Date.now()))} className="h-9 w-32" aria-label={N.time} />
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {TIME_CHIPS.map((c) => (
-                          <button key={c.v} type="button" onClick={() => (setTime(c.v), setNow(Date.now()))} className={cn(chip(time === c.v), "px-2.5 py-1 text-xs")}>
-                            {c.label}
+                        {TIME_CHIPS.map((v, i) => (
+                          <button key={v} type="button" onClick={() => (setTime(v), setNow(Date.now()))} className={cn(chip(time === v), "px-2.5 py-1 text-xs")}>
+                            {N.timeChips[i]}
                           </button>
                         ))}
                       </div>
                       <p className={cn("text-xs", tooSoon ? "text-danger" : "text-muted-foreground")}>
-                        {tooSoon ? "Pick a time at least a few minutes from now." : `Goes out ${fmtDate(date, "weekday")} at ${fmtTime(sendAt!, timeZone)}.`}
+                        {tooSoon ? N.tooSoon : N.goesOut(t.date(date, "weekday"), t.time(sendAt!, timeZone))}
                       </p>
                     </div>
                   )}
@@ -540,7 +540,7 @@ export function AnnouncementComposer({
         {mobile ? (
           <div className="fixed inset-x-0 z-30 border-t bg-background/95 px-4 py-3 backdrop-blur" style={{ bottom: "calc(env(safe-area-inset-bottom) + 64px)" }}>
             <div className="mx-auto flex max-w-lg items-center gap-2">
-              <Button variant="outline" className="h-12" onClick={() => setPreview(true)} aria-label="Preview">
+              <Button variant="outline" className="h-12" onClick={() => setPreview(true)} aria-label={N.preview}>
                 <Eye />
               </Button>
               <Button className="h-12 flex-1 text-base" onClick={onSend} loading={pending} disabled={!ready}>
@@ -565,8 +565,8 @@ export function AnnouncementComposer({
       {mobile ? (
         <Sheet open={preview} onOpenChange={setPreview}>
           <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl p-4">
-            <SheetTitle className="mb-3 text-base">What parents will see</SheetTitle>
-            <NoticeBody n={previewNotice} when="Just now" />
+            <SheetTitle className="mb-3 text-base">{N.parentsSee}</SheetTitle>
+            <NoticeBody n={previewNotice} when={N.justNow} t={t} />
           </SheetContent>
         </Sheet>
       ) : (
@@ -593,11 +593,11 @@ export function AnnouncementComposer({
         onOpenChange={setConfirm}
         tone={urgent ? "danger" : "default"}
         icon={urgent ? <Siren /> : <Send />}
-        title={urgent ? "Send this urgent notice now?" : `Send to ${audienceName.toLowerCase()} now?`}
-        description={`${reach}${urgent && smsForUrgent && kind !== "staff" ? ", with an SMS to parents" : ""}. Everyone is alerted straight away.`}
+        title={urgent ? N.confirmUrgent : N.confirmTo(audienceName)}
+        description={N.confirmHint(reach, urgent && smsForUrgent && kind !== "staff")}
         confirmLabel={
           <>
-            <Check /> Send now
+            <Check /> {N.sendNow}
           </>
         }
         onConfirm={send}

@@ -13,6 +13,7 @@ import { act, checkValue, fullName, rosterOn, sectionInfo, type MarksActor } fro
 import { assessments, exams, marks, type MarkFlag, type SheetStatus } from "./schema";
 
 export type MarkEntry = { studentId: string; value: number | null; flag: MarkFlag | null };
+export type SheetLock = "not_held" | "submitted_check" | "submitted" | "verified" | "published_edit" | "published" | "not_yours";
 export const entriesInput = z
   .array(
     z.object({
@@ -84,16 +85,20 @@ export async function marksSheet(tx: Tx, actor: MarksActor, id: string, today: s
   });
   const scored = students.filter((s) => s.value != null).map((s) => s.value!);
   let reason: string | null = null;
-  if (!r.held) reason = `Marks can be entered from ${fmtDate(a.date, "dayMonth")}, the day of the ${a.kind === "test" ? "test" : "paper"}.`;
-  else if (a.status === "submitted") reason = r.verifyStep ? "Submitted. Waiting for the check before results go out." : "Submitted. Waiting to be published.";
-  else if (a.status === "verified") reason = "Checked. Waiting to be published.";
-  else if (a.status === "published") reason = r.editPublished ? "Results are out. Any change needs a reason and is recorded." : "Results are out.";
-  else if (!r.edit) reason = "Only the subject teacher enters these marks.";
+  // the same note as a code, so the teacher app can say it in the reader's language
+  let reasonCode: SheetLock | null = null;
+  const lock = (code: SheetLock, text: string) => ((reasonCode = code), (reason = text));
+  if (!r.held) lock("not_held", `Marks can be entered from ${fmtDate(a.date, "dayMonth")}, the day of the ${a.kind === "test" ? "test" : "paper"}.`);
+  else if (a.status === "submitted") lock(r.verifyStep ? "submitted_check" : "submitted", r.verifyStep ? "Submitted. Waiting for the check before results go out." : "Submitted. Waiting to be published.");
+  else if (a.status === "verified") lock("verified", "Checked. Waiting to be published.");
+  else if (a.status === "published") lock(r.editPublished ? "published_edit" : "published", r.editPublished ? "Results are out. Any change needs a reason and is recorded." : "Results are out.");
+  else if (!r.edit) lock("not_yours", "Only the subject teacher enters these marks.");
   return {
     assessment: { ...a, sectionLabel: section.label, className: section.className, subject: subject!, exam: exam ?? null },
     students,
     rights: r,
     reason,
+    reasonCode: reasonCode as SheetLock | null,
     returned: a.status === "open" && a.returnNote ? a.returnNote : null,
     people: { createdBy: nameOf(a.createdBy), submittedBy: nameOf(a.submittedBy), verifiedBy: nameOf(a.verifiedBy), publishedBy: nameOf(a.publishedBy) },
     counts: {

@@ -15,14 +15,6 @@ import { useT } from "@/lib/i18n/client";
 type Decision = "approve" | "reject" | "resolve";
 type Kind = "leave" | "profile_correction" | "certificate" | "meeting" | "query";
 
-const QUICK_NOTES: Record<Kind, Partial<Record<Decision, string[]>>> = {
-  leave: { approve: ["Get well soon.", "Noted. Enjoy the function.", "Please share the medical certificate on return."], reject: ["Exams are on those days.", "Please meet me before applying for long leave."] },
-  profile_correction: { approve: ["Updated in the school records."], reject: ["Please bring the birth certificate to the office.", "This needs a document. Please visit the office."] },
-  certificate: { approve: ["Ready for collection at the office from tomorrow.", "Ready. Collect it from the office between 9 and 12."], reject: ["Fees for the term need to be cleared first."] },
-  meeting: { approve: ["Tomorrow after school, in the classroom.", "Saturday at 10 am in the staff room."], reject: ["Let's talk at the PTM next week."] },
-  query: { resolve: [] },
-};
-
 /**
  * The handler's controls: mark in review, approve / reject / resolve with a note
  * (corrections can be tidied before they're saved), and reply.
@@ -43,6 +35,8 @@ export function HandlerPanel({
   childName: string;
 }) {
   const router = useRouter();
+  const t = useT();
+  const R = t.teacher.rq;
   const [mode, setMode] = React.useState<Decision | null>(null);
   const [note, setNote] = React.useState("");
   const [values, setValues] = React.useState<Record<string, string>>(() => Object.fromEntries((changes ?? []).map((c) => [c.field, c.to])));
@@ -61,13 +55,8 @@ export function HandlerPanel({
         changes: kind === "profile_correction" && decision === "approve" ? Object.entries(values).map(([field, to]) => ({ field, to })) : null,
       });
       if (!res.ok) return setError(res.error.message);
-      toast.success(decision === "approve" ? "Approved" : decision === "reject" ? "Rejected" : "Marked resolved", {
-        description:
-          decision === "approve" && kind === "leave"
-            ? `Attendance shows Leave for ${childName} on those days. The parents have been told.`
-            : decision === "approve" && kind === "profile_correction"
-              ? `${childName}'s profile is updated. The parents have been told.`
-              : "The parents have been told.",
+      toast.success(decision === "approve" ? R.approved : decision === "reject" ? R.rejected : R.resolved, {
+        description: decision === "approve" && kind === "leave" ? R.leaveDone(childName) : decision === "approve" && kind === "profile_correction" ? R.profileDone(childName) : R.told,
       });
       setMode(null);
       setNote("");
@@ -76,9 +65,9 @@ export function HandlerPanel({
 
   const needsNote = mode === "reject" || mode === "resolve";
   const meta = {
-    approve: { label: kind === "meeting" ? "Agree to meet" : "Approve", icon: CircleCheck, cls: "bg-success text-white hover:bg-success/90" },
-    reject: { label: kind === "meeting" ? "Decline" : "Reject", icon: CircleX, cls: "" },
-    resolve: { label: "Answer and close", icon: Check, cls: "" },
+    approve: { label: kind === "meeting" ? R.agree : R.approve, icon: CircleCheck, cls: "bg-success text-white hover:bg-success/90" },
+    reject: { label: kind === "meeting" ? R.decline : R.reject, icon: CircleX, cls: "" },
+    resolve: { label: R.answerClose, icon: Check, cls: "" },
   } as const;
 
   return (
@@ -102,12 +91,12 @@ export function HandlerPanel({
                 startReview(async () => {
                   const res = await startReviewAction(surface, id);
                   if (!res.ok) return void toast.error(res.error.message);
-                  toast.success("Marked in review", { description: "The parents can see you're on it." });
+                  toast.success(R.inReview, { description: R.inReviewHint });
                   router.refresh();
                 })
               }
             >
-              <Eye /> Mark in review
+              <Eye /> {R.markReview}
             </Button>
           )}
         </div>
@@ -116,14 +105,14 @@ export function HandlerPanel({
       {mode && (
         <div className={cn("space-y-3 rounded-2xl border p-4", mode === "reject" ? "border-danger/30 bg-danger-soft/30" : "border-success/30 bg-success-soft/30")}>
           <p className="text-sm font-semibold">
-            {mode === "approve" ? meta.approve.label : mode === "reject" ? `${meta.reject.label}: tell the parents why` : "Your answer to the parents"}
+            {mode === "approve" ? meta.approve.label : mode === "reject" ? R.tellWhy(meta.reject.label) : R.yourAnswer}
           </p>
           {mode === "approve" && kind === "profile_correction" && changes?.length ? (
             <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">Check the new values. You can tidy them before they&apos;re saved to the profile.</p>
+              <p className="text-xs text-muted-foreground">{R.checkValues}</p>
               {changes.map((c) => (
                 <label key={c.field} className="grid grid-cols-[110px_1fr] items-center gap-3 text-sm">
-                  <span className="text-muted-foreground">{fieldLabel(c.field)}</span>
+                  <span className="text-muted-foreground">{fieldLabel(c.field, t)}</span>
                   <Input value={values[c.field] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [c.field]: e.target.value }))} type={c.field === "dateOfBirth" ? "date" : "text"} />
                 </label>
               ))}
@@ -134,12 +123,12 @@ export function HandlerPanel({
             onChange={(e) => setNote(e.target.value)}
             rows={3}
             maxLength={2000}
-            placeholder={mode === "approve" ? "A note for the parents (optional)" : mode === "reject" ? "e.g. Unit tests are on those days. Please meet me." : "Write your answer"}
+            placeholder={mode === "approve" ? R.notePh : mode === "reject" ? R.rejectPh : R.answerPh}
             autoFocus
           />
-          {(QUICK_NOTES[kind][mode] ?? []).length > 0 && (
+          {(R.quick[kind]?.[mode] ?? []).length > 0 && (
             <div className="flex flex-wrap gap-1.5">
-              {QUICK_NOTES[kind][mode]!.map((q) => (
+              {R.quick[kind]![mode]!.map((q) => (
                 <button key={q} type="button" onClick={() => setNote(q)} className="rounded-full border bg-card px-2.5 py-1 text-xs transition hover:bg-muted active:scale-95">
                   {q}
                 </button>
@@ -153,7 +142,7 @@ export function HandlerPanel({
           )}
           <div className="flex gap-2">
             <Button variant="ghost" onClick={() => (setMode(null), setError(null))} disabled={pending}>
-              Back
+              {R.back}
             </Button>
             <Button
               className={cn("flex-1", mode === "approve" && meta.approve.cls)}
@@ -162,13 +151,13 @@ export function HandlerPanel({
               disabled={needsNote && note.trim().length < 2}
               onClick={() => decide(mode)}
             >
-              {mode === "approve" ? meta.approve.label : mode === "reject" ? meta.reject.label : "Send answer"}
+              {mode === "approve" ? meta.approve.label : mode === "reject" ? meta.reject.label : R.sendAnswer}
             </Button>
           </div>
         </div>
       )}
 
-      {can.reply && !mode && <ReplyBox who={{ kind: "school", surface }} id={id} placeholder={kind === "query" ? "Ask for more details, or answer with the button above" : "Ask the parents something"} />}
+      {can.reply && !mode && <ReplyBox who={{ kind: "school", surface }} id={id} placeholder={kind === "query" ? R.askMore : R.askParents} />}
     </div>
   );
 }

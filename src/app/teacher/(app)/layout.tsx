@@ -14,6 +14,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
   return (
     <MobileShell
       app="teacher"
+      lang={ctx.t.lang}
       brandColor={ctx.school.brandColor}
       badges={{ "/teacher/requests": waiting }}
       header={

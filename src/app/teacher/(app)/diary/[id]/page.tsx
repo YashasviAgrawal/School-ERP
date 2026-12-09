@@ -21,14 +21,16 @@ export default async function EditDiaryEntry({ params }: { params: Promise<{ id:
   if (!entry) notFound();
   const sections = postableSections(ctx.teaching).filter((s) => s.sectionId === entry.sectionId);
   const mine = entry.postedBy.id === ctx.user.id;
+  const t = ctx.t;
+  const D = t.teacher.dy;
   return (
     <div>
       <Link href="/teacher/diary" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> Diary
+        <ArrowLeft className="size-4" /> {t.diary.title}
       </Link>
-      <MobilePageTitle title="Edit diary entry" subtitle={`Class ${entry.sectionLabel}${entry.seen ? ` · seen by ${entry.seen} famil${entry.seen === 1 ? "y" : "ies"}` : ""}`} />
+      <MobilePageTitle title={D.editTitle} subtitle={`${t.common.classLabel(entry.sectionLabel)}${entry.seen ? D.seenByFamilies(entry.seen) : ""}`} />
       {!mine || !sections.length ? (
-        <EmptyState icon={Lock} title="You can't edit this entry" description={`It was posted by ${entry.postedBy.name}. Only they can change it.`} />
+        <EmptyState icon={Lock} title={D.cantEdit} description={D.cantEditHint(entry.postedBy.name)} />
       ) : (
         <DiaryForm
           sections={sections}

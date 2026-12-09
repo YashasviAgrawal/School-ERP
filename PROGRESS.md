@@ -17,14 +17,24 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 7 | Academic Calendar & Attendance | ✅ | Exam papers reach the calendar with Module 9 (`DateSheetPublished`); leave requests are sent from Module 10 (`LeaveApproved` is already handled) |
 | 8 | Timetable & Diary | ✅ | Copying one section's timetable onto another is left out (every lesson would clash); test dates on the diary arrive with Module 9 |
 | 9 | Tests, Exams, Marks & Report Cards | ✅ | Report card templates beyond CBSE marks-and-grades (co-scholastic areas, remarks per subject) can be added per board later |
-| 10 | Announcements, Parent Requests & Notification Centre | ✅ | Push goes through a console provider until the native apps bring FCM or web-push keys; Hindi wording covers alerts, while screens stay English until the cross-cutting Hindi work |
+| 10 | Announcements, Parent Requests & Notification Centre | ✅ | Push goes through a console provider until the native apps bring FCM or web-push keys; Hindi wording covers alerts; the parent and teacher screens are in Hindi too |
 | 11 | Fees | ⏭️ | Later phase (struck out in the sketch) |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
 
-### 2026-12-09 · Cross-cutting — Hindi for the parent app (teacher app next)
+### 2026-12-09 · Cross-cutting — Hindi for the teacher app
+- **The teacher app now reads in Hindi too**, with the same switch at the top of More (doc, UX rules: "English and Hindi from day one, switchable on the profile screen"). Every teacher screen is translated:
+  - Home (Today cards), More, my classes, a class and a student, the timetable, attendance (the list, the register with its confirm sheet and its saved or waiting-for-network states, the month heatmap) and the offline banner.
+  - The diary (list, post, edit), marks (list, a sheet, new and edit test), parent requests (list, a request, and the approve, reject and answer panel with its quick replies), notices (from school, sent by me, the composer, a sent notice with its read counts), the calendar, notifications and their settings, and the profile with the change-mobile dialog.
+- **Notes the server explains now carry a code as well as English:** an attendance register's lock ("You can correct it until midnight") and a marks sheet's ("Submitted. Waiting to be published.") each come with a code, so the app says them in the teacher's language. The REST API still sends the English text, unchanged.
+- **Request summaries follow the reader's language** in both apps ("10–11 दिस॰ (2 दिन) · Family function"), built from the request's details; the stored English line is still what the admin panel and the API show.
+- Shared components that the admin panel also uses (the register, marks sheet, test form, composer, request panel, dialogs) read the language from the app's provider; the admin panel has none, so it stays English. It was browser-checked to have no Hindi on its attendance, requests, notices and tests pages.
+- **Tests:** `tests/i18n.test.ts` now has 9 tests. They add every attendance lock code, matching the API's English word for word, and every marks lock code in both languages. The Devanagari check caught two strings that had been left without Hindi.
+- Browser-checked in Hindi on a phone screen: switched from More, walked all 25 teacher screens, then marked a class register with one absence through the confirm sheet to "उपस्थिति जमा हो गई" and back to review. No console errors. Only data stays in English: names, subjects, designations and what people wrote.
+
+### 2026-12-09 · Cross-cutting — Hindi for the parent app
 - **English and हिन्दी, switchable on the profile screen** (doc, UX rules: "English and Hindi from day one, switchable on the profile screen"; app layout: `i18n/ English, Hindi`):
   - `src/lib/i18n/en.ts` holds every word of the apps; `hi.ts` must have the same shape, so TypeScript refuses a half-translated screen. Strings that take a value are small functions (`inSchool(name)`), so word order is right in both languages.
   - The language is the user's own setting (`users.preferred_language`, the same one alerts and SMS already used), not part of the URL. One switch at the top of More changes the app, the alerts and the SMS; it also sits in Notification settings.
@@ -544,7 +554,7 @@ _Newest first. Each entry: date · module · what changed._
 ## Pending (next up)
 From checking the document page by page against the build (in this order):
 - ✅ Privacy notice on a parent's first login (DPDP).
-- 🟡 English and Hindi screens, switchable on the profile screen: the parent app is done; the teacher app is next.
+- ✅ English and Hindi screens, switchable on the profile screen (parent and teacher apps; the admin panel stays English).
 - ⬜ Three-screen tour on first launch, and short help on each main screen.
 - ⬜ 4-digit app PIN (or fingerprint) after the first login, for parents and teachers.
 - ⬜ Session picker in the parent app to view past years read-only.
@@ -571,6 +581,7 @@ From checking the document page by page against the build (in this order):
 | 2026-12-08 | Permission changes apply on the next page load (no token re-issue) | Permissions are loaded per request from the database; tokens carry identity and app scope only |
 | 2026-12-09 | The privacy notice is versioned in code, and read once per version per person | A wording change parents must see bumps the version; one acknowledgement covers every school, but each school's audit log records it |
 | 2026-12-09 | The language is the user's setting, not a URL prefix; dictionaries are typed objects | One switch changes the app, alerts and SMS together; TypeScript stops a missing Hindi string; no `[lang]` routes to keep in step |
+| 2026-12-09 | Server notes that apps show (attendance and marks locks) carry a code next to the English text | The apps say them in the reader's language; the REST API keeps sending the same English, so nothing breaks for other clients |
 | 2026-12-08 | Support access = a time-boxed `support_grants` row; the viewer runs under the school's own tenant context | VPS staff never get a general bypass; each visit is limited, read-only and visible to the school |
 | 2026-12-08 | If a principal's mobile already has a login, onboarding keeps it (no new temp password) | One person, one login across schools; avoids overwriting a password someone already uses |
 | 2026-12-08 | Setup checklist is a registry of steps | Each module adds its own go-live requirement without editing the checklist |

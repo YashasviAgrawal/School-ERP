@@ -13,20 +13,30 @@ import { publishTestAction, saveMarksAction, sendBackMarksAction, submitMarksAct
 import type { MarksSheet } from "@/server/modules/assessments/marks";
 import { fmtMarks } from "@/lib/grades";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
+import type { T } from "@/lib/i18n";
 
 type Surface = "teacher" | "admin";
-type Parsed = { value: number | null; flag: "AB" | "EX" | null; error: string | null };
+type Parsed = { value: number | null; flag: "AB" | "EX" | null; error: "format" | "over" | null };
 
 /** "18", "17.5", "AB" / "a", "EX" / "e", or empty. */
 function parse(raw: string, max: number): Parsed {
-  const t = raw.trim().toUpperCase();
-  if (!t) return { value: null, flag: null, error: null };
-  if (t === "AB" || t === "A") return { value: null, flag: "AB", error: null };
-  if (t === "EX" || t === "E") return { value: null, flag: "EX", error: null };
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return { value: null, flag: null, error: "Use a number, AB or EX" };
-  const n = Number(t);
-  if (n > max) return { value: null, flag: null, error: `More than ${fmtMarks(max)}` };
+  const v = raw.trim().toUpperCase();
+  if (!v) return { value: null, flag: null, error: null };
+  if (v === "AB" || v === "A") return { value: null, flag: "AB", error: null };
+  if (v === "EX" || v === "E") return { value: null, flag: "EX", error: null };
+  if (!/^\d+(\.\d{1,2})?$/.test(v)) return { value: null, flag: null, error: "format" };
+  const n = Number(v);
+  if (n > max) return { value: null, flag: null, error: "over" };
   return { value: n, flag: null, error: null };
+}
+
+/** Why the sheet is locked, in the reader's language. */
+function lockText(t: T, sheet: MarksSheet): string | null {
+  const code = sheet.reasonCode;
+  if (!code) return sheet.reason;
+  const L = t.teacher.mk.lock;
+  return code === "not_held" ? L.not_held(t.date(sheet.assessment.date, "dayMonth"), sheet.assessment.kind === "test") : L[code];
 }
 const show = (s: { value: number | null; flag: string | null }) => s.flag ?? (s.value != null ? fmtMarks(s.value) : "");
 
@@ -38,7 +48,10 @@ const subscribeStorage = (cb: () => void) => {
 
 export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Surface }) {
   const router = useRouter();
+  const t = useT();
+  const M = t.teacher.mk;
   const a = sheet.assessment;
+  const locked = lockText(t, sheet);
   const r = sheet.rights;
   const [correcting, setCorrecting] = React.useState(false);
   const editable = r.edit || (r.editPublished && correcting);
@@ -152,15 +165,15 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
 
   const statusBadge =
     a.status === "published" ? (
-      <Badge tone="success">Published</Badge>
+      <Badge tone="success">{M.badge.published}</Badge>
     ) : a.status === "verified" ? (
-      <Badge tone="info">Checked</Badge>
+      <Badge tone="info">{M.badge.verified}</Badge>
     ) : a.status === "submitted" ? (
-      <Badge tone="warning">Submitted</Badge>
+      <Badge tone="warning">{M.badge.submitted}</Badge>
     ) : !r.held ? (
-      <Badge tone="neutral">Upcoming</Badge>
+      <Badge tone="neutral">{M.upcoming}</Badge>
     ) : (
-      <Badge tone="primary">Open for marks</Badge>
+      <Badge tone="primary">{M.openForMarks}</Badge>
     );
 
   return (
@@ -169,29 +182,29 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {statusBadge}
         <span className="text-sm text-muted-foreground">
-          Out of <span className="font-semibold text-foreground">{fmtMarks(a.maxMarks)}</span>
-          {a.passingMarks != null && <> · pass {fmtMarks(a.passingMarks)}</>}
+          {M.outOf} <span className="font-semibold text-foreground">{fmtMarks(a.maxMarks)}</span>
+          {a.passingMarks != null && M.pass(fmtMarks(a.passingMarks))}
         </span>
         {r.edit && (
           <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
             {state === "saving" && (
               <>
-                <Loader2 className="size-3.5 animate-spin" /> Saving…
+                <Loader2 className="size-3.5 animate-spin" /> {M.saving}
               </>
             )}
             {state === "saved" && savedAt && (
               <>
-                <CheckCircle2 className="size-3.5 text-success" /> Saved {savedAt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
+                <CheckCircle2 className="size-3.5 text-success" /> {M.savedAt(t.time(savedAt))}
               </>
             )}
             {state === "offline" && (
               <>
-                <CloudOff className="size-3.5 text-warning" /> Saved on this phone. Sends when you&apos;re back online.
+                <CloudOff className="size-3.5 text-warning" /> {M.savedPhone}
               </>
             )}
             {state === "error" && (
               <>
-                <AlertTriangle className="size-3.5 text-danger" /> Not saved
+                <AlertTriangle className="size-3.5 text-danger" /> {M.notSaved}
               </>
             )}
           </span>
@@ -201,11 +214,9 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
       {draftWaiting > 0 && draft && (
         <div className="mb-4 flex items-center gap-3 rounded-xl border border-warning/40 bg-warning-soft p-3 text-sm">
           <CloudOff className="size-4 shrink-0 text-warning" />
-          <p className="flex-1">
-            {draftWaiting === 1 ? "1 mark" : `${draftWaiting} marks`} typed on this phone earlier haven&apos;t reached the school yet.
-          </p>
+          <p className="flex-1">{M.draftWaiting(draftWaiting)}</p>
           <Button size="sm" onClick={() => setRaw((cur) => ({ ...cur, ...draft }))}>
-            Send now
+            {M.sendNow}
           </Button>
         </div>
       )}
@@ -213,18 +224,18 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
         <div className="mb-4 flex gap-3 rounded-xl border border-warning/40 bg-warning-soft p-3 text-sm">
           <Undo2 className="mt-0.5 size-4 shrink-0 text-warning" />
           <div>
-            <p className="font-medium">Sent back for changes</p>
+            <p className="font-medium">{M.sentBackTitle}</p>
             <p className="text-muted-foreground">{sheet.returned}</p>
           </div>
         </div>
       )}
-      {sheet.reason && !sheet.returned && (
+      {locked && !sheet.returned && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">
           <Lock className="size-4 shrink-0" />
-          <span className="flex-1">{sheet.reason}</span>
+          <span className="flex-1">{locked}</span>
           {r.editPublished && !correcting && (
             <Button size="sm" variant="outline" onClick={() => setCorrecting(true)}>
-              <PencilLine /> Correct marks
+              <PencilLine /> {M.correct}
             </Button>
           )}
         </div>
@@ -232,10 +243,10 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
 
       <div className="mb-3 grid grid-cols-4 gap-2 text-center">
         {[
-          ["Entered", `${entered}/${sheet.students.length}`],
-          ["Average", avg != null ? fmtMarks(avg) : "–"],
-          ["Highest", scores.length ? fmtMarks(Math.max(...scores)) : "–"],
-          [below != null ? "Below pass" : "Absent", below != null ? String(below) : String(absent)],
+          [M.entered, `${entered}/${sheet.students.length}`],
+          [M.average, avg != null ? fmtMarks(avg) : "–"],
+          [M.highest, scores.length ? fmtMarks(Math.max(...scores)) : "–"],
+          [below != null ? M.belowPass : t.status.absent, below != null ? String(below) : String(absent)],
         ].map(([k, v]) => (
           <div key={k} className="rounded-xl border bg-card px-2 py-2.5 shadow-soft">
             <p className="text-lg font-semibold tabular-nums leading-none">{v}</p>
@@ -254,7 +265,7 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
               <span className="w-7 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{s.rollNumber ?? i + 1}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{s.name}</p>
-                {p.error ? <p className="text-xs text-danger">{p.error}</p> : pass ? <p className="text-xs text-warning">Below the pass mark</p> : null}
+                {p.error ? <p className="text-xs text-danger">{p.error === "over" ? M.moreThan(fmtMarks(a.maxMarks)) : M.useNumber}</p> : pass ? <p className="text-xs text-warning">{M.belowPassMark}</p> : null}
               </div>
               {editable ? (
                 <>
@@ -269,7 +280,7 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
                           p.flag === f ? (f === "AB" ? "border-danger bg-danger text-white" : "border-info bg-info text-white") : "text-muted-foreground hover:bg-muted",
                         )}
                         aria-pressed={p.flag === f}
-                        title={f === "AB" ? "Absent" : "Exempt"}
+                        title={f === "AB" ? t.status.absent : t.common.exempt}
                       >
                         {f}
                       </button>
@@ -295,7 +306,7 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
                     inputMode="decimal"
                     enterKeyHint="next"
                     autoComplete="off"
-                    aria-label={`Marks for ${s.name}`}
+                    aria-label={M.marksFor(s.name)}
                     aria-invalid={!!p.error}
                     placeholder="–"
                     className={cn(
@@ -314,7 +325,7 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
           );
         })}
       </ol>
-      {editable && <p className="mt-2 text-xs text-muted-foreground">Type a mark, or A for absent and E for exempt. Enter moves to the next student.</p>}
+      {editable && <p className="mt-2 text-xs text-muted-foreground">{M.typeHint}</p>}
 
       {/* action bar */}
       <div
@@ -326,35 +337,35 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
       >
         <div className={cn("flex items-center gap-2", surface === "admin" && "mx-auto max-w-3xl")}>
           <p className="mr-auto text-sm text-muted-foreground">
-            {r.edit ? (complete ? "Everyone has a mark." : `${sheet.students.length - entered} left${invalid ? ` · ${invalid} to fix` : ""}`) : sheet.people.publishedBy ? `Published by ${sheet.people.publishedBy}` : sheet.people.submittedBy ? `Submitted by ${sheet.people.submittedBy}` : null}
+            {r.edit ? (complete ? M.allHave : M.left(sheet.students.length - entered, invalid)) : sheet.people.publishedBy ? M.publishedBy(sheet.people.publishedBy) : sheet.people.submittedBy ? M.submittedBy(sheet.people.submittedBy) : null}
           </p>
           {r.sendBack && (
             <Button variant="outline" onClick={() => setBackOpen(true)}>
-              <Undo2 /> Send back
+              <Undo2 /> {M.sendBack}
             </Button>
           )}
           {r.verify && (
             <Button onClick={() => setConfirm("verify")}>
-              <ShieldCheck /> Mark as checked
+              <ShieldCheck /> {M.markChecked}
             </Button>
           )}
           {r.publish && (
             <Button onClick={() => setConfirm("publish")}>
-              <Send /> Publish to parents
+              <Send /> {M.publish}
             </Button>
           )}
           {r.edit && (
             <Button onClick={() => setConfirm("submit")} disabled={!complete}>
-              <CheckCircle2 /> Submit marks
+              <CheckCircle2 /> {M.submitMarks}
             </Button>
           )}
           {correcting && (
             <>
               <Button variant="outline" onClick={() => (setCorrecting(false), setRaw(saved))}>
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button onClick={() => setReasonOpen(true)} disabled={!!invalid || !dirty.length}>
-                Save corrections
+                {M.saveCorrections}
               </Button>
             </>
           )}
@@ -364,31 +375,31 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
       <ConfirmDialog
         open={confirm === "submit"}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title="Submit these marks?"
-        description={r.verifyStep ? "They go to the class teacher or exam coordinator to check. You can't change them unless they're sent back." : a.kind === "test" ? "You can't change them after this unless they're sent back." : "The office publishes exam results for the whole class together."}
-        confirmLabel="Submit"
+        title={M.submitTitle}
+        description={r.verifyStep ? M.submitHintVerify : a.kind === "test" ? M.submitHintTest : M.submitHintExam}
+        confirmLabel={M.submit}
         onConfirm={async () => {
           const res = await submitMarksAction(a.id, dirty, surface);
           if (res.ok) {
             localStorage.removeItem(draftKey(a.id));
-            toast.success("Marks submitted", { description: `${a.title} · ${a.sectionLabel}` });
+            toast.success(M.submittedToast, { description: `${a.title} · ${a.sectionLabel}` });
             router.refresh();
           }
           return res;
         }}
       >
-        <Summary rows={[["Students", sheet.students.length], ["Absent (AB)", absent], ["Exempt (EX)", exempt], ["Average", avg != null ? fmtMarks(avg) : "–"], ...(below != null ? [["Below the pass mark", below] as [string, number]] : [])]} />
+        <Summary rows={[[M.students, sheet.students.length], [M.absentAB, absent], [M.exemptEX, exempt], [M.average, avg != null ? fmtMarks(avg) : "–"], ...(below != null ? [[M.belowPassMark, below] as [string, number]] : [])]} />
       </ConfirmDialog>
       <ConfirmDialog
         open={confirm === "verify"}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title="Mark these marks as checked?"
-        description="Results can then be published to parents."
-        confirmLabel="Mark as checked"
+        title={M.verifyTitle}
+        description={M.verifyHint}
+        confirmLabel={M.markChecked}
         onConfirm={async () => {
           const res = await verifyMarksAction(a.id, surface);
           if (res.ok) {
-            toast.success("Checked");
+            toast.success(M.checked);
             router.refresh();
           }
           return res;
@@ -397,31 +408,31 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
       <ConfirmDialog
         open={confirm === "publish"}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={`Publish ${a.title} results?`}
-        description={`Parents of the ${sheet.students.length} students in ${a.sectionLabel} will get a notification with their child's mark. After this, only the office can change a mark.`}
-        confirmLabel="Publish"
+        title={M.publishTitle(a.title)}
+        description={M.publishHint(sheet.students.length, a.sectionLabel)}
+        confirmLabel={M.publishShort}
         onConfirm={async () => {
           const res = await publishTestAction(a.id, surface);
           if (res.ok) {
-            toast.success("Results published", { description: "Parents are being notified." });
+            toast.success(M.published, { description: M.publishedHint });
             router.refresh();
           }
           return res;
         }}
       >
-        <Summary rows={[["Average", avg != null ? `${fmtMarks(avg)} / ${fmtMarks(a.maxMarks)}` : "–"], ["Absent", absent], ...(below != null ? [["Below the pass mark", below] as [string, number]] : [])]} />
+        <Summary rows={[[M.average, avg != null ? `${fmtMarks(avg)} / ${fmtMarks(a.maxMarks)}` : "–"], [t.status.absent, absent], ...(below != null ? [[M.belowPassMark, below] as [string, number]] : [])]} />
       </ConfirmDialog>
       <NoteDialog
         open={backOpen}
         onOpenChange={setBackOpen}
-        title="Send back to the teacher"
-        description="Say what needs fixing. The teacher gets a notification and can change the marks again."
-        label="Send back"
+        title={M.sendBackTitle}
+        description={M.sendBackHint}
+        label={M.sendBack}
         icon={<UserX />}
         onSubmit={async (note) => {
           const res = await sendBackMarksAction(a.id, note, surface);
           if (res.ok) {
-            toast.success("Sent back");
+            toast.success(M.sentBackToast);
             router.refresh();
           }
           return res;
@@ -430,13 +441,13 @@ export function MarksEntry({ sheet, surface }: { sheet: MarksSheet; surface: Sur
       <NoteDialog
         open={reasonOpen}
         onOpenChange={setReasonOpen}
-        title="Why are these marks changing?"
-        description="Results are already out. The change, with your reason, goes in the audit log and the families concerned are told."
-        label="Save corrections"
+        title={M.whyTitle}
+        description={M.whyHint}
+        label={M.saveCorrections}
         onSubmit={async (reason) => {
           const res = await saveMarksAction(a.id, dirty, { reason }, surface);
           if (res.ok) {
-            toast.success(`${res.data.saved} ${res.data.saved === 1 ? "mark" : "marks"} corrected`);
+            toast.success(M.corrected(res.data.saved));
             setCorrecting(false);
             router.refresh();
           }
@@ -477,6 +488,7 @@ function NoteDialog({
   icon?: React.ReactNode;
   onSubmit: (note: string) => Promise<{ ok: boolean; error?: { message: string } }>;
 }) {
+  const t = useT();
   const [note, setNote] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [pending, start] = React.useTransition();
@@ -491,14 +503,14 @@ function NoteDialog({
         {error && <p className="text-sm text-danger">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button
             disabled={pending || note.trim().length < 3}
             onClick={() =>
               start(async () => {
                 const res = await onSubmit(note.trim());
-                if (!res.ok) setError(res.error?.message ?? "Something went wrong.");
+                if (!res.ok) setError(res.error?.message ?? t.teacher.mk.wentWrong);
                 else {
                   setNote("");
                   onOpenChange(false);

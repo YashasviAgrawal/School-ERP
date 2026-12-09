@@ -13,15 +13,16 @@ export default async function NewTest({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const ctx = await getTeacherContext();
   const session = ctx.session;
+  const t = ctx.t;
   const choices = session && ctx.perms.moduleEnabled("tests") ? await withTeacher((tx) => testChoices(tx, ctx.school.id, session.id, ctx.perms)) : [];
   return (
     <div>
       <Link href="/teacher/marks" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> Marks
+        <ArrowLeft className="size-4" /> {t.teacher.more.marks}
       </Link>
-      <MobilePageTitle title="New class test" subtitle="It goes on the class calendar, and parents see the date and syllabus." />
+      <MobilePageTitle title={t.teacher.mk.newTitle} subtitle={t.teacher.mk.newSubtitle} />
       {!choices.length ? (
-        <EmptyState icon={PenLine} title="No classes to set a test for" description="You aren't assigned a subject in any class this session." />
+        <EmptyState icon={PenLine} title={t.teacher.mk.noClasses} description={t.teacher.mk.noClassesHint} />
       ) : (
         <div className="rounded-2xl border bg-card p-4 shadow-soft">
           <TestFormPage choices={choices} today={todayISO(ctx.school.timeZone)} defaults={{ sectionId: sp.section, subjectId: sp.subject }} />

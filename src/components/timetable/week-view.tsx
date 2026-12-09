@@ -120,7 +120,7 @@ export function ClassDay({ rows, isToday, now, showTeacher = true, t = EN }: { r
 }
 
 /** Phone: a teacher's day — their lessons with free periods and breaks in between. */
-export function TeacherDay({ lessons, rows, isToday, now }: { lessons: Period[]; rows: BellRow[]; isToday: boolean; now: number }) {
+export function TeacherDay({ lessons, rows, isToday, now, t = EN }: { lessons: Period[]; rows: BellRow[]; isToday: boolean; now: number; t?: T }) {
   const items = teacherTimeline(lessons, rows);
   const next = isToday ? (lessons.find((l) => toMinutes(l.start) > now)?.start ?? null) : null;
   return (
@@ -143,7 +143,7 @@ export function TeacherDay({ lessons, rows, isToday, now }: { lessons: Period[];
                 <span className="text-[13px] tabular-nums text-muted-foreground">{clock(it.start)}</span>
               </div>
               <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <Sparkles className="size-3.5" /> Free
+                <Sparkles className="size-3.5" /> {t.teacher.tt.free}
               </span>
             </li>
           );
@@ -165,14 +165,14 @@ export function TeacherDay({ lessons, rows, isToday, now }: { lessons: Period[];
               </div>
               <div className="min-w-0 flex-1 self-center">
                 <p className="truncate font-semibold">
-                  Class {p.section?.label} · {p.subject?.name ?? p.label}
+                  {t.common.classLabel(p.section?.label ?? "")} · {p.subject?.name ?? p.label}
                 </p>
                 <p className="text-xs tabular-nums text-muted-foreground">
                   {clock(p.start)}–{clock(p.end)}
                 </p>
               </div>
-              {state === "now" && <span className="self-center rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">Now</span>}
-              {state === "next" && <span className="self-center rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">Next</span>}
+              {state === "now" && <span className="self-center rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">{t.common.now}</span>}
+              {state === "next" && <span className="self-center rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">{t.common.next}</span>}
             </Link>
           </li>
         );

@@ -86,8 +86,24 @@ export type Window = {
   canSave: boolean;
   /** why not — or, when saving is allowed, a short note ("You can correct this until midnight") */
   reason: string | null;
+  /** the same note as a code, so the apps can say it in the reader's language */
+  code: WindowCode | null;
   mode: "first" | "edit" | "late" | "past_edit" | null;
 };
+
+export type WindowCode =
+  | "outside_session"
+  | "holiday"
+  | "weekly_off"
+  | "future"
+  | "closed"
+  | "view_only"
+  | "audit"
+  | "until_midnight"
+  | "submitted"
+  | "late"
+  | "past_edit"
+  | "office_only";
 
 export function access(perms: PermissionSet, sectionId: string) {
   const mark = perms.can("attendance.mark", { sectionId });
@@ -106,23 +122,24 @@ export function editWindow(o: {
   sessionClosed: boolean;
   canEditClosed?: boolean;
 }): Window {
-  const no = (reason: string): Window => ({ canSave: false, reason, mode: null });
-  if (o.day.kind === "outside_session") return no("This day is outside the session.");
-  if (o.day.kind === "holiday") return no(`No attendance today — ${o.day.title ?? "holiday"}.`);
-  if (o.day.kind === "weekly_off") return no(`No school on ${o.day.title ?? "this day"}s.`);
-  if (o.date > o.today) return no("Attendance is marked on the day itself.");
-  if (o.sessionClosed && !o.canEditClosed) return no("This session is closed, so its attendance can't change.");
-  if (!o.access.mark && !o.access.editPast) return no("You can view this class's attendance but not mark it.");
+  const no = (code: WindowCode, reason: string): Window => ({ canSave: false, reason, code, mode: null });
+  const yes = (mode: NonNullable<Window["mode"]>, code: WindowCode | null, reason: string | null): Window => ({ canSave: true, reason, code, mode });
+  if (o.day.kind === "outside_session") return no("outside_session", "This day is outside the session.");
+  if (o.day.kind === "holiday") return no("holiday", `No attendance today — ${o.day.title ?? "holiday"}.`);
+  if (o.day.kind === "weekly_off") return no("weekly_off", `No school on ${o.day.title ?? "this day"}s.`);
+  if (o.date > o.today) return no("future", "Attendance is marked on the day itself.");
+  if (o.sessionClosed && !o.canEditClosed) return no("closed", "This session is closed, so its attendance can't change.");
+  if (!o.access.mark && !o.access.editPast) return no("view_only", "You can view this class's attendance but not mark it.");
   if (o.date === o.today) {
-    if (!o.marked) return { canSave: true, reason: null, mode: "first" };
-    if (o.access.editPast) return { canSave: true, reason: "Changes are recorded in the audit log.", mode: "edit" };
-    if (o.teacherCanEditUntil === "end_of_day") return { canSave: true, reason: "You can correct it until midnight.", mode: "edit" };
-    return no("Already submitted. Ask the school office to change it.");
+    if (!o.marked) return yes("first", null, null);
+    if (o.access.editPast) return yes("edit", "audit", "Changes are recorded in the audit log.");
+    if (o.teacherCanEditUntil === "end_of_day") return yes("edit", "until_midnight", "You can correct it until midnight.");
+    return no("submitted", "Already submitted. Ask the school office to change it.");
   }
   // A register that was saved on a phone without network yesterday can still be sent.
-  if (o.access.mark && !o.marked && o.date === addDays(o.today, -1)) return { canSave: true, reason: "Yesterday's attendance was never sent — send it now.", mode: "late" };
-  if (o.access.editPast) return { canSave: true, reason: "You're changing a past day. It will be recorded in the audit log.", mode: "past_edit" };
-  return no("Only the school office can change past days.");
+  if (o.access.mark && !o.marked && o.date === addDays(o.today, -1)) return yes("late", "late", "Yesterday's attendance was never sent — send it now.");
+  if (o.access.editPast) return yes("past_edit", "past_edit", "You're changing a past day. It will be recorded in the audit log.");
+  return no("office_only", "Only the school office can change past days.");
 }
 
 /* --------------------------------------------------------- the day register */

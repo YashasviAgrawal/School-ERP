@@ -13,14 +13,15 @@ export default async function NewDiaryEntry({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const ctx = await getTeacherContext();
   const sections = postableSections(ctx.teaching);
+  const t = ctx.t;
   return (
     <div>
       <Link href="/teacher/diary" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> Diary
+        <ArrowLeft className="size-4" /> {t.diary.title}
       </Link>
-      <MobilePageTitle title="Post to the diary" subtitle="Parents see it in the app and in the evening digest." />
+      <MobilePageTitle title={t.teacher.dy.postTitle} subtitle={t.teacher.dy.postSubtitle} />
       {!ctx.perms.moduleEnabled("diary") || !sections.length ? (
-        <EmptyState icon={NotebookPen} title="Nothing to post to" description="You aren't assigned to a class or subject this session." />
+        <EmptyState icon={NotebookPen} title={t.teacher.dy.nothingTo} description={t.teacher.dy.nothingToHint} />
       ) : (
         <DiaryForm sections={sections} today={todayISO(ctx.school.timeZone)} preset={{ sectionId: sp.section, subjectId: sp.subject }} />
       )}

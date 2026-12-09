@@ -367,7 +367,7 @@ Fee heads (tuition, transport, admission, exam, late fine), structures per class
 ---
 
 ## 4. Cross-cutting checklist (applies across modules)
-- [ ] English + Hindi for teacher & family surfaces, switchable on the profile screen _(family app done, with the switch on More; teacher app next)_
+- [x] English + Hindi for teacher & family surfaces, switchable on the profile screen _(the switch is at the top of More in both apps; the admin panel stays English)_
 - [ ] Three-screen first-launch tour (teacher & family)
 - [ ] PWA manifest + icons (installable teacher & family apps)
 - [x] Every notification opens the exact item on the right child _(opening an alert switches the parent app to the child it is about, then opens the item)_
