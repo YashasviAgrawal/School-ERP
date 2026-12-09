@@ -17,12 +17,82 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 7 | Academic Calendar & Attendance | ✅ | Exam papers reach the calendar with Module 9 (`DateSheetPublished`); leave requests are sent from Module 10 (`LeaveApproved` is already handled) |
 | 8 | Timetable & Diary | ✅ | Copying one section's timetable onto another is left out (every lesson would clash); test dates on the diary arrive with Module 9 |
 | 9 | Tests, Exams, Marks & Report Cards | ✅ | Report card templates beyond CBSE marks-and-grades (co-scholastic areas, remarks per subject) can be added per board later |
-| 10 | Announcements, Parent Requests & Notification Centre | ⬜ | |
+| 10 | Announcements, Parent Requests & Notification Centre | ✅ | Push goes through a console provider until the native apps bring FCM or web-push keys; Hindi wording covers alerts, while screens stay English until the cross-cutting Hindi work |
 | 11 | Fees | ⏭️ | Later phase (struck out in the sketch) |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-09 · Module 10 — Announcements, parent requests & notification centre
+- **Tables** (migration `0006_communication`, RLS on all of them):
+  - `announcements`: title, message, one photo or PDF, urgent, asks for acknowledgement, scheduled time, status (scheduled, sent, withdrawn).
+  - `announcement_audiences`: the classes, sections or students a notice is for.
+  - `announcement_reads`: one row per person a notice reached, with when they read and acknowledged it. Rows are written when the notice is sent, so the audience is fixed at that moment.
+  - `request_types`: each school's types, with routing (class teacher or office) and an on/off switch.
+  - `requests` and `request_comments`: the request with its form answers and status, and its thread of replies and status changes.
+  - `notification_preferences` (language and muted categories) and `notification_deliveries` (every push and SMS, with its result).
+- **Announcements** (`src/server/modules/announcements/`):
+  - Audiences: everyone, all parents, all staff, whole classes, sections, or chosen students. `announcements.send_school` reaches anyone; `announcements.send_own` reaches only the sections a teacher teaches.
+  - Notices can be sent now or scheduled up to 60 days ahead (a job sends them on time). Before a notice goes out, everything can change. Afterwards only the title, message and attachment can, and nobody is alerted again.
+  - The sender or the office can withdraw a notice, which takes it off parents' lists. A scheduled notice is simply cancelled.
+  - `AnnouncementPublished` alerts each parent once per child and each staff member once. Urgent notices go past mutes and also go by SMS when `announcements.smsForUrgent` is on.
+  - The sender sees how many opened and acknowledged it, parents and staff separately, and the children whose parents haven't acknowledged yet, grouped by class.
+- **Parent requests** (`src/server/modules/requests/`):
+  - Each school starts with the document's five types. Leave, meeting and query go to the class teacher; certificate and profile correction go to the office. The office (anyone holding `requests.act` school-wide) can rename and re-route types, add new ones as plain question forms, and switch them off. Types are switched off, never deleted, so old requests keep their type.
+  - Forms by kind:
+    - Leave: dates up to 7 days back and 90 ahead, at most 31 days, a reason, and no overlap with another open or approved leave.
+    - Profile correction: chosen fields, with the current value shown and the new one checked the way the student form checks it.
+    - Certificate: type and purpose.
+    - Meeting: topic, preferred day and time.
+    - Query: free text.
+    - Any form can carry an optional photo or PDF.
+  - Status flow: Submitted → In review → Approved / Rejected / Resolved, or Withdrawn by the parent. A reply from the school moves a new request to In review, a rejection needs a reason, and both parents are alerted at every change.
+  - Approving a leave raises `LeaveApproved`, and attendance writes Leave (an Absent mark already taken becomes Leave). Approving a correction raises `ProfileCorrectionApproved`; the profile is updated and audited under the person who approved it. The handler can adjust the new value before approving.
+  - A class with no class teacher sends its requests to the office. Handlers get one reminder when a request waits longer than `requests.reminderAfterHours` (48 by default).
+- **Notification centre:**
+  - `notify()` is the one way out. It always writes the inbox, pushes unless the person muted that category, and sends SMS when asked. Each person gets the wording in their language: alerts carry English and Hindi text in code. Absence alerts and their corrections, date sheets and results now have Hindi too.
+  - A delivery job sends queued push and SMS through the provider adapters and logs each result. Someone with no device that can take a push is marked "skipped"; the inbox still has the alert.
+  - Notification settings (teacher and family; the admin keeps an inbox): language of alerts (English or हिन्दी) and a switch per category. Absence alerts and urgent notices always come through.
+- **Admin:**
+  - `/admin/announcements`: stats (sent in the last 30 days, read rate, waiting to go out, acknowledgements due), Sent / Scheduled / Withdrawn tabs, and "Only mine".
+  - `/admin/announcements/new` and `/[id]/edit`: the composer. Three steps (who, what, how), a sticky summary bar, and a live preview of the notice and the phone alert. Urgent, whole-school and all-parents sends ask for confirmation.
+  - `/admin/announcements/[id]`: read and acknowledgement meters, the children still to acknowledge, and the notice as people see it.
+  - `/admin/requests`: Open / Closed / All, kind chips, "For the office", search by child, and stats for open, new, waiting past the limit and leave.
+  - `/admin/requests/[id]`: details, conversation, the decision panel with quick notes, and the student and parent with a call link.
+  - `/admin/requests/types`: the type editor.
+  - The dashboard gained a Parent requests card (oldest open first) and an Announcements card (how the latest notice is landing).
+- **Teacher app:**
+  - Home shows new notices from school and requests from parents. Requests count toward "all caught up", and quick actions now follow modules and permissions.
+  - The Requests tab has a badge and To do / Done lists. A request page offers approve, reject or answer with quick notes, a reply box, a call link and "Mark in review".
+  - Notices has "From school" and "Sent by me" tabs, plus the composer on the phone: My classes or chosen students, with a preview sheet.
+  - Notification settings, reached from the gear on Notifications or from More.
+- **Parent app:**
+  - Notices: "Please acknowledge" first, then everything. Opening a notice marks it read, and the Acknowledge button records the tap.
+  - Requests: a big "Apply for leave" button and tiles for the other types. A leave takes Today / Tomorrow / More days chips and reason chips. Each request shows Sent → Seen → Answered steps, the thread, a reply box and Withdraw.
+  - Home's "New notices" card uses real data. More gained Notices, Requests and Notification settings.
+- **REST** (for native apps):
+  - Family: `GET/POST /api/family/v1/students/{id}/requests` (POST is idempotent), `GET …/requests/{requestId}`, `POST …/requests/{requestId}/comments`, `GET …/announcements`, and `POST …/announcements/{announcementId}/read` (with `acknowledge`).
+  - Teacher: `GET /api/teacher/v1/requests` and `POST …/{id}/decision`.
+  - Every app: `GET/POST /api/{surface}/v1/me/notifications` (inbox, unread count, mark read).
+- **Cleanup:**
+  - The teacher and family "coming soon" stubs are gone; every tab now has a real screen.
+  - The teacher home's quick action pointed at `/teacher/tests`; it now opens `/teacher/marks`.
+  - Photo shrinking moved to `src/lib/shrink-image.ts`, shared by the diary, notices and requests.
+- **Demo data:**
+  - Six notices: winter uniform, a staff meeting, Annual Day (asks for acknowledgement), Neha's Maths test for 7-B, an urgent fog notice and a scheduled Class 10 pre-board notice. Read and acknowledgement rates look real. Anita has Annual Day and the fog notice unread; Neha has the staff meeting unread.
+  - Seven requests, one in each state: Aarav's approved leave and his open blood-group correction, Ishaan's leave for tomorrow, a meeting in review with replies, a certificate for the office, a resolved query and a rejected leave.
+  - The seed back-dates each row and its alerts, so timelines read naturally. Older alerts are marked read, and queued pushes are marked skipped so a reset doesn't print thousands of fake pushes.
+- **Tests:** `tests/communication.test.ts` has 18 tests covering:
+  - Audiences, teacher limits, scheduling and cancelling, reading and acknowledging, edit and withdraw rights, and urgent SMS with languages.
+  - The default types and routing, and "one day, end to end" steps 3–4 (leave for today and tomorrow → Absent becomes Leave).
+  - Leave checks, profile correction with audit, the status flow and thread, no class teacher → office, reminders, and the type editor.
+  - Notification settings, REST for both apps, and tenancy.
+  - The reminder test now takes its clock from the request's own timestamp, so it passes at any time of day.
+- Verified in the browser:
+  - Office: dashboard cards, announcements list, composer, detail and edit; requests list, a profile correction and the types editor. Sending a section notice worked.
+  - Neha: home cards, requests (approving Ishaan's leave updated attendance), notices with both tabs, the phone composer and settings.
+  - Anita: home, notices (acknowledging Annual Day worked), requests, raising a general query, the approved leave, the open correction, settings and More.
 
 ### 2026-12-09 · Module 9 — Tests, exams, marks & report cards
 - **Tables** (migration `0005_assessments`, RLS on all five):
@@ -424,8 +494,8 @@ _Newest first. Each entry: date · module · what changed._
 - Created this tracker.
 
 ## Pending (next up)
-- **Module 10** (next) — Communication: announcements, leave requests → `LeaveApproved`, parent correction requests from the child profile, and the full notification centre.
-- Cross-cutting: Hindi dictionaries, first-launch tour, privacy notice, PWA icons.
+- Cross-cutting (next): Hindi screen dictionaries (alerts are already in Hindi), first-launch tour, privacy notice on a parent's first login, PWA manifest and icons.
+- Push provider: plug FCM or web-push into `pushProvider()` when the native apps or PWA keys are ready (the console provider logs pushes until then).
 - Later: automatic data export (Excel per module, signed link), logo/brand applied to branded native app builds.
 
 ## Decisions log
@@ -479,3 +549,12 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-09 | Tests can be recorded up to 60 days after they were held | Teachers can catch up on a missed test, but old records aren't quietly rewritten |
 | 2026-12-09 | Other teachers see a sheet only once it is published | Draft marks stay with the subject teacher and the checker |
 | 2026-12-09 | Report card attendance uses the attendance module's rule | The percentage on the report card matches the one parents see in the app |
+| 2026-12-09 | Who a notice reaches is fixed when it is sent | Read counts stay honest; a child admitted next week doesn't inherit last week's notices |
+| 2026-12-09 | Edits after sending don't alert anyone again | A typo fix shouldn't buzz 600 phones; the notice shows "Edited after it was sent" |
+| 2026-12-09 | Muting a category stops the push only; the inbox keeps everything | Parents can quiet their phone without missing anything; absence alerts and urgent notices always come through |
+| 2026-12-09 | Alert wording lives in code with an English and a Hindi version (no templates table) | Every alert is built from live data in its handler; a table of templates would add editing screens nobody asked for |
+| 2026-12-09 | Request types are switched off, never deleted | Old requests keep their type and history |
+| 2026-12-09 | "The office" is anyone holding `requests.act` school-wide | The school decides through Roles & Permissions who handles office requests; no extra setting |
+| 2026-12-09 | A class with no class teacher sends its requests to the office | A request must never wait on nobody |
+| 2026-12-09 | Teachers send only to sections they teach (or chosen students in them) | Matches the doc's "teacher announcements to own sections"; whole-school notices stay with the office |
+| 2026-12-09 | The seed back-dates rows by matching `created_at = now()` inside the seeding transaction | Postgres `now()` is fixed per transaction, so this reaches exactly the rows the service just wrote, without changing the services for demo data |

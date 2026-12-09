@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn, firstName } from "@/lib/utils";
-import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Check, Megaphone, NotebookPen, PartyPopper, PenLine, Plus, Sparkles, Sun, Users } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Check, Inbox, Megaphone, NotebookPen, PartyPopper, PenLine, Plus, Sparkles, Sun, Users } from "lucide-react";
 import { getTeacherContext, withTeacher } from "@/server/context/teacher";
 import { upcoming } from "@/server/core/calendar";
 import { todayForSections } from "@/server/modules/attendance/service";
@@ -11,6 +11,10 @@ import { UpcomingList } from "@/components/calendar/agenda";
 import { fmtDate, fmtTime, greeting, todayISO } from "@/lib/dates";
 import { clock, nowMinutes, periodState, toMinutes } from "@/lib/timetable";
 import { subjectWash } from "@/components/timetable/week-view";
+import { schoolList } from "@/server/modules/requests/service";
+import { canAnnounce, inbox } from "@/server/modules/announcements/service";
+import { KIND_STYLE } from "@/components/requests/styles";
+import { NoticeRow } from "@/components/announcements/notice-card";
 
 export default async function TeacherHome() {
   const ctx = await getTeacherContext();
@@ -20,7 +24,10 @@ export default async function TeacherHome() {
   const markIds = mark === "all" ? ctx.teaching.filter((t) => t.isClassTeacher).map((t) => t.sectionId) : mark;
   const mine = ctx.teaching.map((t) => t.sectionId);
   const session = ctx.session;
-  const { registers, next, day } = await withTeacher(async (tx) => ({
+  const handles = ctx.perms.moduleEnabled("requests") && ctx.perms.has("requests.act");
+  const { registers, next, day, requests, notices } = await withTeacher(async (tx) => ({
+    requests: handles ? await schoolList(tx, ctx.school.id, ctx.perms, { view: "open" }, 20) : [],
+    notices: ctx.perms.moduleEnabled("announcements") ? (await inbox(tx, ctx.school.id, { userId: ctx.user.id, role: "staff" }, { limit: 10 })).filter((n) => !n.read) : [],
     registers: ctx.perms.moduleEnabled("attendance") ? await todayForSections(tx, ctx.school.id, markIds, today) : [],
     next: session ? await upcoming(tx, ctx.school.id, session.id, today, mine, 21, 4) : [],
     day: await teacherToday(tx, { schoolId: ctx.school.id, timeZone: tz, session, staffId: ctx.staff?.id ?? null, perms: ctx.perms, classTeacherOf: ctx.teaching.filter((t) => t.isClassTeacher).map((t) => t.sectionId) }),
@@ -111,6 +118,41 @@ export default async function TeacherHome() {
         </TodayCard>
       )}
 
+      {notices.length > 0 && (
+        <TodayCard title={notices.length > 1 ? `${notices.length} new notices from school` : "New notice from school"} icon={Megaphone} tone={notices.some((n) => n.urgent) ? "danger" : "warning"} href="/teacher/announcements" action="All">
+          <div className="space-y-2">
+            {notices.slice(0, 2).map((n) => (
+              <NoticeRow key={n.id} n={n} href={`/teacher/announcements/${n.id}`} timeZone={tz} />
+            ))}
+          </div>
+        </TodayCard>
+      )}
+
+      {requests.length > 0 && (
+        <TodayCard title={`${requests.length} request${requests.length > 1 ? "s" : ""} from parents`} icon={Inbox} tone="primary" href="/teacher/requests" action="All">
+          <div className="space-y-2">
+            {requests.slice(0, 3).map((r) => {
+              const K = KIND_STYLE[r.kind];
+              return (
+                <Link key={r.id} href={`/teacher/requests/${r.id}`} className="flex items-center gap-3 rounded-xl bg-muted/60 px-3 py-2.5 transition active:scale-[0.99]">
+                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", K.tone)}>
+                    <K.icon className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">
+                      {r.student.name.split(" ")[0]} · {r.type}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">{r.summary}</p>
+                  </div>
+                  <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-soft">{r.kind === "query" ? "Answer" : "Review"}</span>
+                </Link>
+              );
+            })}
+            {requests.length > 3 && <p className="px-1 text-xs text-muted-foreground">and {requests.length - 3} more</p>}
+          </div>
+        </TodayCard>
+      )}
+
       {marksToDo.length > 0 && (
         <TodayCard title="Marks" icon={PenLine} tone="warning" href="/teacher/marks" action="All">
           <div className="space-y-2">
@@ -156,7 +198,8 @@ export default async function TeacherHome() {
         </TodayCard>
       ) : (
         !toDo.length &&
-        !marksToDo.length && (
+        !marksToDo.length &&
+        !requests.length && (
           <TodayCard title="Pending" icon={Sparkles} tone="warning">
             <MobileEmpty>You&apos;re all caught up. Marks to enter and requests will appear here when they need you.</MobileEmpty>
           </TodayCard>
@@ -194,17 +237,19 @@ export default async function TeacherHome() {
       <SectionTitle>Quick actions</SectionTitle>
       <div className="grid grid-cols-3 gap-3">
         {[
-          { href: "/teacher/diary/new", label: "Post homework", icon: NotebookPen },
-          { href: "/teacher/announcements/new", label: "Send notice", icon: Megaphone },
-          { href: "/teacher/tests", label: "Tests & marks", icon: BookOpen },
-        ].map((a) => (
-          <a key={a.href} href={a.href} className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-3.5 text-center text-xs font-medium shadow-soft transition active:scale-[0.97]">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <a.icon className="size-5" />
-            </span>
-            {a.label}
-          </a>
-        ))}
+          { href: "/teacher/diary/new", label: "Post homework", icon: NotebookPen, on: ctx.perms.moduleEnabled("diary") },
+          { href: "/teacher/announcements/new", label: "Send notice", icon: Megaphone, on: canAnnounce(ctx.perms) },
+          { href: "/teacher/marks", label: "Tests & marks", icon: BookOpen, on: ctx.perms.moduleEnabled("tests") || ctx.perms.moduleEnabled("marks") },
+        ]
+          .filter((a) => a.on)
+          .map((a) => (
+            <Link key={a.href} href={a.href} className="flex flex-col items-center gap-2 rounded-2xl border bg-card p-3.5 text-center text-xs font-medium shadow-soft transition active:scale-[0.97]">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <a.icon className="size-5" />
+              </span>
+              {a.label}
+            </Link>
+          ))}
       </div>
     </div>
   );

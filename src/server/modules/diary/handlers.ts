@@ -44,6 +44,7 @@ export async function digestFor(tx: Tx, schoolId: string, timeZone: string, now:
       type: "diary.digest",
       title: `Today's diary for ${f.firstName}`,
       body: summarize(list),
+      hi: { title: `${f.firstName} की आज की डायरी`, body: summarize(list) },
       link: `/family/diary?date=${date}`,
       tone: "info",
       data: { date, sectionId: f.sectionId },

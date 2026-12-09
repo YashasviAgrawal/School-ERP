@@ -345,19 +345,19 @@ Acceptance: a half-yearly exam goes from date sheet → marks entry → publish 
 **Doc refs:** Announcements; Parent request; Notifications core; LeaveApproved, AnnouncementPublished, ProfileCorrectionApproved.
 
 Checklist
-- [ ] Tables: `announcements`, `announcement_audiences`, `announcement_reads`; `request_types`, `requests`, `request_comments`; `notifications` (inbox), `notification_templates`, `notification_preferences`
-- [ ] Announcement composer: audience (whole school, staff only, parents only, classes, sections, chosen students), title, message, attachment, "Acknowledge" button, schedule time, urgent (SMS fallback per setting)
-- [ ] Teacher announcements to own sections/subject sections; staff notices inbox for teachers
-- [ ] Read & acknowledged counts for the sender; school tag in the common app
-- [ ] Request types per school (Leave, Profile correction, Certificate, Meeting, General query) with routing rules
-- [ ] Parent: raise request in ≤ 3 taps (child → type → short form), track status, comment thread
-- [ ] Routing: leave/meeting/query → class teacher; certificate/profile → office; reminders when waiting longer than the school limit
-- [ ] Status flow: Submitted → In review → Approved / Rejected / Resolved; parent notified on every change
-- [ ] `LeaveApproved` → attendance writes **Leave**; `ProfileCorrectionApproved` → profile updated
-- [ ] Notification centre: in-app inbox with deep links to the exact item & child, unread badge, mark all read; push (web-push) & SMS adapters; daily digest job; en/hi templates
-- [ ] REST: `POST /api/family/v1/students/{id}/requests`, announcements & inbox endpoints
+- [x] Tables: `announcements`, `announcement_audiences`, `announcement_reads`; `request_types`, `requests`, `request_comments`; `notifications` (inbox), `notification_templates`, `notification_preferences` _(templates live in code: each alert carries its English and Hindi wording, so there is no `notification_templates` table; `notification_deliveries` logs every push and SMS)_
+- [x] Announcement composer: audience (whole school, staff only, parents only, classes, sections, chosen students), title, message, attachment, "Acknowledge" button, schedule time, urgent (SMS fallback per setting) _(one photo or PDF; scheduling up to 60 days ahead; a live preview shows the notice and the phone alert; urgent, whole-school and all-parents sends ask for confirmation)_
+- [x] Teacher announcements to own sections/subject sections; staff notices inbox for teachers _(teachers can also pick chosen students from their sections; "From school" and "Sent by me" tabs)_
+- [x] Read & acknowledged counts for the sender; school tag in the common app _(the sender sees the children whose parents haven't acknowledged, grouped by class; who a notice reaches is fixed when it is sent)_
+- [x] Request types per school (Leave, Profile correction, Certificate, Meeting, General query) with routing rules _(the office can rename, re-route, add and switch off types; types are switched off, never deleted)_
+- [x] Parent: raise request in ≤ 3 taps (child → type → short form), track status, comment thread _(leave: "Apply for leave" → Today / Tomorrow chip → reason chip → send; progress steps Sent → Seen → Answered; parents can withdraw until it is decided)_
+- [x] Routing: leave/meeting/query → class teacher; certificate/profile → office; reminders when waiting longer than the school limit _(the office is anyone holding `requests.act` school-wide; a class with no class teacher sends everything to the office; one reminder per wait, setting `requests.reminderAfterHours`)_
+- [x] Status flow: Submitted → In review → Approved / Rejected / Resolved; parent notified on every change _(a reply from the school moves a new request to In review; a rejection needs a reason)_
+- [x] `LeaveApproved` → attendance writes **Leave**; `ProfileCorrectionApproved` → profile updated _(the profile change is audited under the person who approved it; the handler can adjust the corrected value before approving)_
+- [x] Notification centre: in-app inbox with deep links to the exact item & child, unread badge, mark all read; push (web-push) & SMS adapters; daily digest job; en/hi templates _(push and SMS go through provider adapters, logged per delivery; the push provider is a console logger until the native apps bring FCM or web-push keys; the diary's evening digest from Module 8 is the daily digest; per-person language and mute switches, with absence alerts and urgent notices always coming through)_
+- [x] REST: `POST /api/family/v1/students/{id}/requests`, announcements & inbox endpoints _(plus family request detail and replies, `GET …/announcements` and `POST …/announcements/{id}/read`; teacher `GET /api/teacher/v1/requests` and `POST …/{id}/decision`; `GET/POST /api/{surface}/v1/me/notifications` for every app)_
 
-Acceptance: the "One day, end to end" steps 3–6 work exactly as written in the document.
+Acceptance: the "One day, end to end" steps 3–6 work exactly as written in the document. ✅ (`tests/communication.test.ts` covers steps 3–4; step 5 is the Module 8 digest test and step 6 the Module 9 date sheet test; also checked in the browser)
 
 ---
 
@@ -370,7 +370,7 @@ Fee heads (tuition, transport, admission, exam, late fine), structures per class
 - [ ] English + Hindi for teacher & family surfaces, switchable on the profile screen
 - [ ] Three-screen first-launch tour (teacher & family)
 - [ ] PWA manifest + icons (installable teacher & family apps)
-- [ ] Every notification opens the exact item on the right child
+- [x] Every notification opens the exact item on the right child _(opening an alert switches the parent app to the child it is about, then opens the item)_
 - [ ] Privacy notice on a parent's first login (DPDP)
 - [ ] Tenant-isolation test suite covering every school-owned table
 - [ ] Contract-friendly API: zod schemas per endpoint, OpenAPI generation (later)

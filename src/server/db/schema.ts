@@ -15,3 +15,5 @@ export * from "@/server/modules/attendance/schema";
 export * from "@/server/modules/timetable/schema";
 export * from "@/server/modules/diary/schema";
 export * from "@/server/modules/assessments/schema";
+export * from "@/server/modules/announcements/schema";
+export * from "@/server/modules/requests/schema";

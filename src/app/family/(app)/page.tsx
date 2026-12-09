@@ -6,6 +6,8 @@ import { todayForStudents } from "@/server/modules/attendance/service";
 import { sectionWeek } from "@/server/modules/timetable/service";
 import { dueOn, sectionDiary } from "@/server/modules/diary/service";
 import { studentResults } from "@/server/modules/assessments/results";
+import { inbox } from "@/server/modules/announcements/service";
+import { NoticeRow } from "@/components/announcements/notice-card";
 import { DIARY_STYLE } from "@/components/diary/entry-card";
 import { isoDay, clock } from "@/lib/timetable";
 import { Avatar } from "@/components/ui/misc";
@@ -17,23 +19,25 @@ import { fmtMarks } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
 export default async function FamilyHome() {
-  const { child } = await getFamilyContext();
+  const { child, user } = await getFamilyContext();
   const today = todayISO();
   const attendanceOn = child.modules.includes("attendance");
   const timetableOn = child.modules.includes("timetable") && !!child.sectionId;
   const diaryOn = child.modules.includes("diary") && !!child.sectionId;
   const marksOn = child.modules.includes("marks") && !!child.sectionId && !!child.sessionId;
+  const noticesOn = child.modules.includes("announcements");
   const sectionId = child.sectionId;
   const data = await withChild(child.id, async (tx) => {
-    const [att, next, week, diary, due, results] = await Promise.all([
+    const [att, next, week, diary, due, results, notices] = await Promise.all([
       attendanceOn ? todayForStudents(tx, child.schoolId, [{ studentId: child.id, sectionId: child.sectionId }], today) : null,
       child.sessionId ? upcoming(tx, child.schoolId, child.sessionId, today, child.sectionId ? [child.sectionId] : [], 30, 4) : [],
       timetableOn ? sectionWeek(tx, child.schoolId, sectionId!) : null,
       diaryOn ? sectionDiary(tx, child.schoolId, sectionId!, today, child.id) : [],
       diaryOn ? dueOn(tx, child.schoolId, sectionId!, today, child.id) : [],
       marksOn ? studentResults(tx, child.schoolId, child.id, child.sessionId!, today) : null,
+      noticesOn ? inbox(tx, child.schoolId, { userId: user.id, role: "family", studentId: child.id }, { limit: 12 }) : [],
     ]);
-    return { att: att?.get(child.id) ?? null, next, week, diary, due, results };
+    return { att: att?.get(child.id) ?? null, next, week, diary, due, results, notices };
   });
   const att = data.att;
   const schoolToday = !att?.day || att.day.kind === "working";
@@ -58,6 +62,8 @@ export default async function FamilyHome() {
       .slice(0, 3)
       .map((t) => ({ id: t.id, href: "/family/results", color: t.color, title: `${t.subject} · ${t.title}`, score: t.flag === "AB" ? "Absent" : t.flag === "EX" ? "Exempt" : `${fmtMarks(t.value)}/${fmtMarks(t.max)}` })),
   ];
+  // unread, plus any still waiting for an acknowledgement
+  const unreadNotices = data.notices.filter((n) => !n.read || (n.needsAck && !n.acknowledgedAt));
   return (
     <div className="space-y-4">
       <div className="brand-gradient relative overflow-hidden rounded-3xl p-5 shadow-lifted">
@@ -168,9 +174,26 @@ export default async function FamilyHome() {
           </div>
         </TodayCard>
       )}
-      <TodayCard title="New notices" icon={Megaphone} tone="warning">
-        <MobileEmpty>No new notices from the school.</MobileEmpty>
-      </TodayCard>
+      {noticesOn && (
+        <TodayCard
+          title={unreadNotices.length ? `${unreadNotices.length} new notice${unreadNotices.length > 1 ? "s" : ""}` : "Notices"}
+          icon={Megaphone}
+          tone={unreadNotices.some((n) => n.urgent) ? "danger" : "warning"}
+          href="/family/notices"
+          action="All"
+        >
+          {unreadNotices.length ? (
+            <div className="space-y-2">
+              {unreadNotices.slice(0, 2).map((n) => (
+                <NoticeRow key={n.id} n={n} href={`/family/notices/${n.id}`} />
+              ))}
+              {unreadNotices.length > 2 && <p className="px-1 text-xs font-medium text-primary">+{unreadNotices.length - 2} more</p>}
+            </div>
+          ) : (
+            <MobileEmpty>{data.notices.length ? `You've read everything. Latest: “${data.notices[0].title}”.` : "No notices from the school yet."}</MobileEmpty>
+          )}
+        </TodayCard>
+      )}
       <TodayCard title="Coming up" icon={Sparkles} tone="info" href="/family/calendar" action="Calendar">
         {data.next.length ? <UpcomingList items={data.next} today={today} /> : <MobileEmpty>Nothing on the calendar for the next few weeks.</MobileEmpty>}
       </TodayCard>

@@ -5,3 +5,6 @@ import "@/server/modules/attendance/handlers";
 import "@/server/modules/timetable/handlers";
 import "@/server/modules/diary/handlers";
 import "@/server/modules/assessments/handlers";
+import "@/server/modules/announcements/handlers";
+import "@/server/modules/requests/handlers";
+import "@/server/core/notifications/delivery";

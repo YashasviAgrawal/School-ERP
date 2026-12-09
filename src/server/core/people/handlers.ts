@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { on } from "@/server/core/events/bus";
 import { todayISO } from "@/lib/dates";
 import { guardianLinks, students } from "./schema";
-import { closeGuardianAccess } from "./students";
+import { closeGuardianAccess, getStudent, updateStudent } from "./students";
 
 /**
  * Parents of a child who leaves keep read-only access for a while (Settings →
@@ -28,4 +28,14 @@ on("SessionMadeCurrent", "people.closeLeaverAccess", async ({ tx, schoolId }) =>
     byDate.set(d, [...(byDate.get(d) ?? []), l.id]);
   }
   for (const [date, ids] of byDate) await closeGuardianAccess(tx, schoolId, ids, date);
+});
+
+/**
+ * Doc: ProfileCorrectionApproved → the profile is updated. The values were checked when
+ * the request was approved; the change is audited under the person who approved it.
+ */
+on("ProfileCorrectionApproved", "people.applyCorrection", async ({ tx, schoolId }, { studentId, changes, by }) => {
+  const s = await getStudent(tx, schoolId, studentId);
+  if (!s) return;
+  await updateStudent(tx, { schoolId, userId: by.userId, name: by.name }, studentId, { firstName: s.firstName, ...changes } as Parameters<typeof updateStudent>[3]);
 });

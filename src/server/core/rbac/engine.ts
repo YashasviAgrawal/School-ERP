@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 import { rolePermissions, roles, userRoles } from "./schema";
 import { ALL_PERMISSIONS, MODULES, PERMISSION_INDEX } from "./registry";
@@ -171,4 +171,22 @@ export async function loadPermissionSet(tx: Tx, schoolId: string, userId: string
     loadEnabledModules(tx, schoolId),
   ]);
   return new PermissionSet(grants, assignments, modules);
+}
+
+/**
+ * Active staff who hold a permission for the whole school (the principal always does):
+ * the "office" for routing and reminders. Empty when the module is switched off.
+ */
+export async function staffHolding(tx: Tx, schoolId: string, key: string): Promise<string[]> {
+  const mod = PERMISSION_INDEX.get(key)?.module;
+  if (mod && !(await loadEnabledModules(tx, schoolId)).has(mod)) return [];
+  const rows = await tx.execute<{ user_id: string }>(sql`
+    select distinct st.user_id
+    from staff st
+    join user_roles ur on ur.school_id = st.school_id and ur.user_id = st.user_id
+    join roles r on r.id = ur.role_id
+    left join role_permissions rp on rp.role_id = r.id and rp.permission_key = ${key} and rp.scope = 'school'
+    where st.school_id = ${schoolId} and st.status = 'active' and st.deleted_at is null
+      and (r.system_key = 'principal' or rp.role_id is not null)`);
+  return rows.map((r) => r.user_id);
 }

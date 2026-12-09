@@ -1,0 +1,23 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { getTeacherContext } from "@/server/context/teacher";
+import { getPreferences } from "@/server/core/notifications";
+import { withUser } from "@/server/db/tenant";
+import { MobilePageTitle } from "@/components/mobile/bits";
+import { NotificationSettings } from "@/components/common/notification-settings";
+
+export const metadata = { title: "Notification settings" };
+
+export default async function TeacherNotificationSettings() {
+  const ctx = await getTeacherContext();
+  const prefs = await withUser(ctx.user.id, (tx) => getPreferences(tx, ctx.user.id));
+  return (
+    <div>
+      <Link href="/teacher/notifications" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+        <ArrowLeft className="size-4" /> Notifications
+      </Link>
+      <MobilePageTitle title="Notification settings" />
+      <NotificationSettings surface="teacher" initial={prefs} />
+    </div>
+  );
+}

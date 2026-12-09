@@ -109,3 +109,17 @@ export function monthMatrix(month: string): (string | null)[][] {
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return weeks;
 }
+
+/** A wall-clock date and time in the school's time zone ("2026-12-10", "07:30") → the moment it names. */
+export function zonedMoment(date: string, time: string, tz = DEFAULT_TZ) {
+  const guess = new Date(`${date}T${time}:00Z`);
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(guess);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  const shown = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  return new Date(guess.getTime() - (shown - guess.getTime()));
+}
+
+/** "HH:MM" on the school's clock. */
+export function clockIn(tz = DEFAULT_TZ, d = new Date()) {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+}

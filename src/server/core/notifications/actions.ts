@@ -8,7 +8,8 @@ import { requireClaims } from "@/server/auth/web";
 import { baseCookieOptions, CHILD_COOKIE } from "@/server/auth/cookies";
 import { withUser } from "@/server/db/tenant";
 import { notifications } from "./schema";
-import { markRead, type Audience } from "./index";
+import { runAction } from "@/server/auth/run-action";
+import { markRead, savePreferences, type Audience, type NotificationCategory } from "./index";
 
 type InboxSurface = "admin" | "teacher" | "family";
 
@@ -34,4 +35,14 @@ export async function openNotificationAction(surface: InboxSurface, id: string) 
   }
   revalidatePath(`/${surface}`, "layout");
   if (n.link?.startsWith(`/${surface}`)) redirect(n.link);
+}
+
+/** Notification settings: which alerts push to the phone, and the language they come in. */
+export async function savePreferencesAction(surface: InboxSurface, input: { language?: "en" | "hi"; muted?: NotificationCategory[] }) {
+  return runAction(async () => {
+    const claims = await requireClaims(surface);
+    const out = await withUser(claims.sub, (tx) => savePreferences(tx, claims.sub, input));
+    revalidatePath(`/${surface}`, "layout");
+    return out;
+  });
 }

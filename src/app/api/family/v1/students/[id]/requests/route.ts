@@ -1,0 +1,37 @@
+import { api, body } from "@/server/http/api";
+import { withStudentApi } from "@/server/http/scope";
+import { Errors } from "@/server/core/http/errors";
+import { once } from "@/server/core/http/idempotency";
+import { loadEnabledModules } from "@/server/core/rbac/engine";
+import { familyActorFor, familyList, listTypes, raiseInput, raiseRequest } from "@/server/modules/requests/service";
+import { getSchoolById } from "@/server/core/platform/schools";
+import { todayISO } from "@/lib/dates";
+import { isUuid } from "@/lib/utils";
+
+/** GET /api/family/v1/students/{id}/requests — the child's requests, and the types a parent can raise. */
+export const GET = api({ surface: "family" }, async ({ claims, params }) => {
+  if (!isUuid(params.id)) throw Errors.notFound("Student");
+  return withStudentApi(claims!, params.id, async (tx, schoolId) => {
+    if (!(await loadEnabledModules(tx, schoolId)).has("requests")) throw Errors.moduleDisabled("Requests");
+    const [types, list] = await Promise.all([listTypes(tx, schoolId, { activeOnly: true }), familyList(tx, schoolId, params.id)]);
+    return { types: types.map((t) => ({ id: t.id, kind: t.kind, name: t.name, description: t.description })), requests: list };
+  });
+});
+
+/**
+ * POST /api/family/v1/students/{id}/requests — raise a request for a child (doc: leave in
+ * three taps). Body by kind: leave { typeId, fromDate, toDate, reason }; profile correction
+ * { typeId, changes: [{ field, to }] }; certificate { typeId, certificate, purpose }; meeting
+ * { typeId, topic, fromDate?, preferredTime? }; query { typeId, message }. Send an Idempotency-Key.
+ */
+export const POST = api({ surface: "family" }, async ({ claims, params, req }) => {
+  if (!isUuid(params.id)) throw Errors.notFound("Student");
+  const input = await body(req, raiseInput);
+  const key = req.headers.get("idempotency-key") ?? undefined;
+  return withStudentApi(claims!, params.id, async (tx, schoolId) => {
+    if (!(await loadEnabledModules(tx, schoolId)).has("requests")) throw Errors.moduleDisabled("Requests");
+    const school = await getSchoolById(schoolId);
+    const actor = await familyActorFor(tx, schoolId, claims!.sub, params.id);
+    return once(tx, claims!.sub, "requests.raise", key, () => raiseRequest(tx, actor, input, null, todayISO(school?.timeZone)));
+  });
+});

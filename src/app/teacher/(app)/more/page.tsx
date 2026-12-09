@@ -1,4 +1,4 @@
-import { Briefcase, CalendarCheck, CalendarDays, LayoutDashboard, Mail, NotebookPen, PenLine, Phone, UserPen } from "lucide-react";
+import { BellRing, Briefcase, CalendarCheck, CalendarDays, Inbox, LayoutDashboard, Mail, Megaphone, NotebookPen, PenLine, Phone, UserPen } from "lucide-react";
 import { getTeacherContext } from "@/server/context/teacher";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
@@ -30,10 +30,17 @@ export default async function TeacherMore() {
         {ctx.perms.moduleEnabled("marks") && (
           <ListRow href="/teacher/marks" icon={PenLine} tone="bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" title="Marks" subtitle="Class tests and exam papers" />
         )}
+        {ctx.perms.moduleEnabled("announcements") && (
+          <ListRow href="/teacher/announcements" icon={Megaphone} tone="bg-warning-soft text-warning" title="Notices" subtitle="From the school, and ones you send to parents" />
+        )}
+        {ctx.perms.moduleEnabled("requests") && ctx.perms.has("requests.act") && (
+          <ListRow href="/teacher/requests" icon={Inbox} tone="bg-primary/10 text-primary" title="Parent requests" subtitle="Leave, meetings and questions from your class" />
+        )}
         <ListRow href="/teacher/calendar" icon={CalendarDays} tone="bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" title="School calendar" subtitle="Holidays, events, PTMs and exams" />
       </div>
       <SectionTitle>Contact</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        <ListRow href="/teacher/notifications/settings" icon={BellRing} tone="bg-info-soft text-info" title="Notification settings" subtitle="Alerts on this phone, English or Hindi" />
         <ListRow href="/teacher/profile" icon={UserPen} tone="bg-primary/10 text-primary" title="Edit my profile" subtitle="Name, email, mobile number" />
         <ListRow icon={Phone} title={ctx.user.mobile ? `+91 ${prettyMobile(ctx.user.mobile)}` : "No mobile"} subtitle="Mobile" />
         <ListRow icon={Mail} title={ctx.user.email ?? "No email"} subtitle="Email" />

@@ -1,15 +1,21 @@
 import { MobileShell, TeacherHeader } from "@/components/shell/mobile-shell";
 import { getTeacherContext } from "@/server/context/teacher";
 import { unreadCount } from "@/server/core/notifications";
+import { withTenant } from "@/server/db/tenant";
+import { openCount } from "@/server/modules/requests/service";
 import { AttendanceSync } from "@/components/attendance/attendance-sync";
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getTeacherContext();
-  const unread = await unreadCount(ctx.user.id, "teacher", ctx.school.id);
+  const [unread, waiting] = await Promise.all([
+    unreadCount(ctx.user.id, "teacher", ctx.school.id),
+    ctx.perms.moduleEnabled("requests") ? withTenant({ schoolId: ctx.school.id, userId: ctx.user.id }, (tx) => openCount(tx, ctx.school.id, ctx.perms)) : 0,
+  ]);
   return (
     <MobileShell
       app="teacher"
       brandColor={ctx.school.brandColor}
+      badges={{ "/teacher/requests": waiting }}
       header={
         <TeacherHeader
           school={{ id: ctx.school.id, name: ctx.school.name, logoUrl: ctx.school.logoUrl }}

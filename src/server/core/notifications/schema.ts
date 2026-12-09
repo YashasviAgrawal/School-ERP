@@ -1,5 +1,5 @@
 import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { createdAt, id } from "@/server/db/columns";
+import { createdAt, emptyTextArray, id, updatedAt } from "@/server/db/columns";
 import { schools } from "@/server/core/platform/schema";
 import { users } from "@/server/core/identity/schema";
 
@@ -34,7 +34,23 @@ export const notificationDeliveries = pgTable("notification_deliveries", {
   channel: text({ enum: ["push", "sms", "email"] }).notNull(),
   to: text(),
   message: text().notNull(),
-  status: text({ enum: ["queued", "sent", "failed"] }).notNull().default("queued"),
+  status: text({ enum: ["queued", "sent", "failed", "skipped"] }).notNull().default("queued"),
+  sentAt: timestamp({ withTimezone: true }),
   error: text(),
   createdAt: createdAt(),
+});
+
+/**
+ * What a person has chosen to hear about on their phone. The inbox always keeps
+ * everything; muting only stops the push. Absence alerts and urgent notices can't be muted.
+ */
+export const NOTIFICATION_CATEGORIES = ["attendance", "diary", "results", "notices", "requests", "calendar"] as const;
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
+
+export const notificationPreferences = pgTable("notification_preferences", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  muted: text({ enum: NOTIFICATION_CATEGORIES }).array().notNull().default(emptyTextArray),
+  updatedAt: updatedAt(),
 });

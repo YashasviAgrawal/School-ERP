@@ -26,11 +26,13 @@ export type EventMap = {
   DiaryPosted: { entryId: string; sectionId: string; date: string };
   AnnouncementPublished: { announcementId: string };
   HolidayAdded: { eventId: string; startDate: string; endDate: string };
-  ProfileCorrectionApproved: { requestId: string; studentId: string; changes: Record<string, string> };
+  /** `changes`: field → value as the student record stores it; `by`: who approved (for the audit) */
+  ProfileCorrectionApproved: { requestId: string; studentId: string; changes: Record<string, string>; by: { userId: string; name: string } };
   StudentEnrolled: { studentId: string; sectionId: string; sessionId: string };
   StudentLeft: { studentId: string; date: string };
   SessionMadeCurrent: { sessionId: string; previousSessionId: string | null };
-  RequestStatusChanged: { requestId: string; status: string };
+  /** also raised for a new request ("submitted") and for a reply in the thread (`reply`) */
+  RequestStatusChanged: { requestId: string; status: string; reply?: { side: "family" | "school"; by: string; text: string } };
 };
 
 export type EventName = keyof EventMap;

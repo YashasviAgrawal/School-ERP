@@ -12,6 +12,7 @@ import { drainOutbox } from "@/server/core/events/dispatcher";
 import { schools } from "@/server/core/platform/schema";
 import { seedDemoFamily, seedPlatform, seedSchool } from "./seed/core";
 import { runModuleSeeds } from "./seed/modules";
+import { settleCommunicationAlerts } from "./seed/communication";
 
 const T = (emp: string, name: string, mobile: string, subjects: string[], designation = "Teacher") =>
   ({ emp, name, mobile, designation, role: "teacher" as const, subjects });
@@ -91,6 +92,7 @@ async function main() {
   });
   // what the seed set off (calendar entries for tests and papers, notifications to families)
   while (await drainOutbox(500));
+  await withSystem(settleCommunicationAlerts);
   console.timeEnd("seed");
   console.log(`✓ Seeded ${result.a.code} and ${result.b.code}`);
   await sqlClient.end();

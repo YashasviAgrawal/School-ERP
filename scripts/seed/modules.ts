@@ -7,6 +7,7 @@ import type { SeededSchool } from "./core";
 import { seedCalendarAndAttendance } from "./attendance";
 import { seedTimetableAndDiary } from "./timetable";
 import { seedAssessments } from "./assessments";
+import { seedCommunication } from "./communication";
 
 export type SeedContext = {
   a: SeededSchool;
@@ -98,5 +99,6 @@ export async function runModuleSeeds(tx: Tx, ctx: SeedContext) {
   await seedCalendarAndAttendance(tx, ctx.a, ctx.b);
   await seedTimetableAndDiary(tx, ctx.a, ctx.b);
   await seedAssessments(tx, ctx.a);
+  await seedCommunication(tx, ctx.a, ctx.family);
   await welcomeNotifications(tx, ctx);
 }
