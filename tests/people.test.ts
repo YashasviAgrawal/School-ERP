@@ -23,7 +23,7 @@ import { createSession } from "@/server/core/academics/sessions";
 import { addStandardClasses, createSections, listClasses } from "@/server/core/academics/structure";
 import { setTeacher } from "@/server/core/academics/assignments";
 import { withdrawStudent } from "@/server/core/academics/enrollment";
-import { drainOutbox } from "@/server/core/events/dispatcher";
+import { drainOutbox } from "./helpers/outbox";
 import "@/server/core/people/handlers";
 import { guardianLinks, staff, students } from "@/server/core/people/schema";
 import { changeUserMobile, linkGuardian, listGuardians, lookupGuardian, removeGuardian, requestMobileChange } from "@/server/core/people/guardians";

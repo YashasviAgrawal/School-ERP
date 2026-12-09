@@ -19,7 +19,7 @@ import { createSession } from "@/server/core/academics/sessions";
 import { addStandardClasses, createSections, createSubjects, listClasses } from "@/server/core/academics/structure";
 import { setTeacher } from "@/server/core/academics/assignments";
 import { copyStructure, createNextSession } from "@/server/core/academics/rollover";
-import { drainOutbox } from "@/server/core/events/dispatcher";
+import { drainOutbox } from "./helpers/outbox";
 import { staff } from "@/server/core/people/schema";
 import { admitStudent } from "@/server/core/people/students";
 import { addStaff } from "@/server/core/people/staff";

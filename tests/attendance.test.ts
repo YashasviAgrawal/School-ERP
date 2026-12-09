@@ -21,7 +21,7 @@ import { addStandardClasses, createSections, createSubjects, listClasses } from 
 import { setTeacher } from "@/server/core/academics/assignments";
 import { withdrawStudent } from "@/server/core/academics/enrollment";
 import { emit } from "@/server/core/events/emit";
-import { drainOutbox } from "@/server/core/events/dispatcher";
+import { drainOutbox } from "./helpers/outbox";
 import { setSetting } from "@/server/core/settings";
 import { once } from "@/server/core/http/idempotency";
 import { staff } from "@/server/core/people/schema";
