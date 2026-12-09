@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/client";
 import { withUser } from "@/server/db/tenant";
 import { users } from "@/server/core/identity/schema";
@@ -154,13 +154,21 @@ export async function unreadCount(userId: string, audience: Audience, schoolId?:
   return r?.n ?? 0;
 }
 
-export async function listInbox(userId: string, audience: Audience, opts: { schoolId?: string; limit?: number } = {}) {
+/** Newest first. `after`: the last item of the previous page (keyset paging for the apps). */
+export async function listInbox(userId: string, audience: Audience, opts: { schoolId?: string; limit?: number; after?: { at: string; id: string } | null } = {}) {
   return withUser(userId, (tx) =>
     tx
       .select()
       .from(notifications)
-      .where(and(eq(notifications.userId, userId), eq(notifications.audience, audience), opts.schoolId ? eq(notifications.schoolId, opts.schoolId) : undefined))
-      .orderBy(desc(notifications.createdAt))
+      .where(
+        and(
+          eq(notifications.userId, userId),
+          eq(notifications.audience, audience),
+          opts.schoolId ? eq(notifications.schoolId, opts.schoolId) : undefined,
+          opts.after ? sql`(date_trunc('milliseconds', ${notifications.createdAt}), ${notifications.id}) < (${opts.after.at}::timestamptz, ${opts.after.id}::uuid)` : undefined,
+        ),
+      )
+      .orderBy(desc(sql`date_trunc('milliseconds', ${notifications.createdAt})`), desc(notifications.id))
       .limit(opts.limit ?? 50),
   );
 }

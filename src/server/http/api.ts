@@ -81,9 +81,39 @@ export function requireClientId(ctx: ApiContext) {
   return ctx.clientId;
 }
 
-/** Cursor pagination helpers: every list takes `cursor` and `limit`. */
-export function pageParams(req: NextRequest, max = 100) {
-  const limit = Math.min(max, Math.max(1, Number(req.nextUrl.searchParams.get("limit") ?? 25)));
-  const cursor = req.nextUrl.searchParams.get("cursor");
-  return { limit, cursor };
+/**
+ * Cursor pagination (doc: "Every list is paginated with cursor and limit"). A cursor is the
+ * sort value and id of the last item on the page, opaque to the app: it sends `nextCursor`
+ * back as `cursor` for the next page. Keyset paging, so new items never shift a page.
+ * The database keeps microseconds and a JS date keeps milliseconds, so queries compare and
+ * sort on the time truncated to milliseconds (with the id breaking ties).
+ */
+export type PageCursor = { at: string; id: string };
+
+export function encodeCursor(at: Date | string, id: string) {
+  return Buffer.from(JSON.stringify([at instanceof Date ? at.toISOString() : at, id])).toString("base64url");
+}
+
+export function decodeCursor(raw: string | null): PageCursor | null {
+  if (!raw) return null;
+  try {
+    const [at, id] = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+    if (typeof at === "string" && !Number.isNaN(Date.parse(at)) && typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)) return { at, id };
+  } catch {
+    /* fall through */
+  }
+  throw Errors.validation("That page cursor is not valid. Start again without it.");
+}
+
+/** `?cursor=…&limit=…` (limit 1–max, default 25). */
+export function pageParams(req: NextRequest, max = 100, fallback = 25) {
+  const asked = Number(req.nextUrl.searchParams.get("limit") ?? fallback);
+  const limit = Math.min(max, Math.max(1, Number.isFinite(asked) ? Math.floor(asked) : fallback));
+  return { limit, after: decodeCursor(req.nextUrl.searchParams.get("cursor")) };
+}
+
+/** Rows fetched with `limit + 1`: the page, and the cursor for the next one (null at the end). */
+export function toPage<T>(rows: T[], limit: number, key: (row: T) => [Date | string, string]) {
+  const items = rows.slice(0, limit);
+  return { items, nextCursor: rows.length > limit && items.length ? encodeCursor(...key(items[items.length - 1])) : null };
 }

@@ -5,7 +5,9 @@
 name: CI
 
 on:
+  # pull requests (including every push to their branch) and the main branch
   push:
+    branches: [main]
   pull_request:
 
 concurrency:

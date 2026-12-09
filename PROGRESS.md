@@ -24,6 +24,17 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-09 · Cross-cutting — Cursor pagination and API conventions
+- **Cursor and limit** (doc: "Every list is paginated with cursor and limit"):
+  - `GET /api/{surface}/v1/me/notifications` (50 a page, at most 100), family `…/announcements` and `…/requests` (25 a page), and teacher `/requests` (open oldest first, closed newest first) take `?cursor=&limit=` and answer with `nextCursor` (null on the last page). The field is new and optional, so v1 apps keep working.
+  - Keyset paging: the cursor is the last item's time and id, so a new alert never shifts the next page. A bad cursor answers `VALIDATION_FAILED`; the limit is clamped.
+  - Bounded summaries aren't paged: the teacher's work list (`/assessments`, the last 120 days grouped by what to do), `/me/today`, a month of attendance, a day of diary, results, and the children in the token.
+- **Bug found by the new tests:** PostgreSQL keeps microseconds and a JS date keeps milliseconds, so a cursor landed just before its own row and the row came back on the next page. Queries now compare and sort on the time truncated to milliseconds, with the id breaking ties.
+- **`tests/api-conventions.test.ts`** (8 tests): walking every page with no repeats and in order, keyset stability when an alert arrives mid-walk, limit clamping, bad cursors, one error shape (`{ error: { code, message } }`) for no token, a wrong surface's token and a refused child, and `X-API-Version` on answers.
+- **Shared test setup:** the two-school world moved to `tests/helpers/two-schools.ts`, used by the isolation and conventions suites.
+- **CI** now runs on pull requests and the main branch (it ran twice for every push to a pull request's branch).
+- CI on GitHub passed: setup, migrate, seed, type check, lint, all tests and the build.
+
 ### 2026-12-09 · Cross-cutting — Endpoint isolation tests and CI (the doc's Phase-0 gate)
 - **Checked the whole document against the build** and listed what was still missing in "Pending" below. Modules 1–10 match the document; the gaps are cross-cutting.
 - **`tests/api-isolation.test.ts`** (18 tests): two identical schools, each with a principal, a teacher, a parent, a child, a class test, an exam, a diary post, a notice, a request and an alert. School B's names all contain "Zeta".
@@ -506,7 +517,6 @@ _Newest first. Each entry: date · module · what changed._
 
 ## Pending (next up)
 From checking the document page by page against the build (in this order):
-- ⬜ Cursor pagination on every REST list ("Every list is paginated with cursor and limit").
 - ⬜ Privacy notice on a parent's first login (DPDP).
 - ⬜ English and Hindi screens for the teacher and parent apps, switchable on the profile screen (alerts are already in Hindi).
 - ⬜ Three-screen tour on first launch, and short help on each main screen.

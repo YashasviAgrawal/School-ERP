@@ -468,7 +468,7 @@ export async function withdraw(tx: Tx, actor: { schoolId: string; userId: string
 
 /* ----------------------------------------------------------------- lists */
 
-export type RequestFilter = { view?: "open" | "closed" | "all"; kind?: RequestKind; route?: RequestRoute; sectionId?: string; q?: string };
+export type RequestFilter = { view?: "open" | "closed" | "all"; kind?: RequestKind; route?: RequestRoute; sectionId?: string; q?: string; after?: { at: string; id: string } | null };
 
 function scopeFor(perms: PermissionSet) {
   if (perms.schoolWide("requests.act")) return undefined;
@@ -505,9 +505,15 @@ export async function schoolList(tx: Tx, schoolId: string, perms: PermissionSet,
         f.route ? eq(requests.route, f.route) : undefined,
         f.sectionId ? eq(requests.sectionId, f.sectionId) : undefined,
         f.q ? sql`(${students.firstName} || ' ' || coalesce(${students.lastName}, '')) ILIKE ${"%" + f.q + "%"}` : undefined,
+        // keyset paging: closed requests run newest activity first, the rest oldest first
+        f.after
+          ? f.view !== "closed"
+            ? sql`(date_trunc('milliseconds', ${requests.createdAt}), ${requests.id}) > (${f.after.at}::timestamptz, ${f.after.id}::uuid)`
+            : sql`(date_trunc('milliseconds', ${requests.lastActivityAt}), ${requests.id}) < (${f.after.at}::timestamptz, ${f.after.id}::uuid)`
+          : undefined,
       ),
     )
-    .orderBy(f.view === "closed" ? desc(requests.lastActivityAt) : asc(requests.createdAt))
+    .orderBy(...(f.view !== "closed" ? [asc(sql`date_trunc('milliseconds', ${requests.createdAt})`), asc(requests.id)] : [desc(sql`date_trunc('milliseconds', ${requests.lastActivityAt})`), desc(requests.id)]))
     .limit(limit);
   return rows.map((x) => listRow(x));
 }
@@ -542,7 +548,7 @@ export async function openCount(tx: Tx, schoolId: string, perms: PermissionSet) 
 }
 
 /** A child's requests, newest first (both parents see them). */
-export async function familyList(tx: Tx, schoolId: string, studentId: string, limit = 50) {
+export async function familyList(tx: Tx, schoolId: string, studentId: string, limit = 50, after?: { at: string; id: string } | null) {
   const rows = await tx
     .select({ r: requests, typeName: requestTypes.name, firstName: students.firstName, lastName: students.lastName, photoUrl: students.photoUrl, short: classes.shortName, section: sections.name, raisedBy: users.name })
     .from(requests)
@@ -551,8 +557,14 @@ export async function familyList(tx: Tx, schoolId: string, studentId: string, li
     .leftJoin(sections, eq(sections.id, requests.sectionId))
     .leftJoin(classes, eq(classes.id, sections.classId))
     .leftJoin(users, eq(users.id, requests.raisedBy))
-    .where(and(eq(requests.schoolId, schoolId), eq(requests.studentId, studentId)))
-    .orderBy(desc(requests.createdAt))
+    .where(
+      and(
+        eq(requests.schoolId, schoolId),
+        eq(requests.studentId, studentId),
+        after ? sql`(date_trunc('milliseconds', ${requests.createdAt}), ${requests.id}) < (${after.at}::timestamptz, ${after.id}::uuid)` : undefined,
+      ),
+    )
+    .orderBy(desc(sql`date_trunc('milliseconds', ${requests.createdAt})`), desc(requests.id))
     .limit(limit);
   return rows.map((x) => listRow(x));
 }

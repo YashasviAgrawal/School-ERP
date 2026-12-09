@@ -1,4 +1,4 @@
-import { api, body } from "@/server/http/api";
+import { api, body, pageParams, toPage } from "@/server/http/api";
 import { withStudentApi } from "@/server/http/scope";
 import { Errors } from "@/server/core/http/errors";
 import { once } from "@/server/core/http/idempotency";
@@ -8,13 +8,18 @@ import { getSchoolById } from "@/server/core/platform/schools";
 import { todayISO } from "@/lib/dates";
 import { isUuid } from "@/lib/utils";
 
-/** GET /api/family/v1/students/{id}/requests — the child's requests, and the types a parent can raise. */
-export const GET = api({ surface: "family" }, async ({ claims, params }) => {
+/**
+ * GET /api/family/v1/students/{id}/requests?cursor=&limit= — the child's requests, newest
+ * first (25 a page), with `nextCursor`, and the types a parent can raise.
+ */
+export const GET = api({ surface: "family" }, async ({ claims, params, req }) => {
   if (!isUuid(params.id)) throw Errors.notFound("Student");
+  const { limit, after } = pageParams(req);
   return withStudentApi(claims!, params.id, async (tx, schoolId) => {
     if (!(await loadEnabledModules(tx, schoolId)).has("requests")) throw Errors.moduleDisabled("Requests");
-    const [types, list] = await Promise.all([listTypes(tx, schoolId, { activeOnly: true }), familyList(tx, schoolId, params.id)]);
-    return { types: types.map((t) => ({ id: t.id, kind: t.kind, name: t.name, description: t.description })), requests: list };
+    const [types, rows] = await Promise.all([listTypes(tx, schoolId, { activeOnly: true }), familyList(tx, schoolId, params.id, limit + 1, after)]);
+    const page = toPage(rows, limit, (r) => [r.createdAt, r.id]);
+    return { types: types.map((t) => ({ id: t.id, kind: t.kind, name: t.name, description: t.description })), requests: page.items, nextCursor: page.nextCursor };
   });
 });
 
