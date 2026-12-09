@@ -4,7 +4,8 @@ import { pinCaller, pinStatus, removePin, setPin } from "@/server/core/identity/
 
 /**
  * GET /api/{teacher|family}/v1/me/pin — this phone's app lock: `set`, `setAt`,
- * `offer` (show the offer to set one after login) and `lockAfterMinutes`.
+ * `offer` (show the offer to set one after login), `fingerprint` (it also opens with the
+ * phone's fingerprint; see /me/fingerprint) and `lockAfterMinutes`.
  */
 export const GET = api({}, async ({ params, req }) => {
   const { claims } = await pinCaller(params.surface, req.headers.get("authorization"));

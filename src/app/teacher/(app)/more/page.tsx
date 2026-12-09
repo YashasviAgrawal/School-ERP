@@ -6,14 +6,14 @@ import { AccountActions } from "@/components/mobile/account-actions";
 import { LanguageSwitch } from "@/components/common/language-switch";
 import { TourReplay } from "@/components/onboarding/tour";
 import { AppLockRow } from "@/components/lock/pin-pad";
-import { appLockOn } from "@/server/core/identity/pin";
+import { appLock } from "@/server/core/identity/pin";
 import { LOCK_AFTER_SEC } from "@/server/core/identity/lock";
 import { prettyMobile } from "@/lib/utils";
 
 export default async function TeacherMore() {
   const ctx = await getTeacherContext();
   const t = ctx.t;
-  const lockOn = await appLockOn(ctx.user.id, ctx.claims.did);
+  const lock = await appLock(ctx.user.id, ctx.claims.did);
   const M = t.teacher.more;
   return (
     <div>
@@ -56,7 +56,7 @@ export default async function TeacherMore() {
       </div>
       <SectionTitle>{t.more.settings}</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
-        <AppLockRow surface="teacher" on={lockOn} minutes={LOCK_AFTER_SEC / 60} />
+        <AppLockRow surface="teacher" on={lock.on} fingerprint={lock.fingerprint} minutes={LOCK_AFTER_SEC / 60} />
         <ListRow href="/teacher/notifications/settings" icon={BellRing} tone="bg-info-soft text-info" title={t.more.notificationSettings} subtitle={M.notificationsHint} />
         <TourReplay app="teacher" />
       </div>

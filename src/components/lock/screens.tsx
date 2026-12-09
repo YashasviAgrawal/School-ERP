@@ -74,7 +74,7 @@ export async function UnlockScreen({ surface, next }: { surface: PinSurface; nex
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.lock.unlockTitle}</h1>
         <p className="mt-1 text-xs text-muted-foreground">{t.lock.lockedHint(LOCK_AFTER_SEC / 60)}</p>
         <div className="mt-6">
-          <UnlockForm surface={surface} next={safeNext(next, surface)} />
+          <UnlockForm surface={surface} next={safeNext(next, surface)} fingerprint={!!held.device.fingerprintId} />
         </div>
       </div>
     </Shell>

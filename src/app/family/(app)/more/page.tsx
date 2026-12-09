@@ -6,13 +6,13 @@ import { AccountActions } from "@/components/mobile/account-actions";
 import { LanguageSwitch } from "@/components/common/language-switch";
 import { TourReplay } from "@/components/onboarding/tour";
 import { AppLockRow } from "@/components/lock/pin-pad";
-import { appLockOn } from "@/server/core/identity/pin";
+import { appLock } from "@/server/core/identity/pin";
 import { LOCK_AFTER_SEC } from "@/server/core/identity/lock";
 
 export default async function FamilyMore() {
   const ctx = await getFamilyContext();
   const t = ctx.t;
-  const lockOn = await appLockOn(ctx.user.id, ctx.claims.did);
+  const lock = await appLock(ctx.user.id, ctx.claims.did);
   return (
     <div>
       <MobilePageTitle title={t.more.title} />
@@ -60,7 +60,7 @@ export default async function FamilyMore() {
       </div>
       <SectionTitle>{t.more.settings}</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
-        <AppLockRow surface="family" on={lockOn} minutes={LOCK_AFTER_SEC / 60} />
+        <AppLockRow surface="family" on={lock.on} fingerprint={lock.fingerprint} minutes={LOCK_AFTER_SEC / 60} />
         <ListRow href="/family/notifications/settings" icon={BellRing} tone="bg-info-soft text-info" title={t.more.notificationSettings} subtitle={t.more.notificationSettingsHint} />
         <ListRow href="/family/privacy" icon={ShieldCheck} tone="bg-success-soft text-success" title={t.more.privacy} subtitle={t.more.privacyHint} />
       </div>

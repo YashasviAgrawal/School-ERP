@@ -2,14 +2,28 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, ChevronRight, Delete, KeyRound, Lock, LockKeyhole, LockOpen, ShieldCheck } from "lucide-react";
+import { Check, ChevronRight, Delete, Fingerprint, KeyRound, Lock, LockKeyhole, LockOpen, ShieldCheck } from "lucide-react";
+import { platformAuthenticatorIsAvailable, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useT } from "@/lib/i18n/client";
 import { pinProblem, PIN_LENGTH } from "@/lib/pin";
 import { cn } from "@/lib/utils";
-import { forgotPinAction, lockNowAction, removePinAction, setPinAction, skipPinAction, unlockAction } from "@/server/auth/pin-actions";
+import {
+  fingerprintOffAction,
+  fingerprintSetupAction,
+  fingerprintSetupOptionsAction,
+  fingerprintUnlockAction,
+  fingerprintUnlockOptionsAction,
+  forgotPinAction,
+  lockNowAction,
+  removePinAction,
+  setPinAction,
+  skipPinAction,
+  unlockAction,
+} from "@/server/auth/pin-actions";
+import type { ActionError } from "@/lib/action";
 
 /**
  * The app lock's screens (doc, login methods: "4-digit app PIN or fingerprint
@@ -18,6 +32,40 @@ import { forgotPinAction, lockNowAction, removePinAction, setPinAction, skipPinA
  */
 
 type Surface = "teacher" | "family";
+
+/* ----------------------------------------------------------------------- */
+/* Fingerprint (WebAuthn with the phone's own sensor)                         */
+/* ----------------------------------------------------------------------- */
+
+/** Whether this phone has a fingerprint (or face) sensor the browser can use. */
+function useFingerprintSensor() {
+  const [ok, setOk] = React.useState(false);
+  React.useEffect(() => {
+    let live = true;
+    platformAuthenticatorIsAvailable()
+      .then((v) => live && setOk(v))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return ok;
+}
+
+/** The person closing the sensor's prompt is not an error worth a message. */
+const cancelled = (e: unknown) => e instanceof Error && (e.name === "NotAllowedError" || e.name === "AbortError");
+
+async function enrolFingerprint(surface: Surface): Promise<"on" | "cancelled" | "failed"> {
+  const opts = await fingerprintSetupOptionsAction(surface);
+  if (!opts.ok) return "failed";
+  try {
+    const credential = await startRegistration({ optionsJSON: opts.data });
+    const r = await fingerprintSetupAction(surface, credential);
+    return r.ok ? "on" : "failed";
+  } catch (e) {
+    return cancelled(e) ? "cancelled" : "failed";
+  }
+}
 
 /* ----------------------------------------------------------------------- */
 /* Keypad                                                                    */
@@ -30,7 +78,10 @@ export function PinPad({
   disabled,
   error,
   shake = 0,
+  corner,
 }: {
+  /** the bottom-left key: the fingerprint, where there is one */
+  corner?: React.ReactNode;
   value: string;
   onChange: (v: string) => void;
   onComplete?: (v: string) => void;
@@ -82,7 +133,7 @@ export function PinPad({
             {d}
           </Key>
         ))}
-        <span />
+        {corner ?? <span />}
         <Key onClick={() => press("0")} disabled={disabled}>
           0
         </Key>
@@ -115,7 +166,7 @@ function Key({ children, onClick, disabled, label, plain }: { children: React.Re
 /* Lock screen                                                               */
 /* ----------------------------------------------------------------------- */
 
-export function UnlockForm({ surface, next }: { surface: Surface; next?: string }) {
+export function UnlockForm({ surface, next, fingerprint }: { surface: Surface; next?: string; fingerprint?: boolean }) {
   const t = useT();
   const [pin, setPin] = React.useState("");
   const [msg, setMsg] = React.useState<string | null>(null);
@@ -123,19 +174,55 @@ export function UnlockForm({ surface, next }: { surface: Surface; next?: string 
   const [out, setOut] = React.useState(false);
   const [forgot, setForgot] = React.useState(false);
   const [pending, start] = React.useTransition();
+  const sensor = useFingerprintSensor();
+  const useFinger = !!fingerprint && sensor;
+
+  const refused = (e: ActionError) => {
+    setPin("");
+    setShake((n) => n + 1);
+    const left = (e.details as { triesLeft?: number } | undefined)?.triesLeft;
+    if (e.code === "PIN_WRONG" && left) setMsg(t.lock.wrong(left));
+    else if (e.code === "FINGERPRINT_FAILED" && left) setMsg(t.lock.fingerWrong(left));
+    else if (e.code.startsWith("FINGERPRINT_")) setMsg(t.lock.fingerFailed);
+    else if (e.code === "PIN_LOCKED_OUT" || e.code === "UNAUTHENTICATED") {
+      setOut(true);
+      setMsg(t.lock.lockedOut);
+    } else setMsg(e.message);
+  };
 
   const submit = (v: string) =>
     start(async () => {
       const r = await unlockAction(surface, v, next);
-      if (!r || r.ok) return;
-      setPin("");
-      setShake((n) => n + 1);
-      if (r.error.code === "PIN_WRONG") setMsg(t.lock.wrong((r.error.details as { triesLeft: number }).triesLeft));
-      else if (r.error.code === "PIN_LOCKED_OUT" || r.error.code === "UNAUTHENTICATED") {
-        setOut(true);
-        setMsg(t.lock.lockedOut);
-      } else setMsg(r.error.message);
+      if (r && !r.ok) refused(r.error);
     });
+
+  const finger = React.useCallback(
+    () =>
+      start(async () => {
+        const opts = await fingerprintUnlockOptionsAction(surface);
+        if (!opts.ok) return refused(opts.error);
+        let credential;
+        try {
+          credential = await startAuthentication({ optionsJSON: opts.data });
+        } catch (e) {
+          // closed the prompt, or no finger: the PIN pad is right here
+          if (!cancelled(e)) setMsg(t.lock.fingerFailed);
+          return;
+        }
+        const r = await fingerprintUnlockAction(surface, credential, next);
+        if (r && !r.ok) refused(r.error);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `refused` only sets state
+    [surface, next, t],
+  );
+
+  // with a fingerprint set up, the sensor is asked as soon as the lock screen opens
+  const asked = React.useRef(false);
+  React.useEffect(() => {
+    if (!useFinger || asked.current) return;
+    asked.current = true;
+    finger();
+  }, [useFinger, finger]);
 
   if (out)
     return (
@@ -162,6 +249,13 @@ export function UnlockForm({ surface, next }: { surface: Surface; next?: string 
         disabled={pending}
         error={!!msg}
         shake={shake}
+        corner={
+          useFinger ? (
+            <Key onClick={finger} disabled={pending} label={t.lock.fingerKey} plain>
+              <Fingerprint className="size-8 text-primary" />
+            </Key>
+          ) : undefined
+        }
       />
       <p aria-live="polite" className="mt-5 min-h-5 text-center text-sm font-medium text-danger">
         {msg}
@@ -255,6 +349,7 @@ export function PinOffer({ surface, next }: { surface: Surface; next: string }) 
   const router = useRouter();
   const [done, setDone] = React.useState<number | null>(null);
   const [skipping, start] = React.useTransition();
+  const sensor = useFingerprintSensor();
   if (done != null)
     return (
       <div className="mt-16 flex flex-col items-center text-center motion-safe:animate-slide-up" data-testid="pin-set">
@@ -263,7 +358,8 @@ export function PinOffer({ surface, next }: { surface: Surface; next: string }) 
         </span>
         <h2 className="mt-5 text-2xl font-semibold tracking-tight">{t.lock.setDone}</h2>
         <p className="mt-2 max-w-xs text-sm text-muted-foreground">{t.lock.setDoneHint(done)}</p>
-        <Button size="xl" className="mt-8 w-full max-w-xs" onClick={() => router.replace(next)} autoFocus>
+        {sensor && <FingerprintAsk surface={surface} />}
+        <Button size="xl" className={cn("w-full max-w-xs", sensor ? "mt-4" : "mt-8")} onClick={() => router.replace(next)} autoFocus>
           {t.tour.next}
           <ChevronRight className="size-5" />
         </Button>
@@ -284,17 +380,67 @@ export function PinOffer({ surface, next }: { surface: Surface; next: string }) 
   );
 }
 
+/** Right after the PIN is set, on a phone with a sensor: "Open the app with your fingerprint too?" */
+function FingerprintAsk({ surface }: { surface: Surface }) {
+  const t = useT();
+  const [on, setOn] = React.useState(false);
+  const [pending, start] = React.useTransition();
+  const ask = () =>
+    start(async () => {
+      const r = await enrolFingerprint(surface);
+      if (r === "on") setOn(true);
+      else if (r === "failed") toast.error(t.lock.fingerFailed);
+    });
+  return (
+    <div className="mt-8 w-full max-w-xs rounded-2xl border bg-card p-4 text-left shadow-soft" data-testid="finger-ask">
+      <div className="flex items-start gap-3">
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", on ? "bg-success-soft text-success" : "bg-primary/10 text-primary")}>
+          {on ? <Check className="size-5" strokeWidth={3} /> : <Fingerprint className="size-5" />}
+        </span>
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium">{on ? t.lock.fingerDone : t.lock.fingerAsk}</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{on ? t.lock.fingerDoneHint : t.lock.fingerAskHint}</p>
+        </div>
+      </div>
+      {!on && (
+        <Button variant="outline" size="lg" className="mt-3 w-full" disabled={pending} onClick={ask}>
+          <Fingerprint /> {t.lock.finger}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /* ----------------------------------------------------------------------- */
 /* More: App lock                                                            */
 /* ----------------------------------------------------------------------- */
 
-export function AppLockRow({ surface, on, minutes }: { surface: Surface; on: boolean; minutes: number }) {
+export function AppLockRow({ surface, on, fingerprint, minutes }: { surface: Surface; on: boolean; fingerprint?: boolean; minutes: number }) {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [mode, setMode] = React.useState<"menu" | "set">("menu");
   const [pending, start] = React.useTransition();
   const [confirmOff, setConfirmOff] = React.useState(false);
+  const sensor = useFingerprintSensor();
+  const status = fingerprint ? t.lock.rowOnFinger(minutes) : t.lock.rowOn(minutes);
+
+  const fingerOn = () =>
+    start(async () => {
+      const r = await enrolFingerprint(surface);
+      if (r === "on") {
+        toast.success(t.lock.fingerDone, { description: t.lock.fingerDoneHint });
+        router.refresh();
+      } else if (r === "failed") toast.error(t.lock.fingerFailed);
+    });
+  const fingerOff = () =>
+    start(async () => {
+      const r = await fingerprintOffAction(surface);
+      if (r.ok) {
+        toast.success(t.lock.fingerOffDone);
+        router.refresh();
+      }
+    });
 
   const openSheet = () => {
     setMode(on ? "menu" : "set");
@@ -309,7 +455,7 @@ export function AppLockRow({ surface, on, minutes }: { surface: Surface; on: boo
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-medium">{t.lock.row}</div>
-          <div className="truncate text-[13px] text-muted-foreground">{on ? t.lock.rowOn(minutes) : t.lock.rowOff}</div>
+          <div className="truncate text-[13px] text-muted-foreground">{on ? status : t.lock.rowOff}</div>
         </div>
         <ChevronRight className="size-4 text-muted-foreground" />
       </button>
@@ -335,11 +481,22 @@ export function AppLockRow({ surface, on, minutes }: { surface: Surface; on: boo
                 <SheetTitle className="flex items-center gap-2">
                   <ShieldCheck className="size-5 text-success" /> {t.lock.row}
                 </SheetTitle>
-                <p className="mt-1 text-sm text-muted-foreground">{t.lock.rowOn(minutes)}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{status}</p>
                 <div className="mt-4 grid gap-2">
                   <Button variant="outline" size="lg" className="justify-start" onClick={() => setMode("set")}>
                     <KeyRound /> {t.lock.change}
                   </Button>
+                  {fingerprint ? (
+                    <Button variant="outline" size="lg" className="justify-start" disabled={pending} onClick={fingerOff}>
+                      <Fingerprint /> {t.lock.fingerOff}
+                    </Button>
+                  ) : (
+                    sensor && (
+                      <Button variant="outline" size="lg" className="justify-start" disabled={pending} onClick={fingerOn}>
+                        <Fingerprint /> {t.lock.fingerOn}
+                      </Button>
+                    )
+                  )}
                   <Button variant="outline" size="lg" className="justify-start" disabled={pending} onClick={() => start(async () => void (await lockNowAction(surface)))}>
                     <Lock /> {t.lock.lockNow}
                   </Button>

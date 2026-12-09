@@ -71,6 +71,13 @@
       "when": 1796832662799,
       "tag": "0009_app_pin",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796833653226,
+      "tag": "0010_fingerprint_unlock",
+      "breakpoints": true
     }
   ]
 }

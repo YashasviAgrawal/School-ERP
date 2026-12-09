@@ -575,6 +575,18 @@ export const en = {
     keypad: "PIN keypad",
     del: "Delete",
     entered: (n: number) => `${n} of 4 digits entered`,
+    rowOnFinger: (min: number) => `PIN and fingerprint on · locks after ${min} minutes away`,
+    finger: "Use fingerprint",
+    fingerKey: "Unlock with fingerprint",
+    fingerAsk: "Open the app with your fingerprint too?",
+    fingerAskHint: "Your phone checks the finger. The PIN still works if it doesn't read.",
+    fingerOn: "Use fingerprint too",
+    fingerOff: "Turn off fingerprint",
+    fingerDone: "Fingerprint on",
+    fingerDoneHint: "Touch the sensor to open the app. The PIN still works.",
+    fingerOffDone: "Fingerprint turned off",
+    fingerFailed: "The fingerprint didn't work. Use your PIN.",
+    fingerWrong: (n: number) => `Fingerprint not accepted. ${n === 1 ? "1 try" : `${n} tries`} left.`,
   },
 
   teacher: {

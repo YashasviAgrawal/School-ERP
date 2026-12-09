@@ -24,6 +24,17 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-09 · Cross-cutting — Fingerprint unlock
+- **The other half of the doc's "4-digit app PIN or fingerprint after the first login".** On a phone with a fingerprint (or face) sensor, the app opens with a touch. It uses WebAuthn with the phone's own sensor: the phone makes a key that only its sensor can use, and the server keeps the public key and checks a signature over a fresh challenge each time. No fingerprint ever leaves the phone.
+- **Where it's offered:** right after a PIN is set ("Open the app with your fingerprint too?"), and under **More → Settings → App lock** ("Use fingerprint too" / "Turn off fingerprint"). It needs a PIN first, because the PIN is the way in when a finger doesn't read; turning the PIN off turns the fingerprint off too.
+- **At the lock screen** the sensor is asked as soon as the screen opens, and a fingerprint key sits in the keypad's empty corner to ask again. Closing the prompt leaves the PIN pad as it was. An answer the server can't verify counts as a wrong try, shared with wrong PINs: the fifth signs the phone out and clears both.
+- **Safety:** a challenge works once and only for two minutes; the answer must come from this site (`APP_URL`, or one of its sub-domains), name this phone's own key, and say the finger was checked. Turned on and off are audited.
+- **REST for native apps:** `POST /api/{teacher|family}/v1/me/fingerprint/options` → creation options, `PUT /api/{teacher|family}/v1/me/fingerprint` (the answer) and `DELETE` to turn it off; at the lock screen `POST /api/auth/v1/fingerprint/options` and `POST /api/auth/v1/fingerprint/unlock` (→ tokens). `GET /me/pin` now also says `fingerprint`. Native apps list their origins in `WEBAUTHN_APP_ORIGINS`.
+- English and Hindi.
+- **Tests:** `tests/fingerprint.test.ts` (12 tests) uses a software authenticator that signs real WebAuthn answers with a P-256 key. Covered: the site check; a PIN needed first; setup options (phone's own sensor, finger checked, no attestation); an answer for another site, sent twice or sent late; unlocking a locked phone and carrying on; options naming only this phone's key; another phone's finger, a skipped finger and another site's answer refused and counted; no replays; five wrong tries across PIN and fingerprint; turning it off; another person's phone untouchable. The endpoint isolation suite covers the four new routes.
+- **Browser-checked** on a phone screen with Chrome's virtual authenticator: set a PIN → "Use fingerprint" → on, with the server holding only the public key; More shows "PIN and fingerprint on"; Lock now with a finger the sensor doesn't know → still locked, PIN pad ready; the fingerprint key → back in; 16 minutes away on Marks → the sensor asked at once → back on Marks; turned off → "PIN on". No console errors. `next build` passes.
+- **Test fix found on the way:** a people test failed once in a full run. Test files run in parallel against one outbox, and an event that another file's drain is already handling is skipped until it commits, so draining once could return early. The tests now use `tests/helpers/outbox.ts`, which drains and then waits for due events still in flight. Three full runs in a row passed.
+
 ### 2026-12-09 · Cross-cutting — App PIN for the parent and teacher apps
 - **A 4-digit PIN opens the app day to day** (doc, Login methods: parents "4-digit app PIN or fingerprint after the first login", teachers "App PIN or fingerprint"). The OTP (or a teacher's password) signs a phone in once; after that the PIN opens it. Fingerprint is the next step.
 - **Offered right after sign-in:** a phone with no PIN gets "Set a 4-digit PIN", entered twice. Runs like 1234 and repeats like 1111 are refused with the reason. "Not now" isn't asked again on that phone; **More → Settings → App lock** always has it: set, change, lock now, turn off.
@@ -581,7 +592,7 @@ From checking the document page by page against the build (in this order):
 - ✅ English and Hindi screens, switchable on the profile screen (parent and teacher apps; the admin panel stays English).
 - ✅ Three-screen tour on first launch, and a short help clip on each main screen.
 - ✅ 4-digit app PIN after the first login, for parents and teachers.
-- ⬜ Fingerprint unlock in place of the PIN (WebAuthn).
+- ✅ Fingerprint unlock beside the PIN (WebAuthn).
 - ⬜ Session picker in the parent app to view past years read-only.
 - ⬜ Full export of one school's data on request, deletion on request, and the backup and breach-response runbook.
 - ⬜ Excel export on every admin list, and bulk actions.
@@ -611,6 +622,7 @@ From checking the document page by page against the build (in this order):
 | 2026-12-09 | Help clips are animated steps drawn from the app's own words, not video files | They follow the language switch and the school's colour, cost nothing to download on a slow network, and change when a screen changes |
 | 2026-12-09 | The app lock is enforced at token refresh; it locks after the access token's life (15 min) away | A screen-only lock can be skipped by reloading; tying it to the refresh means no page or API call works on a locked phone, with no extra check on every request |
 | 2026-12-09 | Five wrong PINs sign the phone out instead of a timed lockout | A lost phone can't be guessed open, and the owner gets back in with an OTP they already use |
+| 2026-12-09 | Fingerprint is WebAuthn with the phone's own sensor, kept beside the PIN, with wrong tries shared | Nothing biometric reaches the server, each unlock is a fresh signature that can't be replayed, and the PIN is always the fallback |
 | 2026-12-08 | Support access = a time-boxed `support_grants` row; the viewer runs under the school's own tenant context | VPS staff never get a general bypass; each visit is limited, read-only and visible to the school |
 | 2026-12-08 | If a principal's mobile already has a login, onboarding keeps it (no new temp password) | One person, one login across schools; avoids overwriting a password someone already uses |
 | 2026-12-08 | Setup checklist is a registry of steps | Each module adds its own go-live requirement without editing the checklist |

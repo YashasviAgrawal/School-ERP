@@ -24,32 +24,45 @@ const PROBLEM_TEXT: Record<PinProblem, string> = {
 /** The PIN is hashed with the device's id, so it opens that device only. */
 const material = (deviceId: string, pin: string) => `${deviceId}:${pin}`;
 
-async function ownDevice(userId: string, deviceId: string | undefined) {
+export async function ownDevice(userId: string, deviceId: string | undefined) {
   if (!deviceId || !/^[0-9a-f-]{36}$/i.test(deviceId)) throw Errors.unauthenticated();
   const [d] = await db.select().from(devices).where(and(eq(devices.id, deviceId), eq(devices.userId, userId)));
   if (!d || d.revokedAt) throw Errors.unauthenticated();
   return d;
 }
 
-async function note(userId: string, surface: string, action: string, summary: string, ip?: string | null) {
+export async function note(userId: string, surface: string, action: string, summary: string, ip?: string | null) {
   const [u] = await db.select({ name: users.name }).from(users).where(eq(users.id, userId));
   await withSystem((tx) => audit(tx, { schoolId: null, actorId: userId, actorName: u?.name ?? null, surface, action, summary, ip: ip ?? null }));
 }
 
-export type PinStatus = { set: boolean; setAt: Date | null; offer: boolean; lockAfterMinutes: number };
+export type PinStatus = { set: boolean; setAt: Date | null; offer: boolean; fingerprint: boolean; lockAfterMinutes: number };
 
-/** Whether this device has a PIN, for the app's own lock watcher. Never throws. */
-export async function appLockOn(userId: string, deviceId: string | undefined | null) {
-  if (!deviceId || !/^[0-9a-f-]{36}$/i.test(deviceId)) return false;
-  const [d] = await db.select({ pin: devices.pinHash }).from(devices).where(and(eq(devices.id, deviceId), eq(devices.userId, userId), isNull(devices.revokedAt)));
-  return !!d?.pin;
+/** This device's app lock, for More and the app's own lock watcher. Never throws. */
+export async function appLock(userId: string, deviceId: string | undefined | null) {
+  if (!deviceId || !/^[0-9a-f-]{36}$/i.test(deviceId)) return { on: false, fingerprint: false };
+  const [d] = await db
+    .select({ pin: devices.pinHash, fingerprint: devices.fingerprintId })
+    .from(devices)
+    .where(and(eq(devices.id, deviceId), eq(devices.userId, userId), isNull(devices.revokedAt)));
+  return { on: !!d?.pin, fingerprint: !!d?.pin && !!d?.fingerprint };
 }
 
-/** offer: the app should offer to set a PIN (none yet, and "Not now" wasn't chosen on this device). */
+export async function appLockOn(userId: string, deviceId: string | undefined | null) {
+  return (await appLock(userId, deviceId)).on;
+}
+
+/**
+ * offer: the app should offer to set a PIN (none yet, and "Not now" wasn't chosen on this device).
+ * fingerprint: this device can also be opened with its fingerprint.
+ */
 export async function pinStatus(userId: string, deviceId: string | undefined): Promise<PinStatus> {
   const d = await ownDevice(userId, deviceId);
-  return { set: !!d.pinHash, setAt: d.pinSetAt, offer: !d.pinHash && !d.pinSkippedAt, lockAfterMinutes: LOCK_AFTER_SEC / 60 };
+  return { set: !!d.pinHash, setAt: d.pinSetAt, offer: !d.pinHash && !d.pinSkippedAt, fingerprint: !!d.pinHash && !!d.fingerprintId, lockAfterMinutes: LOCK_AFTER_SEC / 60 };
 }
+
+/** Clearing the PIN clears the fingerprint too: the PIN is the way in when a fingerprint doesn't read. */
+export const NO_FINGERPRINT = { fingerprintId: null, fingerprintKey: null, fingerprintCounter: 0, fingerprintSetAt: null, webauthnChallenge: null, webauthnChallengeAt: null };
 
 export async function setPin(userId: string, deviceId: string | undefined, pin: string, meta: { surface: PinSurface; ip?: string | null }) {
   const problem = pinProblem(pin);
@@ -68,7 +81,7 @@ export async function setPin(userId: string, deviceId: string | undefined, pin: 
 export async function removePin(userId: string, deviceId: string | undefined, meta: { surface: PinSurface; ip?: string | null }) {
   const d = await ownDevice(userId, deviceId);
   if (!d.pinHash) return pinStatus(userId, d.id);
-  await db.update(devices).set({ pinHash: null, pinSetAt: null, pinFailures: 0, pinSkippedAt: new Date() }).where(eq(devices.id, d.id));
+  await db.update(devices).set({ pinHash: null, pinSetAt: null, pinFailures: 0, pinSkippedAt: new Date(), ...NO_FINGERPRINT }).where(eq(devices.id, d.id));
   await note(userId, meta.surface, "auth.pin_removed", `Turned off the app PIN on ${d.label ?? "a device"}`, meta.ip);
   return pinStatus(userId, d.id);
 }
@@ -93,13 +106,39 @@ export async function lockNow(userId: string, deviceId: string | undefined) {
 async function signOutDevice(deviceId: string) {
   const now = new Date();
   await db.update(refreshTokens).set({ revokedAt: now }).where(and(eq(refreshTokens.deviceId, deviceId), isNull(refreshTokens.revokedAt)));
-  await db.update(devices).set({ pinHash: null, pinSetAt: null, pinFailures: 0, pinSkippedAt: null }).where(eq(devices.id, deviceId));
+  await db.update(devices).set({ pinHash: null, pinSetAt: null, pinFailures: 0, pinSkippedAt: null, ...NO_FINGERPRINT }).where(eq(devices.id, deviceId));
 }
 
+type Device = typeof devices.$inferSelect;
+
 /**
- * Unlock with the PIN and continue the session (a fresh access token and a
- * rotated refresh token). Each wrong PIN counts; the fifth signs the device out.
+ * One wrong try at the lock screen (a wrong PIN, or a fingerprint the server can't verify): the
+ * tries left, or the fifth signs the device out and throws PIN_LOCKED_OUT.
  */
+export async function wrongTry(d: Device, surface: PinSurface, meta: { ip?: string | null }) {
+  const [u] = await db
+    .update(devices)
+    .set({ pinFailures: sql`${devices.pinFailures} + 1` })
+    .where(eq(devices.id, d.id))
+    .returning({ n: devices.pinFailures });
+  const left = MAX_PIN_TRIES - u.n;
+  if (left <= 0) {
+    await signOutDevice(d.id);
+    await note(d.userId, surface, "auth.pin_locked_out", `Signed out after ${MAX_PIN_TRIES} wrong tries at the app lock on ${d.label ?? "a device"}`, meta.ip);
+    throw new AppError("PIN_LOCKED_OUT", "Too many wrong PINs. Please sign in again with an OTP.", 401);
+  }
+  return left;
+}
+
+/** The lock screen was passed: reset the tries and continue the session (fresh access token, rotated refresh token). */
+export async function openDevice(d: Device, rawRefresh: string, surface: PinSurface, extra: Partial<Device> = {}): Promise<IssuedSession> {
+  await db.update(devices).set({ ...extra, pinFailures: 0, lastSeenAt: new Date() }).where(eq(devices.id, d.id));
+  const session = await refreshSession(rawRefresh, surface, { unlocked: true });
+  if (!session) throw Errors.unauthenticated();
+  return session;
+}
+
+/** Unlock with the PIN. Each wrong PIN counts; the fifth signs the device out. */
 export async function unlockWithPin(rawRefresh: string | undefined | null, surface: PinSurface, pin: string, meta: { ip?: string | null } = {}): Promise<IssuedSession> {
   const held = await refreshHolder(rawRefresh, surface);
   if (!held) throw Errors.unauthenticated();
@@ -107,24 +146,11 @@ export async function unlockWithPin(rawRefresh: string | undefined | null, surfa
   if (d.pinHash) {
     const ok = /^\d{4}$/.test(pin) && (await verifyPassword(material(d.id, pin), d.pinHash));
     if (!ok) {
-      const [u] = await db
-        .update(devices)
-        .set({ pinFailures: sql`${devices.pinFailures} + 1` })
-        .where(eq(devices.id, d.id))
-        .returning({ n: devices.pinFailures });
-      const left = MAX_PIN_TRIES - u.n;
-      if (left <= 0) {
-        await signOutDevice(d.id);
-        await note(d.userId, surface, "auth.pin_locked_out", `Signed out after ${MAX_PIN_TRIES} wrong PINs on ${d.label ?? "a device"}`, meta.ip);
-        throw new AppError("PIN_LOCKED_OUT", "Too many wrong PINs. Please sign in again with an OTP.", 401);
-      }
+      const left = await wrongTry(d, surface, meta);
       throw new AppError("PIN_WRONG", `Wrong PIN. ${left === 1 ? "1 try" : `${left} tries`} left.`, 401, { triesLeft: left });
     }
   }
-  await db.update(devices).set({ pinFailures: 0, lastSeenAt: new Date() }).where(eq(devices.id, d.id));
-  const session = await refreshSession(rawRefresh!, surface, { unlocked: true });
-  if (!session) throw Errors.unauthenticated();
-  return session;
+  return openDevice(d, rawRefresh!, surface);
 }
 
 /** "Forgot PIN": sign this device out and clear its PIN; an OTP signs back in and a new PIN can be set. */

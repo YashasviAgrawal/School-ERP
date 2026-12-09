@@ -38,6 +38,14 @@ export const devices = pgTable("devices", {
   pinFailures: integer().notNull().default(0),
   /** "Not now" on the offer to set a PIN after login, so it isn't offered again on this device */
   pinSkippedAt: timestamp({ withTimezone: true }),
+  /** fingerprint unlock (doc: "app PIN or fingerprint"): a WebAuthn platform credential made on this device; the PIN stays the fallback */
+  fingerprintId: text(),
+  fingerprintKey: text(),
+  fingerprintCounter: integer().notNull().default(0),
+  fingerprintSetAt: timestamp({ withTimezone: true }),
+  /** the last WebAuthn challenge sent to this device; used once, and only for a couple of minutes */
+  webauthnChallenge: text(),
+  webauthnChallengeAt: timestamp({ withTimezone: true }),
   revokedAt: timestamp({ withTimezone: true }),
   createdAt: createdAt(),
 });

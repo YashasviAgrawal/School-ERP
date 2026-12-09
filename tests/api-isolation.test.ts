@@ -35,6 +35,10 @@ import { GET as pinGET, PUT as pinPUT } from "@/app/api/[surface]/v1/me/pin/rout
 import { POST as pinLockPOST } from "@/app/api/[surface]/v1/me/pin/lock/route";
 import { POST as pinUnlockPOST } from "@/app/api/auth/v1/pin/unlock/route";
 import { POST as pinForgotPOST } from "@/app/api/auth/v1/pin/forgot/route";
+import { POST as fingerprintSetupPOST } from "@/app/api/[surface]/v1/me/fingerprint/options/route";
+import { DELETE as fingerprintDELETE } from "@/app/api/[surface]/v1/me/fingerprint/route";
+import { POST as fingerprintOptionsPOST } from "@/app/api/auth/v1/fingerprint/options/route";
+import { POST as fingerprintUnlockPOST } from "@/app/api/auth/v1/fingerprint/unlock/route";
 import { POST as publishPOST } from "@/app/api/admin/v1/exams/[id]/results/publish/route";
 import { POST as logoutPOST } from "@/app/api/auth/v1/logout/route";
 import { POST as otpSendPOST } from "@/app/api/auth/v1/otp/send/route";
@@ -170,6 +174,12 @@ describe("shared endpoints", () => {
     // "Forgot PIN?" with a made-up token changes nothing and says nothing
     const forgot = await call(pinForgotPOST, "/api/auth/v1/pin/forgot", {}, { method: "POST", body: { refreshToken: "x.y", surface: "family" } });
     expect(forgot.json).toEqual({ ok: true });
+    // the fingerprint: the same, for setting it up, turning it off and unlocking with it
+    expect((await call(fingerprintSetupPOST, "/api/family/v1/me/fingerprint/options", { surface: "family" }, { token: await parentA(), method: "POST" })).status).toBe(401);
+    expect((await call(fingerprintDELETE, "/api/teacher/v1/me/fingerprint", { surface: "teacher" }, { token: await teacherA(), method: "DELETE" })).status).toBe(401);
+    expect((await call(fingerprintOptionsPOST, "/api/auth/v1/fingerprint/options", {}, { method: "POST", body: { refreshToken: "x.y", surface: "family" } })).status).toBe(401);
+    const credential = { id: "abc", rawId: "abc", type: "public-key", response: {}, clientExtensionResults: {} };
+    expect((await call(fingerprintUnlockPOST, "/api/auth/v1/fingerprint/unlock", {}, { method: "POST", body: { refreshToken: "x.y", surface: "teacher", credential } })).status).toBe(401);
   });
 
   it("signed file links can't be re-pointed at another school's file", async () => {
@@ -330,6 +340,8 @@ describe("coverage", () => {
   const COVERED = [
     "[surface]/v1/config",
     "[surface]/v1/me/notifications",
+    "[surface]/v1/me/fingerprint",
+    "[surface]/v1/me/fingerprint/options",
     "[surface]/v1/me/pin",
     "[surface]/v1/me/pin/lock",
     "[surface]/v1/me/tour",
@@ -338,6 +350,8 @@ describe("coverage", () => {
     "auth/v1/otp/send",
     "auth/v1/otp/verify",
     "auth/v1/password/login",
+    "auth/v1/fingerprint/options",
+    "auth/v1/fingerprint/unlock",
     "auth/v1/pin/forgot",
     "auth/v1/pin/unlock",
     "auth/v1/token/refresh",

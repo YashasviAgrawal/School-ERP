@@ -1,10 +1,11 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Errors } from "@/server/core/http/errors";
 import { isPinSurface, type PinSurface } from "@/server/core/identity/lock";
 import { forgetPin, lockNow, removePin, setPin, skipPin, unlockWithPin } from "@/server/core/identity/pin";
+import { credentialJson, fingerprintOff, fingerprintSetup, fingerprintSetupOptions, fingerprintUnlockOptions, relyingParty, unlockWithFingerprint } from "@/server/core/identity/fingerprint";
 import { cookieNames, loginPath } from "./cookies";
 import { runAction } from "./run-action";
 import { clearSessionCookies, getClaims, readRefreshCookie, requestMeta, setSessionCookies } from "./web";
@@ -87,5 +88,65 @@ export async function lockNowAction(surface: string) {
     (await cookies()).delete(cookieNames(s).access);
   });
   if (res.ok) redirect(`/${surface}/unlock`);
+  return res;
+}
+
+/* Fingerprint (WebAuthn, this phone's own sensor) ------------------------- */
+
+/** The site the page is on, as the browser reports it (checked against APP_URL). */
+async function pageSite() {
+  return relyingParty((await headers()).get("origin"));
+}
+
+function answer(credential: unknown) {
+  const parsed = credentialJson.safeParse(credential);
+  if (!parsed.success) throw Errors.validation("The fingerprint answer wasn't understood. Try again.");
+  return parsed.data;
+}
+
+export async function fingerprintSetupOptionsAction(surface: string) {
+  return runAction(async () => {
+    const s = app(surface);
+    const claims = await me(s);
+    return fingerprintSetupOptions(claims.sub, claims.did, await pageSite());
+  });
+}
+
+export async function fingerprintSetupAction(surface: string, credential: unknown) {
+  return runAction(async () => {
+    const s = app(surface);
+    const claims = await me(s);
+    const { ip } = await requestMeta();
+    const status = await fingerprintSetup(claims.sub, claims.did, await pageSite(), answer(credential), { surface: s, ip });
+    return { fingerprint: status.fingerprint };
+  });
+}
+
+export async function fingerprintOffAction(surface: string) {
+  return runAction(async () => {
+    const s = app(surface);
+    const claims = await me(s);
+    const { ip } = await requestMeta();
+    const status = await fingerprintOff(claims.sub, claims.did, { surface: s, ip });
+    return { fingerprint: status.fingerprint };
+  });
+}
+
+/** At the lock screen: the request for this phone's own credential. */
+export async function fingerprintUnlockOptionsAction(surface: string) {
+  return runAction(async () => {
+    const s = app(surface);
+    return fingerprintUnlockOptions(await readRefreshCookie(s), s, await pageSite());
+  });
+}
+
+export async function fingerprintUnlockAction(surface: string, credential: unknown, next?: string) {
+  const res = await runAction(async () => {
+    const s = app(surface);
+    const { ip } = await requestMeta();
+    await setSessionCookies(s, await unlockWithFingerprint(await readRefreshCookie(s), s, await pageSite(), answer(credential), { ip }));
+  });
+  if (res.ok) redirect(safeNext(next, surface));
+  if (isPinSurface(surface) && (res.error.code === "PIN_LOCKED_OUT" || res.error.code === "UNAUTHENTICATED")) await clearSessionCookies(surface);
   return res;
 }

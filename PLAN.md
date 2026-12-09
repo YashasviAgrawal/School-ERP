@@ -370,7 +370,7 @@ Fee heads (tuition, transport, admission, exam, late fine), structures per class
 - [x] English + Hindi for teacher & family surfaces, switchable on the profile screen _(the switch is at the top of More in both apps; the admin panel stays English)_
 - [x] Three-screen first-launch tour (teacher & family), and a short help clip on each main screen _(once per person and app, `users.tours_seen`; "Take the tour" under More replays it; `GET/POST /api/{teacher|family}/v1/me/tour`, and `/config` carries `tour.seen`)_
 - [x] 4-digit app PIN for daily use after the first login (parent & teacher) _(offered after sign-in; locks after 15 minutes away, enforced at token refresh; five wrong PINs sign the phone out; More → Settings → App lock; `GET/PUT/DELETE /api/{teacher|family}/v1/me/pin`, `POST /api/auth/v1/pin/unlock`)_
-- [ ] Fingerprint unlock in place of the PIN (WebAuthn platform authenticator)
+- [x] Fingerprint unlock beside the PIN _(WebAuthn with the phone's own sensor; offered after the PIN is set and under App lock; `/api/{teacher|family}/v1/me/fingerprint`, `POST /api/auth/v1/fingerprint/options` and `/unlock`)_
 - [ ] PWA manifest + icons (installable teacher & family apps)
 - [x] Every notification opens the exact item on the right child _(opening an alert switches the parent app to the child it is about, then opens the item)_
 - [x] Privacy notice on a parent's first login (DPDP) — `/family/privacy`, versioned, English and Hindi, audited per school; `GET/POST /api/family/v1/me/privacy`
