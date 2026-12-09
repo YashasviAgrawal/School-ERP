@@ -2,6 +2,10 @@ import { CalendarCheck, Check, Clock, Megaphone, NotebookPen, PartyPopper, Spark
 import { getFamilyContext, withChild } from "@/server/context/family";
 import { upcoming } from "@/server/core/calendar";
 import { todayForStudents } from "@/server/modules/attendance/service";
+import { sectionWeek } from "@/server/modules/timetable/service";
+import { dueOn, sectionDiary } from "@/server/modules/diary/service";
+import { DIARY_STYLE } from "@/components/diary/entry-card";
+import { isoDay, clock } from "@/lib/timetable";
 import { Avatar } from "@/components/ui/misc";
 import { MobileEmpty, TodayCard } from "@/components/mobile/bits";
 import { UpcomingList } from "@/components/calendar/agenda";
@@ -13,14 +17,30 @@ export default async function FamilyHome() {
   const { child } = await getFamilyContext();
   const today = todayISO();
   const attendanceOn = child.modules.includes("attendance");
+  const timetableOn = child.modules.includes("timetable") && !!child.sectionId;
+  const diaryOn = child.modules.includes("diary") && !!child.sectionId;
+  const sectionId = child.sectionId;
   const data = await withChild(child.id, async (tx) => {
-    const [att, next] = await Promise.all([
+    const [att, next, week, diary, due] = await Promise.all([
       attendanceOn ? todayForStudents(tx, child.schoolId, [{ studentId: child.id, sectionId: child.sectionId }], today) : null,
       child.sessionId ? upcoming(tx, child.schoolId, child.sessionId, today, child.sectionId ? [child.sectionId] : [], 30, 4) : [],
+      timetableOn ? sectionWeek(tx, child.schoolId, sectionId!) : null,
+      diaryOn ? sectionDiary(tx, child.schoolId, sectionId!, today, child.id) : [],
+      diaryOn ? dueOn(tx, child.schoolId, sectionId!, today, child.id) : [],
     ]);
-    return { att: att?.get(child.id) ?? null, next };
+    return { att: att?.get(child.id) ?? null, next, week, diary, due };
   });
   const att = data.att;
+  const schoolToday = !att?.day || att.day.kind === "working";
+  const periods = (data.week?.days.find((d) => d.day === isoDay(today))?.rows ?? []).filter((r) => r.kind === "period" && (r.subject || r.slotLabel));
+  // a double period reads as one chip: "Mathematics ×2"
+  const chips: { key: string; name: string; color: string | null; n: number }[] = [];
+  for (const r of periods) {
+    const name = r.subject?.name ?? r.slotLabel ?? "";
+    const last = chips.at(-1);
+    if (last && last.name === name) last.n++;
+    else chips.push({ key: `${chips.length}`, name, color: r.subject?.color ?? null, n: 1 });
+  }
   return (
     <div className="space-y-4">
       <div className="brand-gradient relative overflow-hidden rounded-3xl p-5 shadow-lifted">
@@ -63,12 +83,61 @@ export default async function FamilyHome() {
           )}
         </TodayCard>
       )}
-      <TodayCard title="Today's periods" icon={Clock} tone="info">
-        <MobileEmpty>The class timetable will appear here once the school publishes it.</MobileEmpty>
-      </TodayCard>
-      <TodayCard title="Homework due" icon={NotebookPen} tone="primary">
-        <MobileEmpty>No homework posted for today yet.</MobileEmpty>
-      </TodayCard>
+      {timetableOn && (
+        <TodayCard title="Today's periods" icon={Clock} tone="info" href="/family/timetable" action="Week">
+          {!schoolToday ? (
+            <MobileEmpty>No classes today.</MobileEmpty>
+          ) : periods.length ? (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {chips.map((c) => (
+                  <span
+                    key={c.key}
+                    className={cn("flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-medium", !c.color && "bg-muted text-muted-foreground")}
+                    style={c.color ? { background: `color-mix(in oklab, ${c.color} 14%, transparent)` } : undefined}
+                  >
+                    {c.color && <span className="size-2 rounded-full" style={{ background: c.color }} />}
+                    {c.name}
+                    {c.n > 1 && <span className="text-xs opacity-70">×{c.n}</span>}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {periods.length} periods · {clock(periods[0].start)} to {clock(periods.at(-1)!.end)}
+              </p>
+            </>
+          ) : (
+            <MobileEmpty>The class timetable will appear here once the school publishes it.</MobileEmpty>
+          )}
+        </TodayCard>
+      )}
+      {diaryOn && (
+        <TodayCard title="Diary" icon={NotebookPen} tone="primary" href="/family/diary" action="Open">
+          {data.diary.length || data.due.length ? (
+            <ul className="space-y-2">
+              {data.diary.slice(0, 3).map((e) => (
+                <li key={e.id} className="flex items-start gap-2.5">
+                  <span className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: e.subject?.color ?? "var(--muted-foreground)" }} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-medium">
+                      {e.subject?.name ?? "Class teacher"} <span className="text-xs font-normal text-muted-foreground">· {DIARY_STYLE[e.type].label}</span>
+                    </p>
+                    <p className="line-clamp-1 text-sm text-muted-foreground">{e.body}</p>
+                  </div>
+                </li>
+              ))}
+              {data.diary.length > 3 && <li className="text-xs font-medium text-primary">+{data.diary.length - 3} more today</li>}
+              {data.due.length > 0 && (
+                <li className="rounded-xl bg-warning-soft/70 px-3 py-2 text-sm font-medium text-warning">
+                  {data.due.length} homework due today ({[...new Set(data.due.map((e) => e.subject?.name ?? "Class"))].join(", ")})
+                </li>
+              )}
+            </ul>
+          ) : (
+            <MobileEmpty>Nothing in the diary yet today. Teachers post homework through the day.</MobileEmpty>
+          )}
+        </TodayCard>
+      )}
       <TodayCard title="New notices" icon={Megaphone} tone="warning">
         <MobileEmpty>No new notices from the school.</MobileEmpty>
       </TodayCard>

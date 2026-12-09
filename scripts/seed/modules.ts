@@ -5,6 +5,7 @@ import { users } from "@/server/core/identity/schema";
 import { notify } from "@/server/core/notifications";
 import type { SeededSchool } from "./core";
 import { seedCalendarAndAttendance } from "./attendance";
+import { seedTimetableAndDiary } from "./timetable";
 
 export type SeedContext = {
   a: SeededSchool;
@@ -94,5 +95,6 @@ async function welcomeNotifications(tx: Tx, ctx: SeedContext) {
 export async function runModuleSeeds(tx: Tx, ctx: SeedContext) {
   await demoTeacherFixups(tx, ctx.a);
   await seedCalendarAndAttendance(tx, ctx.a, ctx.b);
+  await seedTimetableAndDiary(tx, ctx.a, ctx.b);
   await welcomeNotifications(tx, ctx);
 }

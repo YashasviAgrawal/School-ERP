@@ -15,7 +15,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 5 | Academic Spine & Sessions | ✅ | Family app shows past years through Results (Module 9); moving a student between sections is on the student profile (Module 6) |
 | 6 | People: Students, Staff & Guardians | ✅ | Parent correction requests are sent from Module 10; attendance/marks tabs fill in with Modules 7 and 9 |
 | 7 | Academic Calendar & Attendance | ✅ | Exam papers reach the calendar with Module 9 (`DateSheetPublished`); leave requests are sent from Module 10 (`LeaveApproved` is already handled) |
-| 8 | Timetable & Diary | ⬜ | |
+| 8 | Timetable & Diary | ✅ | Copying one section's timetable onto another is left out (every lesson would clash); test dates on the diary arrive with Module 9 |
 | 9 | Tests, Exams, Marks & Report Cards | ⬜ | |
 | 10 | Announcements, Parent Requests & Notification Centre | ⬜ | |
 | 11 | Fees | ⏭️ | Later phase (struck out in the sketch) |
@@ -23,6 +23,68 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-09 · Module 8 — Timetable & diary
+- **Tables** (migration `0004_timetable_diary`, RLS on all seven):
+  - `bell_schedules` and `bell_periods`: named schedules per session (for example a senior and a junior wing), each with its school days and an ordered list of periods and breaks.
+  - `timetable_slots`: one row per section, day and period, with a subject, a teacher, or an activity label ("Games", "Library").
+  - `diary_entries`, `diary_attachments`, `diary_seen` and `diary_digests`.
+- **Bell schedules** (`src/server/modules/timetable/`):
+  - The first schedule is the main one and covers every class not listed elsewhere. Another schedule lists its classes, and picking a class moves it off any other schedule.
+  - Rows must be in time order without overlaps, with at least one period. Periods are numbered and breaks are not.
+  - Removing a day or a period clears the lessons that no longer fit, and the office is told how many.
+  - The main schedule can't be deleted.
+- **Timetable**:
+  - Clash check (the acceptance rule): a teacher who is already in another class at an overlapping time is refused with a message that names the class, subject, period and time. For example: "Neha Sharma already teaches Class 7-A (Mathematics) in period 1 on Tuesday, 8:10 AM–8:50 AM. Pick another teacher or period."
+  - Clashes are compared by clock time, so they also work between wings with different bells. A per-teacher lock stops two offices booking the same teacher at once.
+  - Subjects must belong to the class, the day must be a school day for its schedule, and the period must exist. Every change is audited.
+  - "Copy this day to…" skips any lesson whose teacher is busy elsewhere and lists what was skipped ("Wed P2: teacher busy in 7-A"). "Clear day" is also there.
+  - Rollover copies the bell schedules and, as a draft, every class's timetable (subjects matched by name) into next year.
+- **Diary** (`src/server/modules/diary/`):
+  - Homework, classwork or a note, with up to five photos or PDFs. Files are private and shown through signed links, and photos are shrunk on the phone before upload.
+  - Subject teachers post only for their own subjects. A general note (no subject) is for the class teacher only.
+  - Dates can be up to 7 days back or 14 days ahead. A due date applies only to homework and can't be before the day it's set.
+  - Teachers edit or delete only their own posts. The office (`diary.monitor`) can remove any post. Deletes are soft and everything is audited.
+  - Parents can tap "Seen" once per child (setting `diary.seenAcknowledgement`), and teachers see "Seen by 12 of 34".
+  - **Daily digest**: at the school's time (`diary.digestTime`, 6 pm), each parent gets one notification per child summarising the day ("1 homework, 1 note · Mathematics"). The first job run after that time claims the day, so it is never sent twice.
+  - Anything posted for a day whose digest has already gone out is sent to that class's parents straight away.
+- **Teacher app:**
+  - Home shows "N lessons left today" with Now and Next, and a "Diary to post" card that lists lessons already taught with nothing in the diary yet.
+  - `/teacher/timetable`: My lessons, or for class teachers their class's week. Day chips, the current period highlighted, free periods and breaks, and a holiday banner.
+  - `/teacher/diary`: "Still to post today" chips, class filters, and your posts grouped by day.
+  - `/teacher/diary/new` and `/teacher/diary/[id]`:
+    - Class and subject chips, a type switch, date chips, and due-date chips ("Next day", "In 2 days", "In a week").
+    - Camera or file attachments with thumbnails.
+    - A fixed post bar above the tabs.
+- **Parent app:**
+  - Home shows "Today's periods" (double periods shown as "×2") and a diary card with "N homework due today".
+  - `/family/diary`: a week strip with dots on days that have entries, entries grouped by subject, "Due today", and a "Mark as seen" button.
+  - `/family/timetable`: the class week with the current period highlighted.
+- **Admin:**
+  - `/admin/timetable`: completion per class, grouped by wing ("Complete", "N empty", "Not started").
+  - `/admin/timetable/[sectionId]`: the day × period grid. Click a cell to choose a subject or activity and a teacher; busy teachers are shown as "busy in 7-A" and can't be picked. Also a subject balance (lessons per week) and per-day menus.
+  - `/admin/timetable/bells`: the bell schedule editor, with add period or break, school days, classes for each wing, warnings before lessons are removed, and undo.
+  - `/admin/timetable/teachers`: lessons a week per teacher, and each teacher's week.
+  - `/admin/diary`: a day monitor across every class, showing what was posted and by whom, classes with nothing posted, and Remove.
+- **REST** (for native apps):
+  - `GET /api/teacher/v1/me/today`: today's periods in time order, and what is still pending (registers not taken, diary gaps).
+  - `GET /api/family/v1/students/{id}/diary?date=`: the day's entries and homework due that day.
+  - `POST /api/family/v1/students/{id}/diary/seen`
+- **Demo data**:
+  - St. Anthony's has a senior wing (8 periods) and a junior wing (6 periods); Green Valley has one 8-period school day.
+  - Clash-free timetables for every class except 10-B, which is left empty to try the grid.
+  - Diary entries with "Seen" marks: 12 school days at St. Anthony's, 8 at Green Valley. Today's Maths in 7-B is left for Neha to post.
+- **Tests:** `tests/timetable-diary.test.ts` has 21 tests covering:
+  - Bell schedule checks, the main schedule and wings, and pruning lessons when bells shrink.
+  - The acceptance clash with its exact message, clashes across wings by clock time, wrong subject, day or period, and copying a day around a busy teacher.
+  - Teacher and class weeks.
+  - Diary permissions (subject vs class teacher), the date window and due dates, attachments, edit and delete rules, and office removal.
+  - "Seen", the digest at 6 pm sent once, and the immediate notice for a late post.
+  - The teacher's pending list (only lessons already taught), the three REST endpoints (including a forged family token), rollover copiers and RLS.
+- **Fix found by the tests**: `diary_digests` now cascades when a school is deleted.
+- Verified in the browser:
+  - The office placed Neha in a second class in the same period and got the clash message in the cell dialog.
+  - Neha posted homework with a photo from the phone screen. The parent saw it under the date, with the photo and "Due today", and marked it seen.
 
 ### 2026-12-08 · Module 7 — Academic calendar & attendance
 - **Tables** (migration `0003_calendar_attendance`, RLS on all three):
@@ -301,8 +363,8 @@ _Newest first. Each entry: date · module · what changed._
 - Created this tracker.
 
 ## Pending (next up)
-- **Module 8** (next) — Timetable & diary (bell schedules, clash-checked grid, homework diary, daily digest).
-- Modules 9–10 — assessments (exam papers onto the calendar via `DateSheetPublished`), communication (leave requests → `LeaveApproved`, parent correction requests from the child profile).
+- **Module 9** (next) — Tests, exams, marks & report cards (exam papers onto the calendar via `DateSheetPublished`; tests show on the diary day).
+- Module 10 — Communication: announcements, leave requests → `LeaveApproved`, parent correction requests from the child profile, and the full notification centre.
 - Cross-cutting: Hindi dictionaries, first-launch tour, privacy notice, PWA icons.
 - Later: automatic data export (Excel per module, signed link), logo/brand applied to branded native app builds.
 
@@ -339,3 +401,10 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-08 | Absence alerts only on the same day, once per child, with a correction notice if withdrawn | Parents shouldn't get a "marked absent" alert for last week's back-dated edit, or two alerts for one day |
 | 2026-12-08 | Teachers may send yesterday's register if it was never sent | A phone that marked offline yesterday can still deliver it; anything older goes through the office and the audit log |
 | 2026-12-08 | The phone makes the idempotency key per submission | The same key survives the offline queue, so a slow first attempt and its retry save once |
+| 2026-12-09 | Timetable clashes are compared by clock time, not period number | Junior and senior wings ring different bells; period 2 in one wing can overlap period 3 in another |
+| 2026-12-09 | One digest per child per day, claimed by a unique row; later posts are sent straight away | Parents get one evening message instead of ten, and a post made after 6 pm still reaches them |
+| 2026-12-09 | Diary dates from 7 days back to 14 days ahead | Teachers can catch up on a missed week or plan ahead without the diary becoming a dumping ground |
+| 2026-12-09 | Photos are shrunk on the phone (1600 px JPEG) before upload | Saves parents' and teachers' mobile data; a phone photo is 3–5 MB, the shrunk copy is a few hundred KB |
+| 2026-12-09 | "Diary to post" lists only lessons that have already started | Nobody posts homework for a lesson not yet taught; an early-morning list of every lesson would be noise |
+| 2026-12-09 | The office can remove diary posts (soft delete, audited) but not edit them | Wrong or inappropriate posts can be taken down at once, while the words stay the teacher's own |
+| 2026-12-09 | Copying one section's timetable onto another is not offered | The same teachers would clash in every period; copying a day and the rollover draft cover the real need |

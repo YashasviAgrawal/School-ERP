@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, CalendarClock, Inbox, Megaphone, NotebookPen, type LucideIcon } from "lucide-react";
+import { Award, Inbox, Megaphone, type LucideIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/display";
 import { Button } from "@/components/ui/button";
 import { MobilePageTitle } from "@/components/mobile/bits";
@@ -11,15 +11,13 @@ import { MobilePageTitle } from "@/components/mobile/bits";
  * else stays a normal 404.
  */
 const SOON: Record<string, { title: string; icon: LucideIcon; family: string; teacher: string }> = {
-  timetable: { title: "Timetable", icon: CalendarClock, family: "Your child’s periods for each day of the week.", teacher: "Your periods for the day and the week." },
-  diary: { title: "Diary", icon: NotebookPen, family: "Homework and class notes from teachers, every day.", teacher: "Send homework and class notes to your sections." },
   results: { title: "Results", icon: Award, family: "Test marks and report cards, including past years.", teacher: "Enter marks for your tests and exams." },
   requests: { title: "Requests", icon: Inbox, family: "Apply for leave or ask the school office to correct details.", teacher: "Leave applications and requests from parents." },
   announcements: { title: "Announcements", icon: Megaphone, family: "Messages from the school and your child’s teachers.", teacher: "Messages to your classes." },
 };
 
 export function ComingSoon({ surface, slug }: { surface: "family" | "teacher"; slug: string[] }) {
-  // "/teacher/diary/new" lands on the diary placeholder too
+  // "/teacher/announcements/new" lands on the announcements placeholder too
   const item = slug.length <= 2 ? SOON[slug[0]] : undefined;
   if (!item) notFound();
   return (

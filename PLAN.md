@@ -248,7 +248,7 @@ Checklist
 - [x] Subjects per class per session (name, code, colour) — copy subjects to other classes
 - [x] Teacher assignments: class teacher per section; subject teacher per subject per section; matrix view
 - [x] Enrollment service: one active enrollment per student per session; mid-year section change closes old, opens new; `StudentEnrolled` / `StudentLeft` events
-- [x] Year-end rollover wizard: create upcoming session → copy classes/sections/subjects/bell schedule → promotion screen per section (Promote / Detained / Left / TC) → roll numbers (alphabetical or previous order) → copy assignments as draft → Make current _(bell schedule plugs in through `registerRolloverCopier` with Module 8)_
+- [x] Year-end rollover wizard: create upcoming session → copy classes/sections/subjects/bell schedule → promotion screen per section (Promote / Detained / Left / TC) → roll numbers (alphabetical or previous order) → copy assignments as draft → Make current _(bell schedules and draft timetables plug in through `registerRolloverCopier`, Module 8)_
 - [x] Tests: closed session blocks writes; isolation
 
 Acceptance: a school can run 2026-27, roll over to 2027-28, and still read 2026-27 data.
@@ -303,18 +303,18 @@ Acceptance: the "One day, end to end" steps 1–2 work exactly as written in the
 **Doc refs:** Timetable; Diary; DiaryPosted event.
 
 Checklist
-- [ ] Tables: `bell_schedules`, `bell_periods` (period no., start, end, break), `timetable_slots` (section, day, period, subject, teacher), `diary_entries` (section, subject, date, type Homework/Classwork/Note, text, attachments, due date, posted by), `diary_seen`
-- [ ] Bell schedule editor per session (periods, timings, breaks; junior/senior wings)
-- [ ] Timetable grid per section (day × period) with subject + teacher pickers; **clash check** (teacher in two sections same period); copy day/section
-- [ ] Teacher "My timetable" assembled across sections; today's periods on home
-- [ ] Parent: child's class timetable; today's subjects on home
-- [ ] Diary: teacher posts for own section/subject (photo/PDF attachments via signed links), class teacher general note; edit/delete own
-- [ ] Parent diary by date grouped by subject; "Seen" acknowledgement (optional)
-- [ ] `DiaryPosted` → daily digest at school-set time
-- [ ] Admin diary monitor across sections
-- [ ] REST: `GET /api/teacher/v1/me/today`, `GET /api/family/v1/students/{id}/diary?date=`
+- [x] Tables: `bell_schedules`, `bell_periods` (period no., start, end, break), `timetable_slots` (section, day, period, subject, teacher), `diary_entries` (section, subject, date, type Homework/Classwork/Note, text, attachments, due date, posted by), `diary_seen` _(plus `diary_attachments` and `diary_digests`)_
+- [x] Bell schedule editor per session (periods, timings, breaks; junior/senior wings) _(the first schedule is the main one; others list their classes)_
+- [x] Timetable grid per section (day × period) with subject + teacher pickers; **clash check** (teacher in two sections same period); copy day/section _(clashes are checked by clock time, so they also work across wings with different bells. Copy a day to other days is built; copying one section onto another is not, because every lesson would clash with the same teacher. Rollover copies whole timetables into next year.)_
+- [x] Teacher "My timetable" assembled across sections; today's periods on home
+- [x] Parent: child's class timetable; today's subjects on home
+- [x] Diary: teacher posts for own section/subject (photo/PDF attachments via signed links), class teacher general note; edit/delete own
+- [x] Parent diary by date grouped by subject; "Seen" acknowledgement (optional)
+- [x] `DiaryPosted` → daily digest at school-set time _(posts made after the digest are sent straight away)_
+- [x] Admin diary monitor across sections
+- [x] REST: `GET /api/teacher/v1/me/today`, `GET /api/family/v1/students/{id}/diary?date=` _(plus `POST …/diary/seen`)_
 
-Acceptance: placing a teacher in two sections in the same period is blocked with a clear message.
+Acceptance: placing a teacher in two sections in the same period is blocked with a clear message. ✅ (`tests/timetable-diary.test.ts`; also checked in the browser)
 
 ---
 

@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarDays, Phone, School, UserRound } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarDays, Phone, School, UserRound } from "lucide-react";
 import { getFamilyContext } from "@/server/context/family";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
@@ -32,6 +32,9 @@ export default async function FamilyMore() {
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
         {ctx.child.modules.includes("attendance") && (
           <ListRow href="/family/attendance" icon={CalendarCheck} tone="bg-success-soft text-success" title="Attendance" subtitle="Each day present, absent, late or on leave" />
+        )}
+        {ctx.child.modules.includes("timetable") && (
+          <ListRow href="/family/timetable" icon={CalendarClock} tone="bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" title="Timetable" subtitle="Periods for each day of the week" />
         )}
         <ListRow href="/family/calendar" icon={CalendarDays} tone="bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" title="School calendar" subtitle="Holidays, events, PTMs and exams" />
       </div>

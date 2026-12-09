@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { cn, firstName } from "@/lib/utils";
-import { BookOpen, CalendarCheck, CalendarDays, Check, Megaphone, NotebookPen, PartyPopper, Sparkles, Sun, Users } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarClock, CalendarDays, Check, Megaphone, NotebookPen, PartyPopper, Plus, Sparkles, Sun, Users } from "lucide-react";
 import { getTeacherContext, withTeacher } from "@/server/context/teacher";
 import { upcoming } from "@/server/core/calendar";
 import { todayForSections } from "@/server/modules/attendance/service";
+import { teacherToday } from "@/server/modules/teacher-today";
 import { Badge } from "@/components/ui/badge";
 import { ListRow, MobileEmpty, SectionTitle, TodayCard } from "@/components/mobile/bits";
 import { UpcomingList } from "@/components/calendar/agenda";
 import { fmtDate, fmtTime, greeting, todayISO } from "@/lib/dates";
+import { clock, nowMinutes, periodState, toMinutes } from "@/lib/timetable";
+import { subjectWash } from "@/components/timetable/week-view";
 
 export default async function TeacherHome() {
   const ctx = await getTeacherContext();
@@ -17,11 +20,18 @@ export default async function TeacherHome() {
   const markIds = mark === "all" ? ctx.teaching.filter((t) => t.isClassTeacher).map((t) => t.sectionId) : mark;
   const mine = ctx.teaching.map((t) => t.sectionId);
   const session = ctx.session;
-  const { registers, next } = await withTeacher(async (tx) => ({
+  const { registers, next, day } = await withTeacher(async (tx) => ({
     registers: ctx.perms.moduleEnabled("attendance") ? await todayForSections(tx, ctx.school.id, markIds, today) : [],
     next: session ? await upcoming(tx, ctx.school.id, session.id, today, mine, 21, 4) : [],
+    day: await teacherToday(tx, { schoolId: ctx.school.id, timeZone: tz, session, staffId: ctx.staff?.id ?? null, perms: ctx.perms, classTeacherOf: ctx.teaching.filter((t) => t.isClassTeacher).map((t) => t.sectionId) }),
   }));
   const toDo = registers.filter((r) => r.day.kind === "working" && !r.done);
+  const now = nowMinutes(tz);
+  const lessons = day.periods;
+  const nextStart = lessons.find((l) => toMinutes(l.start) > now)?.start ?? null;
+  const left = lessons.filter((l) => toMinutes(l.end) > now);
+  const shown = (left.length ? left : lessons).slice(0, 4);
+  const diaryToDo = day.pending.filter((p) => p.type === "diary");
   return (
     <div className="space-y-4">
       <div className="brand-gradient relative overflow-hidden rounded-3xl p-5 shadow-lifted">
@@ -34,6 +44,33 @@ export default async function TeacherHome() {
           {ctx.teaching.length ? `You teach ${ctx.teaching.length} section${ctx.teaching.length > 1 ? "s" : ""} this session.` : "You have no classes assigned yet."}
         </p>
       </div>
+
+
+      {ctx.perms.moduleEnabled("timetable") && lessons.length > 0 && (
+        <TodayCard
+          title={left.length ? `${left.length} lesson${left.length > 1 ? "s" : ""} left today` : "Lessons done for today"}
+          icon={CalendarClock}
+          tone="info"
+          href="/teacher/timetable"
+          action="Week"
+        >
+          <ul className="space-y-1.5">
+            {shown.map((l, i) => {
+              const st = periodState(l, now, nextStart);
+              return (
+                <li key={i} className={cn("flex items-center gap-3 rounded-xl px-2.5 py-2", st === "now" && "ring-2 ring-primary", st === "done" && "opacity-55")} style={subjectWash(l.subject?.color, 10)}>
+                  <span className="w-11 text-sm font-semibold tabular-nums">{clock(l.start)}</span>
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-medium">
+                    {l.section.label} · {l.subject?.name ?? l.label}
+                  </span>
+                  {st === "now" && <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">Now</span>}
+                  {st === "next" && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Next</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </TodayCard>
+      )}
 
       {registers.length > 0 && (
         <TodayCard title="Attendance" icon={CalendarCheck} tone={toDo.length ? "warning" : "success"} href="/teacher/attendance" action="Open">
@@ -73,10 +110,28 @@ export default async function TeacherHome() {
         </TodayCard>
       )}
 
-      {!toDo.length && (
-        <TodayCard title="Pending" icon={Sparkles} tone="warning">
-          <MobileEmpty>You&apos;re all caught up. Marks entry and requests will appear here when they need you.</MobileEmpty>
+      {diaryToDo.length > 0 ? (
+        <TodayCard title="Diary to post" icon={NotebookPen} tone="warning" href="/teacher/diary" action="Diary">
+          <div className="flex flex-wrap gap-2">
+            {diaryToDo.map((g) =>
+              g.type === "diary" ? (
+                <Link
+                  key={`${g.sectionId}:${g.subjectId}`}
+                  href={`/teacher/diary/new?section=${g.sectionId}&subject=${g.subjectId}`}
+                  className="flex items-center gap-1.5 rounded-full border border-dashed border-primary/50 bg-primary/5 px-3 py-1.5 text-sm font-medium text-primary transition active:scale-95"
+                >
+                  <Plus className="size-3.5" /> {g.label} · {g.subject}
+                </Link>
+              ) : null,
+            )}
+          </div>
         </TodayCard>
+      ) : (
+        !toDo.length && (
+          <TodayCard title="Pending" icon={Sparkles} tone="warning">
+            <MobileEmpty>You&apos;re all caught up. Marks entry and requests will appear here when they need you.</MobileEmpty>
+          </TodayCard>
+        )
       )}
 
       <TodayCard title="Coming up" icon={CalendarDays} tone="info" href="/teacher/calendar" action="Calendar">
