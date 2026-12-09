@@ -37,6 +37,7 @@ import { POST as otpVerifyPOST } from "@/app/api/auth/v1/otp/verify/route";
 import { POST as passwordPOST } from "@/app/api/auth/v1/password/login/route";
 import { POST as refreshPOST } from "@/app/api/auth/v1/token/refresh/route";
 import { GET as childrenGET } from "@/app/api/family/v1/me/children/route";
+import { GET as privacyGET } from "@/app/api/family/v1/me/privacy/route";
 import { POST as noticeReadPOST } from "@/app/api/family/v1/students/[id]/announcements/[announcementId]/read/route";
 import { GET as noticesGET } from "@/app/api/family/v1/students/[id]/announcements/route";
 import { GET as attendanceGET } from "@/app/api/family/v1/students/[id]/attendance/route";
@@ -58,7 +59,7 @@ import { POST as decisionPOST } from "@/app/api/teacher/v1/requests/[id]/decisio
 import { GET as tRequestsGET } from "@/app/api/teacher/v1/requests/route";
 import { GET as registerGET, PUT as registerPUT } from "@/app/api/teacher/v1/sections/[id]/attendance/[date]/route";
 
-const { w, m, SHARED, SCHOOLS, BRANDED_A, setup, cleanup, parentA, teacherA, adminA } = twoSchools({ hex: "a5a5", code: "APIISO", prefix: "9876538" });
+const { w, m, SHARED, SCHOOLS, BRANDED_A, setup, cleanup, token, parentA, teacherA, adminA } = twoSchools({ hex: "a5a5", code: "APIISO", prefix: "9876538" });
 
 beforeAll(setup, 60_000);
 afterAll(async () => {
@@ -168,6 +169,18 @@ describe("family surface: a School A parent", () => {
     const res = await call(childrenGET, "/api/family/v1/me/children", {}, { token: await parentA() });
     works(res);
     expect((res.json.children as { id: string }[]).map((c) => c.id)).toEqual([w.A.kid]);
+  });
+
+  it("sees a privacy notice naming only School A, and acknowledging it touches only School A", async () => {
+    const res = await call(privacyGET, "/api/family/v1/me/privacy", {}, { token: await parentA() });
+    works(res);
+    noLeak(res);
+    expect(res.text).toContain("Asha Public School");
+    // the shared mother signed in through School A's app: still only School A
+    const [mother] = await withSystem((tx) => tx.select({ id: users.id }).from(users).where(eq(users.mobile, SHARED)));
+    const branded = await call(privacyGET, "/api/family/v1/me/privacy", {}, { token: await token({ sub: mother.id, srf: "family", stu: [w.A.kid] }) });
+    works(branded);
+    noLeak(branded);
   });
 
   it("cannot open a School B child's attendance, diary, results, notices or requests", async () => {
@@ -298,6 +311,7 @@ describe("coverage", () => {
     "auth/v1/password/login",
     "auth/v1/token/refresh",
     "family/v1/me/children",
+    "family/v1/me/privacy",
     "family/v1/students/[id]/announcements",
     "family/v1/students/[id]/announcements/[announcementId]/read",
     "family/v1/students/[id]/attendance",

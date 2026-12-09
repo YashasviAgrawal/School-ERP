@@ -1,4 +1,4 @@
-import { BellRing, CalendarCheck, CalendarClock, CalendarDays, Inbox, Megaphone, Phone, School, UserRound } from "lucide-react";
+import { BellRing, CalendarCheck, CalendarClock, CalendarDays, Inbox, Megaphone, Phone, School, ShieldCheck, UserRound } from "lucide-react";
 import { getFamilyContext } from "@/server/context/family";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
@@ -52,6 +52,7 @@ export default async function FamilyMore() {
       <SectionTitle>Settings</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
         <ListRow href="/family/notifications/settings" icon={BellRing} tone="bg-info-soft text-info" title="Notification settings" subtitle="Which alerts buzz your phone, English or Hindi" />
+        <ListRow href="/family/privacy" icon={ShieldCheck} tone="bg-success-soft text-success" title="Privacy notice" subtitle="What the school keeps, why, and your rights" />
       </div>
       <SectionTitle>Account</SectionTitle>
       <AccountActions surface="family" />

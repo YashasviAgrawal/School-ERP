@@ -24,6 +24,20 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-09 · Cross-cutting — Privacy notice on a parent's first login (DPDP)
+- **The notice** (doc, Security & privacy: "a privacy notice on a parent's first login"), in English and Hindi:
+  - who is responsible (the school, under the DPDP Act 2023; the software provider acts on its instructions), what is kept, and why;
+  - what never happens (no ads, no marketing trackers, never sold, no parent sees another's number, no school sees another's data);
+  - who can see it (own children; teachers only their classes), where it is kept (India, encrypted backups, links that expire), and how long;
+  - the parent's rights (a copy, a correction through Requests, withdrawing consent, erasure, being told of a breach), with each school office's phone and email.
+- **First login:** every family screen sends a parent who hasn't read the current version to `/family/privacy`. The check sits in `getFamilyContext` (close to the data, as the Next.js docs advise, not in a layout). "I understand" records the version and time on the user, and writes a `privacy.acknowledged` audit entry for each school the parent can see. "Not now, sign out" is offered too.
+- **Versioned:** raising `PRIVACY_NOTICE_VERSION` shows every parent the new notice once more. An old version is refused.
+- **Scoped like everything else:** the common app's notice names all of a parent's schools; a school's own app names only that school, and only that school's audit log hears about it.
+- **Afterwards** it stays under More → Privacy notice, read-only, with the date it was read.
+- **REST:** `GET /api/family/v1/me/privacy` (the notice in `?lang`, Accept-Language or the parent's language, plus whether this version was read) and `POST { version }`. `/config` for the family surface now carries `privacyNotice: { version, acknowledged }`, so apps know to show it.
+- **Tests:** `tests/privacy.test.ts` (9 tests): content in both languages, config before and after, both schools in the common app and one in the branded app, language choice, an old version refused with nothing written, the token check, and the audit entries per school. The route is in the isolation suite too.
+- Browser-checked on a phone screen: login lands on the notice, any deep link does too, the Hindi switch, "I understand" goes on to Home, and More reopens it read-only. No console errors.
+
 ### 2026-12-09 · Cross-cutting — Cursor pagination and API conventions
 - **Cursor and limit** (doc: "Every list is paginated with cursor and limit"):
   - `GET /api/{surface}/v1/me/notifications` (50 a page, at most 100), family `…/announcements` and `…/requests` (25 a page), and teacher `/requests` (open oldest first, closed newest first) take `?cursor=&limit=` and answer with `nextCursor` (null on the last page). The field is new and optional, so v1 apps keep working.
@@ -517,7 +531,7 @@ _Newest first. Each entry: date · module · what changed._
 
 ## Pending (next up)
 From checking the document page by page against the build (in this order):
-- ⬜ Privacy notice on a parent's first login (DPDP).
+- ✅ Privacy notice on a parent's first login (DPDP).
 - ⬜ English and Hindi screens for the teacher and parent apps, switchable on the profile screen (alerts are already in Hindi).
 - ⬜ Three-screen tour on first launch, and short help on each main screen.
 - ⬜ 4-digit app PIN (or fingerprint) after the first login, for parents and teachers.
@@ -543,6 +557,7 @@ From checking the document page by page against the build (in this order):
 | 2026-12-08 | Principal = every permission, enforced in the engine (not only stored rows) | New modules' permissions reach the principal automatically; a school can never lock itself out |
 | 2026-12-08 | Assignment rules `class_teacher` / `section` / `subject` per permission | Encodes the doc's "class teacher vs subject teacher" rules without extra roles |
 | 2026-12-08 | Permission changes apply on the next page load (no token re-issue) | Permissions are loaded per request from the database; tokens carry identity and app scope only |
+| 2026-12-09 | The privacy notice is versioned in code, and read once per version per person | A wording change parents must see bumps the version; one acknowledgement covers every school, but each school's audit log records it |
 | 2026-12-08 | Support access = a time-boxed `support_grants` row; the viewer runs under the school's own tenant context | VPS staff never get a general bypass; each visit is limited, read-only and visible to the school |
 | 2026-12-08 | If a principal's mobile already has a login, onboarding keeps it (no new temp password) | One person, one login across schools; avoids overwriting a password someone already uses |
 | 2026-12-08 | Setup checklist is a registry of steps | Each module adds its own go-live requirement without editing the checklist |

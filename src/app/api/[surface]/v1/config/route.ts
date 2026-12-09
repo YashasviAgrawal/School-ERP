@@ -5,6 +5,7 @@ import { withTenant } from "@/server/db/tenant";
 import { loadEnabledModules, loadPermissionSet } from "@/server/core/rbac/engine";
 import { getCurrentSession } from "@/server/core/academics/sessions";
 import { AppError } from "@/server/core/http/errors";
+import { noticeStatus } from "@/server/core/privacy/service";
 
 /**
  * GET /api/{surface}/v1/config — modules on for the school, the user's
@@ -30,6 +31,8 @@ export const GET = api({}, async (ctx) => {
   } else if (claims?.sch) {
     modules = [...(await withTenant({ schoolId: claims.sch }, (tx) => loadEnabledModules(tx, claims.sch!)))];
   }
+  // family apps show the privacy notice until this version is read (doc: DPDP, first login)
+  const privacy = surface === "family" && claims ? await noticeStatus(claims.sub) : undefined;
   const below = (v: string | null, min: string) => !!v && v.localeCompare(min, undefined, { numeric: true }) < 0;
   return {
     surface,
@@ -42,5 +45,6 @@ export const GET = api({}, async (ctx) => {
     modules,
     permissions,
     languages: ["en", "hi"],
+    ...(privacy ? { privacyNotice: { version: privacy.version, acknowledged: privacy.acknowledged } } : {}),
   };
 });

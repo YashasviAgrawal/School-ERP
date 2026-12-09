@@ -13,7 +13,9 @@ export const users = pgTable("users", {
   preferredLanguage: text({ enum: ["en", "hi"] }).notNull().default("en"),
   status: text({ enum: ["active", "disabled"] }).notNull().default("active"),
   mobileVerifiedAt: timestamp({ withTimezone: true }),
+  /** the privacy notice a parent acknowledged (version) and when (doc: DPDP, first login) */
   privacyAcceptedAt: timestamp({ withTimezone: true }),
+  privacyNoticeVersion: text(),
   tourCompletedAt: timestamp({ withTimezone: true }),
   lastLoginAt: timestamp({ withTimezone: true }),
   createdAt: createdAt(),

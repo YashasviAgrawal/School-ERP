@@ -371,7 +371,7 @@ Fee heads (tuition, transport, admission, exam, late fine), structures per class
 - [ ] Three-screen first-launch tour (teacher & family)
 - [ ] PWA manifest + icons (installable teacher & family apps)
 - [x] Every notification opens the exact item on the right child _(opening an alert switches the parent app to the child it is about, then opens the item)_
-- [ ] Privacy notice on a parent's first login (DPDP)
+- [x] Privacy notice on a parent's first login (DPDP) — `/family/privacy`, versioned, English and Hindi, audited per school; `GET/POST /api/family/v1/me/privacy`
 - [x] Tenant-isolation test suite covering every school-owned table _(database: `tests/tenant-isolation.test.ts`; every REST endpoint with a School A login against School B's ids: `tests/api-isolation.test.ts`, which also fails when a new route isn't covered; both run in CI on every push)_
 - [ ] Contract-friendly API: zod schemas per endpoint, OpenAPI generation (later)
 - [ ] Backups / export of one school's data (ops runbook)

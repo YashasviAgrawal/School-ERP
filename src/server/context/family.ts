@@ -16,6 +16,7 @@ import { Errors } from "@/server/core/http/errors";
 import { requireClaims } from "@/server/auth/web";
 import { CHILD_COOKIE } from "@/server/auth/cookies";
 import { photoSrc } from "@/server/core/files";
+import { PRIVACY_NOTICE_VERSION } from "@/server/core/privacy/notice";
 
 export type Child = {
   id: string;
@@ -39,7 +40,7 @@ export type Child = {
  * and the server checks that student is in the token's scope. Each child is
  * read under that child's own school scope.
  */
-export const getFamilyContext = cache(async () => {
+export const loadFamilyContext = cache(async () => {
   const claims = await requireClaims("family");
   const [user] = await db.select().from(users).where(eq(users.id, claims.sub));
   if (!user) redirect("/family/login");
@@ -104,7 +105,19 @@ export const getFamilyContext = cache(async () => {
   return { claims, user, client, children, child, branded, isCommonApp: !client?.schoolId };
 });
 
-export type FamilyContext = Awaited<ReturnType<typeof getFamilyContext>>;
+/**
+ * The family context for every screen behind the privacy notice. A parent who
+ * has not read the current notice is sent to it first (doc: DPDP, first login).
+ * The check sits here, close to the data, not in a layout: layouts do not
+ * re-render on navigation.
+ */
+export const getFamilyContext = cache(async () => {
+  const ctx = await loadFamilyContext();
+  if (ctx.user.privacyNoticeVersion !== PRIVACY_NOTICE_VERSION) redirect("/family/privacy");
+  return ctx;
+});
+
+export type FamilyContext = Awaited<ReturnType<typeof loadFamilyContext>>;
 
 /** Run a query for one of the parent's children, under that child's own school scope. */
 export async function withChild<T>(studentId: string, fn: (tx: Tx, child: Child, ctx: FamilyContext) => Promise<T>): Promise<T> {
