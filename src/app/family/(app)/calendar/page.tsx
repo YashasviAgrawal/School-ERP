@@ -1,10 +1,10 @@
-import { getFamilyContext, withChild } from "@/server/context/family";
+import { asOfDay, getFamilyContext, withChild } from "@/server/context/family";
 import { academicSessions } from "@/server/core/academics/schema";
 import { dayKinds, listEvents } from "@/server/core/calendar";
 import { MobileMonth } from "@/components/calendar/agenda";
 import { MonthNav } from "@/components/attendance/month-bits";
 import { MobileEmpty, MobilePageTitle } from "@/components/mobile/bits";
-import { isMonth, monthBounds, todayISO } from "@/lib/dates";
+import { isMonth, monthBounds } from "@/lib/dates";
 import { eq } from "drizzle-orm";
 
 export const metadata = { title: "Calendar" };
@@ -12,7 +12,7 @@ export const metadata = { title: "Calendar" };
 export default async function FamilyCalendar({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const sp = await searchParams;
   const { child, t } = await getFamilyContext();
-  const today = todayISO();
+  const today = asOfDay(child);
   if (!child.sessionId) return <MobileEmpty>{t.calendar.noSession}</MobileEmpty>;
   const sessionId = child.sessionId;
   const data = await withChild(child.id, async (tx) => {
@@ -32,7 +32,7 @@ export default async function FamilyCalendar({ searchParams }: { searchParams: P
     <div>
       <MobilePageTitle title={t.calendar.title} subtitle={child.classLabel ? `${child.firstName} · ${t.common.classLabel(child.classLabel)}` : data.sessionName} />
       <MonthNav month={data.month} href={(m) => `/family/calendar?month=${m}`} min={data.first} max={data.last} className="mb-3 justify-center" t={t} />
-      <MobileMonth month={data.month} items={data.items} kinds={data.kinds} today={today} t={t} />
+      <MobileMonth month={data.month} items={data.items} kinds={data.kinds} today={child.pastYear ? "" : today} t={t} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { FirstLaunchTour } from "@/components/onboarding/tour";
 import { LockWatcher } from "@/components/lock/pin-pad";
 import { appLockOn } from "@/server/core/identity/pin";
 import { LOCK_AFTER_SEC } from "@/server/core/identity/lock";
+import { YearBanner } from "@/components/family/years";
 
 export default async function FamilyLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getFamilyContext();
@@ -36,6 +37,7 @@ export default async function FamilyLayout({ children }: { children: React.React
         />
       }
     >
+      {ctx.child.pastYear && ctx.child.year && <YearBanner studentId={ctx.child.id} name={ctx.child.year.name} classLabel={ctx.child.classLabel} />}
       {children}
       {lockOn && <LockWatcher minutes={LOCK_AFTER_SEC / 60} />}
       {!tourSeen(ctx.user, "family") && <FirstLaunchTour app="family" kids={ctx.children.map((c) => ({ id: c.id, firstName: c.firstName, photoUrl: c.photoUrl }))} />}

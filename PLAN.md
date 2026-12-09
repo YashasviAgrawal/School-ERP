@@ -242,7 +242,8 @@ Acceptance: a new school can be created end-to-end and its Principal can log in 
 Checklist
 - [x] Tables: `academic_sessions`, `classes`, `sections`, `subjects`, `enrollments`, `teacher_assignments`
 - [x] Sessions page: create (e.g. 2027-28, 1 Apr–31 Mar), statuses upcoming/current/closed, one current per school, "Make current" (raises `SessionMadeCurrent`)
-- [x] Session picker in admin app; past sessions read-only; `session.edit_closed` + audit _(family app reads past years through Results — lands with Module 9)_
+- [x] Session picker in admin app; past sessions read-only; `session.edit_closed` + audit
+- [x] Session picker in the parent app: each past year the child was in, read-only _(year chip on Results, Attendance, Diary and Notices, and More → School year; the app always opens in this year; `?session=` on the parent REST endpoints, years listed in `GET /api/family/v1/me/children`)_
 - [x] Classes (Nursery → 12, display order) — bulk "add standard classes"
 - [x] Sections per class per session (A, B, C…) with class teacher
 - [x] Subjects per class per session (name, code, colour) — copy subjects to other classes

@@ -1,12 +1,13 @@
 import { CalendarCheck } from "lucide-react";
-import { getFamilyContext, withChild } from "@/server/context/family";
+import { asOfDay, getFamilyContext, withChild, yearPicker } from "@/server/context/family";
+import { YearChip } from "@/components/family/years";
 import { attendanceTotals, studentMonth } from "@/server/modules/attendance/service";
 import { getSettings } from "@/server/core/settings";
 import { MonthNav, StudentMonthGrid } from "@/components/attendance/month-bits";
 import { STATUS_STYLE, type Status } from "@/components/calendar/styles";
 import { MobileEmpty, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
 import { EmptyState } from "@/components/ui/display";
-import { isMonth, todayISO } from "@/lib/dates";
+import { isMonth } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Attendance" };
@@ -23,9 +24,11 @@ export default async function FamilyAttendance({ searchParams }: { searchParams:
         <EmptyState icon={CalendarCheck} title={t.common.notUsed} description={t.attendance.notKept(child.school.name)} />
       </div>
     );
-  const today = todayISO();
+  // the year on screen: this one up to today, or a past one up to its last day
+  const today = asOfDay(child);
   const thisMonth = today.slice(0, 7);
-  const month = isMonth(sp.month) && sp.month <= thisMonth ? sp.month : thisMonth;
+  const firstMonth = child.year?.startDate.slice(0, 7);
+  const month = isMonth(sp.month) && sp.month <= thisMonth && (!firstMonth || sp.month >= firstMonth) ? sp.month : thisMonth;
   const data = await withChild(child.id, async (tx) => {
     const m = await studentMonth(tx, child.schoolId, child.id, month, today);
     const sessionId = child.sessionId ?? m.sessionId;
@@ -43,10 +46,15 @@ export default async function FamilyAttendance({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle help={{ app: "family", topic: "attendance" }} title={t.attendance.title} subtitle={child.classLabel ? `${child.firstName} · ${t.common.classLabel(child.classLabel)}` : child.firstName} />
+      <MobilePageTitle
+        help={{ app: "family", topic: "attendance" }}
+        title={t.attendance.title}
+        subtitle={child.classLabel ? `${child.firstName} · ${t.common.classLabel(child.classLabel)}` : child.firstName}
+        action={<YearChip {...yearPicker(child)} />}
+      />
 
       <section className="rounded-3xl border bg-card p-5 shadow-soft">
-        <p className="text-sm text-muted-foreground">{t.attendance.thisYear}</p>
+        <p className="text-sm text-muted-foreground">{child.pastYear && child.year ? child.year.name : t.attendance.thisYear}</p>
         {year && year.days > 0 ? (
           <>
             <div className="mt-1 flex items-end justify-between gap-3">
@@ -81,8 +89,8 @@ export default async function FamilyAttendance({ searchParams }: { searchParams:
       </section>
 
       <section className="rounded-3xl border bg-card p-4 shadow-soft">
-        <MonthNav month={month} href={(m) => `/family/attendance?month=${m}`} max={thisMonth} className="mb-2 justify-center" t={t} />
-        <StudentMonthGrid month={month} days={data.days} today={today} t={t} />
+        <MonthNav month={month} href={(m) => `/family/attendance?month=${m}`} min={firstMonth} max={thisMonth} className="mb-2 justify-center" t={t} />
+        <StudentMonthGrid month={month} days={data.days} today={today} ringToday={!child.pastYear} t={t} />
         <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 border-t pt-3 text-[11px] text-muted-foreground">
           {ORDER.map((s) => (
             <span key={s} className="flex items-center gap-1">

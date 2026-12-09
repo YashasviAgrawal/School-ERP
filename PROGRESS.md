@@ -12,7 +12,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 2 | Identity, Login & App Scope | ✅ | Student login deferred (setting defaults off) |
 | 3 | Roles & Permissions (RBAC) ★ | ✅ | Accountant role arrives with Fees (Module 11) |
 | 4 | Platform Console & New-School Onboarding | ✅ | Data export is a recorded request for now; automatic export later |
-| 5 | Academic Spine & Sessions | ✅ | Family app shows past years through Results (Module 9); moving a student between sections is on the student profile (Module 6) |
+| 5 | Academic Spine & Sessions | ✅ | The parent app has its own year picker for past years (read-only); moving a student between sections is on the student profile (Module 6) |
 | 6 | People: Students, Staff & Guardians | ✅ | Parent correction requests are sent from Module 10; attendance/marks tabs fill in with Modules 7 and 9 |
 | 7 | Academic Calendar & Attendance | ✅ | Exam papers reach the calendar with Module 9 (`DateSheetPublished`); leave requests are sent from Module 10 (`LeaveApproved` is already handled) |
 | 8 | Timetable & Diary | ✅ | Copying one section's timetable onto another is left out (every lesson would clash); test dates on the diary arrive with Module 9 |
@@ -23,6 +23,17 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-09 · Cross-cutting — Past school years in the parent app
+- **The doc's "the student/parent app have a session picker to view past years, read-only".** A parent can look back at any year their child was in the school: last year's class, attendance, diary, results and report cards, notices, timetable, calendar and requests, as they were.
+- **Where it is:** a year chip at the top of Results, Attendance, Diary and Notices, and **More → School year**. The sheet lists this year and each past year with that year's class ("2025-26 · Read-only · Class 6-B"). It only shows when a child has more than one year.
+- **While looking at a past year** an amber banner says "Viewing 2025-26 · Class 6-B · Read-only" with "Back to this year". Home becomes a year-at-a-glance: attendance for the year, each exam's result with its report card, and links to look back through the diary, notices and calendar. Every screen is seen from the year's last day (or the day the child left), so nothing after it shows and there is no "today". The diary opens on the year's last day with entries and stops at the year's edges. Nothing can be changed: no acknowledging, no "Seen", no new requests, and the server refuses them too (not just the screens).
+- **The app always opens in this year** (doc: "Apps open in the current session"). The choice is a browser-session cookie for one child: switching child, "Back to this year", or opening the app again goes back to this year.
+- **REST for native apps:** `GET /api/family/v1/me/children` lists each child's `years` (newest first, with `current`, `readOnly` and that year's `classLabel`). The results, attendance, diary, announcements and requests endpoints take `?session=<sessionId>` and say which year they answered for in `schoolYear`. A session the child wasn't in, or another school's, is "not found". Without `?session=` notices and requests are now this year's only, the same as the app.
+- **Demo data:** last year (2025-26) is filled in for the demo family: Aarav and Ishaan in 6-B and Diya in 2-A at St Anthony's, Kabir in 4-A at Green Valley, with a year of registers, a timetable, February–March diary posts, Half-yearly and Annual results with unit tests, the calendar and a few notices. None of it sends an alert today.
+- English and Hindi.
+- **Tests:** `tests/years.test.ts` (10 tests): the years listed (this one first, then each past year with that year's class; a child new this year has one; an upcoming year isn't listed); a child who left mid-year is seen from the day they left; picking a year swaps in that year's class and makes the child read-only, and a year picked for another child, this year or a year the child wasn't in is ignored; REST `years`, the diary opening on last year's last entry, notices and requests per year, attendance and results from the year's end, and another school's session or an unknown one not found.
+- **Browser-checked on a phone screen** as a parent of three: the year chip on Results → sheet → 2025-26 → banner, Annual and Half-yearly results with unit tests; Home's year at a glance (95.7%, 244 of 255 days) and the Annual report card downloads as a PDF; Attendance on March 2026; Diary on 27 March; Timetable for 6-B; last year's notices; the calendar on March 2026; no "New request"; "Back to this year"; switching child goes back to this year; the cookie is session-only; the banner in Hindi. No console errors. Found and fixed on the way: the diary opened on an empty last day, the attendance calendar ringed the year's last day as if it were today, and small grade rings on the year-at-a-glance were hard to read (now grade tiles).
 
 ### 2026-12-09 · Cross-cutting — Fingerprint unlock
 - **The other half of the doc's "4-digit app PIN or fingerprint after the first login".** On a phone with a fingerprint (or face) sensor, the app opens with a touch. It uses WebAuthn with the phone's own sensor: the phone makes a key that only its sensor can use, and the server keeps the public key and checks a signature over a fresh challenge each time. No fingerprint ever leaves the phone.
@@ -593,7 +604,7 @@ From checking the document page by page against the build (in this order):
 - ✅ Three-screen tour on first launch, and a short help clip on each main screen.
 - ✅ 4-digit app PIN after the first login, for parents and teachers.
 - ✅ Fingerprint unlock beside the PIN (WebAuthn).
-- ⬜ Session picker in the parent app to view past years read-only.
+- ✅ Session picker in the parent app to view past years read-only.
 - ⬜ Full export of one school's data on request, deletion on request, and the backup and breach-response runbook.
 - ⬜ Excel export on every admin list, and bulk actions.
 - ⬜ OpenAPI spec per surface and version, with contract tests in CI.
@@ -623,6 +634,8 @@ From checking the document page by page against the build (in this order):
 | 2026-12-09 | The app lock is enforced at token refresh; it locks after the access token's life (15 min) away | A screen-only lock can be skipped by reloading; tying it to the refresh means no page or API call works on a locked phone, with no extra check on every request |
 | 2026-12-09 | Five wrong PINs sign the phone out instead of a timed lockout | A lost phone can't be guessed open, and the owner gets back in with an OTP they already use |
 | 2026-12-09 | Fingerprint is WebAuthn with the phone's own sensor, kept beside the PIN, with wrong tries shared | Nothing biometric reaches the server, each unlock is a fresh signature that can't be replayed, and the PIN is always the fallback |
+| 2026-12-09 | A parent's past-year choice is a browser-session cookie for one child; REST takes `?session=` per call | "Apps open in the current session": the choice can't stick around, and a native app keeps its own picker state |
+| 2026-12-09 | A past year is seen from its last day (or the day the child left), used in place of today | Every screen already reads "up to today", so the same code shows a past year as it ended, with nothing after it |
 | 2026-12-08 | Support access = a time-boxed `support_grants` row; the viewer runs under the school's own tenant context | VPS staff never get a general bypass; each visit is limited, read-only and visible to the school |
 | 2026-12-08 | If a principal's mobile already has a login, onboarding keeps it (no new temp password) | One person, one login across schools; avoids overwriting a password someone already uses |
 | 2026-12-08 | Setup checklist is a registry of steps | Each module adds its own go-live requirement without editing the checklist |

@@ -7,17 +7,18 @@ import { db, type Tx } from "@/server/db/client";
 import { withTenant, withUser } from "@/server/db/tenant";
 import { users } from "@/server/core/identity/schema";
 import { guardianLinks, students } from "@/server/core/people/schema";
-import { classes, enrollments, sections } from "@/server/core/academics/schema";
 import { getCurrentSession } from "@/server/core/academics/sessions";
+import { studentYears, type StudentYear } from "@/server/core/academics/years";
 import { loadEnabledModules } from "@/server/core/rbac/engine";
 import { schools } from "@/server/core/platform/schema";
 import { getClient } from "@/server/core/platform/schools";
 import { Errors } from "@/server/core/http/errors";
 import { requireClaims } from "@/server/auth/web";
-import { CHILD_COOKIE } from "@/server/auth/cookies";
+import { CHILD_COOKIE, YEAR_COOKIE } from "@/server/auth/cookies";
 import { photoSrc } from "@/server/core/files";
 import { PRIVACY_NOTICE_VERSION } from "@/server/core/privacy/notice";
 import { translator } from "@/lib/i18n";
+import { todayISO } from "@/lib/dates";
 
 export type Child = {
   id: string;
@@ -33,7 +34,14 @@ export type Child = {
   className: string | null;
   school: { id: string; name: string; shortName: string | null; logoUrl: string | null; brandColor: string; code: string };
   modules: string[];
+  /** nothing can be sent or changed: the child has left, or a past year is being looked at */
   readOnly: boolean;
+  /** the years the parent can look at, newest first (the current one, then past ones) */
+  years: StudentYear[];
+  /** the year on screen; sessionId, sectionId and classLabel above are that year's */
+  year: StudentYear | null;
+  /** a past year is on screen (read-only) */
+  pastYear: boolean;
 };
 
 /**
@@ -55,6 +63,7 @@ export const loadFamilyContext = cache(async () => {
   for (const l of links) bySchool.set(l.schoolId, [...(bySchool.get(l.schoolId) ?? []), l]);
 
   const schoolRows = bySchool.size ? await db.select().from(schools).where(inArray(schools.id, [...bySchool.keys()])) : [];
+  const today = todayISO();
   const children: Child[] = [];
   for (const school of schoolRows) {
     const schoolLinks = bySchool.get(school.id)!;
@@ -65,19 +74,13 @@ export const loadFamilyContext = cache(async () => {
         .select()
         .from(students)
         .where(inArray(students.id, schoolLinks.map((l) => l.studentId)));
-      const enr = session
-        ? await tx
-            .select({ studentId: enrollments.studentId, sectionId: sections.id, sectionName: sections.name, className: classes.name, short: classes.shortName })
-            .from(enrollments)
-            .innerJoin(sections, eq(sections.id, enrollments.sectionId))
-            .innerJoin(classes, eq(classes.id, sections.classId))
-            .where(and(eq(enrollments.sessionId, session.id), eq(enrollments.status, "active"), inArray(enrollments.studentId, studentRows.map((s) => s.id))))
-        : [];
-      return { session, modules, studentRows, enr };
+      const years = await studentYears(tx, school.id, studentRows.map((s) => s.id), today);
+      return { session, modules, studentRows, years };
     });
     for (const s of rows.studentRows) {
       const link = schoolLinks.find((l) => l.studentId === s.id)!;
-      const e = rows.enr.find((x) => x.studentId === s.id);
+      const years = rows.years.get(s.id) ?? [];
+      const e = years.find((y) => y.current);
       children.push({
         id: s.id,
         schoolId: school.id,
@@ -88,25 +91,53 @@ export const loadFamilyContext = cache(async () => {
         relation: link.relation,
         sectionId: e?.sectionId ?? null,
         sessionId: rows.session?.id ?? null,
-        classLabel: e ? `${e.short}-${e.sectionName}` : null,
+        classLabel: e?.classLabel ?? null,
         className: e?.className ?? null,
         school: { id: school.id, name: school.name, shortName: school.shortName, logoUrl: school.logoUrl, brandColor: school.brandColor, code: school.code },
         modules: [...rows.modules],
         readOnly: !link.active,
+        years,
+        year: e ?? null,
+        pastYear: false,
       });
     }
   }
   children.sort((a, b) => a.school.name.localeCompare(b.school.name) || a.firstName.localeCompare(b.firstName));
   if (!children.length) redirect("/family/login");
 
-  const pickedId = (await cookies()).get(CHILD_COOKIE)?.value;
-  const child = children.find((c) => c.id === pickedId) ?? children[0];
+  const jar = await cookies();
+  const pickedId = jar.get(CHILD_COOKIE)?.value;
+  const at = Math.max(0, children.findIndex((c) => c.id === pickedId));
+  const child = withYear(children[at], jar.get(YEAR_COOKIE)?.value);
+  children[at] = child;
   const branded = client?.schoolId ? children.find((c) => c.schoolId === client.schoolId)?.school ?? null : null;
 
   // the parent's own language for every screen (switchable on the More screen)
   const t = translator(user.preferredLanguage);
   return { claims, user, client, children, child, branded, isCommonApp: !client?.schoolId, t };
 });
+
+/** What the year picker needs about a child. */
+export function yearPicker(c: Child) {
+  return {
+    studentId: c.id,
+    childName: c.firstName,
+    years: c.years.map((y) => ({ sessionId: y.sessionId, name: y.name, current: y.current, classLabel: y.classLabel })),
+    selected: c.year?.sessionId ?? null,
+  };
+}
+
+/** "Today" for the year on screen: today, or the last day of the past year being looked at. */
+export const asOfDay = (c: Child) => c.year?.asOf ?? todayISO();
+
+/** The picked child as seen in the past year the parent chose, if any (read-only). */
+export function withYear(child: Child, picked: string | undefined): Child {
+  const [studentId, sessionId] = picked?.split(":") ?? [];
+  if (studentId !== child.id) return child;
+  const y = child.years.find((x) => x.sessionId === sessionId && !x.current);
+  if (!y) return child;
+  return { ...child, sessionId: y.sessionId, sectionId: y.sectionId, classLabel: y.classLabel, className: y.className, year: y, pastYear: true, readOnly: true };
+}
 
 /**
  * The family context for every screen behind the privacy notice. A parent who

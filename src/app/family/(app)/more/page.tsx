@@ -1,5 +1,6 @@
 import { BellRing, CalendarCheck, CalendarClock, CalendarDays, Inbox, Megaphone, Phone, School, ShieldCheck, UserRound } from "lucide-react";
-import { getFamilyContext } from "@/server/context/family";
+import { getFamilyContext, yearPicker } from "@/server/context/family";
+import { YearRow } from "@/components/family/years";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
 import { AccountActions } from "@/components/mobile/account-actions";
@@ -38,6 +39,7 @@ export default async function FamilyMore() {
       </div>
       <SectionTitle>{t.more.schoolOf(ctx.child.firstName)}</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        <YearRow {...yearPicker(ctx.child)} />
         {ctx.child.modules.includes("attendance") && (
           <ListRow href="/family/attendance" icon={CalendarCheck} tone="bg-success-soft text-success" title={t.attendance.title} subtitle={t.more.attendanceHint} />
         )}

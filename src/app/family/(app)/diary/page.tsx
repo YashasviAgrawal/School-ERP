@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, NotebookPen, PartyPopper } from "lucide-react";
-import { getFamilyContext, withChild } from "@/server/context/family";
-import { diaryDays, dueOn, sectionDiary } from "@/server/modules/diary/service";
+import { asOfDay, getFamilyContext, withChild, yearPicker } from "@/server/context/family";
+import { YearChip } from "@/components/family/years";
+import { diaryDays, dueOn, lastDiaryDay, sectionDiary } from "@/server/modules/diary/service";
 import { getSetting } from "@/server/core/settings";
 import { dayInfo } from "@/server/core/calendar";
 import { MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
@@ -32,10 +33,15 @@ export default async function FamilyDiary({ searchParams }: { searchParams: Prom
       </div>
     );
   const today = todayISO();
-  const date = isISODate(sp.date) && sp.date <= addDays(today, 14) ? sp.date : today;
+  const sectionId = child.sectionId;
+  // this year: from its first day to a fortnight ahead; a past year: its own days only
+  const first = child.year?.startDate ?? "";
+  const last = child.pastYear ? asOfDay(child) : addDays(today, 14);
+  // this year opens on today; a past year on its last day with anything in the diary
+  const opening = child.pastYear ? ((await withChild(child.id, (tx) => lastDiaryDay(tx, child.schoolId, sectionId, first, last))) ?? last) : today;
+  const date = isISODate(sp.date) && sp.date <= last && sp.date >= first ? sp.date : opening;
   const monday = addDays(date, 1 - isoDay(date));
   const week = Array.from({ length: 6 }, (_, i) => addDays(monday, i));
-  const sectionId = child.sectionId;
 
   const data = await withChild(child.id, async (tx) => {
     const [entries, due, counts, seenOn, info] = await Promise.all([
@@ -53,17 +59,26 @@ export default async function FamilyDiary({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle help={{ app: "family", topic: "diary" }} title={t.diary.title} subtitle={`${child.firstName} · ${t.common.classLabel(child.classLabel ?? "")}`} />
+      <MobilePageTitle
+        help={{ app: "family", topic: "diary" }}
+        title={t.diary.title}
+        subtitle={`${child.firstName} · ${t.common.classLabel(child.classLabel ?? "")}`}
+        action={<YearChip {...yearPicker(child)} />}
+      />
 
       <div className="rounded-3xl border bg-card p-3 shadow-soft">
         <div className="mb-2 flex items-center justify-between px-1">
-          <Link href={`/family/diary?date=${addDays(monday, -7)}`} replace aria-label={t.common.previousWeek} className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted">
-            <ChevronLeft className="size-4" />
-          </Link>
+          {addDays(monday, -1) >= first ? (
+            <Link href={`/family/diary?date=${addDays(monday, -7)}`} replace aria-label={t.common.previousWeek} className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted">
+              <ChevronLeft className="size-4" />
+            </Link>
+          ) : (
+            <span className="size-8" />
+          )}
           <p className="text-sm font-semibold">
             {t.date(week[0], "dayMonth")} – {t.date(week[5], "dayMonth")}
           </p>
-          {addDays(monday, 7) <= addDays(today, 14) ? (
+          {addDays(monday, 7) <= last ? (
             <Link href={`/family/diary?date=${addDays(monday, 7)}`} replace aria-label={t.common.nextWeek} className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted">
               <ChevronRight className="size-4" />
             </Link>
@@ -75,6 +90,14 @@ export default async function FamilyDiary({ searchParams }: { searchParams: Prom
           {week.map((d) => {
             const n = data.counts.get(d) ?? 0;
             const on = d === date;
+            if (d < first || d > last)
+              return (
+                <span key={d} aria-hidden className="flex flex-col items-center rounded-2xl py-2 text-muted-foreground/35">
+                  <span className="text-[11px] font-medium">{t.days.short[isoDay(d)]}</span>
+                  <span className="text-lg font-semibold leading-tight tabular-nums">{Number(d.slice(8))}</span>
+                  <span className="mt-0.5 size-1.5" />
+                </span>
+              );
             return (
               <Link
                 key={d}

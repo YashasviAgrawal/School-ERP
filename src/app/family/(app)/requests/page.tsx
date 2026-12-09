@@ -22,7 +22,7 @@ export default async function FamilyRequests() {
     );
   const { types, list } = await withChild(child.id, async (tx) => ({
     types: child.readOnly ? [] : await listTypes(tx, child.schoolId, { activeOnly: true }),
-    list: await familyList(tx, child.schoolId, child.id),
+    list: await familyList(tx, child.schoolId, child.id, 50, null, child.sessionId),
   }));
   const open = list.filter((r) => r.status === "submitted" || r.status === "in_review");
   const done = list.filter((r) => !(r.status === "submitted" || r.status === "in_review"));

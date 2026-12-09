@@ -549,7 +549,7 @@ export async function openCount(tx: Tx, schoolId: string, perms: PermissionSet) 
 }
 
 /** A child's requests, newest first (both parents see them). */
-export async function familyList(tx: Tx, schoolId: string, studentId: string, limit = 50, after?: { at: string; id: string } | null) {
+export async function familyList(tx: Tx, schoolId: string, studentId: string, limit = 50, after?: { at: string; id: string } | null, sessionId?: string | null) {
   const rows = await tx
     .select({ r: requests, typeName: requestTypes.name, firstName: students.firstName, lastName: students.lastName, photoUrl: students.photoUrl, short: classes.shortName, section: sections.name, raisedBy: users.name })
     .from(requests)
@@ -562,6 +562,7 @@ export async function familyList(tx: Tx, schoolId: string, studentId: string, li
       and(
         eq(requests.schoolId, schoolId),
         eq(requests.studentId, studentId),
+        sessionId ? eq(requests.sessionId, sessionId) : undefined,
         after ? sql`(date_trunc('milliseconds', ${requests.createdAt}), ${requests.id}) < (${after.at}::timestamptz, ${after.id}::uuid)` : undefined,
       ),
     )

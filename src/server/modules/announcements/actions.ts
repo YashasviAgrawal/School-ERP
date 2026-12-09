@@ -105,6 +105,7 @@ export async function readNoticeAction(studentId: string, id: string) {
 export async function acknowledgeNoticeAction(studentId: string, id: string) {
   return runAction(async () => {
     const out = await withChild(studentId, async (tx, child, ctx) => {
+      if (child.readOnly) throw Errors.forbidden(child.pastYear ? "change a past school year" : "acknowledge notices for a former student");
       const [n] = await inbox(tx, child.schoolId, { userId: ctx.user.id, role: "family", studentId }, { id, limit: 1 });
       if (!n) throw Errors.notFound("Notice");
       return acknowledgeNotice(tx, child.schoolId, ctx.user.id, id);

@@ -25,8 +25,8 @@ export default async function FamilyTimetable({ searchParams }: { searchParams: 
     );
   const sectionId = child.sectionId;
   const week = await withChild(child.id, (tx) => sectionWeek(tx, child.schoolId, sectionId));
-  const today = todayISO();
-  const todayDay = isoDay(today);
+  // a past year's timetable has no "today"
+  const todayDay = child.pastYear ? 0 : isoDay(todayISO());
   const days = week.schedule?.days ?? [];
   const asked = Number(sp.day);
   const day = days.includes(asked) ? asked : days.includes(todayDay) ? todayDay : (days[0] ?? 1);

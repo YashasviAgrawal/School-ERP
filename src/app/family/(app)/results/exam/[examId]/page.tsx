@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FileText } from "lucide-react";
-import { getFamilyContext, withChild } from "@/server/context/family";
+import { asOfDay, getFamilyContext, withChild } from "@/server/context/family";
 import { studentResults } from "@/server/modules/assessments/results";
 import { SectionTitle } from "@/components/mobile/bits";
 import { ScoreRing } from "@/components/marks/score-ring";
-import { todayISO } from "@/lib/dates";
 import { fmtMarks } from "@/lib/grades";
 import { cn, isUuid } from "@/lib/utils";
 
@@ -17,7 +16,7 @@ export default async function FamilyExamResult({ params }: { params: Promise<{ e
   const { child, t } = await getFamilyContext();
   const sessionId = child.sessionId;
   if (!child.modules.includes("marks") || !sessionId) notFound();
-  const data = await withChild(child.id, (tx) => studentResults(tx, child.schoolId, child.id, sessionId, todayISO()));
+  const data = await withChild(child.id, (tx) => studentResults(tx, child.schoolId, child.id, sessionId, asOfDay(child)));
   const exam = data?.exams.find((e) => e.id === examId);
   if (!data || !exam) notFound();
   const failed = exam.papers.filter((p) => p.passing != null && p.flag !== "EX" && (p.value ?? 0) < p.passing);

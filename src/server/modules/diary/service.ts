@@ -247,6 +247,15 @@ export async function diaryDays(tx: Tx, schoolId: string, sectionId: string, fro
   return new Map(rows.map((r) => [r.date, r.n]));
 }
 
+/** The latest day from..to on which this section's diary has anything (a past year opens there). */
+export async function lastDiaryDay(tx: Tx, schoolId: string, sectionId: string, from: string, to: string) {
+  const [row] = await tx
+    .select({ date: sql<string | null>`max(${diaryEntries.date})` })
+    .from(diaryEntries)
+    .where(and(eq(diaryEntries.schoolId, schoolId), eq(diaryEntries.sectionId, sectionId), isNull(diaryEntries.deletedAt), gte(diaryEntries.date, from), lte(diaryEntries.date, to)));
+  return row?.date ?? null;
+}
+
 /** What a teacher has posted recently, newest first. */
 export async function myEntries(tx: Tx, schoolId: string, userId: string, opts: { from: string; sectionId?: string }) {
   return entries(

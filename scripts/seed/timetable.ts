@@ -66,7 +66,7 @@ async function makeSchedule(tx: Tx, schoolId: string, sessionId: string, name: s
  * (except `leaveEmpty`, so the office has one to build in the demo). Lessons are dealt
  * period by period across all sections, so no teacher is ever in two rooms at once.
  */
-async function seedTimetable(tx: Tx, school: SeededSchool, opts: { juniorUpTo: number | null; leaveEmpty: string[]; seed: number }) {
+export async function seedTimetable(tx: Tx, school: SeededSchool, opts: { juniorUpTo: number | null; leaveEmpty: string[]; seed: number }) {
   const rand = rng(opts.seed);
   const schoolId = school.id;
   const sessionId = school.currentSessionId;
@@ -127,7 +127,7 @@ async function seedTimetable(tx: Tx, school: SeededSchool, opts: { juniorUpTo: n
 
 /* ------------------------------------------------------------------- diary */
 
-const TEXTS: Record<string, { homework: string[]; classwork: string[] }> = {
+export const TEXTS: Record<string, { homework: string[]; classwork: string[] }> = {
   English: {
     homework: [
       "Read chapter 6 (“The Brave Little Kite”) and answer questions 1–5 in the notebook.",

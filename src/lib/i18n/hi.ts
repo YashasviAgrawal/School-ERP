@@ -586,6 +586,25 @@ export const hi: Dict = {
     fingerWrong: (n) => `फ़िंगरप्रिंट स्वीकार नहीं हुआ। ${n} कोशिश बाकी।`,
   },
 
+  years: {
+    title: "स्कूल वर्ष",
+    pick: (name) => `${name} के स्कूल वर्ष`,
+    pickHint: "पिछले वर्ष केवल देखने के लिए खुलते हैं, जैसे वे थे। ऐप हमेशा इसी वर्ष में खुलता है।",
+    thisYear: "यह वर्ष",
+    rowNow: (year) => `${year} · यह वर्ष`,
+    rowPast: (year) => `${year} देख रहे हैं`,
+    viewing: (year) => `${year} देख रहे हैं`,
+    readOnly: "केवल देखने के लिए",
+    back: "इस वर्ष पर लौटें",
+    glance: "वर्ष एक नज़र में",
+    inSchool: (n, of) => `${of} में से ${n} दिन स्कूल में`,
+    noAttendance: "उस वर्ष हाज़िरी नहीं रखी गई।",
+    results: "परिणाम",
+    noResults: "उस वर्ष कोई परिणाम जारी नहीं हुआ।",
+    reportCard: "रिपोर्ट कार्ड",
+    lookBack: "पीछे देखें",
+    left: (date) => `${date} को स्कूल छोड़ा`,
+  },
   teacher: {
     session: (name: string) => `सत्र ${name}`,
     pf: {

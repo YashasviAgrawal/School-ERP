@@ -555,7 +555,12 @@ export async function announcementDetail(tx: Tx, schoolId: string, id: string, v
 export type AnnouncementDetail = Awaited<ReturnType<typeof announcementDetail>>;
 
 /** Notices a person received: a parent's for one child, or a teacher's staff notices. */
-export async function inbox(tx: Tx, schoolId: string, who: { userId: string; role: "family" | "staff"; studentId?: string }, opts: { limit?: number; id?: string; after?: { at: string; id: string } | null } = {}) {
+export async function inbox(
+  tx: Tx,
+  schoolId: string,
+  who: { userId: string; role: "family" | "staff"; studentId?: string },
+  opts: { limit?: number; id?: string; after?: { at: string; id: string } | null; /** one school year's notices only */ sessionId?: string | null } = {},
+) {
   const rows = await tx
     .select({ a: announcements, r: announcementReads, senderName: users.name, file: files })
     .from(announcementReads)
@@ -571,6 +576,7 @@ export async function inbox(tx: Tx, schoolId: string, who: { userId: string; rol
         isNull(announcements.withdrawnAt),
         isNotNull(announcements.publishedAt),
         opts.id ? eq(announcements.id, opts.id) : undefined,
+        opts.sessionId ? eq(announcements.sessionId, opts.sessionId) : undefined,
         opts.after ? sql`(date_trunc('milliseconds', ${announcements.publishedAt}), ${announcements.id}) < (${opts.after.at}::timestamptz, ${opts.after.id}::uuid)` : undefined,
       ),
     )

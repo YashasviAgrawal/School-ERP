@@ -589,6 +589,25 @@ export const en = {
     fingerWrong: (n: number) => `Fingerprint not accepted. ${n === 1 ? "1 try" : `${n} tries`} left.`,
   },
 
+  years: {
+    title: "School year",
+    pick: (name: string) => `${name}'s school years`,
+    pickHint: "Past years open read-only, as they were. The app always opens in this year.",
+    thisYear: "This year",
+    rowNow: (year: string) => `${year} · this year`,
+    rowPast: (year: string) => `Viewing ${year}`,
+    viewing: (year: string) => `Viewing ${year}`,
+    readOnly: "Read-only",
+    back: "Back to this year",
+    glance: "The year at a glance",
+    inSchool: (n: number, of: number) => `In school ${n} of ${of} days`,
+    noAttendance: "No attendance was kept that year.",
+    results: "Results",
+    noResults: "No results were published that year.",
+    reportCard: "Report card",
+    lookBack: "Look back",
+    left: (date: string) => `Left the school on ${date}`,
+  },
   teacher: {
     session: (name: string) => `Session ${name}`,
     pf: {

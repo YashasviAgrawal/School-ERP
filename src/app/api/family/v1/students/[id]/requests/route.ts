@@ -5,21 +5,29 @@ import { once } from "@/server/core/http/idempotency";
 import { loadEnabledModules } from "@/server/core/rbac/engine";
 import { familyActorFor, familyList, listTypes, raiseInput, raiseRequest } from "@/server/modules/requests/service";
 import { getSchoolById } from "@/server/core/platform/schools";
+import { yearFor, yearJson } from "@/server/core/academics/years";
 import { todayISO } from "@/lib/dates";
 import { isUuid } from "@/lib/utils";
 
 /**
  * GET /api/family/v1/students/{id}/requests?cursor=&limit= — the child's requests, newest
- * first (25 a page), with `nextCursor`, and the types a parent can raise.
+ * first (25 a page), with `nextCursor`, and the types a parent can raise. This school year's
+ * requests; `?session=` lists a past year's (read-only: raise new ones in this year).
  */
 export const GET = api({ surface: "family" }, async ({ claims, params, req }) => {
   if (!isUuid(params.id)) throw Errors.notFound("Student");
   const { limit, after } = pageParams(req);
   return withStudentApi(claims!, params.id, async (tx, schoolId) => {
     if (!(await loadEnabledModules(tx, schoolId)).has("requests")) throw Errors.moduleDisabled("Requests");
-    const [types, rows] = await Promise.all([listTypes(tx, schoolId, { activeOnly: true }), familyList(tx, schoolId, params.id, limit + 1, after)]);
+    const y = await yearFor(tx, schoolId, params.id, req.nextUrl.searchParams.get("session"), todayISO());
+    const [types, rows] = await Promise.all([listTypes(tx, schoolId, { activeOnly: true }), familyList(tx, schoolId, params.id, limit + 1, after, y?.sessionId)]);
     const page = toPage(rows, limit, (r) => [r.createdAt, r.id]);
-    return { types: types.map((t) => ({ id: t.id, kind: t.kind, name: t.name, description: t.description })), requests: page.items, nextCursor: page.nextCursor };
+    return {
+      schoolYear: yearJson(y),
+      types: y && !y.current ? [] : types.map((t) => ({ id: t.id, kind: t.kind, name: t.name, description: t.description })),
+      requests: page.items,
+      nextCursor: page.nextCursor,
+    };
   });
 });
 

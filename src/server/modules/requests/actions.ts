@@ -33,7 +33,7 @@ type Surface = "admin" | "teacher";
 function familyRequests<T>(studentId: string, fn: Parameters<typeof withChild<T>>[1]) {
   return withChild<T>(studentId, (tx, child, ctx) => {
     if (!child.modules.includes("requests")) throw Errors.moduleDisabled("Requests");
-    if (child.readOnly) throw Errors.forbidden("raise requests for a former student");
+    if (child.readOnly) throw Errors.forbidden(child.pastYear ? "change a past school year" : "raise requests for a former student");
     return fn(tx, child, ctx);
   });
 }

@@ -17,9 +17,11 @@ import { addDays, todayISO } from "@/lib/dates";
 import { fmtMarks } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 import { HelpButton } from "@/components/onboarding/help-clip";
+import { PastYearHome } from "@/components/family/past-year-home";
 
 export default async function FamilyHome() {
   const { child, user, t } = await getFamilyContext();
+  if (child.pastYear && child.year) return <PastYearHome child={child} t={t} />;
   const today = todayISO();
   const attendanceOn = child.modules.includes("attendance");
   const timetableOn = child.modules.includes("timetable") && !!child.sectionId;

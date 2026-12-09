@@ -8,6 +8,7 @@ import { seedCalendarAndAttendance } from "./attendance";
 import { seedTimetableAndDiary } from "./timetable";
 import { seedAssessments } from "./assessments";
 import { seedCommunication } from "./communication";
+import { seedPastYear } from "./past-year";
 
 export type SeedContext = {
   a: SeededSchool;
@@ -101,4 +102,5 @@ export async function runModuleSeeds(tx: Tx, ctx: SeedContext) {
   await seedAssessments(tx, ctx.a);
   await seedCommunication(tx, ctx.a, ctx.family);
   await welcomeNotifications(tx, ctx);
+  await seedPastYear(tx, ctx);
 }

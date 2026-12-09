@@ -10,6 +10,8 @@ export const DEVICE_COOKIE = "vps_did";
 export const FAMILY_CLIENT_COOKIE = "vps_family_client";
 export const CHILD_COOKIE = "vps_child";
 export const SESSION_PICK_COOKIE = "vps_session";
+/** The parent app's past-year view: "<studentId>:<sessionId>", for this browsing session only (apps open in the current year). */
+export const YEAR_COOKIE = "vps_year";
 
 export const loginPath = (surface: Surface) => `/${surface}/login`;
 

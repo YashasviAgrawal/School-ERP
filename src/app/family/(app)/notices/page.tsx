@@ -1,5 +1,6 @@
 import { Megaphone } from "lucide-react";
-import { getFamilyContext, withChild } from "@/server/context/family";
+import { getFamilyContext, withChild, yearPicker } from "@/server/context/family";
+import { YearChip } from "@/components/family/years";
 import { inbox } from "@/server/modules/announcements/service";
 import { MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
 import { EmptyState } from "@/components/ui/display";
@@ -16,12 +17,17 @@ export default async function FamilyNotices() {
         <EmptyState icon={Megaphone} title={t.common.notUsed} description={t.notices.notSent(child.school.name)} />
       </div>
     );
-  const list = await withChild(child.id, (tx) => inbox(tx, child.schoolId, { userId: user.id, role: "family", studentId: child.id }, { limit: 100 }));
+  const list = await withChild(child.id, (tx) => inbox(tx, child.schoolId, { userId: user.id, role: "family", studentId: child.id }, { limit: 100, sessionId: child.sessionId }));
   const toAck = list.filter((n) => n.needsAck && !n.acknowledgedAt);
   const rest = list.filter((n) => !(n.needsAck && !n.acknowledgedAt));
   return (
     <div>
-      <MobilePageTitle help={{ app: "family", topic: "notices" }} title={t.notices.title} subtitle={`${t.common.forName(child.firstName)}${isCommonApp ? ` · ${child.school.shortName ?? child.school.name}` : ""}`} />
+      <MobilePageTitle
+        help={{ app: "family", topic: "notices" }}
+        title={t.notices.title}
+        subtitle={`${t.common.forName(child.firstName)}${isCommonApp ? ` · ${child.school.shortName ?? child.school.name}` : ""}`}
+        action={<YearChip {...yearPicker(child)} />}
+      />
       {!list.length ? (
         <EmptyState icon={Megaphone} title={t.notices.none} description={t.notices.noneHint(child.school.shortName ?? child.school.name, child.firstName)} />
       ) : (

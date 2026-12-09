@@ -6,7 +6,8 @@ import {
   FileText,
   NotebookText,
 } from "lucide-react";
-import { getFamilyContext, withChild } from "@/server/context/family";
+import { asOfDay, getFamilyContext, withChild, yearPicker } from "@/server/context/family";
+import { YearChip } from "@/components/family/years";
 import { studentResults } from "@/server/modules/assessments/results";
 import {
   MobileEmpty,
@@ -16,7 +17,6 @@ import {
 import { EmptyState } from "@/components/ui/display";
 import { Badge } from "@/components/ui/badge";
 import { ScoreRing } from "@/components/marks/score-ring";
-import { todayISO } from "@/lib/dates";
 import { fmtMarks } from "@/lib/grades";
 import { clock12 } from "@/lib/timetable";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export default async function FamilyResults() {
   const sessionId = child.sessionId;
   const data = sessionId
     ? await withChild(child.id, (tx) =>
-        studentResults(tx, child.schoolId, child.id, sessionId, todayISO()),
+        studentResults(tx, child.schoolId, child.id, sessionId, asOfDay(child)),
       )
     : null;
   if (!data)
@@ -54,7 +54,7 @@ export default async function FamilyResults() {
       </div>
     );
   const latest = data.exams[0];
-  const today = todayISO();
+  const today = asOfDay(child);
   const soon = data.upcoming.filter((s) => s.kind === "test").slice(0, 6);
 
   return (
@@ -62,6 +62,7 @@ export default async function FamilyResults() {
       <MobilePageTitle help={{ app: "family", topic: "results" }}
         title={t.results.title}
         subtitle={`${child.firstName} · ${t.common.classLabel(data.section.label)}`}
+        action={<YearChip {...yearPicker(child)} />}
       />
 
       {latest && (

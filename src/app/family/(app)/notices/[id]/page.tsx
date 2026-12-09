@@ -37,7 +37,7 @@ export default async function FamilyNotice({ params }: { params: Promise<{ id: s
       <NoticeBody
         n={n}
         t={ctx.t}
-        footer={n.needsAck ? <AcknowledgeButton studentId={child.id} id={n.id} acknowledgedAt={n.acknowledgedAt} timeZone={DEFAULT_TZ} childName={others ? child.firstName : ""} /> : undefined}
+        footer={n.needsAck && !child.readOnly ? <AcknowledgeButton studentId={child.id} id={n.id} acknowledgedAt={n.acknowledgedAt} timeZone={DEFAULT_TZ} childName={others ? child.firstName : ""} /> : undefined}
       />
     </div>
   );

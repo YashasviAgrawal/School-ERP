@@ -155,8 +155,11 @@ function Legend({ cls, label }: { cls: string; label: string }) {
 
 type StudentDay = Day & { status: Status | null; approvedLeave?: boolean; future: boolean; enrolled: boolean };
 
-/** One child's month, for parents: green present, red absent, amber late, blue leave. */
-export function StudentMonthGrid({ month, days, today, t = EN }: { month: string; days: StudentDay[]; today: string; t?: T }) {
+/**
+ * One child's month, for parents: green present, red absent, amber late, blue leave.
+ * `today` is the last day that counts; in a past year that is its end, which is not ringed as today.
+ */
+export function StudentMonthGrid({ month, days, today, ringToday = true, t = EN }: { month: string; days: StudentDay[]; today: string; ringToday?: boolean; t?: T }) {
   const byDate = new Map(days.map((d) => [d.date, d]));
   return (
     <div>
@@ -174,7 +177,7 @@ export function StudentMonthGrid({ month, days, today, t = EN }: { month: string
               if (!date) return <span key={di} />;
               const d = byDate.get(date);
               const n = Number(date.slice(8));
-              const ring = date === today && "ring-2 ring-primary ring-offset-1 ring-offset-card";
+              const ring = ringToday && date === today && "ring-2 ring-primary ring-offset-1 ring-offset-card";
               const base = cn("flex aspect-square items-center justify-center rounded-full text-[13px] font-medium", ring);
               if (!d || !d.enrolled || d.kind === "outside_session")
                 return (

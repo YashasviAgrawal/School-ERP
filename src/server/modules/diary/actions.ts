@@ -81,7 +81,7 @@ export async function markDiarySeenAction(studentId: string, entryIds: string[])
   return runAction(async () => {
     const out = await withChild(studentId, async (tx, child, ctx) => {
       if (!child.modules.includes("diary")) throw Errors.moduleDisabled("Diary");
-      if (child.readOnly) throw Errors.forbidden("acknowledge the diary for a former student");
+      if (child.readOnly) throw Errors.forbidden(child.pastYear ? "change a past school year" : "acknowledge the diary for a former student");
       return markSeen(tx, child.schoolId, ctx.user.id, child, entryIds.slice(0, 50));
     });
     revalidatePath("/family/diary");
