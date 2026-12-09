@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { HelpButton, type HelpTopic } from "@/components/onboarding/help-clip";
 
 /** "Today" card used on teacher & family home screens. */
 export function TodayCard({
@@ -99,11 +100,25 @@ export function SectionTitle({ children, action }: { children: React.ReactNode; 
   );
 }
 
-export function MobilePageTitle({ title, subtitle, action }: { title: string; subtitle?: React.ReactNode; action?: React.ReactNode }) {
+export function MobilePageTitle({
+  title,
+  subtitle,
+  action,
+  help,
+}: {
+  title: string;
+  subtitle?: React.ReactNode;
+  action?: React.ReactNode;
+  /** the main screens carry a short help clip (doc: ease-of-use guidelines) */
+  help?: HelpTopic;
+}) {
   return (
     <div className="mb-4 flex items-end justify-between gap-3 pt-1">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
+      <div className="min-w-0">
+        <div className="flex items-center gap-1">
+          <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
+          {help && <HelpButton help={help} className="-my-1 size-8" />}
+        </div>
         {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {action}

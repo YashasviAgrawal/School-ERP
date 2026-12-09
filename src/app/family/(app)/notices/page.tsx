@@ -21,7 +21,7 @@ export default async function FamilyNotices() {
   const rest = list.filter((n) => !(n.needsAck && !n.acknowledgedAt));
   return (
     <div>
-      <MobilePageTitle title={t.notices.title} subtitle={`${t.common.forName(child.firstName)}${isCommonApp ? ` · ${child.school.shortName ?? child.school.name}` : ""}`} />
+      <MobilePageTitle help={{ app: "family", topic: "notices" }} title={t.notices.title} subtitle={`${t.common.forName(child.firstName)}${isCommonApp ? ` · ${child.school.shortName ?? child.school.name}` : ""}`} />
       {!list.length ? (
         <EmptyState icon={Megaphone} title={t.notices.none} description={t.notices.noneHint(child.school.shortName ?? child.school.name, child.firstName)} />
       ) : (

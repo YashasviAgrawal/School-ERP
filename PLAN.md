@@ -368,7 +368,7 @@ Fee heads (tuition, transport, admission, exam, late fine), structures per class
 
 ## 4. Cross-cutting checklist (applies across modules)
 - [x] English + Hindi for teacher & family surfaces, switchable on the profile screen _(the switch is at the top of More in both apps; the admin panel stays English)_
-- [ ] Three-screen first-launch tour (teacher & family)
+- [x] Three-screen first-launch tour (teacher & family), and a short help clip on each main screen _(once per person and app, `users.tours_seen`; "Take the tour" under More replays it; `GET/POST /api/{teacher|family}/v1/me/tour`, and `/config` carries `tour.seen`)_
 - [ ] PWA manifest + icons (installable teacher & family apps)
 - [x] Every notification opens the exact item on the right child _(opening an alert switches the parent app to the child it is about, then opens the item)_
 - [x] Privacy notice on a parent's first login (DPDP) — `/family/privacy`, versioned, English and Hindi, audited per school; `GET/POST /api/family/v1/me/privacy`

@@ -35,7 +35,7 @@ export default async function TeacherRequests({ searchParams }: { searchParams: 
   const openCount = (open ?? rows).length;
   return (
     <div className="space-y-4">
-      <MobilePageTitle title={t.nav.requests} subtitle={R.subtitle} />
+      <MobilePageTitle help={{ app: "teacher", topic: "requests" }} title={t.nav.requests} subtitle={R.subtitle} />
       <nav className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
         {[
           { key: "open", label: R.toDo, href: "/teacher/requests", n: openCount },

@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SchoolMark } from "@/components/shell/logo";
 import { brandStyle, cn } from "@/lib/utils";
+import { BrandSheet } from "@/components/shell/brand-sheet";
 import { logoutAction, signOutEverywhereAction } from "@/server/auth/actions";
 import { selectSessionAction } from "@/server/auth/session-actions";
 import { ADMIN_NAV, visibleNav, type NavGroup } from "./admin-nav";
@@ -230,6 +231,7 @@ export function AdminShell({ surface, grants, modules, school, user, sessions, s
 
   return (
     <div style={brandStyle(school.brandColor)} className="min-h-dvh bg-background">
+      <BrandSheet color={school.brandColor} />
       <IdleLogout surface={surface} />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-sidebar lg:flex">
         {brand}

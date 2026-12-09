@@ -16,7 +16,8 @@ export const users = pgTable("users", {
   /** the privacy notice a parent acknowledged (version) and when (doc: DPDP, first login) */
   privacyAcceptedAt: timestamp({ withTimezone: true }),
   privacyNoticeVersion: text(),
-  tourCompletedAt: timestamp({ withTimezone: true }),
+  /** the apps whose first-launch tour this person has finished or skipped (doc: "a three-screen tour on first launch") */
+  toursSeen: text({ enum: ["teacher", "family"] }).array().notNull().default([]),
   lastLoginAt: timestamp({ withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

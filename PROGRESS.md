@@ -24,6 +24,19 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-09 · Cross-cutting — First-launch tour and help clips
+- **A three-screen tour on first launch** (doc, ease-of-use guidelines: "A three-screen tour on first launch and a short help clip on each main screen"). Each screen is a small animated picture of the real app, with one plain line under it:
+  - **Teacher:** your day (lessons left, the register, only the work that needs you); attendance in under a minute (everyone present, tap the absentee, submit; works offline); homework and marks.
+  - **Parent**, following the doc's "Per user" table: the Today card for the selected child; the child bar (brothers and sisters, drawn with the family's own children's names), or the bottom tabs when there is one child; leave in three taps.
+  - Swipe, the arrow keys or the dots move between screens; Skip is always there until the last one. A parent sees it after the privacy notice, never on top of it.
+- **It shows once per person and per app:** `users.tours_seen` replaces the unused `tour_completed_at` (migration `0008_first_launch_tour`). A teacher who is also a parent gets each app's tour once, on any phone. "Take the tour" under More replays it.
+- **A help clip on every main screen:** the "?" beside the title on Home, Diary, Results, Requests, Attendance, Notices and Timetable (parent), and on Home, My classes, Timetable, Requests, Attendance (and the register itself), Diary, Marks and Notices (teacher). Each clip plays three steps on its own, about four seconds each, like a story: progress bars, a picture of the thing to tap, one line about it. Tap the sides to go back or ahead; pause; watch again. With reduced motion it waits for a tap instead. The steps say only what the screen really does (the tap order absent, late, leave; AB and EX in marks; the evening digest).
+- **English and Hindi** for every tour screen and clip, in the plain words the apps already use; the help title is worded so it reads right for every screen name in Hindi.
+- **REST:** `GET/POST /api/{teacher|family}/v1/me/tour` (`{ app, seen }`); `/config` carries `tour: { seen }` for the teacher and parent apps, so native apps know when to show it.
+- **Fix found while checking — school colours in sheets and buttons:** `--primary` was worked out once on `:root`, so a school's colour reached gradients but not primary buttons, the selected child chip, or anything in a dialog or sheet (those are drawn outside the themed part of the page). `brandStyle` now sets primary and ring too, and the mobile and admin shells add the school's colour on `:root` (a checked hex value only). Green Valley's parent screens, tour and clips are now green, and St Anthony's buttons are its own blue.
+- **Tests:** `tests/tour.test.ts` (10 tests): remembered per app for a teacher who is also a parent, finishing twice keeps one entry, the wrong app's token and the admin surface are refused, config, every main screen has a three-step clip in both languages with a picture for each step, the clips say the same as the screens, and the colour sheet refuses anything but a hex colour. The endpoint isolation suite covers the new route.
+- Browser-checked on a phone screen: the teacher tour (then not again after a reload), the two-child parent tour with the children's names, a one-child parent going through the privacy notice and then the tour with the tabs screen, a clip playing, pausing and ending, a help button on every main screen, the replay from More, and the tour and a clip in Hindi. No console errors. Found and fixed on the way: the home "?" sat under the hero text and couldn't be tapped, and the tour's tap marker hid the result it had just tapped.
+
 ### 2026-12-09 · Cross-cutting — Hindi for the teacher app
 - **The teacher app now reads in Hindi too**, with the same switch at the top of More (doc, UX rules: "English and Hindi from day one, switchable on the profile screen"). Every teacher screen is translated:
   - Home (Today cards), More, my classes, a class and a student, the timetable, attendance (the list, the register with its confirm sheet and its saved or waiting-for-network states, the month heatmap) and the offline banner.
@@ -555,7 +568,7 @@ _Newest first. Each entry: date · module · what changed._
 From checking the document page by page against the build (in this order):
 - ✅ Privacy notice on a parent's first login (DPDP).
 - ✅ English and Hindi screens, switchable on the profile screen (parent and teacher apps; the admin panel stays English).
-- ⬜ Three-screen tour on first launch, and short help on each main screen.
+- ✅ Three-screen tour on first launch, and a short help clip on each main screen.
 - ⬜ 4-digit app PIN (or fingerprint) after the first login, for parents and teachers.
 - ⬜ Session picker in the parent app to view past years read-only.
 - ⬜ Full export of one school's data on request, deletion on request, and the backup and breach-response runbook.
@@ -582,6 +595,8 @@ From checking the document page by page against the build (in this order):
 | 2026-12-09 | The privacy notice is versioned in code, and read once per version per person | A wording change parents must see bumps the version; one acknowledgement covers every school, but each school's audit log records it |
 | 2026-12-09 | The language is the user's setting, not a URL prefix; dictionaries are typed objects | One switch changes the app, alerts and SMS together; TypeScript stops a missing Hindi string; no `[lang]` routes to keep in step |
 | 2026-12-09 | Server notes that apps show (attendance and marks locks) carry a code next to the English text | The apps say them in the reader's language; the REST API keeps sending the same English, so nothing breaks for other clients |
+| 2026-12-09 | The tour is remembered per person and per app on the server, not on the phone | A teacher who is also a parent sees each app's tour once; a new phone doesn't replay it, and "Take the tour" under More is always there |
+| 2026-12-09 | Help clips are animated steps drawn from the app's own words, not video files | They follow the language switch and the school's colour, cost nothing to download on a slow network, and change when a screen changes |
 | 2026-12-08 | Support access = a time-boxed `support_grants` row; the viewer runs under the school's own tenant context | VPS staff never get a general bypass; each visit is limited, read-only and visible to the school |
 | 2026-12-08 | If a principal's mobile already has a login, onboarding keeps it (no new temp password) | One person, one login across schools; avoids overwriting a password someone already uses |
 | 2026-12-08 | Setup checklist is a registry of steps | Each module adds its own go-live requirement without editing the checklist |

@@ -17,6 +17,7 @@ import { EN, type T } from "@/lib/i18n";
 import type { WindowCode } from "@/server/modules/attendance/service";
 import { cn } from "@/lib/utils";
 import { clearDraft, enqueue, isNetworkError, newKey, queuedFor, readDraft, writeDraft, type Status } from "./offline";
+import { HelpButton } from "@/components/onboarding/help-clip";
 
 const ORDER: Status[] = ["present", "absent", "late", "leave"];
 
@@ -199,7 +200,10 @@ export function MarkRegister({ register, surface, basePath }: { register: Regist
     <div className={cn("rounded-3xl border bg-card p-4 shadow-soft", surface === "admin" && "rounded-2xl")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">{A.register}</p>
+          <div className="flex items-center gap-1">
+            <p className="text-sm text-muted-foreground">{A.register}</p>
+            {surface === "teacher" && <HelpButton help={{ app: "teacher", topic: "attendance" }} className="-my-1.5 size-7 [&_svg]:size-4" />}
+          </div>
           <h1 className="text-2xl font-semibold tracking-tight">{t.common.classLabel(section.label)}</h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm font-medium">
             {t.date(date, "weekday")}

@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/misc";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/dialog";
 import { SchoolMark } from "@/components/shell/logo";
 import { brandStyle, cn } from "@/lib/utils";
+import { BrandSheet } from "@/components/shell/brand-sheet";
 import { selectChildAction } from "@/server/auth/session-actions";
 import { teacherSwitchSchoolAction } from "@/server/auth/actions";
 import { LangProvider, useT } from "@/lib/i18n/client";
@@ -86,6 +87,7 @@ export function MobileShell({
   return (
     <LangProvider lang={lang}>
     <div lang={lang} style={brandStyle(brandColor)} className="bg-canvas min-h-dvh">
+      <BrandSheet color={brandColor} />
       <div className="relative mx-auto min-h-dvh max-w-[480px] bg-background shadow-[0_0_0_1px_var(--border),0_30px_80px_-20px_rgb(0_0_0/0.15)]">
         {header}
         <main className="px-4 pb-28 pt-3 animate-fade-in">{children}</main>

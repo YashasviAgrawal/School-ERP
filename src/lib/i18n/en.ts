@@ -383,6 +383,164 @@ export const en = {
     allCaughtUp: "All caught up",
   },
 
+  /** First-launch tour and the help clip on each main screen (doc: ease-of-use guidelines) */
+  tour: {
+    label: "Welcome tour",
+    skip: "Skip",
+    next: "Next",
+    back: "Back",
+    start: "Get started",
+    step: (n: number, of: number) => `${n} of ${of}`,
+    replay: "Take the tour",
+    replayHint: "Three screens on how this app works",
+    family: {
+      today: { title: "Your child's day at a glance", body: "Home shows today's attendance, the periods, homework due and new notices. One card each, nothing to search for." },
+      children: { title: "All your children in one app", body: "Tap a name in the bar at the top. Every screen below follows that child." },
+      tabs: { title: "Homework, Result, Notice", body: "The tabs at the bottom hold the diary, results and requests. Everything else is under More." },
+      leave: { title: "Leave in three taps", body: "Requests, Apply for leave, pick the days. The class teacher sees it at once, and you get an alert with the answer." },
+    },
+    teacher: {
+      today: { title: "Your day, ready when you are", body: "Home shows the lessons left today, your class's attendance, and only the work that needs you." },
+      attendance: { title: "Attendance in under a minute", body: "Everyone starts as present. Tap only the absentees, then submit. It works without internet too." },
+      work: { title: "Homework and marks", body: "Post homework from Diary and enter test marks from Marks. Marks are kept on your phone as you type." },
+    },
+    mock: { maths: "Maths", english: "English", science: "Science", hindi: "Hindi", homework: "Chapter 4, questions 1 to 5", sick: "Fever", days: "Mon 14 to Tue 15", sent: "Sent", fair: "Science fair on Friday", students: "Aarav,Diya,Kabir,Meera,Rohan" },
+  },
+  help: {
+    open: "How this screen works",
+    title: (screen: string) => `How ${screen} works`,
+    again: "Watch again",
+    done: "Done",
+    pause: "Pause",
+    play: "Play",
+    prev: "Previous step",
+    next: "Next step",
+    family: {
+      home: {
+        title: "Home",
+        steps: [
+          { t: "Pick a child", b: "Tap a name in the bar at the top. Every card below is about that child." },
+          { t: "Today, one card each", b: "Attendance, today's periods, homework and new notices." },
+          { t: "Open the full screen", b: "Tap the link on a card to see everything, like the whole week's timetable." },
+        ],
+      },
+      diary: {
+        title: "Diary",
+        steps: [
+          { t: "Posted through the day", b: "Teachers post homework, classwork and notes. You get one summary in the evening." },
+          { t: "Due dates", b: "Each homework says when it is due. What is due today is marked." },
+          { t: "Mark as seen", b: "Tap Mark as seen and the teachers know you have read it." },
+        ],
+      },
+      results: {
+        title: "Results",
+        steps: [
+          { t: "Class tests", b: "Test marks appear here as soon as they are published." },
+          { t: "Exams", b: "Open an exam to see every subject. The line on each bar is the class average." },
+          { t: "Report card", b: "Download the report card as a PDF once the school publishes it." },
+        ],
+      },
+      requests: {
+        title: "Requests",
+        steps: [
+          { t: "Apply for leave", b: "Tap Apply for leave, pick the days and give a reason. It takes a few seconds." },
+          { t: "Anything else", b: "Ask for a certificate or a meeting, or a correction to your child's details." },
+          { t: "Follow the answer", b: "Each request shows Sent, Seen and Answered. You get an alert when the school replies." },
+        ],
+      },
+      attendance: {
+        title: "Attendance",
+        steps: [
+          { t: "This school year", b: "The top shows how many of the marked days your child was in school." },
+          { t: "Month by month", b: "Use the arrows to change month. Green is present, red absent, amber late." },
+          { t: "Days away", b: "Days away or late are listed under the month, with approved leave marked." },
+        ],
+      },
+      notices: {
+        title: "Notices",
+        steps: [
+          { t: "From the school and teachers", b: "Every notice arrives here, with an alert on your phone." },
+          { t: "Please acknowledge", b: "Some notices ask you to confirm you have read them. Tap Acknowledge." },
+          { t: "Urgent notices", b: "Urgent notices also come as an SMS, in your language." },
+        ],
+      },
+      timetable: {
+        title: "Timetable",
+        steps: [
+          { t: "Today first", b: "The timetable opens on today, period by period, with breaks." },
+          { t: "Any day of the week", b: "Tap a day at the top to see its lessons." },
+          { t: "No school", b: "On a holiday or weekly off the day says there are no classes." },
+        ],
+      },
+    },
+    teacher: {
+      home: {
+        title: "Home",
+        steps: [
+          { t: "Your day", b: "The lessons left today and your class's attendance, right at the top." },
+          { t: "Only what needs you", b: "Marks to enter, diary to post and parents' requests show up when they need you." },
+          { t: "Quick actions", b: "Post homework, send a notice or set a test in one tap." },
+        ],
+      },
+      classes: {
+        title: "My classes",
+        steps: [
+          { t: "Your sections", b: "Every section you teach, with how many students it has." },
+          { t: "Find a student", b: "Search by name, roll or admission number." },
+          { t: "Student profile", b: "Open a student to see their parents, attendance and report cards." },
+        ],
+      },
+      timetable: {
+        title: "Timetable",
+        steps: [
+          { t: "My lessons", b: "Your week day by day, with each lesson's class and time." },
+          { t: "Pick a day", b: "Tap a day to see its lessons. Free periods are marked." },
+          { t: "Your class's week", b: "As a class teacher you also see your class's whole week." },
+        ],
+      },
+      requests: {
+        title: "Requests",
+        steps: [
+          { t: "Waiting for you", b: "Leave and meeting requests from your class's parents come here." },
+          { t: "Answer in a tap", b: "Approve or reject with a ready note, or write your own." },
+          { t: "Leave fixes attendance", b: "Approved leave shows as Leave in the register, not Absent." },
+        ],
+      },
+      attendance: {
+        title: "Attendance",
+        steps: [
+          { t: "Everyone is present", b: "The register starts with every student present." },
+          { t: "Tap the absentees", b: "Tap once for absent. Tap again for late, then leave." },
+          { t: "Submit", b: "Check the summary and submit. Without internet it goes when you are back online." },
+        ],
+      },
+      diary: {
+        title: "Diary",
+        steps: [
+          { t: "Still to post", b: "Today's lessons with nothing in the diary are listed at the top." },
+          { t: "Post in seconds", b: "Pick the class and subject, choose homework, classwork or a note, and post." },
+          { t: "Parents see it", b: "It shows in their app, and in one digest every evening." },
+        ],
+      },
+      marks: {
+        title: "Marks",
+        steps: [
+          { t: "To enter", b: "Tests and exam papers waiting for your marks are at the top." },
+          { t: "Type the marks", b: "Use a number, AB for absent or EX for exempt. Drafts stay on your phone." },
+          { t: "Submit", b: "Check the summary and submit. Parents see marks once they are published." },
+        ],
+      },
+      announcements: {
+        title: "Notices",
+        steps: [
+          { t: "Write a notice", b: "Pick the classes and who it is for, and add a photo or a PDF." },
+          { t: "Now or later", b: "Send it at once or pick a time. Ask parents to acknowledge if you need to know they read it." },
+          { t: "See who read it", b: "Each notice you sent shows how many have read and acknowledged it." },
+        ],
+      },
+    },
+  },
+
   teacher: {
     session: (name: string) => `Session ${name}`,
     pf: {

@@ -4,6 +4,7 @@ import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
 import { AccountActions } from "@/components/mobile/account-actions";
 import { LanguageSwitch } from "@/components/common/language-switch";
+import { TourReplay } from "@/components/onboarding/tour";
 
 export default async function FamilyMore() {
   const ctx = await getFamilyContext();
@@ -49,6 +50,7 @@ export default async function FamilyMore() {
       </div>
       <SectionTitle>{t.more.help}</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        <TourReplay app="family" kids={ctx.children.map((c) => ({ id: c.id, firstName: c.firstName, photoUrl: c.photoUrl }))} />
         <ListRow icon={School} title={t.more.wrongDetails} subtitle={t.more.wrongDetailsHint} href="/family/requests" />
         <ListRow icon={Phone} title={t.more.contactOffice} subtitle={ctx.child.school.name} />
       </div>

@@ -16,6 +16,7 @@ import { STATUS_STYLE } from "@/components/calendar/styles";
 import { addDays, todayISO } from "@/lib/dates";
 import { fmtMarks } from "@/lib/grades";
 import { cn } from "@/lib/utils";
+import { HelpButton } from "@/components/onboarding/help-clip";
 
 export default async function FamilyHome() {
   const { child, user, t } = await getFamilyContext();
@@ -67,7 +68,8 @@ export default async function FamilyHome() {
     <div className="space-y-4">
       <div className="brand-gradient relative overflow-hidden rounded-3xl p-5 shadow-lifted">
         <div className="absolute -right-12 -top-12 size-44 rounded-full bg-white/10 blur-2xl" />
-        <div className="flex items-center gap-4">
+        <HelpButton help={{ app: "family", topic: "home" }} tone="onBrand" className="absolute right-3 top-3 z-10" />
+        <div className="flex items-center gap-4 pr-9">
           <Avatar name={child.name} src={child.photoUrl} size={56} className="ring-white/30" />
           <div className="min-w-0">
             <p className="text-sm opacity-85">{t.date(today, "weekday")}</p>

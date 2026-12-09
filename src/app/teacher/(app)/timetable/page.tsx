@@ -55,7 +55,7 @@ export default async function TeacherTimetable({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle title={t.timetable.title} subtitle={view === "class" ? TT.classWeek(myClass!.label) : TT.perWeek(weekTotal)} />
+      <MobilePageTitle help={{ app: "teacher", topic: "timetable" }} title={t.timetable.title} subtitle={view === "class" ? TT.classWeek(myClass!.label) : TT.perWeek(weekTotal)} />
 
       {myClass && (
         <div className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist">

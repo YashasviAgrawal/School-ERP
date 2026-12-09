@@ -6,6 +6,7 @@ import { loadEnabledModules, loadPermissionSet } from "@/server/core/rbac/engine
 import { getCurrentSession } from "@/server/core/academics/sessions";
 import { AppError } from "@/server/core/http/errors";
 import { noticeStatus } from "@/server/core/privacy/service";
+import { isTourApp, tourStatus } from "@/server/core/onboarding/tour";
 
 /**
  * GET /api/{surface}/v1/config — modules on for the school, the user's
@@ -33,6 +34,8 @@ export const GET = api({}, async (ctx) => {
   }
   // family apps show the privacy notice until this version is read (doc: DPDP, first login)
   const privacy = surface === "family" && claims ? await noticeStatus(claims.sub) : undefined;
+  // teacher and family apps show their first-launch tour until it is finished or skipped
+  const tour = isTourApp(surface) && claims ? await tourStatus(claims.sub, surface) : undefined;
   const below = (v: string | null, min: string) => !!v && v.localeCompare(min, undefined, { numeric: true }) < 0;
   return {
     surface,
@@ -46,5 +49,6 @@ export const GET = api({}, async (ctx) => {
     permissions,
     languages: ["en", "hi"],
     ...(privacy ? { privacyNotice: { version: privacy.version, acknowledged: privacy.acknowledged } } : {}),
+    ...(tour ? { tour: { seen: tour.seen } } : {}),
   };
 });

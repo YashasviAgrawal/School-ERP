@@ -17,6 +17,7 @@ import { schoolList } from "@/server/modules/requests/service";
 import { canAnnounce, inbox } from "@/server/modules/announcements/service";
 import { KIND_STYLE } from "@/components/requests/styles";
 import { NoticeRow } from "@/components/announcements/notice-card";
+import { HelpButton } from "@/components/onboarding/help-clip";
 
 export default async function TeacherHome() {
   const ctx = await getTeacherContext();
@@ -48,8 +49,9 @@ export default async function TeacherHome() {
     <div className="space-y-4">
       <div className="brand-gradient relative overflow-hidden rounded-3xl p-5 shadow-lifted">
         <div className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10 blur-2xl" />
-        <p className="text-sm opacity-85">{t.date(today, "weekday")}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+        <HelpButton help={{ app: "teacher", topic: "home" }} tone="onBrand" className="absolute right-3 top-3 z-10" />
+        <p className="pr-10 text-sm opacity-85">{t.date(today, "weekday")}</p>
+        <h1 className="mt-1 pr-8 text-2xl font-semibold tracking-tight">
           {t.greeting(tz)}, {firstName(ctx.user.name)}
         </h1>
         <p className="mt-1 text-sm opacity-85">

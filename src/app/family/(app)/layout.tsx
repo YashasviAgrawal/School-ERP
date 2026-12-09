@@ -3,6 +3,8 @@ import { ChildBar, MobileShell } from "@/components/shell/mobile-shell";
 import { SchoolMark, LogoMark } from "@/components/shell/logo";
 import { getFamilyContext } from "@/server/context/family";
 import { unreadCount } from "@/server/core/notifications";
+import { tourSeen } from "@/server/core/onboarding/tour";
+import { FirstLaunchTour } from "@/components/onboarding/tour";
 
 export default async function FamilyLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getFamilyContext();
@@ -32,6 +34,7 @@ export default async function FamilyLayout({ children }: { children: React.React
       }
     >
       {children}
+      {!tourSeen(ctx.user, "family") && <FirstLaunchTour app="family" kids={ctx.children.map((c) => ({ id: c.id, firstName: c.firstName, photoUrl: c.photoUrl }))} />}
     </MobileShell>
   );
 }

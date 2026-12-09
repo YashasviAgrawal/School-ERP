@@ -34,7 +34,7 @@ export default async function TeacherMarks({ searchParams }: { searchParams: Pro
 
   return (
     <div>
-      <MobilePageTitle
+      <MobilePageTitle help={{ app: "teacher", topic: "marks" }}
         title={t.teacher.more.marks}
         subtitle={t.teacher.more.marksHint}
         action={

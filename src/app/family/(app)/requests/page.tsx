@@ -29,7 +29,7 @@ export default async function FamilyRequests() {
   const leave = types.find((x) => x.kind === "leave");
   return (
     <div>
-      <MobilePageTitle
+      <MobilePageTitle help={{ app: "family", topic: "requests" }}
         title={t.requests.title}
         subtitle={t.common.forName(child.firstName)}
         action={

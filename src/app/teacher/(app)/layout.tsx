@@ -4,6 +4,8 @@ import { unreadCount } from "@/server/core/notifications";
 import { withTenant } from "@/server/db/tenant";
 import { openCount } from "@/server/modules/requests/service";
 import { AttendanceSync } from "@/components/attendance/attendance-sync";
+import { tourSeen } from "@/server/core/onboarding/tour";
+import { FirstLaunchTour } from "@/components/onboarding/tour";
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getTeacherContext();
@@ -28,6 +30,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
     >
       {children}
       {ctx.perms.moduleEnabled("attendance") && <AttendanceSync />}
+      {!tourSeen(ctx.user, "teacher") && <FirstLaunchTour app="teacher" />}
     </MobileShell>
   );
 }

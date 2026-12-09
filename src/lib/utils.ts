@@ -25,10 +25,32 @@ export function readableOn(hex: string) {
   return lum > 0.45 ? "#111827" : "#ffffff";
 }
 
-/** CSS variables that re-theme a subtree with a school's brand colour. */
+/**
+ * CSS variables that re-theme a subtree with a school's brand colour. The
+ * colours made from --brand on :root (primary, ring) are set again here: a
+ * custom property is worked out where it is declared, so they would otherwise
+ * keep the default colour.
+ */
 export function brandStyle(hex?: string | null): React.CSSProperties | undefined {
   if (!hex || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return undefined;
-  return { ["--brand" as string]: hex, ["--brand-foreground" as string]: readableOn(hex) } as React.CSSProperties;
+  const fg = readableOn(hex);
+  return {
+    ["--brand" as string]: hex,
+    ["--brand-foreground" as string]: fg,
+    ["--primary" as string]: hex,
+    ["--primary-foreground" as string]: fg,
+    ["--ring" as string]: hex,
+  } as React.CSSProperties;
+}
+
+/**
+ * The same colours for the whole page, as a style sheet: dialogs and sheets
+ * are drawn at the end of <body>, outside the themed subtree. The colour is a
+ * checked hex value, so nothing else can get into the sheet.
+ */
+export function brandRootCss(hex?: string | null) {
+  const vars = brandStyle(hex) as Record<string, string> | undefined;
+  return vars ? `:root{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(";")}}` : null;
 }
 
 export function pluralize(n: number, one: string, many = `${one}s`) {

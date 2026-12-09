@@ -43,7 +43,7 @@ export default async function FamilyAttendance({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle title={t.attendance.title} subtitle={child.classLabel ? `${child.firstName} · ${t.common.classLabel(child.classLabel)}` : child.firstName} />
+      <MobilePageTitle help={{ app: "family", topic: "attendance" }} title={t.attendance.title} subtitle={child.classLabel ? `${child.firstName} · ${t.common.classLabel(child.classLabel)}` : child.firstName} />
 
       <section className="rounded-3xl border bg-card p-5 shadow-soft">
         <p className="text-sm text-muted-foreground">{t.attendance.thisYear}</p>

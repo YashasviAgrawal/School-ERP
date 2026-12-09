@@ -59,7 +59,7 @@ export default async function FamilyResults() {
 
   return (
     <div className="space-y-1">
-      <MobilePageTitle
+      <MobilePageTitle help={{ app: "family", topic: "results" }}
         title={t.results.title}
         subtitle={`${child.firstName} · ${t.common.classLabel(data.section.label)}`}
       />

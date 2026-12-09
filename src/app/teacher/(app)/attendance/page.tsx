@@ -24,7 +24,7 @@ export default async function TeacherAttendance() {
 
   return (
     <div>
-      <MobilePageTitle title={t.attendance.title} subtitle={t.date(today, "weekday")} />
+      <MobilePageTitle help={{ app: "teacher", topic: "attendance" }} title={t.attendance.title} subtitle={t.date(today, "weekday")} />
       {toMark.length ? (
         <div className="space-y-3">
           {toMark.map((s) => (

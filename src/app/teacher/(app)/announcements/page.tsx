@@ -34,7 +34,7 @@ export default async function TeacherNotices({ searchParams }: { searchParams: P
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle
+      <MobilePageTitle help={{ app: "teacher", topic: "announcements" }}
         title={t.notices.title}
         subtitle={sends ? N.subtitleSends : N.subtitle}
         action={

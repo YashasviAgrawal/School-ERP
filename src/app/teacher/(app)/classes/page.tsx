@@ -14,7 +14,7 @@ export default async function MyClasses() {
   const counts = await withTeacher((tx) => sectionCounts(tx, ctx.school.id, ctx.teaching.map((x) => x.sectionId)));
   return (
     <div>
-      <MobilePageTitle title={t.nav.myClasses} subtitle={ctx.session ? `${ctx.session.name} · ${C.sections(ctx.teaching.length)}` : undefined} />
+      <MobilePageTitle help={{ app: "teacher", topic: "classes" }} title={t.nav.myClasses} subtitle={ctx.session ? `${ctx.session.name} · ${C.sections(ctx.teaching.length)}` : undefined} />
       {ctx.teaching.length ? (
         <ul className="grid gap-3">
           {ctx.teaching.map((x) => (

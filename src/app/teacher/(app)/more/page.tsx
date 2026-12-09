@@ -4,6 +4,7 @@ import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
 import { AccountActions } from "@/components/mobile/account-actions";
 import { LanguageSwitch } from "@/components/common/language-switch";
+import { TourReplay } from "@/components/onboarding/tour";
 import { prettyMobile } from "@/lib/utils";
 
 export default async function TeacherMore() {
@@ -44,6 +45,7 @@ export default async function TeacherMore() {
       </div>
       <SectionTitle>{M.contact}</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        <TourReplay app="teacher" />
         <ListRow href="/teacher/notifications/settings" icon={BellRing} tone="bg-info-soft text-info" title={t.more.notificationSettings} subtitle={M.notificationsHint} />
         <ListRow href="/teacher/profile" icon={UserPen} tone="bg-primary/10 text-primary" title={M.editProfile} subtitle={M.editProfileHint} />
         <ListRow icon={Phone} title={ctx.user.mobile ? `+91 ${prettyMobile(ctx.user.mobile)}` : M.noMobile} subtitle={M.mobile} />

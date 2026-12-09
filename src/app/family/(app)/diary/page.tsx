@@ -53,7 +53,7 @@ export default async function FamilyDiary({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle title={t.diary.title} subtitle={`${child.firstName} · ${t.common.classLabel(child.classLabel ?? "")}`} />
+      <MobilePageTitle help={{ app: "family", topic: "diary" }} title={t.diary.title} subtitle={`${child.firstName} · ${t.common.classLabel(child.classLabel ?? "")}`} />
 
       <div className="rounded-3xl border bg-card p-3 shadow-soft">
         <div className="mb-2 flex items-center justify-between px-1">

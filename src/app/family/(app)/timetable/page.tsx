@@ -34,7 +34,7 @@ export default async function FamilyTimetable({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle title={t.timetable.title} subtitle={`${child.firstName} · ${t.common.classLabel(child.classLabel ?? "")}`} />
+      <MobilePageTitle help={{ app: "family", topic: "timetable" }} title={t.timetable.title} subtitle={`${child.firstName} · ${t.common.classLabel(child.classLabel ?? "")}`} />
       {!week.filled ? (
         <EmptyState icon={CalendarClock} title={t.timetable.notPublished} description={t.timetable.notPublishedHint} />
       ) : (

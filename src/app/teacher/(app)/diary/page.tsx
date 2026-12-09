@@ -51,7 +51,7 @@ export default async function TeacherDiary({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-4">
-      <MobilePageTitle
+      <MobilePageTitle help={{ app: "teacher", topic: "diary" }}
         title={t.diary.title}
         subtitle={D.subtitle}
         action={

@@ -13,7 +13,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { sqlClient } from "@/server/db/client";
 import { withSystem, withTenant } from "@/server/db/tenant";
@@ -30,6 +30,7 @@ import { call, MODULES, TODAY, twoSchools, type Handler, type Res } from "./help
 
 import { GET as configGET } from "@/app/api/[surface]/v1/config/route";
 import { GET as inboxGET, POST as inboxPOST } from "@/app/api/[surface]/v1/me/notifications/route";
+import { GET as tourGET, POST as tourPOST } from "@/app/api/[surface]/v1/me/tour/route";
 import { POST as publishPOST } from "@/app/api/admin/v1/exams/[id]/results/publish/route";
 import { POST as logoutPOST } from "@/app/api/auth/v1/logout/route";
 import { POST as otpSendPOST } from "@/app/api/auth/v1/otp/send/route";
@@ -144,6 +145,15 @@ describe("shared endpoints", () => {
     expect(b.readAt).toBeNull();
     // a teacher token can't open the family inbox, nor another surface's
     expect((await call(inboxGET, "/api/family/v1/me/notifications", { surface: "family" }, { token: await teacherA() })).status).toBe(401);
+  });
+
+  it("the tour is the caller's own: marking it touches no one else", async () => {
+    const t = await teacherA();
+    works(await call(tourPOST, "/api/teacher/v1/me/tour", { surface: "teacher" }, { token: t, method: "POST" }));
+    const seen = await withSystem((tx) => tx.select({ id: users.id, s: users.toursSeen }).from(users).where(inArray(users.id, [w.A.teacher, w.B.teacher])));
+    expect(Object.fromEntries(seen.map((r) => [r.id, r.s]))).toEqual({ [w.A.teacher]: ["teacher"], [w.B.teacher]: [] });
+    // a teacher token can't read or mark the family app's tour
+    expect((await call(tourGET, "/api/family/v1/me/tour", { surface: "family" }, { token: t })).status).toBe(401);
   });
 
   it("signed file links can't be re-pointed at another school's file", async () => {
@@ -304,6 +314,7 @@ describe("coverage", () => {
   const COVERED = [
     "[surface]/v1/config",
     "[surface]/v1/me/notifications",
+    "[surface]/v1/me/tour",
     "admin/v1/exams/[id]/results/publish",
     "auth/v1/logout",
     "auth/v1/otp/send",
