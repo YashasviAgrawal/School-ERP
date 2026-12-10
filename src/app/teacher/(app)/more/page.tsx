@@ -3,6 +3,7 @@ import { getTeacherContext } from "@/server/context/teacher";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
 import { AccountActions } from "@/components/mobile/account-actions";
+import { InstallAppRow } from "@/components/pwa/install-row";
 import { LanguageSwitch } from "@/components/common/language-switch";
 import { TourReplay } from "@/components/onboarding/tour";
 import { AppLockRow } from "@/components/lock/pin-pad";
@@ -58,6 +59,7 @@ export default async function TeacherMore() {
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
         <AppLockRow surface="teacher" on={lock.on} fingerprint={lock.fingerprint} minutes={LOCK_AFTER_SEC / 60} />
         <ListRow href="/teacher/notifications/settings" icon={BellRing} tone="bg-info-soft text-info" title={t.more.notificationSettings} subtitle={M.notificationsHint} />
+        <InstallAppRow />
         <TourReplay app="teacher" />
       </div>
       {ctx.perms.canUseAdminPanel() && (

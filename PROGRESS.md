@@ -24,6 +24,44 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-10 · Cross-cutting — Installable apps that work offline
+- **Doc: "fast on low-end Android phones and slow networks; attendance and marks entry work offline", attendance "Works offline: saved on the phone and sent when the network returns", and "School-branded app builds" (the app's name, icon and colours; "A branded app opens straight to its school's login").** The register and marks screens already kept unsent work on the phone. Now the apps themselves open with no network.
+  - **Install:** the teacher app and the parent app each have their own manifest and home-screen icons (PNG, 192 and 512 px, plus maskable versions and an Apple touch icon), drawn on the server: the VPS mark with a tick for the teacher app and a heart for the parent app. A school's own parent link (`/family/login?school=CODE`) installs as that school's app, with its name ("St. Anthony's"), colour and logo, or its initials when there is no logo. Opened signed out, it lands on that school's login. **More → Install the app** installs in one tap where the browser offers it (Android Chrome); on an iPhone it shows the three Safari steps.
+  - **Offline:** a service worker for each app (`public/sw.js`, scoped to `/teacher` or `/family`).
+    - Pages come from the network when there is one, so nothing goes stale while online. The last copy of each page opened is kept for when there isn't, along with the code it runs on.
+    - A class teacher's registers for today are fetched ahead into the phone (at most every 20 minutes), so the morning register opens in a classroom with no signal.
+    - A page never opened on the phone shows a friendly "You're offline" page in English and Hindi.
+    - Writes, the API and files always go to the network; registers submitted offline still wait in the outbox and go when the network returns.
+  - **Privacy and the app lock:**
+    - Signing out (or the session ending) deletes the saved pages.
+    - On a phone with a PIN, the lock holds offline too. Once the app has been away for the lock time, a saved page is not shown; a "The app is locked" page asks to reconnect and enter the PIN.
+    - The admin panel and the console are not installable and keep nothing.
+  - **A register left open past midnight** (or a copy saved yesterday) now says "A new day has started" and won't take marks for the wrong day. "Open today's register" loads today's from the school. This could already happen to a page left open overnight, before offline support.
+- **Tests:** `tests/pwa.test.ts` (17).
+  - Manifests: the teacher app, the common parent app and a school's own. A suspended school, a school without its own app and a made-up code all get the common app.
+  - Short home-screen labels.
+  - Icons are real PNGs of the right size, and odd sizes are refused.
+  - A signed-out school app opens on that school's login.
+  - The service worker itself, run against a fake network and cache:
+    - it keeps the fallback pages and their code from install;
+    - network first, then the saved copy offline;
+    - it keeps the app's code;
+    - the lock offline after 15 minutes away (and never without a PIN);
+    - sign-out forgets everything;
+    - it keeps no login, PIN, error or redirect page;
+    - it leaves writes, the API, files and the other app alone;
+    - old versions are cleared per app;
+    - registers are fetched ahead with their code, and no more often than every 20 minutes.
+  - Breaking the lock rule or the sign-out rule fails the tests.
+- **Browser-checked on a production build:**
+  - **Teacher (Pixel 7):** signed in. The worker installed with scope `/teacher` and kept the 7-B register for today, plus 24 code files. Offline, the register opened and could be marked. Submitted offline: "Saved on this phone", one register in the outbox. Back online, it reached the school (18 records), then was removed from the demo data.
+  - **Offline, a page never opened:** showed the offline page.
+  - **Phone clock moved past midnight:** "A new day has started".
+  - **Signing out:** left only the offline and locked pages.
+  - **iPhone:** the branded login names its own manifest and icon. More showed "Add to your home screen" with the Safari steps. The parent app's worker is scoped to `/family`.
+  - No console errors, apart from the router's background prefetches failing while offline.
+- **Changed:** the root `app/manifest.ts` (one manifest that pointed everything at the parent app) is replaced by one per app. The school-logo reading moved to `src/server/core/platform/logo.ts` so the icons and the logo route share it.
+
 ### 2026-12-10 · Cross-cutting — OpenAPI specs, typed api-client and contract tests
 - **Doc, "Versioning rules": "Each version has an OpenAPI spec in the repository. The typed api-client package is generated from it, and each surface keeps a changelog. Contract tests in CI fail any change that breaks a published spec."** Done for all five REST surfaces: `auth`, `platform`, `admin`, `teacher` and `family`, each at v1, 61 operations in all.
   - **One source:** each operation is described once in zod (`src/server/api/contract/*.ts`: path, method, parameters, body, answer, the errors it can give, whether it takes an `Idempotency-Key`). The routes now validate their bodies with these same schemas, so the spec can't drift from what the server accepts.
@@ -647,7 +685,8 @@ From checking the document page by page against the build (in this order):
 - ✅ Full export of one school's data on request, deletion on request, and the backup and breach-response runbook.
 - ✅ Excel export on every admin list, and bulk actions (staff: add a role; requests: approve; students: move).
 - ✅ OpenAPI spec per surface and version, the typed api-client, changelogs, contract tests in CI, and the deprecation headers and banner.
-- ⬜ PWA icons; optional student login (setting `auth.studentLogin`); then Fees (Module 11, later phase).
+- ✅ Installable teacher and parent apps (icons, a school's own app, offline pages and registers, the lock offline).
+- ⬜ Optional student login (setting `auth.studentLogin`); then Fees (Module 11, later phase).
 - Push provider: plug FCM or web-push into `pushProvider()` when the native apps or PWA keys are ready (the console provider logs pushes until then).
 
 ## Decisions log
@@ -729,3 +768,5 @@ From checking the document page by page against the build (in this order):
 | 2026-12-10 | List exports run the page's own query with the page's filters, and `ids=` narrows to the ticked rows | What you see is what you get, permissions and row scope can't drift from the page, and one helper keeps every file looking the same |
 | 2026-12-10 | The API contract is zod in `src/server/api/contract`, and the OpenAPI files and client are generated from it and committed | The routes validate with the same schemas, so the spec can't drift from the server; committing the files lets CI compare them with what main has published |
 | 2026-12-10 | Every test call is checked against the committed JSON spec, strictly (no fields the spec doesn't list) | An answer that grows a field the spec doesn't list is caught the day it happens, not after an app depends on it; checking the published file, not the zod source, tests what the apps actually get |
+| 2026-12-10 | Pages are network-first in the service worker, never cache-first | Parents and teachers must never see yesterday's marks or attendance as today's while they have a network; the saved copy is only for when there is none |
+| 2026-12-10 | The service worker applies the app lock to saved pages, and sign-out deletes them | Offline pages hold children's data; a phone left unlocked shouldn't show them past the lock time, and the next person to sign in on a shared phone shouldn't see them at all |

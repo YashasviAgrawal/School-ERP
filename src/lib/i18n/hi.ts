@@ -368,6 +368,11 @@ export const hi: Dict = {
     darkMode: "डार्क मोड",
     signOutAll: "सभी डिवाइस से साइन आउट",
     signOut: "साइन आउट",
+    install: "ऐप इंस्टॉल करें",
+    installHint: "होम स्क्रीन पर, बिना ब्राउज़र के खुलता है, ऑफ़लाइन भी चलता है",
+    installIos: "होम स्क्रीन पर जोड़ें",
+    installIosSteps: ["Safari में नीचे शेयर बटन दबाएँ।", "नीचे स्क्रॉल करके Add to Home Screen दबाएँ।", "Add दबाएँ। अब से ऐप होम स्क्रीन से खुलेगा।"],
+    installDone: "ठीक है",
   },
 
   notifications: {
@@ -1022,6 +1027,10 @@ export const hi: Dict = {
       noSchool: "स्कूल बंद",
       savedOnPhone: "इस फ़ोन पर सहेजा गया",
       savedOnPhoneHint: (label: string) => `अभी नेटवर्क नहीं है। नेटवर्क आते ही ${label} की उपस्थिति अपने आप भेज दी जाएगी — आप ऐप बंद कर सकते हैं।`,
+      newDay: "नया दिन शुरू हो गया है",
+      newDayHint: (date: string) => `यह रजिस्टर ${date} का है। उपस्थिति लगाने के लिए आज का रजिस्टर खोलें।`,
+      newDayOffline: "फ़ोन के ऑनलाइन होते ही आज का रजिस्टर खुल जाएगा।",
+      openToday: "आज का रजिस्टर खोलें",
       backHome: "होम पर वापस",
       submitted: "उपस्थिति जमा हो गई",
       changesSaved: (n: number) => `${n} बदलाव सहेजे गए`,

@@ -37,6 +37,9 @@ export async function proxy(req: NextRequest) {
     url.pathname = `/${surface}/login`;
     url.search = "";
     if (req.method === "GET" && req.nextUrl.pathname !== `/${surface}`) url.searchParams.set("next", req.nextUrl.pathname);
+    // a school's own parent app (installed with start_url /family?school=CODE) opens on that school's login
+    const school = req.nextUrl.searchParams.get("school");
+    if (surface === "family" && school && /^[A-Za-z0-9-]{2,20}$/.test(school)) url.searchParams.set("school", school);
     const res = NextResponse.redirect(url);
     res.cookies.delete(names.access);
     res.cookies.delete(names.refresh);

@@ -38,7 +38,7 @@ export default async function AdminRegister({ params, searchParams }: { params: 
           </Link>
         </Button>
       </div>
-      <MarkRegister register={registerView(register)} surface="admin" basePath={`/admin/attendance/${sectionId}`} />
+      <MarkRegister register={registerView(register)} surface="admin" basePath={`/admin/attendance/${sectionId}`} timeZone={ctx.school.timeZone} />
     </div>
   );
 }

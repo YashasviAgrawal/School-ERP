@@ -4,8 +4,14 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { FamilyLoginForm } from "@/components/auth/forms";
 import { DemoAccounts } from "@/components/auth/demo-accounts";
 import { getBrandedFamilyClient, getSchoolByCode } from "@/server/core/platform/schools";
+import { familyAppMetadata } from "@/server/pwa/metadata";
 
-export const metadata: Metadata = { title: "Parent login" };
+
+/** A school's own login (?school=CODE) installs as that school's app. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ school?: string }> }): Promise<Metadata> {
+  const { school } = await searchParams;
+  return { title: "Parent login", ...(school ? await familyAppMetadata(school) : {}) };
+}
 
 export default async function FamilyLoginPage({ searchParams }: { searchParams: Promise<{ school?: string }> }) {
   const { school: code } = await searchParams;

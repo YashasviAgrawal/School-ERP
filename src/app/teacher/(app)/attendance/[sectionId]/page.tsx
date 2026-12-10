@@ -30,7 +30,7 @@ export default async function TeacherRegister({ params, searchParams }: { params
           <CalendarRange className="size-4" /> {ctx.t.teacher.att.monthView}
         </Link>
       </div>
-      <MarkRegister register={registerView(register)} surface="teacher" basePath={`/teacher/attendance/${sectionId}`} />
+      <MarkRegister register={registerView(register)} surface="teacher" basePath={`/teacher/attendance/${sectionId}`} timeZone={ctx.school.timeZone} />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { BellRing, Check, CheckCheck, ChevronLeft, ChevronRight, CloudOff, History, Info, Lock, PartyPopper, RotateCcw, Send, Sun, Undo2 } from "lucide-react";
+import { BellRing, CalendarClock, Check, CheckCheck, ChevronLeft, ChevronRight, CloudOff, History, Info, Lock, PartyPopper, RotateCcw, Send, Sun, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/misc";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/dialog";
@@ -48,10 +48,33 @@ function whyText(t: T, win: RegisterView["window"], day: RegisterView["day"]): s
   return typeof w === "function" ? w(day.title) : w;
 }
 
-export function MarkRegister({ register, surface, basePath }: { register: RegisterView; surface: "teacher" | "admin"; basePath: string }) {
+/** Today in the school's time zone, on this phone: it moves on at midnight even while the page stays open. */
+function useLocalToday(timeZone?: string) {
+  const [day, setDay] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!timeZone) return;
+    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    const read = () => setDay(fmt.format(new Date()));
+    read();
+    const timer = window.setInterval(read, 60_000);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [timeZone]);
+  return day;
+}
+
+export function MarkRegister({ register, surface, basePath, timeZone }: { register: RegisterView; surface: "teacher" | "admin"; basePath: string; timeZone?: string }) {
   const t = useT();
   const A = t.teacher.att;
-  const { section, date, today, day, marked, window: win, students } = register;
+  const { section, date, day, marked, window: win, students } = register;
+  // A register opened as "today" that is still on screen (or saved on the phone) after midnight is
+  // yesterday's: never let it be marked as today's.
+  const localToday = useLocalToday(timeZone);
+  const today = localToday && localToday > register.today ? localToday : register.today;
+  const staleDay = register.date === register.today && today !== register.today;
   const why = whyText(t, win, day);
   const base = marked?.updatedAt ?? marked?.markedAt ?? null;
   const initial = React.useMemo(() => Object.fromEntries(students.map((s) => [s.id, s.status])) as Record<string, Status>, [students]);
@@ -73,7 +96,7 @@ export function MarkRegister({ register, surface, basePath }: { register: Regist
   const [restored, setRestored] = React.useState(false);
   const [pending, start] = React.useTransition();
 
-  const editable = win.canSave && !outcome;
+  const editable = win.canSave && !outcome && !staleDay;
   const counts = countOf(statuses);
   const changedIds = students.filter((s) => statuses[s.id] !== initial[s.id]).map((s) => s.id);
   const dirty = !marked || changedIds.length > 0;
@@ -221,6 +244,26 @@ export function MarkRegister({ register, surface, basePath }: { register: Regist
       {day.kind === "working" && <StatusLine marked={marked} t={t} />}
     </div>
   );
+
+  if (staleDay && !outcome) {
+    return (
+      <div className="space-y-4">
+        {header}
+        <div className="flex flex-col items-center rounded-3xl border bg-card px-6 py-10 text-center shadow-soft" data-testid="register-new-day">
+          <span className="mb-4 flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <CalendarClock className="size-8" />
+          </span>
+          <p className="text-lg font-semibold">{A.newDay}</p>
+          <p className="mt-1 max-w-xs text-sm text-muted-foreground">{A.newDayHint(t.date(date, "weekday"))}</p>
+          {typeof navigator !== "undefined" && !navigator.onLine && <p className="mt-2 max-w-xs text-sm text-muted-foreground">{A.newDayOffline}</p>}
+          {/* a full load, so today's register comes from the school and not from the phone */}
+          <Button className="mt-6" onClick={() => window.location.assign(basePath)}>
+            {A.openToday}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (day.kind !== "working") {
     return (

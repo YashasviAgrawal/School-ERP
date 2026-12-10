@@ -8,7 +8,6 @@ export const metadata: Metadata = {
   title: { default: "VPS School ERP", template: "%s · VPS" },
   description: "One platform for schools, teachers and parents — attendance, homework, results and notices in one place.",
   applicationName: "VPS School ERP",
-  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {

@@ -9,6 +9,7 @@ import { FirstLaunchTour } from "@/components/onboarding/tour";
 import { LockWatcher } from "@/components/lock/pin-pad";
 import { appLockOn } from "@/server/core/identity/pin";
 import { LOCK_AFTER_SEC } from "@/server/core/identity/lock";
+import { OfflineSupport } from "@/components/pwa/offline-support";
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getTeacherContext();
@@ -35,6 +36,12 @@ export default async function TeacherLayout({ children }: { children: React.Reac
       {children}
       {ctx.perms.moduleEnabled("attendance") && <AttendanceSync />}
       {lockOn && <LockWatcher minutes={LOCK_AFTER_SEC / 60} />}
+      {/* the doc: attendance and marks entry work offline, so a class teacher's registers for today are kept fresh on the phone */}
+      <OfflineSupport
+        app="teacher"
+        lock={{ on: lockOn, afterSec: LOCK_AFTER_SEC }}
+        warm={["/teacher", ...(ctx.perms.moduleEnabled("attendance") ? ["/teacher/attendance", ...[...ctx.perms.assignments.classTeacherOf].map((id) => `/teacher/attendance/${id}`)] : [])]}
+      />
       {!tourSeen(ctx.user, "teacher") && <FirstLaunchTour app="teacher" />}
     </MobileShell>
   );

@@ -369,6 +369,11 @@ export const en = {
     darkMode: "Dark mode",
     signOutAll: "Sign out of all devices",
     signOut: "Sign out",
+    install: "Install the app",
+    installHint: "On your home screen, opens without the browser, works offline",
+    installIos: "Add to your home screen",
+    installIosSteps: ["Tap the Share button at the bottom of Safari.", "Scroll down and tap Add to Home Screen.", "Tap Add. The app opens from your home screen from now on."],
+    installDone: "Got it",
   },
 
   notifications: {
@@ -1025,6 +1030,10 @@ export const en = {
       noSchool: "No school",
       savedOnPhone: "Saved on this phone",
       savedOnPhoneHint: (label: string) => `There's no network right now. ${label}'s attendance will be sent automatically as soon as you're back online — you can close the app.`,
+      newDay: "A new day has started",
+      newDayHint: (date: string) => `This register is from ${date}. Open today's register to mark attendance.`,
+      newDayOffline: "Today's register opens as soon as this phone is back online.",
+      openToday: "Open today's register",
       backHome: "Back to home",
       submitted: "Attendance submitted",
       changesSaved: (n: number) => `${s(n, "change")} saved`,
