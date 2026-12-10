@@ -1,7 +1,7 @@
 import { and, asc, count, desc, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Tx } from "@/server/db/client";
-import { Errors } from "@/server/core/http/errors";
+import { AppError, Errors } from "@/server/core/http/errors";
 import { parseInput } from "@/server/core/http/validate";
 import { audit } from "@/server/core/audit";
 import { emit } from "@/server/core/events/emit";
@@ -657,4 +657,38 @@ export async function familyActorFor(tx: Tx, schoolId: string, userId: string, s
     limit 1`);
   const r = rows[0];
   return { schoolId, userId, name: r?.name ?? "Parent", studentId, sectionId: r?.section_id ?? null, sessionId: r?.session_id ?? null };
+}
+
+/** Kinds the office can approve from the list without opening each one. */
+export const BULK_APPROVE_KINDS: RequestKind[] = ["leave", "certificate", "meeting"];
+
+/**
+ * Bulk action on the requests list: approve several open requests at once. Each one is decided on its
+ * own (inside a savepoint), so one that can't be approved doesn't stop the rest. Profile corrections
+ * change a child's record and questions need an answer, so those are left to be opened one by one.
+ */
+export async function approveMany(tx: Tx, actor: SchoolActor, ids: string[], today: string) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) throw Errors.validation("Choose at least one request.");
+  if (unique.length > 100) throw Errors.validation("Approve at most 100 requests at a time.");
+  const rows = await tx.select({ id: requests.id, kind: requests.kind, status: requests.status }).from(requests).where(and(eq(requests.schoolId, actor.schoolId), inArray(requests.id, unique)));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const approved: string[] = [];
+  const skipped: { id: string; reason: string }[] = [];
+  for (const id of unique) {
+    const r = byId.get(id);
+    if (!r) skipped.push({ id, reason: "Not found" });
+    else if (!OPEN.includes(r.status)) skipped.push({ id, reason: `Already ${STATUS_LABEL[r.status].toLowerCase()}` });
+    else if (!BULK_APPROVE_KINDS.includes(r.kind)) skipped.push({ id, reason: r.kind === "query" ? "Questions need an answer" : "Profile corrections need a look one by one" });
+    else {
+      try {
+        await tx.transaction((sp) => decide(sp, actor, id, { decision: "approve" }, today));
+        approved.push(id);
+      } catch (e) {
+        if (!(e instanceof AppError)) throw e;
+        skipped.push({ id, reason: e.message });
+      }
+    }
+  }
+  return { approved, skipped };
 }

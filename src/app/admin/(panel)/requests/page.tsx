@@ -3,13 +3,13 @@ import { Clock3, Hourglass, Inbox, Settings2 } from "lucide-react";
 import { getAdminContext, withAdmin } from "@/server/context/admin";
 import { KIND_LABEL, REQUEST_KINDS, schoolList, type RequestKind } from "@/server/modules/requests/service";
 import { getSetting } from "@/server/core/settings";
-import { Avatar } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
-import { EmptyState, PageHeader, StatCard, Table, TBody, TD, TH, THead, TR } from "@/components/ui/display";
+import { EmptyState, PageHeader, StatCard } from "@/components/ui/display";
 import { ModuleOff, NoAccess } from "@/components/common/states";
 import { UrlSearch } from "@/components/common/url-search";
-import { KIND_STYLE, StatusBadge } from "@/components/requests/styles";
-import { fmtDate, fmtRelative } from "@/lib/dates";
+import { KIND_STYLE } from "@/components/requests/styles";
+import { ExportButton } from "@/components/common/bulk";
+import { RequestTable } from "@/components/requests/request-table";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Parent requests" };
@@ -48,6 +48,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     const s = p.toString();
     return `/admin/requests${s ? `?${s}` : ""}`;
   };
+  const exportHref = href({}).replace("/admin/requests", "/admin/requests/export");
   const now = new Date();
   const overdue = (iso: string) => data != null && now.getTime() - Date.parse(iso) > data.hours * 3600_000;
   const open = data?.open ?? [];
@@ -60,13 +61,16 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         title="Parent requests"
         description="Leave, profile corrections, certificates, meetings and questions from parents. Class teachers handle their own class; the office sees everything."
         actions={
-          canConfigure && (
-            <Button asChild variant="outline">
-              <Link href="/admin/requests/types">
-                <Settings2 /> Request types
-              </Link>
-            </Button>
-          )
+          <>
+            {canAct && <ExportButton href={exportHref} />}
+            {canConfigure && (
+              <Button asChild variant="outline">
+                <Link href="/admin/requests/types">
+                  <Settings2 /> Request types
+                </Link>
+              </Button>
+            )}
+          </>
         }
       />
       {!data ? (
@@ -115,56 +119,22 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
               description={view === "open" && !kind && !q && !route ? "New requests from parents show up here, oldest first." : "Try another filter."}
             />
           ) : (
-            <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Child</TH>
-                    <TH>Request</TH>
-                    <TH>Goes to</TH>
-                    <TH>{view === "closed" ? "Closed" : "Raised"}</TH>
-                    <TH>Status</TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {data.rows.map((r) => {
-                    const K = KIND_STYLE[r.kind];
-                    const late = (r.status === "submitted" || r.status === "in_review") && overdue(r.lastActivityAt);
-                    return (
-                      <TR key={r.id} className="group relative">
-                        <TD>
-                          <Link href={`/admin/requests/${r.id}`} className="flex items-center gap-3 after:absolute after:inset-0">
-                            <Avatar name={r.student.name} src={r.student.photo} size={34} />
-                            <span className="min-w-0">
-                              <span className="block truncate font-medium group-hover:text-primary">{r.student.name}</span>
-                              <span className="block text-xs text-muted-foreground">{r.student.label ? `Class ${r.student.label}` : "No class"}</span>
-                            </span>
-                          </Link>
-                        </TD>
-                        <TD className="max-w-md">
-                          <span className="flex items-start gap-2.5">
-                            <span className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg", K.tone)}>
-                              <K.icon className="size-3.5" />
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block font-medium">{r.type}</span>
-                              <span className="line-clamp-1 text-xs text-muted-foreground">{r.summary}</span>
-                            </span>
-                          </span>
-                        </TD>
-                        <TD className="whitespace-nowrap text-sm text-muted-foreground">{r.route === "office" ? "Office" : "Class teacher"}</TD>
-                        <TD className={cn("whitespace-nowrap text-sm", late ? "font-medium text-warning" : "text-muted-foreground")}>
-                          {view === "closed" ? fmtDate(r.lastActivityAt, "short") : fmtRelative(r.createdAt)}
-                        </TD>
-                        <TD>
-                          <StatusBadge status={r.status} />
-                        </TD>
-                      </TR>
-                    );
-                  })}
-                </TBody>
-              </Table>
-            </div>
+            <RequestTable
+              closedView={view === "closed"}
+              exportHref={exportHref}
+              rows={data.rows.map((r) => ({
+                id: r.id,
+                kind: r.kind,
+                type: r.type,
+                status: r.status,
+                route: r.route,
+                summary: r.summary,
+                student: { name: r.student.name, photo: r.student.photo, label: r.student.label },
+                createdAt: r.createdAt,
+                lastActivityAt: r.lastActivityAt,
+                late: (r.status === "submitted" || r.status === "in_review") && overdue(r.lastActivityAt),
+              }))}
+            />
           )}
         </>
       )}

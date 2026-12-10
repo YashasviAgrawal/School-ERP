@@ -4,8 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRightLeft, ChevronRight, Download, Phone, X } from "lucide-react";
+import { ArrowRightLeft, ChevronRight, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BulkBar, ExportPicked, useSelection } from "@/components/common/bulk";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
@@ -43,23 +44,10 @@ export function StudentTable({
   exportHref: string;
   today: string;
 }) {
-  // Selection belongs to the rows on screen: a new page or filter starts empty.
-  const [sel, setSel] = React.useState<{ rows: StudentTableRow[]; ids: Set<string> }>({ rows, ids: new Set() });
-  const selected = sel.rows === rows ? sel.ids : new Set<string>();
-  const setSelected = (next: Set<string> | ((s: Set<string>) => Set<string>)) =>
-    setSel((s) => ({ rows, ids: typeof next === "function" ? next(s.rows === rows ? s.ids : new Set()) : next }));
+  const sel = useSelection(rows, (r) => r.status === "active");
+  const selected = sel.selected;
   const [moveOpen, setMoveOpen] = React.useState(false);
-  const all = rows.length > 0 && rows.every((r) => selected.has(r.id));
-  const some = selected.size > 0 && !all;
-  const selectable = canManage && rows.some((r) => r.status === "active");
-
-  const toggle = (id: string) =>
-    setSelected((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+  const selectable = canManage && sel.any;
 
   return (
     <>
@@ -72,8 +60,8 @@ export function StudentTable({
                   <th className="w-10 pl-5">
                     <Checkbox
                       aria-label="Select all on this page"
-                      checked={all ? true : some ? "indeterminate" : false}
-                      onCheckedChange={() => setSelected(all ? new Set() : new Set(rows.filter((r) => r.status === "active").map((r) => r.id)))}
+                      checked={sel.all ? true : sel.some ? "indeterminate" : false}
+                      onCheckedChange={sel.toggleAll}
                     />
                   </th>
                 )}
@@ -91,7 +79,7 @@ export function StudentTable({
                   <tr key={r.id} className={cn("group border-b transition-colors last:border-0 hover:bg-muted/40", on && "bg-primary/5 hover:bg-primary/5")}>
                     {selectable && (
                       <td className="pl-5">
-                        {r.status === "active" && <Checkbox aria-label={`Select ${r.name}`} checked={on} onCheckedChange={() => toggle(r.id)} />}
+                        {r.status === "active" && <Checkbox aria-label={`Select ${r.name}`} checked={on} onCheckedChange={() => sel.toggle(r.id)} />}
                       </td>
                     )}
                     <td className={cn("px-4 py-2.5", !selectable && "pl-5")}>
@@ -154,31 +142,14 @@ export function StudentTable({
         </div>
       </div>
 
-      <div
-        className={cn(
-          "fixed inset-x-0 bottom-4 z-30 mx-auto flex w-[calc(100%-2rem)] max-w-xl items-center gap-2 rounded-2xl border bg-popover/95 p-2 pl-4 shadow-lifted backdrop-blur-xl transition-all lg:left-64",
-          selected.size ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0",
-        )}
-        role="toolbar"
-        aria-label="Bulk actions"
-      >
-        <p className="flex-1 text-sm font-medium">
-          {selected.size} selected
-        </p>
-        <Button size="sm" variant="outline" asChild>
-          <a href={`${exportHref}${exportHref.includes("?") ? "&" : "?"}ids=${[...selected].join(",")}`}>
-            <Download /> Export
-          </a>
-        </Button>
+      <BulkBar count={selected.size} onClear={sel.clear}>
+        <ExportPicked href={exportHref} ids={sel.ids} />
         <Button size="sm" onClick={() => setMoveOpen(true)}>
           <ArrowRightLeft /> Move to section
         </Button>
-        <Button size="icon-sm" variant="ghost" aria-label="Clear selection" onClick={() => setSelected(new Set())}>
-          <X />
-        </Button>
-      </div>
+      </BulkBar>
 
-      <MoveDialog open={moveOpen} onOpenChange={setMoveOpen} studentIds={[...selected]} names={rows.filter((r) => selected.has(r.id)).map((r) => r.name)} sections={sections} today={today} onDone={() => setSelected(new Set())} />
+      <MoveDialog open={moveOpen} onOpenChange={setMoveOpen} studentIds={sel.ids} names={sel.picked.map((r) => r.name)} sections={sections} today={today} onDone={sel.clear} />
     </>
   );
 }

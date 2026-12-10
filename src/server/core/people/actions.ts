@@ -12,6 +12,7 @@ import type { AcademicActor } from "@/server/core/academics/common";
 import { changeUserMobile, linkGuardian, lookupGuardian, removeGuardian, requestMobileChange, setPrimaryGuardian, type GuardianInput } from "./guardians";
 import { addDocument, admitStudent, markLeft, moveStudents, readmitStudent, removeDocument, setStudentPhoto, updateStudent, type AdmitInput, type StudentDetails } from "./students";
 import { addStaff, setRolesForStaff, setStaffPhoto, setStaffStatus, updateOwnProfile, updateStaff, type AddStaffInput, type StaffDetails } from "./staff";
+import { addRoleToStaff } from "@/server/core/rbac/manage";
 import { checkStaffRows, checkStudentRows, commitStaffRows, commitStudentRows, mapHeaders, readSheet, STAFF_FIELDS, STUDENT_FIELDS, summarize, toRawRows, type RawRow } from "./import";
 
 const WHAT: Record<string, string> = {
@@ -113,6 +114,10 @@ export async function uploadStaffPhotoAction(staffId: string, form: FormData) {
 }
 export async function setRolesForStaffAction(staffId: string, roleIds: string[]) {
   return peopleAction("roles.manage", (tx, a) => setRolesForStaff(tx, a, staffId, roleIds));
+}
+/** Bulk action on the staff list. */
+export async function addRoleToStaffAction(staffIds: string[], roleId: string) {
+  return peopleAction("roles.manage", (tx, a) => addRoleToStaff(tx, a, staffIds, roleId));
 }
 
 /* ------------------------------------------------------------------- import */

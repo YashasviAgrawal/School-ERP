@@ -8,6 +8,7 @@ import { AdminCalendar, AdminCalendarList } from "@/components/calendar/admin-ca
 import { TYPE_STYLE } from "@/components/calendar/styles";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui/display";
 import { ModuleOff, NoAccess } from "@/components/common/states";
+import { ExportButton } from "@/components/common/bulk";
 import { isMonth, monthBounds, todayISO } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -62,7 +63,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         title="Academic calendar"
         description="Holidays, events and PTMs for the whole year. Parents and teachers see the parts meant for them; holidays decide which days attendance is taken."
         actions={
-          <div className="flex rounded-lg border bg-card p-0.5 shadow-soft">
+          <>
+            <ExportButton href={`/admin/calendar/export${types.length ? `?types=${types.join(",")}` : ""}`} label="Export year" />
+            <div className="flex rounded-lg border bg-card p-0.5 shadow-soft">
             {[
               ["month", "Month", LayoutGrid],
               ["list", "Year list", List],
@@ -78,7 +81,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                 </Link>
               );
             })}
-          </div>
+            </div>
+          </>
         }
       />
 

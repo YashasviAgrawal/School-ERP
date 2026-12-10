@@ -24,6 +24,17 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-10 · Cross-cutting — Excel export and bulk actions on admin lists
+- **Doc, admin panel: "Bulk actions and Excel import and export on every list."** Every record list in the admin panel now has an **Export** button that downloads what the page shows, with its filters, as Excel:
+  - **Staff** (employee no., designation, mobile, email, roles, class teacher of, subjects, joining date, status, last sign-in), **Parent requests** (open, closed or all, by kind and route), **Notices** (sent, scheduled or withdrawn, with how many parents were reached, read and acknowledged), **Audit log** (with the search, newest 10,000 entries), **Academic calendar** (the whole session, with the type filter) and **Class tests** (one section or the whole school, with marks entered and status).
+  - Already there from earlier modules: students, the attendance register and below-threshold lists, and exam results.
+  - One look for all of them (`src/server/core/excel.ts`): a coloured header row that stays put while scrolling, filters on every column, dates as real Excel dates (they sort), times in the school's time zone, and a file name like `STANTHONY-staff-2026-12-10.xlsx`. Every export is written to the school's audit log (`staff.exported`, `requests.exported`, …).
+- **Bulk actions,** with one floating toolbar shared by every list (`src/components/common/bulk.tsx`, also now used by the students list):
+  - **Staff:** tick cards (or "Select all") → **Export** just those, or **Add a role** to all of them at once. Their other roles stay; people who already have the role are counted and left alone; each person's change is in the audit log. Needs *Manage roles & permissions*.
+  - **Parent requests:** tick rows → **Export** just those, or **Approve** them together. Only open leave, certificate and meeting requests are approved in bulk; profile corrections change a child's record and questions need an answer, so those stay to be opened one by one (the dialog says how many and why). Each request is decided on its own, inside a savepoint, so one that can't be approved (for example a class teacher picking an office request) is reported and the rest still go through; parents get the usual notification, and approved leave reaches the register as before.
+- **Tests:** `tests/bulk-lists.test.ts` (6): the Excel file's header, frozen row, filters, real dates and India times; adding a role to two staff keeps their roles, does nothing the second time and writes two audit entries; another school's staff or roles can't be reached; a class teacher approves their class's leave but not an office certificate; the office approves the rest while a question, an already-approved request and another school's request are skipped with reasons; empty and oversized batches are refused.
+- **Browser-checked** (admin at 1440 px, demo school): staff export (17 rows, 12 columns); ticked two teachers → "2 selected" → export of 2 rows → Add a role → "Office staff added to 2 people" (then undone in the demo data); requests export (4 open); Select all → "Approve 3" (the profile correction left out) → dialog listing the three; approved one leave request → toast, 3 left open; notices (9), audit log (394), calendar (132) and class tests (37) exports open in Excel with the right columns; the audit log shows each export. No console errors.
+
 ### 2026-12-09 · Cross-cutting — A school's data: export, deletion, runbook
 - **Full export of one school on request** (doc, Security: "a full export of one school on request"; DPDP: "export or deletion of a school's data on request"). One ZIP: a CSV for every table of school data (40 today, found from the database itself, so a new module's tables are included automatically), `people/users.csv` with the names, mobiles and emails of the school's staff and parents, `school.csv`, every uploaded file, a README and a manifest with row counts. Passwords, PINs and sign-in tokens are never exported; internal plumbing (the event queue, sign-in sessions, delivery logs) is left out.
 - **Safe by construction:** PostgreSQL writes each CSV itself (`COPY`) inside a transaction set to the school, so its row-level security applies on top of the `school_id` filter: another school's rows can't get in even through a mistake. The ZIP is streamed to disk, so a large school never sits in memory.
@@ -616,7 +627,7 @@ From checking the document page by page against the build (in this order):
 - ✅ Fingerprint unlock beside the PIN (WebAuthn).
 - ✅ Session picker in the parent app to view past years read-only.
 - ✅ Full export of one school's data on request, deletion on request, and the backup and breach-response runbook.
-- ⬜ Excel export on every admin list, and bulk actions.
+- ✅ Excel export on every admin list, and bulk actions (staff: add a role; requests: approve; students: move).
 - ⬜ OpenAPI spec per surface and version, with contract tests in CI.
 - ⬜ PWA icons; optional student login (setting `auth.studentLogin`); then Fees (Module 11, later phase).
 - Push provider: plug FCM or web-push into `pushProvider()` when the native apps or PWA keys are ready (the console provider logs pushes until then).
@@ -696,3 +707,5 @@ From checking the document page by page against the build (in this order):
 | 2026-12-09 | The seed back-dates rows by matching `created_at = now()` inside the seeding transaction | Postgres `now()` is fixed per transaction, so this reaches exactly the rows the service just wrote, without changing the services for demo data |
 | 2026-12-09 | The common app logins (`vps-family`, `vps-teacher`) come from the seed, so CI seeds before testing | They are platform rows every environment needs; the seed is also exercised on every push |
 | 2026-12-09 | Isolation tests check both the answer and the database | A 404 alone doesn't prove nothing was written into the other school |
+| 2026-12-10 | Bulk approve covers only leave, certificate and meeting requests; each one runs in its own savepoint | A profile correction rewrites a child's record and a question needs a written answer, so both deserve a look; a savepoint keeps one refusal from undoing the others |
+| 2026-12-10 | List exports run the page's own query with the page's filters, and `ids=` narrows to the ticked rows | What you see is what you get, permissions and row scope can't drift from the page, and one helper keeps every file looking the same |

@@ -6,6 +6,7 @@ import { auditLogs } from "@/server/core/audit/schema";
 import { EmptyState, PageHeader } from "@/components/ui/display";
 import { Button } from "@/components/ui/button";
 import { NoAccess } from "@/components/common/states";
+import { ExportButton } from "@/components/common/bulk";
 import { UrlSearch } from "@/components/common/url-search";
 import { AuditList } from "@/components/common/audit-list";
 
@@ -38,7 +39,12 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
   };
   return (
     <div>
-      <PageHeader eyebrow="Settings" title="Audit log" description="Every sensitive change at your school — including when VPS support looked at your data, and why." />
+      <PageHeader
+        eyebrow="Settings"
+        title="Audit log"
+        description="Every sensitive change at your school — including when VPS support looked at your data, and why."
+        actions={<ExportButton href={`/admin/audit/export${q ? `?q=${encodeURIComponent(q)}` : ""}`} />}
+      />
       <div className="mb-4">
         <UrlSearch placeholder="Search action, summary or person" />
       </div>

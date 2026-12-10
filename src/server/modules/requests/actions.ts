@@ -11,6 +11,7 @@ import type { Tx } from "@/server/db/client";
 import { getSchoolById } from "@/server/core/platform/schools";
 import { todayISO } from "@/lib/dates";
 import {
+  approveMany,
   comment,
   decide,
   familyActorFor,
@@ -104,6 +105,16 @@ export async function decideRequestAction(surface: Surface, id: string, input: D
   return runAction(async () => {
     const { ip } = await requestMeta();
     const out = await asHandler(surface, ip, (tx, actor, tz) => decide(tx, actor, id, input, todayISO(tz)));
+    refresh(surface);
+    return out;
+  });
+}
+
+/** Bulk action on the requests list. */
+export async function approveRequestsAction(surface: Surface, ids: string[]) {
+  return runAction(async () => {
+    const { ip } = await requestMeta();
+    const out = await asHandler(surface, ip, (tx, actor, tz) => approveMany(tx, actor, ids, todayISO(tz)));
     refresh(surface);
     return out;
   });

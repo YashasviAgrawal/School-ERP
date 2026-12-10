@@ -388,3 +388,39 @@ export async function setStaffRoles(tx: Tx, actor: Actor, userId: string, roleId
   });
 }
 
+
+/**
+ * Bulk action on the staff list: give one role to several staff at once (their other roles stay).
+ * Adding a role never takes access away, so the lock-out checks of setStaffRoles aren't needed.
+ */
+export async function addRoleToStaff(tx: Tx, actor: Actor, staffIds: string[], roleId: string) {
+  const ids = [...new Set(staffIds)];
+  if (!ids.length) throw Errors.validation("Choose at least one person.");
+  if (ids.length > 500) throw Errors.validation("Choose at most 500 people at a time.");
+  const [role] = await tx.select({ id: roles.id, name: roles.name }).from(roles).where(and(eq(roles.schoolId, actor.schoolId), eq(roles.id, roleId)));
+  if (!role) throw Errors.validation("That role no longer exists. Refresh and try again.");
+  const members = await tx
+    .select({ userId: staff.userId, name: users.name, has: sql<boolean>`exists (select 1 from ${userRoles} ur where ur.school_id = ${staff.schoolId} and ur.user_id = ${staff.userId} and ur.role_id = ${roleId})` })
+    .from(staff)
+    .innerJoin(users, eq(users.id, staff.userId))
+    .where(and(eq(staff.schoolId, actor.schoolId), inArray(staff.id, ids), isNull(staff.deletedAt)));
+  if (members.length !== ids.length) throw Errors.notFound("Staff member");
+  const toAdd = members.filter((m) => !m.has);
+  if (toAdd.length) {
+    await tx.insert(userRoles).values(toAdd.map((m) => ({ schoolId: actor.schoolId, userId: m.userId, roleId }))).onConflictDoNothing();
+    for (const m of toAdd)
+      await audit(tx, {
+        schoolId: actor.schoolId,
+        actorId: actor.userId,
+        actorName: actor.name,
+        surface: "admin",
+        action: "staff.roles_changed",
+        entity: "user",
+        entityId: m.userId,
+        summary: `${m.name} now also has the ${role.name} role`,
+        after: { added: role.name },
+        ip: actor.ip,
+      });
+  }
+  return { role: role.name, added: toAdd.length, already: members.length - toAdd.length };
+}

@@ -5,6 +5,7 @@ import { canAnnounce, sentList } from "@/server/modules/announcements/service";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui/display";
 import { ModuleOff, NoAccess } from "@/components/common/states";
+import { ExportButton } from "@/components/common/bulk";
 import { SentList, mainCounts } from "@/components/announcements/sent-list";
 import { cn, percent } from "@/lib/utils";
 
@@ -48,11 +49,14 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
         title="Announcements"
         description="Notices to the whole school, classes or chosen families. Parents get them in the app, with a push alert; urgent ones can also go by SMS."
         actions={
-          <Button asChild>
-            <Link href="/admin/announcements/new">
-              <Plus /> New notice
-            </Link>
-          </Button>
+          <>
+            <ExportButton href={href({}).replace("/admin/announcements", "/admin/announcements/export")} />
+            <Button asChild>
+              <Link href="/admin/announcements/new">
+                <Plus /> New notice
+              </Link>
+            </Button>
+          </>
         }
       />
 

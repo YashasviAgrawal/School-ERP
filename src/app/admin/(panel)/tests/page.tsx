@@ -7,6 +7,7 @@ import { structureOverview } from "@/server/core/academics/structure";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageHeader, StatCard, Table, TBody, TD, TH, THead, TR } from "@/components/ui/display";
 import { ModuleOff, NoAccess } from "@/components/common/states";
+import { ExportButton } from "@/components/common/bulk";
 import { NavSelect } from "@/components/common/nav-select";
 import { NewTestButton, TestMenu } from "@/components/marks/test-form";
 import { fmtDate, todayISO } from "@/lib/dates";
@@ -46,7 +47,12 @@ export default async function TestsPage({ searchParams }: { searchParams: Promis
         eyebrow={`Session ${session.name}`}
         title="Class tests"
         description={`Unit and class tests set by teachers. Results are published by ${settings["marks.testResultsPublishedBy"] === "teacher" ? "the subject teacher" : "the office"}${settings["marks.verifyStep"] ? " after they're checked" : ""}.`}
-        actions={ctx.perms.has("tests.create") && <NewTestButton choices={choices} today={today} />}
+        actions={
+          <>
+            <ExportButton href={`/admin/tests/export${sectionId ? `?section=${sectionId}` : ""}`} />
+            {ctx.perms.has("tests.create") && <NewTestButton choices={choices} today={today} />}
+          </>
+        }
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
