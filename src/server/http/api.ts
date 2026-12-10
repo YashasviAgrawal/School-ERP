@@ -26,7 +26,13 @@ export type ApiContext = {
 type Options = {
   /** require a bearer token for this surface */
   surface?: Surface;
+  /** family surface: a parent's business (requests, notices, the privacy notice), refused to a student's own login */
+  parentsOnly?: boolean;
 };
+
+/** A student's own login reads; it never changes anything (doc: "Same app, read-only"). */
+export const STUDENT_READ_ONLY = () => new AppError("STUDENT_READ_ONLY", "A student login can look at things but can't change anything.", 403);
+export const PARENTS_ONLY = () => new AppError("PARENTS_ONLY", "This is for parents. Please use your parent's login.", 403);
 
 export function api<T>(options: Options, handler: (ctx: ApiContext) => Promise<T>) {
   return async (req: NextRequest, route: { params: Promise<Record<string, string>> }) => {
@@ -38,6 +44,10 @@ export function api<T>(options: Options, handler: (ctx: ApiContext) => Promise<T
         const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
         claims = await verifyAccessToken(token, options.surface);
         if (!claims) throw Errors.unauthenticated();
+        if (claims.knd === "student") {
+          if (options.parentsOnly) throw PARENTS_ONLY();
+          if (req.method !== "GET" && req.method !== "HEAD") throw STUDENT_READ_ONLY();
+        }
         // the app was used on this device (the app lock counts time away from here)
         if (claims.srf === "teacher" || claims.srf === "family") void touchDevice(claims.did).catch(() => {});
       }

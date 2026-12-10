@@ -9,6 +9,8 @@ import { seedTimetableAndDiary } from "./timetable";
 import { seedAssessments } from "./assessments";
 import { seedCommunication } from "./communication";
 import { seedPastYear } from "./past-year";
+import { setSetting } from "@/server/core/settings";
+import { setPassword } from "@/server/core/identity/student-login";
 
 export type SeedContext = {
   a: SeededSchool;
@@ -103,4 +105,16 @@ export async function runModuleSeeds(tx: Tx, ctx: SeedContext) {
   await seedCommunication(tx, ctx.a, ctx.family);
   await welcomeNotifications(tx, ctx);
   await seedPastYear(tx, ctx);
+  await seedStudentLogin(tx, ctx);
+}
+
+/**
+ * St. Anthony's allows student login from Class 6, and Anita has set one up for Aarav (7-B):
+ * admission number SA140901, password Aarav2026. Green Valley keeps it off.
+ */
+async function seedStudentLogin(tx: Tx, ctx: SeedContext) {
+  await setSetting(tx, ctx.a.id, "auth.studentLogin", true);
+  await setSetting(tx, ctx.a.id, "auth.studentLoginFrom", "middle");
+  const [anita] = await tx.select().from(users).where(eq(users.mobile, "9200000001"));
+  await setPassword(tx, { userId: anita.id, name: anita.name, surface: "family" }, ctx.a.id, ctx.family.aarav.id, "Aarav2026");
 }

@@ -9,6 +9,7 @@ import {
   platformPasswordLogin,
   resendSecondFactor,
   staffPasswordLogin,
+  studentPasswordLogin,
   switchTeacherSchool,
   teacherRequestOtp,
   teacherVerifyOtp,
@@ -32,6 +33,8 @@ function safeNext(next: string | null | undefined, surface: Surface) {
  */
 async function afterSignIn(surface: "family" | "teacher", session: IssuedSession, next?: string) {
   const to = safeNext(next, surface);
+  // a student's own login has no app lock (its forgotten-PIN reset needs a mobile number)
+  if (session.claims.knd === "student") return to;
   const { offer } = await pinStatus(session.claims.sub, session.deviceId);
   return offer ? `/${surface}/pin?next=${encodeURIComponent(to)}` : to;
 }
@@ -59,6 +62,20 @@ export async function familyVerifyOtpAction(input: { mobile: string; code: strin
     const meta = await requestMeta();
     const clientId = await resolveFamilyClient(input.schoolCode);
     const session = await familyVerifyOtp({ mobile: input.mobile, code: input.code, clientId, ...meta });
+    await setSessionCookies("family", session);
+    (await cookies()).set(FAMILY_CLIENT_COOKIE, clientId, { ...baseCookieOptions(), maxAge: 400 * 24 * 3600 });
+    return afterSignIn("family", session, input.next);
+  });
+  if (res.ok) redirect(res.data);
+  return res;
+}
+
+/** A student signs in with their admission number and the password a parent set (read-only). */
+export async function studentSignInAction(input: { schoolCode?: string | null; brandedCode?: string | null; admissionNo: string; password: string; next?: string }) {
+  const res = await runAction(async () => {
+    const meta = await requestMeta();
+    const clientId = await resolveFamilyClient(input.brandedCode);
+    const session = await studentPasswordLogin({ schoolCode: input.schoolCode ?? input.brandedCode, admissionNo: input.admissionNo, password: input.password, clientId, ...meta });
     await setSessionCookies("family", session);
     (await cookies()).set(FAMILY_CLIENT_COOKIE, clientId, { ...baseCookieOptions(), maxAge: 400 * 24 * 3600 });
     return afterSignIn("family", session, input.next);
@@ -157,9 +174,11 @@ export async function platformPasswordAction(input: { email: string; password: s
 /* Logout ----------------------------------------------------------------- */
 
 export async function logoutAction(surface: Surface) {
+  const student = (await getClaims(surface))?.knd === "student";
   await revokeRefreshToken(await readRefreshCookie(surface));
   await clearSessionCookies(surface);
-  let target = loginPath(surface);
+  // a student goes back to the student sign-in, in their school's own app if that's where they were
+  let target = student ? `${loginPath(surface)}/student` : loginPath(surface);
   if (surface === "family") {
     const client = (await cookies()).get(FAMILY_CLIENT_COOKIE)?.value;
     if (client?.startsWith("family-")) target += `?school=${client.slice("family-".length)}`;
@@ -172,5 +191,5 @@ export async function signOutEverywhereAction(surface: Surface) {
   const claims = await getClaims(surface);
   if (claims) await revokeAllForUser(claims.sub);
   await clearSessionCookies(surface);
-  redirect(loginPath(surface));
+  redirect(claims?.knd === "student" ? `${loginPath(surface)}/student` : loginPath(surface));
 }

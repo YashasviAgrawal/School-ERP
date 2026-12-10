@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SchoolMark, LogoMark } from "@/components/shell/logo";
 import { PrivacyNoticeView } from "@/components/privacy/privacy-notice";
 import { brandStyle } from "@/lib/utils";
+import { redirect } from "next/navigation";
 import { loadFamilyContext } from "@/server/context/family";
 import { noticeFor, noticeStatus } from "@/server/core/privacy/service";
 
@@ -14,6 +15,8 @@ export const metadata: Metadata = { title: "Privacy notice" };
  */
 export default async function PrivacyPage() {
   const ctx = await loadFamilyContext();
+  // the parent who set up a student's login has read it
+  if (ctx.student) redirect("/family");
   const stu = ctx.claims.stu ?? [];
   const [en, hi, status] = await Promise.all([noticeFor(ctx.user.id, stu, "en"), noticeFor(ctx.user.id, stu, "hi"), noticeStatus(ctx.user.id)]);
   const brand = ctx.branded ?? (ctx.isCommonApp ? null : ctx.child.school);

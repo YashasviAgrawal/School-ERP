@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarOff, ChevronRight, Inbox, Plus } from "lucide-react";
-import { getFamilyContext, withChild } from "@/server/context/family";
+import { getParentContext, withChild } from "@/server/context/family";
 import { familyList, listTypes } from "@/server/modules/requests/service";
 import { MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
 import { EmptyState } from "@/components/ui/display";
@@ -12,7 +12,7 @@ import { typeText } from "@/lib/i18n";
 export const metadata = { title: "Requests" };
 
 export default async function FamilyRequests() {
-  const { child, t } = await getFamilyContext();
+  const { child, t } = await getParentContext();
   if (!child.modules.includes("requests"))
     return (
       <div>

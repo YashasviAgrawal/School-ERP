@@ -19,6 +19,8 @@ export const SETTING_DEFAULTS = {
   "diary.seenAcknowledgement": true as boolean,
   "family.leaverAccessDays": 365 as number,
   "auth.studentLogin": false as boolean,
+  /** the youngest wing whose students may have a login (doc: "Student (optional, senior classes)") */
+  "auth.studentLoginFrom": "secondary" as "all" | "middle" | "secondary" | "senior_secondary",
   "announcements.smsForUrgent": false as boolean,
   "rollover.rollNumberRule": "alphabetical" as "alphabetical" | "previous",
   "branding.logoKey": "" as string,

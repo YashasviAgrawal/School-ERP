@@ -808,6 +808,153 @@
         }
       }
     },
+    "/student/login": {
+      "post": {
+        "operationId": "studentLogin",
+        "summary": "Parent app: a student signs in with admission number and the password a parent set",
+        "description": "Only when the school allows student login for the student's class and a parent has set a password. The token is for the family surface with `kind: student`: that one student, read-only (writes answer 403 STUDENT_READ_ONLY; requests, notices and the privacy notice answer 403 PARENTS_ONLY). A student login has no app lock. Rate-limited per admission number and per IP.",
+        "tags": [
+          "Sign-in"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientId"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "schoolCode": {
+                    "description": "The common VPS app: the student's school code. A school's own app leaves it out (its X-Client-Id names the school)",
+                    "type": "string"
+                  },
+                  "admissionNo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "deviceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "deviceName": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "admissionNo",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "Bearer token for the surface's endpoints; short-lived"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Rotated on every refresh; keep it in secure storage"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "description": "Seconds until the access token expires"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Keep it: send it again at the next sign-in on this phone"
+                    },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "surface": {
+                          "type": "string",
+                          "const": "family"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "student"
+                        },
+                        "schoolId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "studentIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "description": "Just the student"
+                        }
+                      },
+                      "required": [
+                        "surface",
+                        "kind",
+                        "schoolId",
+                        "studentIds"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresIn",
+                    "deviceId",
+                    "scope"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          }
+        }
+      }
+    },
     "/token/refresh": {
       "post": {
         "operationId": "refreshToken",

@@ -2,7 +2,7 @@
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRight, Building2, KeyRound, Lock, Mail, Pencil, Smartphone, UserRound } from "lucide-react";
+import { ArrowRight, Building2, Hash, KeyRound, Lock, Mail, Pencil, Smartphone, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/misc";
@@ -14,6 +14,7 @@ import {
   platformPasswordAction,
   resendSecondFactorAction,
   secondFactorAction,
+  studentSignInAction,
   teacherPasswordAction,
   teacherSendOtpAction,
   teacherVerifyOtpAction,
@@ -156,6 +157,52 @@ export function FamilyLoginForm({ schoolCode }: { schoolCode?: string | null }) 
   );
 }
 
+/**
+ * A student's own login (doc: "Student (optional, senior classes) · Admission number +
+ * password set by the parent"). In a school's own app the school is known; in the common app
+ * the student types the school code.
+ */
+export function StudentLoginForm({ brandedCode }: { brandedCode?: string | null }) {
+  const next = useNext();
+  const [schoolCode, setSchoolCode] = React.useState("");
+  const [admissionNo, setAdmissionNo] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const [pending, start] = React.useTransition();
+  const ready = (brandedCode || schoolCode.trim()) && admissionNo.trim() && password;
+
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          setError(null);
+          const res = await studentSignInAction({ schoolCode: brandedCode ? null : schoolCode, brandedCode, admissionNo, password, next });
+          if (res && !res.ok) setError(res.error.message);
+        });
+      }}
+    >
+      {!brandedCode && (
+        <Field htmlFor="student-school" label="School code" hint="Your parent can find it in the parent app, on your profile.">
+          <IconInput id="student-school" icon={Building2} value={schoolCode} onChange={(v) => setSchoolCode(v.toUpperCase())} placeholder="e.g. STANTHONY" autoComplete="organization" autoFocus />
+        </Field>
+      )}
+      <Field htmlFor="student-admission" label="Admission number">
+        <IconInput id="student-admission" icon={Hash} value={admissionNo} onChange={(v) => setAdmissionNo(v.toUpperCase())} placeholder="e.g. SA140901" autoComplete="username" autoCapitalize="characters" autoFocus={!!brandedCode} />
+      </Field>
+      <Field htmlFor="student-password" label="Password" hint="The password your parent set for you.">
+        <IconInput id="student-password" icon={Lock} type="password" value={password} onChange={setPassword} placeholder="••••••••" autoComplete="current-password" />
+      </Field>
+      <ErrorNote message={error} />
+      <Button type="submit" size="xl" loading={pending} disabled={!ready}>
+        Sign in <ArrowRight />
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">You can see your homework, timetable and marks. Only your parents can change anything.</p>
+    </form>
+  );
+}
+
 /* ----------------------------------------------------------------------- */
 /* Teacher app                                                               */
 /* ----------------------------------------------------------------------- */
@@ -230,14 +277,14 @@ export function TeacherLoginForm() {
             });
           }}
         >
-          <Field label="School code">
-            <IconInput icon={Building2} value={schoolCode} onChange={(v) => setSchoolCode(v.toUpperCase())} placeholder="e.g. STANTHONY" autoComplete="organization" />
+          <Field htmlFor="teacher-school" label="School code">
+            <IconInput id="teacher-school" icon={Building2} value={schoolCode} onChange={(v) => setSchoolCode(v.toUpperCase())} placeholder="e.g. STANTHONY" autoComplete="organization" />
           </Field>
-          <Field label="Employee ID">
-            <IconInput icon={UserRound} value={employeeId} onChange={setEmployeeId} placeholder="e.g. EMP014" autoComplete="username" />
+          <Field htmlFor="teacher-employee" label="Employee ID">
+            <IconInput id="teacher-employee" icon={UserRound} value={employeeId} onChange={setEmployeeId} placeholder="e.g. EMP014" autoComplete="username" />
           </Field>
-          <Field label="Password">
-            <IconInput icon={Lock} type="password" value={password} onChange={setPassword} placeholder="••••••••" autoComplete="current-password" />
+          <Field htmlFor="teacher-password" label="Password">
+            <IconInput id="teacher-password" icon={Lock} type="password" value={password} onChange={setPassword} placeholder="••••••••" autoComplete="current-password" />
           </Field>
           <ErrorNote message={error} />
           <Button type="submit" size="xl" loading={pending} disabled={!schoolCode || !employeeId || !password}>
@@ -306,8 +353,9 @@ export function AdminLoginForm({ defaultSchoolCode, lockSchool }: { defaultSchoo
         });
       }}
     >
-      <Field label="School code">
+      <Field htmlFor="admin-school" label="School code">
         <IconInput
+          id="admin-school"
           icon={Building2}
           value={schoolCode}
           onChange={(v) => setSchoolCode(v.toUpperCase())}
@@ -316,11 +364,11 @@ export function AdminLoginForm({ defaultSchoolCode, lockSchool }: { defaultSchoo
           autoComplete="organization"
         />
       </Field>
-      <Field label="Email, mobile or employee ID">
-        <IconInput icon={Mail} value={identifier} onChange={setIdentifier} placeholder="principal@school.edu.in" autoComplete="username" autoFocus={lockSchool} />
+      <Field htmlFor="admin-identifier" label="Email, mobile or employee ID">
+        <IconInput id="admin-identifier" icon={Mail} value={identifier} onChange={setIdentifier} placeholder="principal@school.edu.in" autoComplete="username" autoFocus={lockSchool} />
       </Field>
-      <Field label="Password">
-        <IconInput icon={Lock} type="password" value={password} onChange={setPassword} placeholder="••••••••" autoComplete="current-password" />
+      <Field htmlFor="admin-password" label="Password">
+        <IconInput id="admin-password" icon={Lock} type="password" value={password} onChange={setPassword} placeholder="••••••••" autoComplete="current-password" />
       </Field>
       <ErrorNote message={error} />
       <Button type="submit" size="xl" loading={pending} disabled={!schoolCode || !identifier || !password}>
@@ -367,11 +415,11 @@ export function PlatformLoginForm() {
         });
       }}
     >
-      <Field label="Work email">
-        <IconInput icon={Mail} type="email" value={email} onChange={setEmail} placeholder="you@vps.in" autoComplete="username" autoFocus />
+      <Field htmlFor="platform-email" label="Work email">
+        <IconInput id="platform-email" icon={Mail} type="email" value={email} onChange={setEmail} placeholder="you@vps.in" autoComplete="username" autoFocus />
       </Field>
-      <Field label="Password">
-        <IconInput icon={Lock} type="password" value={password} onChange={setPassword} placeholder="••••••••" autoComplete="current-password" />
+      <Field htmlFor="platform-password" label="Password">
+        <IconInput id="platform-password" icon={Lock} type="password" value={password} onChange={setPassword} placeholder="••••••••" autoComplete="current-password" />
       </Field>
       <ErrorNote message={error} />
       <Button type="submit" size="xl" loading={pending} disabled={!email || !password}>

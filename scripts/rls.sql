@@ -72,6 +72,12 @@ BEGIN
     CREATE POLICY self_read ON public.staff FOR SELECT
       USING (user_id = app.current_user_id());
   END IF;
+  -- A student login finds its own student (and school) before a school is chosen.
+  IF to_regclass('public.student_logins') IS NOT NULL THEN
+    DROP POLICY IF EXISTS self_read ON public.student_logins;
+    CREATE POLICY self_read ON public.student_logins FOR SELECT
+      USING (user_id = app.current_user_id());
+  END IF;
   -- A person's own inbox spans every school they belong to (common parent app).
   IF to_regclass('public.notifications') IS NOT NULL THEN
     DROP POLICY IF EXISTS self_read ON public.notifications;

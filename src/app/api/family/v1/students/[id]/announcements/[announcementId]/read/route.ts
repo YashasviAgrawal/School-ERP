@@ -9,7 +9,7 @@ import { familyBodies } from "@/server/api/contract/family";
  * POST /api/family/v1/students/{id}/announcements/{announcementId}/read { acknowledge? } —
  * the parent opened the notice (and, when it asks for one, tapped "Acknowledge").
  */
-export const POST = api({ surface: "family" }, async ({ claims, params, req }) => {
+export const POST = api({ surface: "family", parentsOnly: true }, async ({ claims, params, req }) => {
   if (!isUuid(params.id) || !isUuid(params.announcementId)) throw Errors.notFound("Notice");
   const input = await body(req, familyBodies.readNotice);
   return withStudentApi(claims!, params.id, async (tx, schoolId) => {

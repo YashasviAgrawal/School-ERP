@@ -1,4 +1,8 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { GraduationCap } from "lucide-react";
+import { withTenant } from "@/server/db/tenant";
+import { getSetting } from "@/server/core/settings";
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { FamilyLoginForm } from "@/components/auth/forms";
@@ -18,6 +22,8 @@ export default async function FamilyLoginPage({ searchParams }: { searchParams: 
   const school = code ? await getSchoolByCode(code) : null;
   const branded = school ? await getBrandedFamilyClient(school.code) : null;
   const brand = school && branded ? school : null;
+  // a school's own app offers the student sign-in only when the school allows it
+  const students = brand ? await withTenant({ schoolId: brand.id }, (tx) => getSetting(tx, brand.id, "auth.studentLogin")) : true;
 
   return (
     <AuthShell
@@ -38,6 +44,19 @@ export default async function FamilyLoginPage({ searchParams }: { searchParams: 
       <Suspense>
         <FamilyLoginForm schoolCode={brand?.code ?? null} />
       </Suspense>
+      {students && (
+        <Link
+          href={brand ? `/family/login/student?school=${brand.code}` : "/family/login/student"}
+          data-testid="student-sign-in"
+          className="mt-5 flex items-center gap-3 rounded-xl border bg-card/70 px-4 py-3 text-sm transition hover:bg-muted"
+        >
+          <GraduationCap className="size-5 shrink-0 text-primary" />
+          <span className="flex-1">
+            <span className="block font-medium">Student? Sign in here</span>
+            <span className="text-muted-foreground">With your admission number and the password your parent set.</span>
+          </span>
+        </Link>
+      )}
       <DemoAccounts
         rows={[
           { label: "Parent (3 children, 2 schools)", value: "9200000001" },

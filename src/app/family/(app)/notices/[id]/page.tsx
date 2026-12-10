@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { getFamilyContext, withChild } from "@/server/context/family";
+import { getParentContext, withChild } from "@/server/context/family";
 import { inbox, type InboxNotice } from "@/server/modules/announcements/service";
 import { NoticeBody } from "@/components/announcements/notice-card";
 import { AcknowledgeButton, MarkRead } from "@/components/announcements/notice-actions";
@@ -13,7 +13,7 @@ export const metadata = { title: "Notice" };
 export default async function FamilyNotice({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const ctx = await getFamilyContext();
+  const ctx = await getParentContext();
   // The notice may be about a brother or sister: look on the chosen child first.
   let found: { n: InboxNotice; child: (typeof ctx.children)[number] } | null = null;
   for (const c of [ctx.child, ...ctx.children.filter((x) => x.id !== ctx.child.id)]) {

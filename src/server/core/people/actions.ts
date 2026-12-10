@@ -13,6 +13,7 @@ import { changeUserMobile, linkGuardian, lookupGuardian, removeGuardian, request
 import { addDocument, admitStudent, markLeft, moveStudents, readmitStudent, removeDocument, setStudentPhoto, updateStudent, type AdmitInput, type StudentDetails } from "./students";
 import { addStaff, setRolesForStaff, setStaffPhoto, setStaffStatus, updateOwnProfile, updateStaff, type AddStaffInput, type StaffDetails } from "./staff";
 import { addRoleToStaff } from "@/server/core/rbac/manage";
+import { turnOff as turnOffStudentLogin } from "@/server/core/identity/student-login";
 import { checkStaffRows, checkStudentRows, commitStaffRows, commitStudentRows, mapHeaders, readSheet, STAFF_FIELDS, STUDENT_FIELDS, summarize, toRawRows, type RawRow } from "./import";
 
 const WHAT: Record<string, string> = {
@@ -85,6 +86,11 @@ export async function removeGuardianAction(linkId: string) {
 }
 export async function setPrimaryGuardianAction(linkId: string) {
   return peopleAction("students.manage", (tx, a) => setPrimaryGuardian(tx, a, linkId));
+}
+
+/** The office stops a student's own login (a parent sets it up again from the parent app). */
+export async function turnOffStudentLoginAction(studentId: string) {
+  return peopleAction("students.manage", (tx, a) => turnOffStudentLogin(tx, { userId: a.userId, name: a.name, surface: "admin", ip: a.ip }, a.schoolId, studentId));
 }
 
 /** Mobile change for a parent (students.manage) or a staff member (staff.manage). */

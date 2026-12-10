@@ -70,6 +70,7 @@ const settingsSchema = z.object({
   "diary.seenAcknowledgement": z.boolean(),
   "family.leaverAccessDays": z.number().int().min(0).max(1095),
   "auth.studentLogin": z.boolean(),
+  "auth.studentLoginFrom": z.enum(["all", "middle", "secondary", "senior_secondary"]),
   "announcements.smsForUrgent": z.boolean(),
   "rollover.rollNumberRule": z.enum(["alphabetical", "previous"]),
 });

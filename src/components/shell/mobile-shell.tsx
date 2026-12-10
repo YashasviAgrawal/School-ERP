@@ -49,7 +49,7 @@ export function BottomNav({ items }: { items: TabItem[] }) {
 }
 
 /** Bottom navigation has at most five items; everything else sits under "More". */
-const TABS: Record<"teacher" | "family", Tab[]> = {
+const TABS: Record<"teacher" | "family" | "student", Tab[]> = {
   teacher: [
     { href: "/teacher", label: "home", icon: House, exact: true },
     { href: "/teacher/classes", label: "myClasses", icon: Users },
@@ -64,6 +64,14 @@ const TABS: Record<"teacher" | "family", Tab[]> = {
     { href: "/family/requests", label: "requests", icon: Inbox },
     { href: "/family/more", label: "more", icon: Ellipsis },
   ],
+  // a student's own login: their homework, timetable and marks (doc: "Same app, read-only")
+  student: [
+    { href: "/family", label: "home", icon: House, exact: true },
+    { href: "/family/diary", label: "diary", icon: NotebookPen },
+    { href: "/family/results", label: "results", icon: Award },
+    { href: "/family/timetable", label: "timetable", icon: CalendarClock },
+    { href: "/family/more", label: "more", icon: Ellipsis },
+  ],
 };
 
 export function MobileShell({
@@ -72,18 +80,21 @@ export function MobileShell({
   app,
   badges,
   lang = "en",
+  student = false,
   children,
 }: {
   brandColor?: string | null;
   header: React.ReactNode;
   app: "teacher" | "family";
+  /** the family app opened with a student's own login */
+  student?: boolean;
   badges?: Record<string, number>;
   /** the user's own language (doc: "English and Hindi from day one, switchable on the profile screen") */
   lang?: Lang;
   children: React.ReactNode;
 }) {
   const t = translator(lang);
-  const tabs = TABS[app].map((tab) => ({ ...tab, label: t.nav[tab.label], badge: badges?.[tab.href] }));
+  const tabs = TABS[student ? "student" : app].map((tab) => ({ ...tab, label: t.nav[tab.label], badge: badges?.[tab.href] }));
   return (
     <LangProvider lang={lang}>
     <div lang={lang} style={brandStyle(brandColor)} className="bg-canvas min-h-dvh">

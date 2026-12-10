@@ -7,7 +7,7 @@ import { familyBodies } from "@/server/api/contract/family";
  * naming the schools its children study in, and whether this version was read.
  * Apps show it on first login and keep it under Settings.
  */
-export const GET = api({ surface: "family" }, async ({ claims, req, lang }) => {
+export const GET = api({ surface: "family", parentsOnly: true }, async ({ claims, req, lang }) => {
   // ?lang wins, then Accept-Language, then the parent's own language setting
   const asked = req.nextUrl.searchParams.get("lang") ?? (req.headers.has("accept-language") ? lang : null);
   const language = asked === "hi" ? "hi" : asked === "en" ? "en" : undefined;
@@ -17,7 +17,7 @@ export const GET = api({ surface: "family" }, async ({ claims, req, lang }) => {
 
 
 /** POST /api/family/v1/me/privacy { version } — the parent tapped "I understand". */
-export const POST = api({ surface: "family" }, async ({ claims, req, ip }) => {
+export const POST = api({ surface: "family", parentsOnly: true }, async ({ claims, req, ip }) => {
   const { version } = await body(req, familyBodies.acknowledgePrivacy);
   return acknowledgeNotice(claims!.sub, claims!.stu ?? [], version, { surface: "family", ip });
 });

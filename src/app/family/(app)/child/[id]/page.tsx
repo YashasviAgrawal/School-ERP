@@ -7,6 +7,8 @@ import { maskMobile } from "@/server/core/identity/crypto";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, SectionTitle } from "@/components/mobile/bits";
 import { prettyMobile } from "@/lib/utils";
+import { loginStatus } from "@/server/core/identity/student-login";
+import { StudentLoginCard } from "@/components/family/student-login-card";
 
 export const metadata = { title: "Profile" };
 
@@ -18,7 +20,9 @@ export default async function ChildProfile({ params }: { params: Promise<{ id: s
   const data = await withChild(id, async (tx) => {
     const p = await getStudentProfile(tx, child.schoolId, id);
     const teacher = child.sectionId ? await classTeacherOf(tx, child.schoolId, child.sectionId) : null;
-    return p ? { p, teacher } : null;
+    // a parent sets up the child's own login, when the school allows one for this child
+    const login = !ctx.student && !child.readOnly ? await loginStatus(tx, child.schoolId, id) : null;
+    return p ? { p, teacher, login } : null;
   });
   if (!data) notFound();
   const { student, guardians } = data.p;
@@ -37,7 +41,7 @@ export default async function ChildProfile({ params }: { params: Promise<{ id: s
           </p>
         </div>
       </div>
-      {child.readOnly && (
+      {child.readOnly && !child.pastYear && !child.studentLogin && (
         <p className="mt-3 rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground">
           {t.child.left(student.firstName)}
         </p>
@@ -65,6 +69,26 @@ export default async function ChildProfile({ params }: { params: Promise<{ id: s
         <ListRow icon={Home} title={[student.addressLine, student.city, student.pincode].filter(Boolean).join(", ") || t.common.notAdded} subtitle={t.child.address} />
       </div>
 
+      {data.login && (data.login.available || data.login.on) && (
+        <>
+          <SectionTitle>{t.studentLogin.title}</SectionTitle>
+          <StudentLoginCard
+            studentId={id}
+            name={student.firstName}
+            showCode={ctx.isCommonApp}
+            status={{
+              on: data.login.on,
+              admissionNo: data.login.admissionNo,
+              schoolCode: data.login.schoolCode,
+              setByName: data.login.setByName,
+              setAt: data.login.setAt,
+              lastSignInAt: data.login.lastSignInAt,
+              setByMe: data.login.setByUserId === ctx.user.id,
+            }}
+          />
+        </>
+      )}
+
       <SectionTitle>{t.child.parents}</SectionTitle>
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
         {guardians.map((g) => (
@@ -88,13 +112,15 @@ export default async function ChildProfile({ params }: { params: Promise<{ id: s
         </>
       )}
 
-      <Link href="/family/requests" className="mt-5 flex items-center gap-3 rounded-2xl border border-dashed bg-card/60 p-4 text-sm">
-        <MessageSquareWarning className="size-5 shrink-0 text-primary" />
-        <span>
-          <span className="block font-medium">{t.child.wrong}</span>
-          <span className="text-muted-foreground">{t.child.wrongHint(student.firstName)}</span>
-        </span>
-      </Link>
+      {!ctx.student && (
+        <Link href="/family/requests" className="mt-5 flex items-center gap-3 rounded-2xl border border-dashed bg-card/60 p-4 text-sm">
+          <MessageSquareWarning className="size-5 shrink-0 text-primary" />
+          <span>
+            <span className="block font-medium">{t.child.wrong}</span>
+            <span className="text-muted-foreground">{t.child.wrongHint(student.firstName)}</span>
+          </span>
+        </Link>
+      )}
     </div>
   );
 }

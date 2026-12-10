@@ -1,15 +1,16 @@
 import { SignJWT, jwtVerify } from "jose";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { withSystem, withTenant } from "@/server/db/tenant";
 import { AppError, Errors } from "@/server/core/http/errors";
 import { rateLimit } from "@/server/core/http/rate-limit";
 import { audit } from "@/server/core/audit";
-import { staff } from "@/server/core/people/schema";
+import { staff, studentLogins, students } from "@/server/core/people/schema";
 import { PLATFORM_ROLES } from "@/server/core/rbac/registry";
 import { COMMON_CLIENTS, getClient, getSchoolByCode, getSchoolById, type AppClient } from "@/server/core/platform/schools";
 import { platformStaff, users } from "./schema";
-import { maskMobile, normalizeMobile, verifyPassword } from "./crypto";
+import { hashPassword, maskMobile, normalizeMobile, verifyPassword } from "./crypto";
+import { eligibility, studentOfLogin, unavailableError } from "./student-login";
 import { sendOtp, verifyOtp } from "./otp";
 import { familyScope, staffMemberships, staffPermissions } from "./scope";
 import { deviceLocked, refreshHolder } from "./lock";
@@ -53,6 +54,18 @@ async function requireClient(clientId: string, type: AppClient["type"]) {
 async function buildClaims(userId: string, surface: Surface, client: AppClient, deviceId: string, schoolId?: string | null): Promise<AccessClaims> {
   const claims: AccessClaims = { sub: userId, srf: surface, cid: client.id, did: deviceId };
   if (surface === "family") {
+    const own = await studentOfLogin(userId);
+    if (own) {
+      // a student's own login: that one student, only while the parent and the school still allow it
+      if (!own.on || (client.schoolId && client.schoolId !== own.schoolId)) throw Errors.unauthenticated();
+      const school = await getSchoolById(own.schoolId);
+      if (!school || school.status === "suspended") throw Errors.unauthenticated();
+      if (!(await withTenant({ schoolId: own.schoolId }, (tx) => eligibility(tx, own.schoolId, own.studentId))).ok) throw Errors.unauthenticated();
+      claims.stu = [own.studentId];
+      claims.knd = "student";
+      claims.sch = own.schoolId;
+      return claims;
+    }
     const scope = await familyScope(userId, client);
     if (!scope.studentIds.length) throw Errors.unauthenticated();
     claims.stu = scope.studentIds;
@@ -91,7 +104,7 @@ async function issueSession(
       actorName: user.name,
       surface,
       action: "auth.login",
-      summary: `Signed in to the ${surface} app`,
+      summary: claims.knd === "student" ? "Signed in with a student login" : `Signed in to the ${surface} app`,
       ip: device.ip,
     }),
   );
@@ -160,6 +173,42 @@ export async function familyVerifyOtp(input: { mobile: string; code: string; cli
   if (!user) throw Errors.unauthenticated();
   if (!user.mobileVerifiedAt) await db.update(users).set({ mobileVerifiedAt: new Date() }).where(eq(users.id, user.id));
   return issueSession(user.id, "family", client, input);
+}
+
+/* --------------------------------------------------------------------- */
+/* Student (optional): admission number + password set by the parent      */
+/* --------------------------------------------------------------------- */
+
+let dummyHash: Promise<string> | null = null;
+
+/**
+ * A student signs in to the parent app with their admission number and the password a parent
+ * set. The school comes from the app (a school's own app) or the school code (the common app).
+ * The session shows only that student, read-only.
+ */
+export async function studentPasswordLogin(input: { schoolCode?: string | null; admissionNo: string; password: string; clientId: string } & DeviceInfo) {
+  const client = await requireClient(input.clientId, "family");
+  const school = client.schoolId ? await getSchoolById(client.schoolId) : input.schoolCode?.trim() ? await getSchoolByCode(input.schoolCode.trim()) : null;
+  if (!school || school.status === "suspended") throw new AppError("UNKNOWN_SCHOOL", "We couldn't find a school with that code.", 404);
+  const admissionNo = input.admissionNo.trim();
+  if (!admissionNo || !input.password) throw Errors.validation("Enter the admission number and password.");
+  await rateLimit(`stu:${school.id}:${admissionNo.toLowerCase()}`, 8, 15 * 60);
+  if (input.ip) await rateLimit(`stu:ip:${input.ip}`, 50, 15 * 60);
+
+  const [row] = await withTenant({ schoolId: school.id }, (tx) =>
+    tx
+      .select({ studentId: students.id, firstName: students.firstName, userId: studentLogins.userId, hash: studentLogins.passwordHash })
+      .from(students)
+      .innerJoin(studentLogins, eq(studentLogins.studentId, students.id))
+      .where(and(eq(students.schoolId, school.id), sql`lower(${students.admissionNo}) = ${admissionNo.toLowerCase()}`, isNull(students.deletedAt))),
+  );
+  // the same work whether or not the student exists, so timing doesn't tell
+  const valid = row?.hash ? await verifyPassword(input.password, row.hash) : await verifyPassword(input.password, await (dummyHash ??= hashPassword("not-a-password-0"))).then(() => false);
+  if (!row || !valid) throw new AppError("INVALID_CREDENTIALS", "The admission number or password is not correct.", 401);
+
+  const e = await withTenant({ schoolId: school.id }, (tx) => eligibility(tx, school.id, row.studentId));
+  if (!e.ok) throw unavailableError(e.why, e.from, { firstName: row.firstName, school: school.shortName ?? school.name });
+  return issueSession(row.userId, "family", client, input);
 }
 
 /* --------------------------------------------------------------------- */

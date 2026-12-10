@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, Inbox } from "lucide-react";
 import { eq } from "drizzle-orm";
-import { getFamilyContext, withChild } from "@/server/context/family";
+import { getParentContext, withChild } from "@/server/context/family";
 import { classTeacherName, listTypes } from "@/server/modules/requests/service";
 import { students } from "@/server/core/people/schema";
 import { getSchoolById } from "@/server/core/platform/schools";
@@ -15,7 +15,7 @@ export const metadata = { title: "New request" };
 
 export default async function NewFamilyRequest({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const sp = await searchParams;
-  const { child, t } = await getFamilyContext();
+  const { child, t } = await getParentContext();
   const back = (
     <Link href="/family/requests" className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
       <ArrowLeft className="size-4" /> {t.requests.title}

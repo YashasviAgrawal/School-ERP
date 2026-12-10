@@ -41,6 +41,9 @@
     },
     {
       "name": "Requests"
+    },
+    {
+      "name": "Student login"
     }
   ],
   "paths": {
@@ -172,7 +175,7 @@
       "get": {
         "operationId": "listChildren",
         "summary": "Children this login may see; feeds the sibling switch",
-        "description": "Each child's `years` (newest first) feed the year picker: this one, and every past year they were in the school.",
+        "description": "Each child's `years` (newest first) feed the year picker: this one, and every past year they were in the school. A student's own login (`kind: student`) gets just that student: show no switcher, and nothing that sends or changes anything.",
         "tags": [
           "Children"
         ],
@@ -195,6 +198,14 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "parent",
+                        "student"
+                      ],
+                      "description": "Who signed in: a parent, or a student with their own login (read-only)"
+                    },
                     "children": {
                       "type": "array",
                       "items": {
@@ -321,6 +332,7 @@
                     }
                   },
                   "required": [
+                    "kind",
                     "children"
                   ]
                 }
@@ -452,6 +464,9 @@
           "401": {
             "$ref": "#/components/responses/E401"
           },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
           "404": {
             "$ref": "#/components/responses/E404"
           },
@@ -530,6 +545,9 @@
           "401": {
             "$ref": "#/components/responses/E401"
           },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
           "404": {
             "$ref": "#/components/responses/E404"
           }
@@ -570,6 +588,9 @@
           },
           "401": {
             "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
           },
           "404": {
             "$ref": "#/components/responses/E404"
@@ -878,6 +899,9 @@
           "401": {
             "$ref": "#/components/responses/E401"
           },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
           "404": {
             "$ref": "#/components/responses/E404"
           }
@@ -970,6 +994,9 @@
           "401": {
             "$ref": "#/components/responses/E401"
           },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
           "404": {
             "$ref": "#/components/responses/E404"
           },
@@ -1045,6 +1072,9 @@
           "401": {
             "$ref": "#/components/responses/E401"
           },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
           "404": {
             "$ref": "#/components/responses/E404"
           }
@@ -1091,6 +1121,9 @@
           },
           "401": {
             "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
           },
           "404": {
             "$ref": "#/components/responses/E404"
@@ -1258,6 +1291,9 @@
           },
           "401": {
             "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
           }
         }
       },
@@ -1330,6 +1366,9 @@
           },
           "401": {
             "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
           },
           "422": {
             "$ref": "#/components/responses/E422"
@@ -2572,6 +2611,468 @@
           },
           "422": {
             "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/login": {
+      "get": {
+        "operationId": "getStudentLogin",
+        "summary": "The child's own login: whether it can be set up, and how it stands",
+        "description": "A parent's call (doc: \"Student (optional, senior classes) · Admission number + password set by the parent\"). `available` is false when the school hasn't turned student login on, or not for this child's class (`unavailable` says which).",
+        "tags": [
+          "Student login"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean",
+                      "description": "A password can be set: the school allows a login for this child"
+                    },
+                    "unavailable": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "class",
+                            "left"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why not: the school has it off, the class is too young, or the child has left"
+                    },
+                    "from": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "middle",
+                        "secondary",
+                        "senior_secondary"
+                      ],
+                      "description": "The school's choice: every class, or Class 6, 9 or 11 and up"
+                    },
+                    "on": {
+                      "type": "boolean",
+                      "description": "The child can sign in now"
+                    },
+                    "setByName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "setByUserId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastSignInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "admissionNo": {
+                      "type": "string",
+                      "description": "What the child types to sign in"
+                    },
+                    "schoolCode": {
+                      "type": "string",
+                      "description": "What the child types in the common VPS app"
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "unavailable",
+                    "from",
+                    "on",
+                    "setByName",
+                    "setByUserId",
+                    "setAt",
+                    "lastSignInAt",
+                    "admissionNo",
+                    "schoolCode"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setStudentPassword",
+        "summary": "Set or change the child's password (turns the login on)",
+        "description": "Changing it signs the child out on every phone. 403 STUDENT_LOGIN_OFF / STUDENT_LOGIN_CLASS when the school doesn't allow it for this child.",
+        "tags": [
+          "Student login"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "At least 8 characters, with letters and numbers; not the admission number"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean",
+                      "description": "A password can be set: the school allows a login for this child"
+                    },
+                    "unavailable": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "class",
+                            "left"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why not: the school has it off, the class is too young, or the child has left"
+                    },
+                    "from": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "middle",
+                        "secondary",
+                        "senior_secondary"
+                      ],
+                      "description": "The school's choice: every class, or Class 6, 9 or 11 and up"
+                    },
+                    "on": {
+                      "type": "boolean",
+                      "description": "The child can sign in now"
+                    },
+                    "setByName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "setByUserId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastSignInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "admissionNo": {
+                      "type": "string",
+                      "description": "What the child types to sign in"
+                    },
+                    "schoolCode": {
+                      "type": "string",
+                      "description": "What the child types in the common VPS app"
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "unavailable",
+                    "from",
+                    "on",
+                    "setByName",
+                    "setByUserId",
+                    "setAt",
+                    "lastSignInAt",
+                    "admissionNo",
+                    "schoolCode"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "turnOffStudentLogin",
+        "summary": "Turn the child's own login off (signed out everywhere)",
+        "tags": [
+          "Student login"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean",
+                      "description": "A password can be set: the school allows a login for this child"
+                    },
+                    "unavailable": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "class",
+                            "left"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why not: the school has it off, the class is too young, or the child has left"
+                    },
+                    "from": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "middle",
+                        "secondary",
+                        "senior_secondary"
+                      ],
+                      "description": "The school's choice: every class, or Class 6, 9 or 11 and up"
+                    },
+                    "on": {
+                      "type": "boolean",
+                      "description": "The child can sign in now"
+                    },
+                    "setByName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "setByUserId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastSignInAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "admissionNo": {
+                      "type": "string",
+                      "description": "What the child types to sign in"
+                    },
+                    "schoolCode": {
+                      "type": "string",
+                      "description": "What the child types in the common VPS app"
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "unavailable",
+                    "from",
+                    "on",
+                    "setByName",
+                    "setByUserId",
+                    "setAt",
+                    "lastSignInAt",
+                    "admissionNo",
+                    "schoolCode"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
           }
         }
       }

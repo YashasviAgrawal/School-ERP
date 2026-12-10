@@ -1,4 +1,4 @@
-import { getFamilyContext } from "@/server/context/family";
+import { getParentContext } from "@/server/context/family";
 import { loadFeed } from "@/server/core/notifications/feed";
 import Link from "next/link";
 import { Settings2 } from "lucide-react";
@@ -8,7 +8,7 @@ import { NotificationFeed } from "@/components/common/notification-feed";
 export const metadata = { title: "Notifications" };
 
 export default async function FamilyNotifications() {
-  const ctx = await getFamilyContext();
+  const ctx = await getParentContext();
   const names = new Map(ctx.children.map((c) => [c.id, c.firstName]));
   // One inbox for every child; each alert is tagged with the child it is about.
   const items = await loadFeed(ctx.user.id, "family", { childNames: names });

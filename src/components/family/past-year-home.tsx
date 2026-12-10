@@ -109,7 +109,7 @@ export async function PastYearHome({ child, t }: { child: Child; t: T }) {
       <div className="rounded-2xl border bg-card px-3 shadow-soft">
         {child.modules.includes("diary") && <ListRow href="/family/diary" icon={NotebookPen} tone="bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300" title={t.diary.title} />}
         {child.modules.includes("timetable") && <ListRow href="/family/timetable" icon={CalendarClock} tone="bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" title={t.timetable.title} />}
-        {child.modules.includes("announcements") && <ListRow href="/family/notices" icon={Megaphone} tone="bg-warning-soft text-warning" title={t.notices.title} />}
+        {child.modules.includes("announcements") && !child.studentLogin && <ListRow href="/family/notices" icon={Megaphone} tone="bg-warning-soft text-warning" title={t.notices.title} />}
         <ListRow href="/family/calendar" icon={CalendarDays} tone="bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" title={t.calendar.title} />
       </div>
       {!attendanceOn && !child.modules.includes("marks") && <MobileEmpty>{t.years.pickHint}</MobileEmpty>}

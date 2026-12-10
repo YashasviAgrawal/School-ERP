@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CircleCheck, CircleX, Clock3, Eye } from "lucide-react";
-import { getFamilyContext, withChild } from "@/server/context/family";
+import { getParentContext, withChild } from "@/server/context/family";
 import { requestDetail } from "@/server/modules/requests/service";
 import { AppError } from "@/server/core/http/errors";
 import { KindIcon, StatusBadge } from "@/components/requests/styles";
@@ -22,7 +22,7 @@ const STEPS = [
 export default async function FamilyRequest({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const ctx = await getFamilyContext();
+  const ctx = await getParentContext();
   // a notification may open a request about a brother or sister
   let found: { r: Awaited<ReturnType<typeof requestDetail>>; child: (typeof ctx.children)[number] } | null = null;
   for (const c of [ctx.child, ...ctx.children.filter((x) => x.id !== ctx.child.id)]) {

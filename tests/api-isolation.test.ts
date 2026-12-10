@@ -26,6 +26,9 @@ import { signedFileUrl } from "@/server/core/files";
 import { diarySeen } from "@/server/modules/diary/schema";
 import { announcementReads } from "@/server/modules/announcements/schema";
 import { requestComments, requests } from "@/server/modules/requests/schema";
+import { studentLogins, students } from "@/server/core/people/schema";
+import { setPassword } from "@/server/core/identity/student-login";
+import { COMMON_CLIENTS } from "@/server/core/platform/schools";
 import { call, MODULES, TODAY, twoSchools, type Handler, type Res } from "./helpers/two-schools";
 
 import { GET as configGET } from "@/app/api/[surface]/v1/config/route";
@@ -44,6 +47,8 @@ import { POST as logoutPOST } from "@/app/api/auth/v1/logout/route";
 import { POST as otpSendPOST } from "@/app/api/auth/v1/otp/send/route";
 import { POST as otpVerifyPOST } from "@/app/api/auth/v1/otp/verify/route";
 import { POST as passwordPOST } from "@/app/api/auth/v1/password/login/route";
+import { POST as studentLoginPOST } from "@/app/api/auth/v1/student/login/route";
+import { DELETE as studentLoginDELETE, GET as studentLoginGET, PUT as studentLoginPUT } from "@/app/api/family/v1/students/[id]/login/route";
 import { POST as refreshPOST } from "@/app/api/auth/v1/token/refresh/route";
 import { GET as childrenGET } from "@/app/api/family/v1/me/children/route";
 import { GET as privacyGET } from "@/app/api/family/v1/me/privacy/route";
@@ -130,6 +135,31 @@ describe("login scope (auth surface)", () => {
     const cross = await call(passwordPOST, "/api/auth/v1/password/login", {}, { method: "POST", body: { schoolCode: SCHOOLS.B.code, employeeId: "EMP002", password: "Secret@123" } });
     expect(cross.status).toBe(401);
     noLeak(cross);
+  });
+
+  it("a student's own login opens only that student, in their own school", async () => {
+    // both schools allow it; each child has a login with a different password
+    for (const [key, pw] of [["A", "Asha2026"], ["B", "Zeta2026"]] as const) {
+      await withTenant({ schoolId: w[key].id }, async (tx) => {
+        await setSetting(tx, w[key].id, "auth.studentLogin", true);
+        await setSetting(tx, w[key].id, "auth.studentLoginFrom", "all");
+        await setPassword(tx, { userId: w[key].parent, name: "Parent", surface: "family" }, w[key].id, w[key].kid, pw);
+      });
+    }
+    const [a] = await withSystem((tx) => tx.select({ no: students.admissionNo }).from(students).where(eq(students.id, w.A.kid)));
+    const own = await call(studentLoginPOST, "/api/auth/v1/student/login", {}, { method: "POST", client: COMMON_CLIENTS.family, body: { schoolCode: SCHOOLS.A.code, admissionNo: a.no, password: "Asha2026" } });
+    expect(own.status, own.text).toBe(200);
+    expect(own.json.scope).toEqual({ surface: "family", kind: "student", schoolId: w.A.id, studentIds: [w.A.kid] });
+    noLeak(own);
+    // A's password with School B's code: B's child (who may share the admission number) stays shut
+    const cross = await call(studentLoginPOST, "/api/auth/v1/student/login", {}, { method: "POST", client: COMMON_CLIENTS.family, body: { schoolCode: SCHOOLS.B.code, admissionNo: a.no, password: "Asha2026" } });
+    expect(cross.status).toBe(401);
+    noLeak(cross);
+    // School A's own app never signs in to School B
+    const branded = await call(studentLoginPOST, "/api/auth/v1/student/login", {}, { method: "POST", client: BRANDED_A, body: { schoolCode: SCHOOLS.B.code, admissionNo: a.no, password: "Zeta2026" } });
+    expect(branded.status).toBe(401);
+    noLeak(branded);
+    await withSystem((tx) => tx.execute(sql`delete from rate_limit_hits where bucket like ${"stu:%"}`));
   });
 });
 
@@ -245,6 +275,20 @@ describe("family surface: a School A parent", () => {
     }
     refused(await call(reportCardGET, kid(w.B.kid, `/reportcards/${w.B.exam}`), { id: w.B.kid, examId: w.B.exam }, { token: t }));
     refused(await call(requestGET, kid(w.B.kid, `/requests/${w.B.request}`), { id: w.B.kid, requestId: w.B.request }, { token: t }));
+  });
+
+  it("manages only their own child's login", async () => {
+    const t = await parentA();
+    const at = (id: string) => kid(id, "/login");
+    works(await call(studentLoginGET, at(w.A.kid), { id: w.A.kid }, { token: t }));
+    refused(await call(studentLoginGET, at(w.B.kid), { id: w.B.kid }, { token: t }));
+    refused(await call(studentLoginPUT, at(w.B.kid), { id: w.B.kid }, { token: t, method: "PUT", body: { password: "Taken2026" } }));
+    refused(await call(studentLoginDELETE, at(w.B.kid), { id: w.B.kid }, { token: t, method: "DELETE" }));
+    works(await call(studentLoginPUT, at(w.A.kid), { id: w.A.kid }, { token: t, method: "PUT", body: { password: "Mine2026pw" } }));
+    works(await call(studentLoginDELETE, at(w.A.kid), { id: w.A.kid }, { token: t, method: "DELETE" }));
+    // School B's child's login (if any) was not touched
+    const [b] = await withSystem((tx) => tx.select({ by: studentLogins.setByName }).from(studentLogins).where(eq(studentLogins.studentId, w.B.kid)));
+    expect(b?.by ?? null).not.toBe("Asha Father");
   });
 
   it("cannot reach School B's rows through their own child's URL", async () => {
@@ -365,6 +409,7 @@ describe("coverage", () => {
     "auth/v1/fingerprint/unlock",
     "auth/v1/pin/forgot",
     "auth/v1/pin/unlock",
+    "auth/v1/student/login",
     "auth/v1/token/refresh",
     "family/v1/me/children",
     "family/v1/me/privacy",
@@ -373,6 +418,7 @@ describe("coverage", () => {
     "family/v1/students/[id]/attendance",
     "family/v1/students/[id]/diary",
     "family/v1/students/[id]/diary/seen",
+    "family/v1/students/[id]/login",
     "family/v1/students/[id]/reportcards/[examId]",
     "family/v1/students/[id]/requests",
     "family/v1/students/[id]/requests/[requestId]",

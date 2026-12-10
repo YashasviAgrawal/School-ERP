@@ -8,16 +8,24 @@ import { studentYears, yearJson } from "@/server/core/academics/years";
 import { todayISO } from "@/lib/dates";
 import { db } from "@/server/db/client";
 import { schools } from "@/server/core/platform/schema";
+import { studentOfLogin } from "@/server/core/identity/student-login";
 
 /**
  * GET /api/family/v1/me/children — children this login may see; feeds the sibling switch.
  * Each child's `years` (newest first) feed the year picker: this one, and every past year they
  * were in the school. Pass a past year's `sessionId` as `?session=` to the student endpoints.
+ * A student's own login (`kind: "student"`) gets just that student and no switcher.
  */
 export const GET = api({ surface: "family" }, async ({ claims }) => {
   const ids = claims!.stu ?? [];
-  if (!ids.length) return { children: [] };
-  const links = await withUser(claims!.sub, (tx) => tx.select().from(guardianLinks).where(and(eq(guardianLinks.userId, claims!.sub), inArray(guardianLinks.studentId, ids))));
+  const kind = claims!.knd === "student" ? ("student" as const) : ("parent" as const);
+  if (!ids.length) return { kind, children: [] };
+  const own = claims!.knd === "student" ? await studentOfLogin(claims!.sub) : null;
+  const links = own
+    ? own.on && ids.includes(own.studentId)
+      ? [{ studentId: own.studentId, schoolId: own.schoolId }]
+      : []
+    : await withUser(claims!.sub, (tx) => tx.select().from(guardianLinks).where(and(eq(guardianLinks.userId, claims!.sub), inArray(guardianLinks.studentId, ids))));
   const schoolIds = [...new Set(links.map((l) => l.schoolId))];
   const schoolRows = await db.select().from(schools).where(inArray(schools.id, schoolIds));
   const children = [];
@@ -46,5 +54,5 @@ export const GET = api({ surface: "family" }, async ({ claims }) => {
         years: (years.get(r.id) ?? []).map(yearJson),
       });
   }
-  return { children };
+  return { kind, children };
 });

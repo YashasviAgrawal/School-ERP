@@ -27,7 +27,8 @@ export default async function FamilyHome() {
   const timetableOn = child.modules.includes("timetable") && !!child.sectionId;
   const diaryOn = child.modules.includes("diary") && !!child.sectionId;
   const marksOn = child.modules.includes("marks") && !!child.sectionId && !!child.sessionId;
-  const noticesOn = child.modules.includes("announcements");
+  // notices are addressed to parents; a student's own login doesn't see them
+  const noticesOn = child.modules.includes("announcements") && !child.studentLogin;
   const sectionId = child.sectionId;
   const data = await withChild(child.id, async (tx) => {
     const [att, next, week, diary, due, results, notices] = await Promise.all([

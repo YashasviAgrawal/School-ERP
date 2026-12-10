@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { getFamilyContext } from "@/server/context/family";
+import { getParentContext } from "@/server/context/family";
 import { getPreferences } from "@/server/core/notifications";
 import { withUser } from "@/server/db/tenant";
 import { MobilePageTitle } from "@/components/mobile/bits";
@@ -9,7 +9,7 @@ import { NotificationSettings } from "@/components/common/notification-settings"
 export const metadata = { title: "Notification settings" };
 
 export default async function FamilyNotificationSettings() {
-  const ctx = await getFamilyContext();
+  const ctx = await getParentContext();
   const prefs = await withUser(ctx.user.id, (tx) => getPreferences(tx, ctx.user.id));
   return (
     <div>

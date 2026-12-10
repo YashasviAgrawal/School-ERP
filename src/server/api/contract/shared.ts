@@ -66,10 +66,10 @@ export const inboxOps = [
 const Tour = z.object({ app: z.enum(["teacher", "family"]), seen: z.boolean() });
 
 export const appOps = [
-  op({ id: "getAppLock", method: "get", path: "/me/pin", tag: "App lock", summary: "This phone's app lock", response: AppLock, errors: [401, 404] }),
-  op({ id: "setPin", method: "put", path: "/me/pin", tag: "App lock", summary: "Set or change this phone's PIN", body: sharedBodies.setPin, response: AppLock, errors: [401, 404, 422] }),
-  op({ id: "removePin", method: "delete", path: "/me/pin", tag: "App lock", summary: "Turn the app lock off on this phone", response: AppLock, errors: [401, 404] }),
-  op({ id: "lockNow", method: "post", path: "/me/pin/lock", tag: "App lock", summary: "Lock now: the next refresh asks for the PIN", response: z.object({ locked: z.literal(true) }), errors: [401, 404, 409] }),
+  op({ id: "getAppLock", method: "get", path: "/me/pin", tag: "App lock", summary: "This phone's app lock", response: AppLock, errors: [401, 403, 404] }),
+  op({ id: "setPin", method: "put", path: "/me/pin", tag: "App lock", summary: "Set or change this phone's PIN", body: sharedBodies.setPin, response: AppLock, errors: [401, 403, 404, 422] }),
+  op({ id: "removePin", method: "delete", path: "/me/pin", tag: "App lock", summary: "Turn the app lock off on this phone", response: AppLock, errors: [401, 403, 404] }),
+  op({ id: "lockNow", method: "post", path: "/me/pin/lock", tag: "App lock", summary: "Lock now: the next refresh asks for the PIN", response: z.object({ locked: z.literal(true) }), errors: [401, 403, 404, 409] }),
   op({
     id: "fingerprintSetupOptions",
     method: "post",
@@ -78,10 +78,10 @@ export const appOps = [
     summary: "WebAuthn creation options for this phone's fingerprint sensor",
     description: "409 PIN_NOT_SET until the phone has a PIN: the PIN stays the way in when a finger doesn't read.",
     response: WebAuthnOptions,
-    errors: [401, 404, 409],
+    errors: [401, 403, 404, 409],
   }),
-  op({ id: "setFingerprint", method: "put", path: "/me/fingerprint", tag: "App lock", summary: "Turn fingerprint unlock on with the sensor's answer", body: sharedBodies.fingerprint, response: AppLock, errors: [400, 401, 404, 409, 422] }),
-  op({ id: "removeFingerprint", method: "delete", path: "/me/fingerprint", tag: "App lock", summary: "Turn fingerprint unlock off; the PIN stays", response: AppLock, errors: [401, 404] }),
+  op({ id: "setFingerprint", method: "put", path: "/me/fingerprint", tag: "App lock", summary: "Turn fingerprint unlock on with the sensor's answer", body: sharedBodies.fingerprint, response: AppLock, errors: [400, 401, 403, 404, 409, 422] }),
+  op({ id: "removeFingerprint", method: "delete", path: "/me/fingerprint", tag: "App lock", summary: "Turn fingerprint unlock off; the PIN stays", response: AppLock, errors: [401, 403, 404] }),
   op({ id: "getTour", method: "get", path: "/me/tour", tag: "App", summary: "Whether the first-launch tour was seen", response: Tour, errors: [401, 404] }),
   op({ id: "finishTour", method: "post", path: "/me/tour", tag: "App", summary: "The tour was finished or skipped", response: Tour, errors: [401, 404] }),
 ];

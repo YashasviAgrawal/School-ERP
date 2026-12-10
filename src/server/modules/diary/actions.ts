@@ -5,7 +5,7 @@ import { runAction } from "@/server/auth/run-action";
 import { requestMeta } from "@/server/auth/web";
 import { withAdmin } from "@/server/context/admin";
 import { withTeacher } from "@/server/context/teacher";
-import { withChild } from "@/server/context/family";
+import { readOnlyWhy, withChild } from "@/server/context/family";
 import { Errors } from "@/server/core/http/errors";
 import { todayISO } from "@/lib/dates";
 import { deleteEntry, markSeen, postEntry, updateEntry, type EntryInput, type Upload } from "./service";
@@ -81,7 +81,7 @@ export async function markDiarySeenAction(studentId: string, entryIds: string[])
   return runAction(async () => {
     const out = await withChild(studentId, async (tx, child, ctx) => {
       if (!child.modules.includes("diary")) throw Errors.moduleDisabled("Diary");
-      if (child.readOnly) throw Errors.forbidden(child.pastYear ? "change a past school year" : "acknowledge the diary for a former student");
+      if (child.readOnly) throw Errors.forbidden(readOnlyWhy(child, "acknowledge the diary for a former student"));
       return markSeen(tx, child.schoolId, ctx.user.id, child, entryIds.slice(0, 50));
     });
     revalidatePath("/family/diary");

@@ -7,7 +7,7 @@ import { isUuid } from "@/lib/utils";
 import { familyBodies } from "@/server/api/contract/family";
 
 /** POST /api/family/v1/students/{id}/requests/{requestId}/comments { body } — a parent's reply. */
-export const POST = api({ surface: "family" }, async ({ claims, params, req }) => {
+export const POST = api({ surface: "family", parentsOnly: true }, async ({ claims, params, req }) => {
   if (!isUuid(params.id) || !isUuid(params.requestId)) throw Errors.notFound("Request");
   const input = await body(req, familyBodies.comment);
   const key = req.headers.get("idempotency-key") ?? undefined;

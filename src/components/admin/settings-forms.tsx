@@ -85,14 +85,16 @@ type Settings = {
   "diary.seenAcknowledgement": boolean;
   "family.leaverAccessDays": number;
   "auth.studentLogin": boolean;
+  "auth.studentLoginFrom": "all" | "middle" | "secondary" | "senior_secondary";
   "announcements.smsForUrgent": boolean;
   "rollover.rollNumberRule": "alphabetical" | "previous";
 };
 
+/** `when`: shown only while that switch is on */
 type Row =
-  | { key: keyof Settings; kind: "switch"; label: string; hint: string; module?: string }
-  | { key: keyof Settings; kind: "select"; label: string; hint: string; options: [string, string][]; module?: string }
-  | { key: keyof Settings; kind: "number" | "time"; label: string; hint: string; suffix?: string; module?: string };
+  | { key: keyof Settings; kind: "switch"; label: string; hint: string; module?: string; when?: keyof Settings }
+  | { key: keyof Settings; kind: "select"; label: string; hint: string; options: [string, string][]; module?: string; when?: keyof Settings }
+  | { key: keyof Settings; kind: "number" | "time"; label: string; hint: string; suffix?: string; module?: string; when?: keyof Settings };
 
 const GROUPS: { title: string; rows: Row[] }[] = [
   {
@@ -125,7 +127,8 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { key: "privacy.hideGuardianContactsFromTeachers", kind: "switch", label: "Hide parent phone numbers from teachers", hint: "Teachers contact parents through the app instead." },
       { key: "requests.reminderAfterHours", kind: "number", module: "requests", label: "Remind staff about pending requests after", hint: "A gentle nudge if a parent request is still open.", suffix: "hours" },
       { key: "family.leaverAccessDays", kind: "number", label: "Parents of students who leave keep access for", hint: "They can still download report cards and certificates.", suffix: "days" },
-      { key: "auth.studentLogin", kind: "switch", label: "Allow student login", hint: "Students sign in with admission number and a password set by the parent. Read-only." },
+      { key: "auth.studentLogin", kind: "switch", label: "Allow student login", hint: "Students sign in with their admission number and a password a parent sets. They see their own homework, timetable and marks, and can't change anything." },
+      { key: "auth.studentLoginFrom", kind: "select", label: "Student login is for", hint: "Younger students use their parents' app.", when: "auth.studentLogin", options: [["middle", "Class 6 and up"], ["secondary", "Class 9 and up"], ["senior_secondary", "Class 11 and up"], ["all", "Every class"]] },
     ],
   },
   {
@@ -148,7 +151,7 @@ export function SettingsForm({ initial, modules }: { initial: Settings; modules:
   return (
     <div className="space-y-6">
       {GROUPS.map((g) => {
-        const rows = g.rows.filter((r) => !r.module || on.has(r.module));
+        const rows = g.rows.filter((r) => (!r.module || on.has(r.module)) && (!r.when || v[r.when] === true));
         if (!rows.length) return null;
         return (
           <section key={g.title}>

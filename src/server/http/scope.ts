@@ -4,6 +4,7 @@ import { withTenant, withUser } from "@/server/db/tenant";
 import { users } from "@/server/core/identity/schema";
 import { staffMemberships } from "@/server/core/identity/scope";
 import { guardianLinks } from "@/server/core/people/schema";
+import { studentOfLogin } from "@/server/core/identity/student-login";
 import { getCurrentSession } from "@/server/core/academics/sessions";
 import { loadPermissionSet, type PermissionSet } from "@/server/core/rbac/engine";
 import { getSchoolById } from "@/server/core/platform/schools";
@@ -29,9 +30,17 @@ export async function withTeacherApi<T>(claims: AccessClaims, fn: (tx: Tx, ctx: 
   });
 }
 
-/** REST calls from the parent app: the student must be in the token and still linked to this parent. */
+/**
+ * REST calls from the parent app: the student must be in the token and still linked to this
+ * parent (or, for a student's own login, still be that student's login and turned on).
+ */
 export async function withStudentApi<T>(claims: AccessClaims, studentId: string, fn: (tx: Tx, schoolId: string) => Promise<T>) {
   if (!(claims.stu ?? []).includes(studentId)) throw Errors.forbidden("see this student");
+  if (claims.knd === "student") {
+    const own = await studentOfLogin(claims.sub);
+    if (!own?.on || own.studentId !== studentId) throw Errors.forbidden("see this student");
+    return withTenant({ schoolId: own.schoolId, userId: claims.sub }, (tx) => fn(tx, own.schoolId));
+  }
   const [link] = await withUser(claims.sub, (tx) =>
     tx
       .select({ schoolId: guardianLinks.schoolId })

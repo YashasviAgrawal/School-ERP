@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Errors } from "@/server/core/http/errors";
 import { isPinSurface, type PinSurface } from "@/server/core/identity/lock";
-import { forgetPin, lockNow, removePin, setPin, skipPin, unlockWithPin } from "@/server/core/identity/pin";
+import { forgetPin, lockNow, NO_LOCK_FOR_STUDENTS, removePin, setPin, skipPin, unlockWithPin } from "@/server/core/identity/pin";
 import { credentialJson, fingerprintOff, fingerprintSetup, fingerprintSetupOptions, fingerprintUnlockOptions, relyingParty, unlockWithFingerprint } from "@/server/core/identity/fingerprint";
 import { cookieNames, loginPath } from "./cookies";
 import { runAction } from "./run-action";
@@ -20,6 +20,7 @@ const safeNext = (next: string | null | undefined, surface: string) => (next && 
 async function me(surface: PinSurface) {
   const claims = await getClaims(surface);
   if (!claims) throw Errors.unauthenticated();
+  if (claims.knd === "student") throw NO_LOCK_FOR_STUDENTS();
   return claims;
 }
 

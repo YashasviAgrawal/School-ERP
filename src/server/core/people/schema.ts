@@ -26,8 +26,6 @@ export const students = pgTable(
     status: text({ enum: ["active", "left", "alumni"] }).notNull().default("active"),
     leftAt: date(),
     leftReason: text(),
-    /** Optional student login (senior classes): admission no. + password set by the parent. */
-    portalPasswordHash: text(),
     deletedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -107,4 +105,32 @@ export const studentDocuments = pgTable(
     createdAt: createdAt(),
   },
   (t) => [tenantFk("fk_sd_student", t.schoolId, t.studentId, students.schoolId, students.id)],
+);
+
+/**
+ * Optional student login (doc "Login methods": "Admission number + password set by the parent";
+ * "Sees only their own record, no switcher"). The student gets an account of their own (`userId`,
+ * no mobile) so sessions, devices and the audit log work as for anyone else. A parent sets the
+ * password; turning it off keeps the row (who set it, when) with no password.
+ */
+export const studentLogins = pgTable(
+  "student_logins",
+  {
+    studentId: uuid().primaryKey(),
+    schoolId: uuid().notNull(),
+    userId: uuid()
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** null = turned off */
+    passwordHash: text(),
+    setBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    setByName: text(),
+    setAt: timestamp({ withTimezone: true }),
+    turnedOffAt: timestamp({ withTimezone: true }),
+    turnedOffBy: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [tenantFk("fk_sl_student", t.schoolId, t.studentId, students.schoolId, students.id)],
 );

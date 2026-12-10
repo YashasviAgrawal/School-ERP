@@ -88,9 +88,11 @@ export function twoSchools(tag: { hex: string; code: string; prefix: string }) {
       // a device signed in through School A's app points at its app client: remove it first
       await tx.execute(sql`delete from devices where client_id = ${BRANDED_A}`);
       await tx.delete(appClients).where(eq(appClients.id, BRANDED_A));
+      // students' own logins have accounts without a mobile number
+      await tx.execute(sql`delete from users where id in (select user_id from student_logins where school_id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)}))`);
       await tx.delete(schools).where(inArray(schools.id, ids));
       await tx.delete(users).where(like(users.mobile, `${PREFIX}%`));
-      await tx.execute(sql`delete from rate_limit_hits where bucket like ${`%${PREFIX}%`} or bucket like ${"pw:%"}`);
+      await tx.execute(sql`delete from rate_limit_hits where bucket like ${`%${PREFIX}%`} or bucket like ${"pw:%"} or bucket like ${"stu:%"}`);
     });
     for (const id of ids) await removeSchoolStorage(id);
   }

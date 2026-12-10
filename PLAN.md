@@ -185,7 +185,7 @@ Checklist
 - [x] Family child bar: photo, name, class; grouped by school in the common app; remembers last child
 - [x] Admin idle auto-logout; "Sign out of all devices"
 - [x] Mobile-number change revokes sessions (OTP to the new number; built with Module 6 profile edits)
-- [ ] Optional student login (admission no. + password set by parent) — school setting, default off
+- [x] Optional student login (admission no. + password set by parent) — school setting, default off _(the school picks the classes: 6, 9 or 11 and up, or every class; a parent sets, changes or turns off the password on the child's profile, and the office can turn it off; the student sees only their own record, read-only, with no notices or requests; checked again at every refresh)_
 - [x] REST: `POST /api/auth/v1/otp/send`, `POST /api/auth/v1/otp/verify`, `POST /api/auth/v1/password/login`, `POST /api/auth/v1/token/refresh`, `POST /api/auth/v1/logout`, `GET /api/{surface}/v1/config`
 - [x] Audit logins
 

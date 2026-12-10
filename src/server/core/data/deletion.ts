@@ -3,7 +3,7 @@ import type { Tx } from "@/server/db/client";
 import { withSystem } from "@/server/db/tenant";
 import { schools } from "@/server/core/platform/schema";
 import { platformStaff, users } from "@/server/core/identity/schema";
-import { guardianLinks, staff, students } from "@/server/core/people/schema";
+import { guardianLinks, staff, studentLogins, students } from "@/server/core/people/schema";
 import { audit } from "@/server/core/audit";
 import { Errors } from "@/server/core/http/errors";
 import { removeSchoolStorage } from "@/server/core/files";
@@ -58,6 +58,8 @@ export async function purgeSchool(schoolId: string, now = new Date()) {
       ...new Set([
         ...(await tx.select({ id: staff.userId }).from(staff).where(eq(staff.schoolId, schoolId))).map((r) => r.id),
         ...(await tx.select({ id: guardianLinks.userId }).from(guardianLinks).where(eq(guardianLinks.schoolId, schoolId))).map((r) => r.id),
+        // students' own logins belong to nothing else
+        ...(await tx.select({ id: studentLogins.userId }).from(studentLogins).where(eq(studentLogins.schoolId, schoolId))).map((r) => r.id),
       ]),
     ];
     const [{ n: studentCount }] = await tx.select({ n: sql<number>`count(*)::int` }).from(students).where(eq(students.schoolId, schoolId));

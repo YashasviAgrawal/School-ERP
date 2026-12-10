@@ -85,6 +85,13 @@
       "when": 1796835775130,
       "tag": "0011_school_data",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796885446944,
+      "tag": "0012_student_login",
+      "breakpoints": true
     }
   ]
 }

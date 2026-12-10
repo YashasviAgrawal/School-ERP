@@ -1,5 +1,5 @@
 import { Megaphone } from "lucide-react";
-import { getFamilyContext, withChild, yearPicker } from "@/server/context/family";
+import { getParentContext, withChild, yearPicker } from "@/server/context/family";
 import { YearChip } from "@/components/family/years";
 import { inbox } from "@/server/modules/announcements/service";
 import { MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
@@ -9,7 +9,7 @@ import { NoticeRow } from "@/components/announcements/notice-card";
 export const metadata = { title: "Notices" };
 
 export default async function FamilyNotices() {
-  const { child, user, isCommonApp, t } = await getFamilyContext();
+  const { child, user, isCommonApp, t } = await getParentContext();
   if (!child.modules.includes("announcements"))
     return (
       <div>

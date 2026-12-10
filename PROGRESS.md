@@ -9,7 +9,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | # | Module | Status | Notes |
 |---|---|---|---|
 | 1 | Project Foundation, Multi-tenant Core & Design System | ✅ | i18n dictionaries moved to cross-cutting work |
-| 2 | Identity, Login & App Scope | ✅ | Student login deferred (setting defaults off) |
+| 2 | Identity, Login & App Scope | ✅ | Optional student login was added later (cross-cutting; off by default, the school picks the classes) |
 | 3 | Roles & Permissions (RBAC) ★ | ✅ | Accountant role arrives with Fees (Module 11) |
 | 4 | Platform Console & New-School Onboarding | ✅ | Full data export and deletion on request were added later (cross-cutting) |
 | 5 | Academic Spine & Sessions | ✅ | The parent app has its own year picker for past years (read-only); moving a student between sections is on the student profile (Module 6) |
@@ -23,6 +23,76 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-10 · Cross-cutting — Optional student login
+- **Doc:**
+  - Login methods: "Student (optional, senior classes) · Admission number + password set by the parent · Sees only their own record, no switcher".
+  - What each app shows: "Student (optional) · Own record · View only".
+  - Open decision: "Student login: a separate login for senior students, or parent login only?"
+  - Built as the plan decided: off by default, and each school chooses.
+- **The school decides** (Settings → Sign-in):
+  - "Students can sign in" stays off until the school turns it on.
+  - Then "Student login is for" picks the classes: Class 6 and up, Class 9 and up (the default), Class 11 and up, or every class. It goes by the wing of the student's class this year (middle, secondary, senior secondary).
+- **A parent sets it up** on the child's profile in the parent app (Student login).
+  - The card shows whether the login is on, "Signs in with Admission no. SA140901", who set the password and when, and when the child last signed in.
+  - Setting a password turns the login on. The password needs at least 8 characters with letters and numbers, and can't be the admission number. Both copies must match, and there is a show/hide button.
+  - Changing the password signs the child out on every phone. **Turn off** asks first, then signs the child out everywhere.
+  - Either parent can do this. Only a child whose class is included gets the card.
+  - The school's own parent app doesn't show the school code; the common app does.
+- **The student signs in** from "Student? Sign in here" on the parent app's login: admission number (any case) and password. The common app also asks for the school code; a school's own app never does, and only ever signs in to its own school.
+  - A wrong password and an unknown admission number get the same answer, and take the same time.
+  - Eight tries per student and fifty per network in 15 minutes, then a wait.
+  - A school's own app with student login off says so, instead of showing the form.
+- **What the student sees:** the parent app, cut down to their own record, read-only.
+  - The school's mark, "Hello, Aarav · Class 7-B" and a "Student" badge. No child switcher, no bell, no app lock and no tour.
+  - Tabs: Home, Diary, Results, Timetable, More. Homework, marks, report cards, attendance and the calendar, in English or Hindi.
+  - No notices, requests, notifications or privacy notice: these belong to parents. Every write button is gone, and the server refuses writes as well.
+  - Signing out goes back to the student sign-in.
+- **The parent and the school stay in charge:**
+  - The login checks the setting, the class, that the student hasn't left, and that the school isn't suspended. It checks again at every token refresh (15 minutes), so turning it off, a class change or leaving takes effect without anyone signing out.
+  - The office sees the login on the student's Parents tab (who set it, when, last sign-in) and can turn it off. That is logged as the office.
+  - Each change is in the audit log: `student_login.turned_on`, `password_changed`, `turned_off`.
+- **How it works:**
+  - A student with a login gets an account of their own: a name and no mobile, so OTP can't reach it. It is linked through the new `student_logins` table (`self_read` under RLS).
+  - The token is for the family surface, with that one student and `knd: "student"`.
+  - In `api()`, a student token is refused any write on the family surface (`STUDENT_READ_ONLY`), and any parents-only route (`PARENTS_ONLY`). The screens use the same `readOnly` flag as past years and former students.
+  - REST:
+    - `POST /api/auth/v1/student/login`;
+    - `GET`, `PUT` and `DELETE /api/family/v1/students/{id}/login` (parents only);
+    - `GET /me/children` now answers `kind`.
+  - Changelogs updated; the specs compare as additive only.
+- **Changed:**
+  - The unused `students.portal_password_hash` column is replaced by `student_logins` (migration 0012).
+  - The sign-in forms' labels are now tied to their fields (`htmlFor`), so screen readers read them and tapping a label focuses its box.
+  - Deleting a school also removes its students' logins.
+  - Seed: St. Anthony's has student login on from Class 6. Aarav (7-B) can sign in with SA140901 and the password Aarav2026, set by his mother. Diya (Class 3) is not included.
+- **Tests:** `tests/student-login.test.ts` (20), plus two in the isolation suite.
+  - Whether a child can have a login: off until the school turns it on, then only for the chosen classes, and refused with the reason.
+  - The password rules. Turning it on creates the account and logs it. Not for a parent of another school's child.
+  - Sign-in: any case; the common app with the school code; a school's own app without one, only ever to its own school; the same answer for a wrong password and an unknown number.
+  - A student's own login:
+    - sees only themselves;
+    - reads homework, marks and attendance;
+    - can't send or change anything;
+    - doesn't get requests, notices, the privacy notice or the login controls;
+    - can't reach another student, even with a token that names one.
+  - A new password signs the child out everywhere. Turning it off (by the school, a parent or the office) ends sessions at the next refresh and stops sign-in. A student who has left can't sign in. Too many wrong passwords are slowed down.
+  - Isolation suite: a student login opens only its own school, through the common and branded apps, and a parent manages only their own child's login. Both new routes are in the coverage list.
+  - Full suite: 22 files, 327 tests.
+- **Browser-checked on a production build** (Pixel 7 for the parent and student, 1440 px for the admin):
+  - **The link:** "Student? Sign in here" shows on the common login and on St. Anthony's own app, but not on Green Valley's (off).
+  - **Parent (Anita):**
+    - Aarav's card read "On · Signs in with Admission no. SA140901 · Password set by Anita Gupta (you) on 10 Dec". Diya (Class 3) has no card.
+    - Mismatched passwords showed "The two passwords don't match."
+    - Changing the password worked.
+  - **Student:**
+    - Signed in with a lowercase admission number. A wrong password showed "The admission number or password is not correct."
+    - The header, the five tabs, no notices on home, and no "seen" button in the diary.
+    - Requests, notices, notifications and privacy all go back home. Their own profile has no login card and no "Something wrong?".
+    - In Hindi: "नमस्ते, Aarav · कक्षा 7-B" with the badge "छात्र", the tabs and the read-only note.
+    - Sign-out lands on the student sign-in.
+  - **Admin:** the box on Aarav's Parents tab read "On · Last signed in 10 Dec". Turn off showed "Off. A parent can turn it on in the parent app"; the parent's card then showed Off with "Set a password". The new setting shows under Sign-in.
+  - No console errors. The demo data was put back afterwards.
 
 ### 2026-12-10 · Cross-cutting — Installable apps that work offline
 - **Doc: "fast on low-end Android phones and slow networks; attendance and marks entry work offline", attendance "Works offline: saved on the phone and sent when the network returns", and "School-branded app builds" (the app's name, icon and colours; "A branded app opens straight to its school's login").** The register and marks screens already kept unsent work on the phone. Now the apps themselves open with no network.
@@ -686,7 +756,8 @@ From checking the document page by page against the build (in this order):
 - ✅ Excel export on every admin list, and bulk actions (staff: add a role; requests: approve; students: move).
 - ✅ OpenAPI spec per surface and version, the typed api-client, changelogs, contract tests in CI, and the deprecation headers and banner.
 - ✅ Installable teacher and parent apps (icons, a school's own app, offline pages and registers, the lock offline).
-- ⬜ Optional student login (setting `auth.studentLogin`); then Fees (Module 11, later phase).
+- ✅ Optional student login (admission number and a password set by a parent; the school picks the classes; read-only).
+- ⬜ Fees (Module 11, later phase).
 - Push provider: plug FCM or web-push into `pushProvider()` when the native apps or PWA keys are ready (the console provider logs pushes until then).
 
 ## Decisions log
@@ -770,3 +841,7 @@ From checking the document page by page against the build (in this order):
 | 2026-12-10 | Every test call is checked against the committed JSON spec, strictly (no fields the spec doesn't list) | An answer that grows a field the spec doesn't list is caught the day it happens, not after an app depends on it; checking the published file, not the zod source, tests what the apps actually get |
 | 2026-12-10 | Pages are network-first in the service worker, never cache-first | Parents and teachers must never see yesterday's marks or attendance as today's while they have a network; the saved copy is only for when there is none |
 | 2026-12-10 | The service worker applies the app lock to saved pages, and sign-out deletes them | Offline pages hold children's data; a phone left unlocked shouldn't show them past the lock time, and the next person to sign in on a shared phone shouldn't see them at all |
+| 2026-12-10 | A student login is its own account (a name, no mobile), linked in `student_logins`, instead of a password on the student row | Sessions, refresh, revoking and audit work as for everyone else; OTP can never reach it; a parent's account is never shared with the child |
+| 2026-12-10 | A student is read-only by rule in `api()` (any write on the family surface is refused) and by the `readOnly` flag on screens | One check covers every route, today's and future ones; the screens reuse the past-year and former-student read-only path |
+| 2026-12-10 | Notices, requests, notifications and the privacy notice are parents only | The doc gives the student "Own record · View only"; requests are a parent's to raise, and notices are addressed to parents |
+| 2026-12-10 | No app lock for a student login, and the eligibility is checked again at every refresh | The student signs in with a password the parent controls; turning it off, a class change or leaving takes effect within 15 minutes |

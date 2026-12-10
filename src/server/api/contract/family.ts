@@ -18,6 +18,7 @@ export const familyBodies = {
   diarySeen: z.object({ entryIds: z.array(z.uuid()).min(1).max(50) }),
   raiseRequest: raiseInput,
   comment: z.object({ body: z.string() }),
+  studentPassword: z.object({ password: z.string().max(64).describe("At least 8 characters, with letters and numbers; not the admission number") }),
 };
 
 const student = { studentId: Uuid };
@@ -62,6 +63,19 @@ const RequestDetail = RequestRowSchema.extend({
   can: z.object({ review: z.boolean(), decide: z.array(z.enum(["approve", "reject", "resolve"])), reply: z.boolean(), withdraw: z.boolean() }),
 });
 
+const StudentLogin = z.object({
+  available: z.boolean().describe("A password can be set: the school allows a login for this child"),
+  unavailable: z.enum(["off", "class", "left"]).nullable().describe("Why not: the school has it off, the class is too young, or the child has left"),
+  from: z.enum(["all", "middle", "secondary", "senior_secondary"]).describe("The school's choice: every class, or Class 6, 9 or 11 and up"),
+  on: z.boolean().describe("The child can sign in now"),
+  setByName: z.string().nullable(),
+  setByUserId: Uuid.nullable(),
+  setAt: IsoDateTime.nullable(),
+  lastSignInAt: IsoDateTime.nullable(),
+  admissionNo: z.string().describe("What the child types to sign in"),
+  schoolCode: z.string().describe("What the child types in the common VPS app"),
+});
+
 export const familyOps = [
   op({
     id: "listChildren",
@@ -69,8 +83,10 @@ export const familyOps = [
     path: "/me/children",
     tag: "Children",
     summary: "Children this login may see; feeds the sibling switch",
-    description: "Each child's `years` (newest first) feed the year picker: this one, and every past year they were in the school.",
+    description:
+      "Each child's `years` (newest first) feed the year picker: this one, and every past year they were in the school. A student's own login (`kind: student`) gets just that student: show no switcher, and nothing that sends or changes anything.",
     response: z.object({
+      kind: z.enum(["parent", "student"]).describe("Who signed in: a parent, or a student with their own login (read-only)"),
       children: z.array(
         z.object({
           id: Uuid,
@@ -107,7 +123,7 @@ export const familyOps = [
       acknowledged: z.boolean(),
       acknowledgedAt: IsoDateTime.nullable(),
     }),
-    errors: [401],
+    errors: [401, 403],
   }),
   op({
     id: "acknowledgePrivacyNotice",
@@ -117,7 +133,7 @@ export const familyOps = [
     summary: "Record that the parent read and accepted the notice",
     body: familyBodies.acknowledgePrivacy,
     response: z.object({ version: z.string(), acknowledged: z.literal(true), acknowledgedAt: IsoDateTime }),
-    errors: [401, 422],
+    errors: [401, 403, 422],
   }),
   op({
     id: "getAttendance",
@@ -314,5 +330,37 @@ export const familyOps = [
     response: z.object({ status: z.enum(["submitted", "in_review", "approved", "rejected", "resolved", "withdrawn"]) }),
     errors: [401, 403, 404, 409, 422],
   }),
+  op({
+    id: "getStudentLogin",
+    method: "get",
+    path: "/students/{studentId}/login",
+    tag: "Student login",
+    summary: "The child's own login: whether it can be set up, and how it stands",
+    description: "A parent's call (doc: \"Student (optional, senior classes) · Admission number + password set by the parent\"). `available` is false when the school hasn't turned student login on, or not for this child's class (`unavailable` says which).",
+    params: student,
+    response: StudentLogin,
+    errors: [401, 403, 404],
+  }),
+  op({
+    id: "setStudentPassword",
+    method: "put",
+    path: "/students/{studentId}/login",
+    tag: "Student login",
+    summary: "Set or change the child's password (turns the login on)",
+    description: "Changing it signs the child out on every phone. 403 STUDENT_LOGIN_OFF / STUDENT_LOGIN_CLASS when the school doesn't allow it for this child.",
+    params: student,
+    body: familyBodies.studentPassword,
+    response: StudentLogin,
+    errors: [401, 403, 404, 422],
+  }),
+  op({
+    id: "turnOffStudentLogin",
+    method: "delete",
+    path: "/students/{studentId}/login",
+    tag: "Student login",
+    summary: "Turn the child's own login off (signed out everywhere)",
+    params: student,
+    response: StudentLogin,
+    errors: [401, 403, 404],
+  }),
 ];
-

@@ -12,7 +12,7 @@ import { isUuid } from "@/lib/utils";
  * newest first (25 a page), the unread count, and `nextCursor` (null at the end). This school
  * year's notices; `?session=` lists a past year's.
  */
-export const GET = api({ surface: "family" }, async ({ claims, params, req }) => {
+export const GET = api({ surface: "family", parentsOnly: true }, async ({ claims, params, req }) => {
   if (!isUuid(params.id)) throw Errors.notFound("Student");
   const { limit, after } = pageParams(req);
   return withStudentApi(claims!, params.id, async (tx, schoolId) => {

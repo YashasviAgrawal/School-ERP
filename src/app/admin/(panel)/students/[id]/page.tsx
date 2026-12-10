@@ -13,6 +13,8 @@ import { NoAccess } from "@/components/common/states";
 import { AddGuardianButton, DocumentsPanel, EditStudentButton, GuardianCard, StudentMenu, StudentPhoto } from "@/components/people/student-controls";
 import { fmtDate, todayISO } from "@/lib/dates";
 import { cn, prettyMobile } from "@/lib/utils";
+import { FROM_LABEL, loginStatus } from "@/server/core/identity/student-login";
+import { StudentLoginBox } from "@/components/people/student-login-admin";
 
 export const metadata = { title: "Student" };
 
@@ -53,7 +55,8 @@ export default async function StudentProfilePage({ params, searchParams }: { par
           month: await studentMonth(tx, ctx.school.id, id, day.slice(0, 7), day),
         }
       : null;
-    return { profile, settings, sections, attendance };
+    const login = await loginStatus(tx, ctx.school.id, id);
+    return { profile, settings, sections, attendance, login };
   });
   if (!data) notFound();
   const { student, current, history, guardians, siblings, documents } = data.profile;
@@ -274,6 +277,9 @@ export default async function StudentProfilePage({ params, searchParams }: { par
           ) : (
             <p className="rounded-2xl border border-dashed bg-card/60 px-4 py-10 text-center text-sm text-muted-foreground">No parents or guardians yet.</p>
           )}
+          {(data.login.on || data.settings["auth.studentLogin"]) && (
+            <StudentLoginBox studentId={student.id} firstName={student.firstName} on={data.login.on} canManage={canManage} detail={loginDetail(student.firstName, data.login)} />
+          )}
         </TabsContent>
 
         <TabsContent value="history">
@@ -320,4 +326,16 @@ export default async function StudentProfilePage({ params, searchParams }: { par
       </Tabs>
     </div>
   );
+}
+
+/** How a student's own login stands, for the office. */
+function loginDetail(name: string, l: Awaited<ReturnType<typeof loginStatus>>) {
+  if (l.on) {
+    const set = l.setByName && l.setAt ? ` Password set by ${l.setByName} on ${fmtDate(l.setAt)}.` : "";
+    const last = l.lastSignInAt ? ` Last signed in ${fmtDate(l.lastSignInAt)}.` : " Hasn't signed in yet.";
+    return `${name} signs in with admission number ${l.admissionNo}.${set}${last}`;
+  }
+  if (l.unavailable === "class") return `Not for this class: student login here is for ${FROM_LABEL[l.from]}.`;
+  if (l.unavailable === "left") return `${name} is no longer studying here.`;
+  return `Off. A parent can turn it on in the parent app, on ${name}'s profile.`;
 }

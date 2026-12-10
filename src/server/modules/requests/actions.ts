@@ -5,7 +5,7 @@ import { runAction } from "@/server/auth/run-action";
 import { requestMeta } from "@/server/auth/web";
 import { withAdmin } from "@/server/context/admin";
 import { withTeacher } from "@/server/context/teacher";
-import { withChild } from "@/server/context/family";
+import { readOnlyWhy, withChild } from "@/server/context/family";
 import { Errors } from "@/server/core/http/errors";
 import type { Tx } from "@/server/db/client";
 import { getSchoolById } from "@/server/core/platform/schools";
@@ -34,7 +34,7 @@ type Surface = "admin" | "teacher";
 function familyRequests<T>(studentId: string, fn: Parameters<typeof withChild<T>>[1]) {
   return withChild<T>(studentId, (tx, child, ctx) => {
     if (!child.modules.includes("requests")) throw Errors.moduleDisabled("Requests");
-    if (child.readOnly) throw Errors.forbidden(child.pastYear ? "change a past school year" : "raise requests for a former student");
+    if (child.readOnly) throw Errors.forbidden(readOnlyWhy(child, "raise requests for a former student"));
     return fn(tx, child, ctx);
   });
 }

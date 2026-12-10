@@ -16,6 +16,13 @@ export const authBodies = {
     schoolId: z.uuid().optional().describe("Teacher app: the school to sign in to, when the mobile is on the staff of more than one"),
   }),
   passwordLogin: z.object({ schoolCode: z.string(), employeeId: z.string(), password: z.string(), deviceId: z.uuid().optional() }),
+  studentLogin: z.object({
+    schoolCode: z.string().optional().describe("The common VPS app: the student's school code. A school's own app leaves it out (its X-Client-Id names the school)"),
+    admissionNo: z.string().min(1).max(40),
+    password: z.string().min(1).max(64),
+    deviceId: z.uuid().optional(),
+    deviceName: z.string().max(200).optional(),
+  }),
   refresh: z.object({ refreshToken: z.string(), surface: z.enum(["teacher", "family", "admin", "platform"]) }),
   logout: z.object({ refreshToken: z.string() }),
   pinUnlock: z.object({ refreshToken: z.string(), surface: AppSurface, pin: z.string().max(8) }),
@@ -74,6 +81,27 @@ export const authOps = [
     body: authBodies.passwordLogin,
     response: Session.extend({ scope: z.object({ surface: z.literal("teacher"), schoolId: Uuid }) }),
     errors: [401, 422, 429],
+  }),
+  op({
+    id: "studentLogin",
+    method: "post",
+    path: "/student/login",
+    tag: "Sign-in",
+    summary: "Parent app: a student signs in with admission number and the password a parent set",
+    description:
+      "Only when the school allows student login for the student's class and a parent has set a password. The token is for the family surface with `kind: student`: that one student, read-only (writes answer 403 STUDENT_READ_ONLY; requests, notices and the privacy notice answer 403 PARENTS_ONLY). A student login has no app lock. Rate-limited per admission number and per IP.",
+    auth: false,
+    clientId: true,
+    body: authBodies.studentLogin,
+    response: Session.extend({
+      scope: z.object({
+        surface: z.literal("family"),
+        kind: z.literal("student"),
+        schoolId: Uuid,
+        studentIds: z.array(Uuid).describe("Just the student"),
+      }),
+    }),
+    errors: [400, 401, 403, 404, 422, 429],
   }),
   op({
     id: "refreshToken",

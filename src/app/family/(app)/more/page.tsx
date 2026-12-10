@@ -1,5 +1,5 @@
-import { BellRing, CalendarCheck, CalendarClock, CalendarDays, Inbox, Megaphone, Phone, School, ShieldCheck, UserRound } from "lucide-react";
-import { getFamilyContext, yearPicker } from "@/server/context/family";
+import { BellRing, CalendarCheck, CalendarClock, CalendarDays, Inbox, Info, Megaphone, Phone, School, ShieldCheck, UserRound } from "lucide-react";
+import { getFamilyContext, yearPicker, type FamilyContext } from "@/server/context/family";
 import { YearRow } from "@/components/family/years";
 import { Avatar } from "@/components/ui/misc";
 import { ListRow, MobilePageTitle, SectionTitle } from "@/components/mobile/bits";
@@ -13,6 +13,7 @@ import { LOCK_AFTER_SEC } from "@/server/core/identity/lock";
 
 export default async function FamilyMore() {
   const ctx = await getFamilyContext();
+  if (ctx.student) return <StudentMore ctx={ctx} />;
   const t = ctx.t;
   const lock = await appLock(ctx.user.id, ctx.claims.did);
   return (
@@ -67,6 +68,47 @@ export default async function FamilyMore() {
         <AppLockRow surface="family" on={lock.on} fingerprint={lock.fingerprint} minutes={LOCK_AFTER_SEC / 60} />
         <ListRow href="/family/notifications/settings" icon={BellRing} tone="bg-info-soft text-info" title={t.more.notificationSettings} subtitle={t.more.notificationSettingsHint} />
         <ListRow href="/family/privacy" icon={ShieldCheck} tone="bg-success-soft text-success" title={t.more.privacy} subtitle={t.more.privacyHint} />
+      </div>
+      <SectionTitle>{t.more.account}</SectionTitle>
+      <AccountActions surface="family" />
+    </div>
+  );
+}
+
+/** More for a student's own login: their school's pages, language and sign-out; nothing a parent manages. */
+function StudentMore({ ctx }: { ctx: FamilyContext }) {
+  const t = ctx.t;
+  const c = ctx.child;
+  return (
+    <div>
+      <MobilePageTitle title={t.more.title} />
+      <div className="flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-soft">
+        <Avatar name={c.name} src={c.photoUrl} size={56} />
+        <div className="min-w-0">
+          <div className="truncate text-lg font-semibold">{c.name}</div>
+          <div className="truncate text-sm text-muted-foreground">
+            {[c.classLabel ? t.common.classLabel(c.classLabel) : t.common.notEnrolled, t.studentLogin.admissionNo(c.admissionNo)].join(" · ")}
+          </div>
+        </div>
+      </div>
+      <p className="mt-3 flex items-start gap-2 rounded-2xl bg-muted/70 px-4 py-3 text-sm text-muted-foreground">
+        <Info className="mt-0.5 size-4 shrink-0" />
+        {t.studentLogin.readOnly}
+      </p>
+      <LanguageSwitch surface="family" initial={t.lang} className="mt-5" />
+      <SectionTitle>{t.studentLogin.mySchool}</SectionTitle>
+      <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        <YearRow {...yearPicker(c)} />
+        {c.modules.includes("attendance") && (
+          <ListRow href="/family/attendance" icon={CalendarCheck} tone="bg-success-soft text-success" title={t.attendance.title} subtitle={t.more.attendanceHint} />
+        )}
+        <ListRow href="/family/calendar" icon={CalendarDays} tone="bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" title={t.calendar.title} subtitle={t.more.calendarHint} />
+        <ListRow href={`/family/child/${c.id}`} icon={UserRound} title={t.child.details} subtitle={c.school.name} />
+      </div>
+      <SectionTitle>{t.more.help}</SectionTitle>
+      <div className="rounded-2xl border bg-card px-3 shadow-soft">
+        <InstallAppRow />
+        <ListRow icon={Phone} title={t.more.contactOffice} subtitle={c.school.name} />
       </div>
       <SectionTitle>{t.more.account}</SectionTitle>
       <AccountActions surface="family" />

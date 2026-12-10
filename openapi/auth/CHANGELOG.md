@@ -8,7 +8,7 @@ Add an entry under **Unreleased** with every change to this surface, then move i
 
 ## Unreleased
 
-Nothing yet.
+- `POST /student/login` (`studentLogin`): a student signs in to the parent app with their admission number and the password a parent set (send `X-Client-Id`; the common app also sends `schoolCode`). Only when the school allows student login for the student's class. The token is for the family surface, with `scope.kind: student`: that one student, read-only.
 
 ## v1
 

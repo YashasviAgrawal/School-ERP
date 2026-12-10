@@ -38,6 +38,8 @@ export interface Operations {
     query: Record<never, never>;
     body: undefined;
     response: {
+      /** Who signed in: a parent, or a student with their own login (read-only) */
+      kind: "parent" | "student";
       children: Array<{
         id: string;
         name: string;
@@ -483,6 +485,81 @@ export interface Operations {
       marked: number;
     };
   };
+  /** The child's own login: whether it can be set up, and how it stands */
+  getStudentLogin: {
+    params: { studentId: string };
+    query: Record<never, never>;
+    body: undefined;
+    response: {
+      /** A password can be set: the school allows a login for this child */
+      available: boolean;
+      /** Why not: the school has it off, the class is too young, or the child has left */
+      unavailable: "off" | "class" | "left" | null;
+      /** The school's choice: every class, or Class 6, 9 or 11 and up */
+      from: "all" | "middle" | "secondary" | "senior_secondary";
+      /** The child can sign in now */
+      on: boolean;
+      setByName: string | null;
+      setByUserId: string | null;
+      setAt: string | null;
+      lastSignInAt: string | null;
+      /** What the child types to sign in */
+      admissionNo: string;
+      /** What the child types in the common VPS app */
+      schoolCode: string;
+    };
+  };
+  /** Set or change the child's password (turns the login on) */
+  setStudentPassword: {
+    params: { studentId: string };
+    query: Record<never, never>;
+    body: {
+      /** At least 8 characters, with letters and numbers; not the admission number */
+      password: string;
+    };
+    response: {
+      /** A password can be set: the school allows a login for this child */
+      available: boolean;
+      /** Why not: the school has it off, the class is too young, or the child has left */
+      unavailable: "off" | "class" | "left" | null;
+      /** The school's choice: every class, or Class 6, 9 or 11 and up */
+      from: "all" | "middle" | "secondary" | "senior_secondary";
+      /** The child can sign in now */
+      on: boolean;
+      setByName: string | null;
+      setByUserId: string | null;
+      setAt: string | null;
+      lastSignInAt: string | null;
+      /** What the child types to sign in */
+      admissionNo: string;
+      /** What the child types in the common VPS app */
+      schoolCode: string;
+    };
+  };
+  /** Turn the child's own login off (signed out everywhere) */
+  turnOffStudentLogin: {
+    params: { studentId: string };
+    query: Record<never, never>;
+    body: undefined;
+    response: {
+      /** A password can be set: the school allows a login for this child */
+      available: boolean;
+      /** Why not: the school has it off, the class is too young, or the child has left */
+      unavailable: "off" | "class" | "left" | null;
+      /** The school's choice: every class, or Class 6, 9 or 11 and up */
+      from: "all" | "middle" | "secondary" | "senior_secondary";
+      /** The child can sign in now */
+      on: boolean;
+      setByName: string | null;
+      setByUserId: string | null;
+      setAt: string | null;
+      lastSignInAt: string | null;
+      /** What the child types to sign in */
+      admissionNo: string;
+      /** What the child types in the common VPS app */
+      schoolCode: string;
+    };
+  };
   /** A child's report card for an exam, as a PDF */
   getReportCard: {
     params: { studentId: string; examId: string };
@@ -792,6 +869,9 @@ export const operations = {
   getAttendance: { method: "GET", path: "/students/{studentId}/attendance", idempotent: false, file: false },
   getDiary: { method: "GET", path: "/students/{studentId}/diary", idempotent: false, file: false },
   markDiarySeen: { method: "POST", path: "/students/{studentId}/diary/seen", idempotent: false, file: false },
+  getStudentLogin: { method: "GET", path: "/students/{studentId}/login", idempotent: false, file: false },
+  setStudentPassword: { method: "PUT", path: "/students/{studentId}/login", idempotent: false, file: false },
+  turnOffStudentLogin: { method: "DELETE", path: "/students/{studentId}/login", idempotent: false, file: false },
   getReportCard: { method: "GET", path: "/students/{studentId}/reportcards/{examId}", idempotent: false, file: true },
   listRequests: { method: "GET", path: "/students/{studentId}/requests", idempotent: false, file: false },
   raiseRequest: { method: "POST", path: "/students/{studentId}/requests", idempotent: true, file: false },

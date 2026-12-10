@@ -5,7 +5,7 @@ import { runAction } from "@/server/auth/run-action";
 import { requestMeta } from "@/server/auth/web";
 import { withAdmin, type AdminContext } from "@/server/context/admin";
 import { withTeacher, type TeacherContext } from "@/server/context/teacher";
-import { withChild } from "@/server/context/family";
+import { readOnlyWhy, withChild } from "@/server/context/family";
 import { Errors } from "@/server/core/http/errors";
 import type { Tx } from "@/server/db/client";
 import {
@@ -105,7 +105,7 @@ export async function readNoticeAction(studentId: string, id: string) {
 export async function acknowledgeNoticeAction(studentId: string, id: string) {
   return runAction(async () => {
     const out = await withChild(studentId, async (tx, child, ctx) => {
-      if (child.readOnly) throw Errors.forbidden(child.pastYear ? "change a past school year" : "acknowledge notices for a former student");
+      if (child.readOnly) throw Errors.forbidden(readOnlyWhy(child, "acknowledge notices for a former student"));
       const [n] = await inbox(tx, child.schoolId, { userId: ctx.user.id, role: "family", studentId }, { id, limit: 1 });
       if (!n) throw Errors.notFound("Notice");
       return acknowledgeNotice(tx, child.schoolId, ctx.user.id, id);

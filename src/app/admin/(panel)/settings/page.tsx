@@ -60,6 +60,7 @@ export default async function SettingsPage() {
             "diary.seenAcknowledgement": settings["diary.seenAcknowledgement"],
             "family.leaverAccessDays": settings["family.leaverAccessDays"],
             "auth.studentLogin": settings["auth.studentLogin"],
+            "auth.studentLoginFrom": settings["auth.studentLoginFrom"],
             "announcements.smsForUrgent": settings["announcements.smsForUrgent"],
             "rollover.rollNumberRule": settings["rollover.rollNumberRule"],
           }}

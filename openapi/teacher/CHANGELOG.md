@@ -8,7 +8,7 @@ Add an entry under **Unreleased** with every change to this surface, then move i
 
 ## Unreleased
 
-Nothing yet.
+- The app lock calls (`/me/pin`, `/me/pin/lock`, `/me/fingerprint`) now list 403. They are shared with the parent app, where a student's own login has no app lock; a teacher never gets it.
 
 ## v1
 

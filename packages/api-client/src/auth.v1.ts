@@ -152,6 +152,36 @@ export interface Operations {
       expiresIn: number;
     };
   };
+  /** Parent app: a student signs in with admission number and the password a parent set */
+  studentLogin: {
+    params: Record<never, never>;
+    query: Record<never, never>;
+    body: {
+      /** The common VPS app: the student's school code. A school's own app leaves it out (its X-Client-Id names the school) */
+      schoolCode?: string;
+      admissionNo: string;
+      password: string;
+      deviceId?: string;
+      deviceName?: string;
+    };
+    response: {
+      /** Bearer token for the surface's endpoints; short-lived */
+      accessToken: string;
+      /** Rotated on every refresh; keep it in secure storage */
+      refreshToken: string;
+      /** Seconds until the access token expires */
+      expiresIn: number;
+      /** Keep it: send it again at the next sign-in on this phone */
+      deviceId: string;
+      scope: {
+        surface: "family";
+        kind: "student";
+        schoolId: string;
+        /** Just the student */
+        studentIds: Array<string>;
+      };
+    };
+  };
   /** Rotate the refresh token and get a new access token */
   refreshToken: {
     params: Record<never, never>;
@@ -180,5 +210,6 @@ export const operations = {
   passwordLogin: { method: "POST", path: "/password/login", idempotent: false, file: false },
   forgotPin: { method: "POST", path: "/pin/forgot", idempotent: false, file: false },
   unlockWithPin: { method: "POST", path: "/pin/unlock", idempotent: false, file: false },
+  studentLogin: { method: "POST", path: "/student/login", idempotent: false, file: false },
   refreshToken: { method: "POST", path: "/token/refresh", idempotent: false, file: false },
 } as const;

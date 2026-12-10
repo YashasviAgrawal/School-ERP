@@ -162,9 +162,16 @@ export async function forgetPin(rawRefresh: string | undefined | null, surface: 
 }
 
 /** For the REST routes under /api/{teacher|family}/v1/me/pin: the caller and their app. */
+/**
+ * A student's own login has no app lock: a forgotten PIN is reset with an OTP to the
+ * account's mobile, and a student login has none. Its parent can turn it off instead.
+ */
+export const NO_LOCK_FOR_STUDENTS = () => new AppError("STUDENT_LOGIN", "A student login doesn't use an app lock.", 403);
+
 export async function pinCaller(surface: string, auth: string | null) {
   if (!isPinSurface(surface)) throw Errors.notFound("App PIN");
   const claims = await verifyAccessToken(auth?.replace(/^Bearer\s+/i, ""), surface);
   if (!claims) throw Errors.unauthenticated();
+  if (claims.knd === "student") throw NO_LOCK_FOR_STUDENTS();
   return { claims, surface };
 }

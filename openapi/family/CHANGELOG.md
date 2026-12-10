@@ -8,7 +8,11 @@ Add an entry under **Unreleased** with every change to this surface, then move i
 
 ## Unreleased
 
-Nothing yet.
+- Student login (doc "Login methods": "Student (optional, senior classes) · Admission number + password set by the parent"):
+  - `GET`, `PUT` and `DELETE /students/{studentId}/login` (`getStudentLogin`, `setStudentPassword`, `turnOffStudentLogin`): a parent sees whether the child can have a login, sets or changes the password (a change signs the child out everywhere), or turns it off.
+  - `GET /me/children` gains `kind`: `parent`, or `student` for a student's own login, which gets just that student. Show no switcher for a student.
+  - A student's own token reads only: any call that sends or changes something answers `403 STUDENT_READ_ONLY`, and requests, notices, the privacy notice and the student-login calls answer `403 PARENTS_ONLY`. `GET /me/privacy` and `POST /me/privacy` now list 403.
+  - A student's own login has no app lock: `/me/pin`, `/me/pin/lock` and `/me/fingerprint` answer `403 STUDENT_LOGIN`, and now list 403.
 
 ## v1
 

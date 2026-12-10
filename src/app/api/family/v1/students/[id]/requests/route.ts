@@ -15,7 +15,7 @@ import { familyBodies } from "@/server/api/contract/family";
  * first (25 a page), with `nextCursor`, and the types a parent can raise. This school year's
  * requests; `?session=` lists a past year's (read-only: raise new ones in this year).
  */
-export const GET = api({ surface: "family" }, async ({ claims, params, req }) => {
+export const GET = api({ surface: "family", parentsOnly: true }, async ({ claims, params, req }) => {
   if (!isUuid(params.id)) throw Errors.notFound("Student");
   const { limit, after } = pageParams(req);
   return withStudentApi(claims!, params.id, async (tx, schoolId) => {
@@ -38,7 +38,7 @@ export const GET = api({ surface: "family" }, async ({ claims, params, req }) =>
  * { typeId, changes: [{ field, to }] }; certificate { typeId, certificate, purpose }; meeting
  * { typeId, topic, fromDate?, preferredTime? }; query { typeId, message }. Send an Idempotency-Key.
  */
-export const POST = api({ surface: "family" }, async ({ claims, params, req }) => {
+export const POST = api({ surface: "family", parentsOnly: true }, async ({ claims, params, req }) => {
   if (!isUuid(params.id)) throw Errors.notFound("Student");
   const input = await body(req, familyBodies.raiseRequest);
   const key = req.headers.get("idempotency-key") ?? undefined;

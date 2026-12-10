@@ -17,6 +17,7 @@ import { requireClaims } from "@/server/auth/web";
 import { CHILD_COOKIE, YEAR_COOKIE } from "@/server/auth/cookies";
 import { photoSrc } from "@/server/core/files";
 import { PRIVACY_NOTICE_VERSION } from "@/server/core/privacy/notice";
+import { studentOfLogin } from "@/server/core/identity/student-login";
 import { translator } from "@/lib/i18n";
 import { todayISO } from "@/lib/dates";
 
@@ -42,6 +43,8 @@ export type Child = {
   year: StudentYear | null;
   /** a past year is on screen (read-only) */
   pastYear: boolean;
+  /** this is the student's own login: their own record, read-only, no switcher */
+  studentLogin: boolean;
 };
 
 /**
@@ -55,10 +58,19 @@ export const loadFamilyContext = cache(async () => {
   if (!user) redirect("/family/login");
   const client = await getClient(claims.cid);
   const allowed = new Set(claims.stu ?? []);
+  // a student's own login (doc: "Sees only their own record, no switcher")
+  const student = claims.knd === "student";
 
-  const links = await withUser(user.id, (tx) =>
-    tx.select().from(guardianLinks).where(and(eq(guardianLinks.userId, user.id), inArray(guardianLinks.studentId, [...allowed]))),
-  );
+  let links: { studentId: string; schoolId: string; relation: string; active: boolean }[];
+  if (student) {
+    const own = await studentOfLogin(user.id);
+    if (!own?.on || !allowed.has(own.studentId)) redirect("/family/login/student");
+    links = [{ studentId: own.studentId, schoolId: own.schoolId, relation: "self", active: true }];
+  } else {
+    links = await withUser(user.id, (tx) =>
+      tx.select().from(guardianLinks).where(and(eq(guardianLinks.userId, user.id), inArray(guardianLinks.studentId, [...allowed]))),
+    );
+  }
   const bySchool = new Map<string, typeof links>();
   for (const l of links) bySchool.set(l.schoolId, [...(bySchool.get(l.schoolId) ?? []), l]);
 
@@ -95,15 +107,16 @@ export const loadFamilyContext = cache(async () => {
         className: e?.className ?? null,
         school: { id: school.id, name: school.name, shortName: school.shortName, logoUrl: school.logoUrl, brandColor: school.brandColor, code: school.code },
         modules: [...rows.modules],
-        readOnly: !link.active,
+        readOnly: student || !link.active,
         years,
         year: e ?? null,
         pastYear: false,
+        studentLogin: student,
       });
     }
   }
   children.sort((a, b) => a.school.name.localeCompare(b.school.name) || a.firstName.localeCompare(b.firstName));
-  if (!children.length) redirect("/family/login");
+  if (!children.length) redirect(student ? "/family/login/student" : "/family/login");
 
   const jar = await cookies();
   const pickedId = jar.get(CHILD_COOKIE)?.value;
@@ -114,7 +127,7 @@ export const loadFamilyContext = cache(async () => {
 
   // the parent's own language for every screen (switchable on the More screen)
   const t = translator(user.preferredLanguage);
-  return { claims, user, client, children, child, branded, isCommonApp: !client?.schoolId, t };
+  return { claims, user, client, children, child, branded, isCommonApp: !client?.schoolId, t, student };
 });
 
 /** What the year picker needs about a child. */
@@ -143,13 +156,26 @@ export function withYear(child: Child, picked: string | undefined): Child {
  * The family context for every screen behind the privacy notice. A parent who
  * has not read the current notice is sent to it first (doc: DPDP, first login).
  * The check sits here, close to the data, not in a layout: layouts do not
- * re-render on navigation.
+ * re-render on navigation. A student's own login skips it: the parent who set the password
+ * has read it.
  */
 export const getFamilyContext = cache(async () => {
   const ctx = await loadFamilyContext();
-  if (ctx.user.privacyNoticeVersion !== PRIVACY_NOTICE_VERSION) redirect("/family/privacy");
+  if (!ctx.student && ctx.user.privacyNoticeVersion !== PRIVACY_NOTICE_VERSION) redirect("/family/privacy");
   return ctx;
 });
+
+/** A parent's own screens (requests, notices, notifications): a student's login goes home instead. */
+export async function getParentContext() {
+  const ctx = await getFamilyContext();
+  if (ctx.student) redirect("/family");
+  return ctx;
+}
+
+/** Why nothing can be changed for this child, for Errors.forbidden. */
+export function readOnlyWhy(child: Child, formerStudent: string) {
+  return child.pastYear ? "change a past school year" : child.studentLogin ? "change anything from a student login" : formerStudent;
+}
 
 export type FamilyContext = Awaited<ReturnType<typeof loadFamilyContext>>;
 
