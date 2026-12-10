@@ -1,12 +1,12 @@
-import { z } from "zod";
 import { api, body, requireClientId } from "@/server/http/api";
 import { getClient } from "@/server/core/platform/schools";
 import { familyRequestOtp, teacherRequestOtp } from "@/server/core/identity/service";
 import { AppError } from "@/server/core/http/errors";
+import { authBodies } from "@/server/api/contract/auth";
 
 /** POST /api/auth/v1/otp/send — Send an OTP to a mobile number. */
 export const POST = api({}, async (ctx) => {
-  const { mobile } = await body(ctx.req, z.object({ mobile: z.string().min(10) }));
+  const { mobile } = await body(ctx.req, authBodies.otpSend);
   const client = await getClient(requireClientId(ctx));
   if (!client) throw new AppError("UNKNOWN_CLIENT", "This app is not registered.", 400);
   const res =

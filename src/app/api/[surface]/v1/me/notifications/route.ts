@@ -1,8 +1,8 @@
-import { z } from "zod";
 import { api, body, pageParams, toPage } from "@/server/http/api";
 import { verifyAccessToken } from "@/server/core/identity/tokens";
 import { Errors } from "@/server/core/http/errors";
 import { listInbox, markRead, unreadCount, type Audience } from "@/server/core/notifications";
+import { sharedBodies } from "@/server/api/contract/shared";
 
 const SURFACES = ["admin", "teacher", "family"] as const;
 
@@ -37,7 +37,7 @@ export const GET = api({}, async ({ params, req }) => {
 /** POST /api/{surface}/v1/me/notifications { read: [ids] | "all" } — mark as read. */
 export const POST = api({}, async ({ params, req }) => {
   const { claims, audience } = await who(params.surface, req.headers.get("authorization"));
-  const input = await body(req, z.object({ read: z.union([z.literal("all"), z.array(z.string().uuid()).min(1).max(200)]) }));
+  const input = await body(req, sharedBodies.markRead);
   await markRead(claims.sub, input.read, audience);
   return { ok: true };
 });

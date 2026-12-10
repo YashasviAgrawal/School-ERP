@@ -1,9 +1,9 @@
-import { z } from "zod";
 import { api, body } from "@/server/http/api";
 import { withStudentApi } from "@/server/http/scope";
 import { Errors } from "@/server/core/http/errors";
 import { acknowledgeNotice, inbox, markNoticeRead } from "@/server/modules/announcements/service";
 import { isUuid } from "@/lib/utils";
+import { familyBodies } from "@/server/api/contract/family";
 
 /**
  * POST /api/family/v1/students/{id}/announcements/{announcementId}/read { acknowledge? } —
@@ -11,7 +11,7 @@ import { isUuid } from "@/lib/utils";
  */
 export const POST = api({ surface: "family" }, async ({ claims, params, req }) => {
   if (!isUuid(params.id) || !isUuid(params.announcementId)) throw Errors.notFound("Notice");
-  const input = await body(req, z.object({ acknowledge: z.boolean().optional() }));
+  const input = await body(req, familyBodies.readNotice);
   return withStudentApi(claims!, params.id, async (tx, schoolId) => {
     const [notice] = await inbox(tx, schoolId, { userId: claims!.sub, role: "family", studentId: params.id }, { id: params.announcementId, limit: 1 });
     if (!notice) throw Errors.notFound("Notice");

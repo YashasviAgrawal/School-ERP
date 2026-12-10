@@ -1,6 +1,6 @@
-import { z } from "zod";
 import { api, body } from "@/server/http/api";
 import { unlockWithPin } from "@/server/core/identity/pin";
+import { authBodies } from "@/server/api/contract/auth";
 
 /**
  * POST /api/auth/v1/pin/unlock { refreshToken, surface, pin } — after
@@ -10,7 +10,7 @@ import { unlockWithPin } from "@/server/core/identity/pin";
  * the phone must sign in with an OTP again.
  */
 export const POST = api({}, async ({ req, ip }) => {
-  const input = await body(req, z.object({ refreshToken: z.string(), surface: z.enum(["teacher", "family"]), pin: z.string().max(8) }));
+  const input = await body(req, authBodies.pinUnlock);
   const s = await unlockWithPin(input.refreshToken, input.surface, input.pin, { ip });
   return { accessToken: s.accessToken, refreshToken: s.refreshToken, expiresIn: s.expiresIn };
 });

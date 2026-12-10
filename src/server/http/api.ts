@@ -4,12 +4,14 @@ import "@/server/bootstrap";
 import { AppError, Errors, toErrorBody } from "@/server/core/http/errors";
 import { verifyAccessToken, type AccessClaims, type Surface } from "@/server/core/identity/tokens";
 import { touchDevice } from "@/server/core/identity/lock";
+import { versionHeaders } from "@/server/api/versions";
 
 /**
  * Thin, versioned REST surface for native apps: /api/{surface}/v{n}/…
  * Conventions (doc "API design & versioning"): JSON camelCase, one error
  * shape, X-Client-Id / X-App-Version / Accept-Language on every call,
- * Deprecation/Sunset headers on old versions.
+ * Deprecation/Sunset headers on old versions. What each operation takes and answers is
+ * published as OpenAPI in /openapi, generated from src/server/api/contract.
  */
 export type ApiContext = {
   req: NextRequest;
@@ -24,17 +26,12 @@ export type ApiContext = {
 type Options = {
   /** require a bearer token for this surface */
   surface?: Surface;
-  version?: string;
-  deprecation?: { sunset: string };
 };
 
 export function api<T>(options: Options, handler: (ctx: ApiContext) => Promise<T>) {
   return async (req: NextRequest, route: { params: Promise<Record<string, string>> }) => {
-    const headers: Record<string, string> = { "X-API-Version": options.version ?? "v1" };
-    if (options.deprecation) {
-      headers["Deprecation"] = "true";
-      headers["Sunset"] = new Date(options.deprecation.sunset).toUTCString();
-    }
+    // X-API-Version, plus Deprecation and Sunset once the version is retiring (src/server/api/versions.ts)
+    const headers = versionHeaders(req.nextUrl.pathname);
     try {
       let claims: AccessClaims | null = null;
       if (options.surface) {

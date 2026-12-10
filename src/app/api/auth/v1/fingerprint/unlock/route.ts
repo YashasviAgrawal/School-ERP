@@ -1,6 +1,6 @@
-import { z } from "zod";
 import { api, body } from "@/server/http/api";
-import { credentialJson, relyingParty, unlockWithFingerprint } from "@/server/core/identity/fingerprint";
+import { relyingParty, unlockWithFingerprint } from "@/server/core/identity/fingerprint";
+import { authBodies } from "@/server/api/contract/auth";
 
 /**
  * POST /api/auth/v1/fingerprint/unlock { refreshToken, surface, credential } — the WebAuthn
@@ -8,7 +8,7 @@ import { credentialJson, relyingParty, unlockWithFingerprint } from "@/server/co
  * is 401 FINGERPRINT_FAILED with `details.triesLeft`, counted with wrong PINs.
  */
 export const POST = api({}, async ({ req, ip }) => {
-  const input = await body(req, z.object({ refreshToken: z.string(), surface: z.enum(["teacher", "family"]), credential: credentialJson }));
+  const input = await body(req, authBodies.fingerprintUnlock);
   const s = await unlockWithFingerprint(input.refreshToken, input.surface, relyingParty(req.headers.get("origin")), input.credential, { ip });
   return { accessToken: s.accessToken, refreshToken: s.refreshToken, expiresIn: s.expiresIn };
 });

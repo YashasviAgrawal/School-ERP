@@ -15,7 +15,9 @@
     "db:seed": "tsx scripts/seed.ts",
     "db:reset": "bash scripts/db-setup.sh --reset && npm run db:migrate && npm run db:seed",
     "worker": "tsx scripts/worker.ts",
-    "ops:export": "tsx scripts/ops/export-school.ts"
+    "ops:export": "tsx scripts/ops/export-school.ts",
+    "api:spec": "tsx scripts/api-spec.ts",
+    "api:check": "tsx scripts/api-spec.ts --check"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.2.0",

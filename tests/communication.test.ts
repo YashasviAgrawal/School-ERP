@@ -7,6 +7,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { observe } from "./helpers/contract";
 import { NextRequest } from "next/server";
 import { sqlClient, type Tx } from "@/server/db/client";
 import { withSystem, withTenant } from "@/server/db/tenant";
@@ -558,7 +559,9 @@ describe("REST for the apps", () => {
     if (init.token) headers.authorization = `Bearer ${init.token}`;
     if (init.key) headers["idempotency-key"] = init.key;
     const res = await h(new NextRequest(`http://localhost${url}`, { method: init.method ?? "GET", headers, body: init.body ? JSON.stringify(init.body) : undefined }), { params: Promise.resolve(params) });
-    return { status: res.status, json: await res.json() };
+    const json = await res.json();
+    observe(init.method ?? "GET", url, res.status, json, res.headers.get("content-type"));
+    return { status: res.status, json };
   };
   const parent = (mobile: number, children: string[]) => signAccessToken({ sub: parents[m(mobile)], srf: "family", cid: "test-app", did: "test-device", stu: children.map((c) => kids[c]) });
   const teacher = (who: "neha" | "sam") => signAccessToken({ sub: people[who], srf: "teacher", cid: "test-app", did: "test-device", sch: S });

@@ -107,6 +107,15 @@ describe("setting a PIN", () => {
     expect(logs.map((l) => l.action)).toEqual(expect.arrayContaining(["auth.pin_set", "auth.pin_removed"]));
   });
 
+  it("works the same in the parent app: set, lock now, turn off", async () => {
+    const p = await phone("parent");
+    expect((await putPin(p, "2580")).json).toMatchObject({ set: true, lockAfterMinutes: 15 });
+    expect((await call(lockPOST, "/api/family/v1/me/pin/lock", { surface: "family" }, { token: p.access, method: "POST" })).json).toEqual({ locked: true });
+    expect((await refreshNow(p)).status).toBe(423);
+    expect((await call(pinDELETE, "/api/family/v1/me/pin", { surface: "family" }, { token: p.access, method: "DELETE" })).json).toMatchObject({ set: false });
+    expect(await appLockOn(p.userId, p.deviceId)).toBe(false);
+  });
+
   it("refuses the admin panel, a missing token, and a token for someone else's phone", async () => {
     expect((await call(pinGET, "/api/admin/v1/me/pin", { surface: "admin" }, { token: await adminA() })).status).toBe(404);
     expect((await call(pinPUT, "/api/teacher/v1/me/pin", { surface: "teacher" }, { method: "PUT", body: { pin: "2580" } })).status).toBe(401);

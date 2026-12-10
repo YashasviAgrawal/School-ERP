@@ -1,6 +1,6 @@
-import { z } from "zod";
 import { api, body } from "@/server/http/api";
 import { acknowledgeNotice, noticeFor, noticeStatus } from "@/server/core/privacy/service";
+import { familyBodies } from "@/server/api/contract/family";
 
 /**
  * GET /api/family/v1/me/privacy?lang=hi — the privacy notice for this login,
@@ -15,10 +15,9 @@ export const GET = api({ surface: "family" }, async ({ claims, req, lang }) => {
   return { notice, ...status };
 });
 
-const Ack = z.object({ version: z.string().min(1) });
 
 /** POST /api/family/v1/me/privacy { version } — the parent tapped "I understand". */
 export const POST = api({ surface: "family" }, async ({ claims, req, ip }) => {
-  const { version } = await body(req, Ack);
+  const { version } = await body(req, familyBodies.acknowledgePrivacy);
   return acknowledgeNotice(claims!.sub, claims!.stu ?? [], version, { surface: "family", ip });
 });

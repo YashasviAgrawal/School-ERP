@@ -2,9 +2,10 @@ import { api, body } from "@/server/http/api";
 import { withTeacherApi } from "@/server/http/scope";
 import { Errors } from "@/server/core/http/errors";
 import { once } from "@/server/core/http/idempotency";
-import { decide, decisionInput } from "@/server/modules/requests/service";
+import { decide } from "@/server/modules/requests/service";
 import { todayISO } from "@/lib/dates";
 import { isUuid } from "@/lib/utils";
+import { teacherBodies } from "@/server/api/contract/teacher";
 
 /**
  * POST /api/teacher/v1/requests/{id}/decision { decision: approve|reject|resolve, note } —
@@ -12,7 +13,7 @@ import { isUuid } from "@/lib/utils";
  */
 export const POST = api({ surface: "teacher" }, async ({ claims, params, req, ip }) => {
   if (!isUuid(params.id)) throw Errors.notFound("Request");
-  const input = await body(req, decisionInput);
+  const input = await body(req, teacherBodies.decide);
   const key = req.headers.get("idempotency-key") ?? undefined;
   return withTeacherApi(claims!, async (tx, ctx) => {
     if (!ctx.perms.moduleEnabled("requests")) throw Errors.moduleDisabled("Requests");

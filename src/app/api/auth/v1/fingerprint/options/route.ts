@@ -1,6 +1,6 @@
-import { z } from "zod";
 import { api, body } from "@/server/http/api";
 import { fingerprintUnlockOptions, relyingParty } from "@/server/core/identity/fingerprint";
+import { authBodies } from "@/server/api/contract/auth";
 
 /**
  * POST /api/auth/v1/fingerprint/options { refreshToken, surface } — at the lock screen (after
@@ -8,6 +8,6 @@ import { fingerprintUnlockOptions, relyingParty } from "@/server/core/identity/f
  * credential. 409 FINGERPRINT_NOT_SET when the phone only has a PIN.
  */
 export const POST = api({}, async ({ req }) => {
-  const input = await body(req, z.object({ refreshToken: z.string(), surface: z.enum(["teacher", "family"]) }));
+  const input = await body(req, authBodies.fingerprintOptions);
   return fingerprintUnlockOptions(input.refreshToken, input.surface, relyingParty(req.headers.get("origin")));
 });

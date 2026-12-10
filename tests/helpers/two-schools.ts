@@ -6,6 +6,7 @@
  */
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
+import { observe } from "./contract";
 import { type Tx } from "@/server/db/client";
 import { withSystem, withTenant } from "@/server/db/tenant";
 import { appClients, schoolModules, schools } from "@/server/core/platform/schema";
@@ -222,5 +223,6 @@ export async function call(h: Handler, url: string, params: Record<string, strin
   } catch {
     /* a file */
   }
+  observe(init.method ?? "GET", url, res.status, text.startsWith("[") ? null : json, res.headers.get("content-type"));
   return { status: res.status, text, json };
 }

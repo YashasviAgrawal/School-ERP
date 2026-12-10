@@ -1,0 +1,4495 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "VPS School ERP · Parent and student apps API",
+    "version": "v1",
+    "description": "The parent and student apps, common and branded. Every call names the student, and the server checks the student is in the token's scope; that one rule makes the sibling switch and the cross-school view work with one API.\n\nConventions: JSON with camelCase fields; ids are UUIDs; dates are ISO 8601 and times are in the school's time zone; lists page with `cursor` and `limit`; one error shape; submit actions take an `Idempotency-Key`. Within a version changes are additive only (new endpoints, new optional fields, new enum values apps must tolerate); a breaking change creates a new version of this surface. See CHANGELOG.md beside this file.",
+    "x-status": "current"
+  },
+  "servers": [
+    {
+      "url": "/api/family/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "App"
+    },
+    {
+      "name": "Notifications"
+    },
+    {
+      "name": "App lock"
+    },
+    {
+      "name": "Children"
+    },
+    {
+      "name": "Privacy"
+    },
+    {
+      "name": "Attendance"
+    },
+    {
+      "name": "Diary"
+    },
+    {
+      "name": "Results"
+    },
+    {
+      "name": "Notices"
+    },
+    {
+      "name": "Requests"
+    }
+  ],
+  "paths": {
+    "/config": {
+      "get": {
+        "operationId": "getConfig",
+        "summary": "Modules on, permissions, and the minimum and latest app version",
+        "description": "Call it at start-up. Without a token it still answers the version check. Below `minSupportedVersion` show a blocking “Please update” screen with `storeUrl`; below `latestVersion`, a dismissible banner.",
+        "tags": [
+          "App"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "surface": {
+                      "type": "string",
+                      "const": "family"
+                    },
+                    "apiVersion": {
+                      "type": "string"
+                    },
+                    "minSupportedVersion": {
+                      "type": "string"
+                    },
+                    "latestVersion": {
+                      "type": "string"
+                    },
+                    "updateRequired": {
+                      "type": "boolean"
+                    },
+                    "updateAvailable": {
+                      "type": "boolean"
+                    },
+                    "storeUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "modules": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Module keys switched on for the school, e.g. attendance, diary"
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Permission key → scope (school or assigned)"
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "privacyNotice": {
+                      "description": "Signed in: show the notice until it is acknowledged",
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "acknowledged": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "acknowledged"
+                      ]
+                    },
+                    "tour": {
+                      "description": "Signed in: show the first-launch tour until seen",
+                      "type": "object",
+                      "properties": {
+                        "seen": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "seen"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "surface",
+                    "apiVersion",
+                    "minSupportedVersion",
+                    "latestVersion",
+                    "updateRequired",
+                    "updateAvailable",
+                    "storeUrl",
+                    "modules",
+                    "permissions",
+                    "languages"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/me/children": {
+      "get": {
+        "operationId": "listChildren",
+        "summary": "Children this login may see; feeds the sibling switch",
+        "description": "Each child's `years` (newest first) feed the year picker: this one, and every past year they were in the school.",
+        "tags": [
+          "Children"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "children": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "photoUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "admissionNo": {
+                            "type": "string"
+                          },
+                          "classLabel": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "school": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "logoUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "brandColor": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "logoUrl",
+                              "brandColor"
+                            ]
+                          },
+                          "years": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "sessionId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "e.g. 2026-27"
+                                },
+                                "startDate": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                                },
+                                "endDate": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                                },
+                                "current": {
+                                  "type": "boolean"
+                                },
+                                "readOnly": {
+                                  "type": "boolean",
+                                  "description": "Past years can be read but not changed"
+                                },
+                                "classLabel": {
+                                  "description": "The child's class that year, e.g. 7-B",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "asOf": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "description": "The day the year is shown on: today, or the last day the child was in school that year"
+                                }
+                              },
+                              "required": [
+                                "sessionId",
+                                "name",
+                                "startDate",
+                                "endDate",
+                                "current",
+                                "readOnly",
+                                "classLabel",
+                                "asOf"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "photoUrl",
+                          "admissionNo",
+                          "classLabel",
+                          "school",
+                          "years"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "children"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          }
+        }
+      }
+    },
+    "/me/fingerprint": {
+      "put": {
+        "operationId": "setFingerprint",
+        "summary": "Turn fingerprint unlock on with the sensor's answer",
+        "tags": [
+          "App lock"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "pattern": "^[A-Za-z0-9_-]*$"
+                  },
+                  "rawId": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "pattern": "^[A-Za-z0-9_-]*$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "public-key"
+                  },
+                  "response": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  },
+                  "clientExtensionResults": {
+                    "default": {},
+                    "type": "object",
+                    "additionalProperties": {}
+                  },
+                  "authenticatorAttachment": {
+                    "type": "string",
+                    "enum": [
+                      "platform",
+                      "cross-platform"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "rawId",
+                  "type",
+                  "response"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "set": {
+                      "type": "boolean",
+                      "description": "This phone has a PIN"
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "offer": {
+                      "type": "boolean",
+                      "description": "Show the offer to set a PIN after sign-in"
+                    },
+                    "fingerprint": {
+                      "type": "boolean",
+                      "description": "The phone also opens with its fingerprint sensor"
+                    },
+                    "lockAfterMinutes": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "set",
+                    "setAt",
+                    "offer",
+                    "fingerprint",
+                    "lockAfterMinutes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeFingerprint",
+        "summary": "Turn fingerprint unlock off; the PIN stays",
+        "tags": [
+          "App lock"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "set": {
+                      "type": "boolean",
+                      "description": "This phone has a PIN"
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "offer": {
+                      "type": "boolean",
+                      "description": "Show the offer to set a PIN after sign-in"
+                    },
+                    "fingerprint": {
+                      "type": "boolean",
+                      "description": "The phone also opens with its fingerprint sensor"
+                    },
+                    "lockAfterMinutes": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "set",
+                    "setAt",
+                    "offer",
+                    "fingerprint",
+                    "lockAfterMinutes"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/me/fingerprint/options": {
+      "post": {
+        "operationId": "fingerprintSetupOptions",
+        "summary": "WebAuthn creation options for this phone's fingerprint sensor",
+        "description": "409 PIN_NOT_SET until the phone has a PIN: the PIN stays the way in when a finger doesn't read.",
+        "tags": [
+          "App lock"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {},
+                  "description": "PublicKeyCredential options (WebAuthn Level 3), JSON-encoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          }
+        }
+      }
+    },
+    "/me/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "summary": "The notification inbox, newest first, with the unread count",
+        "tags": [
+          "Notifications"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Default 50",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unread": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "type": {
+                            "type": "string",
+                            "description": "e.g. announcement.published, attendance.absent"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "link": {
+                            "description": "Deep link to the exact item",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "tone": {
+                            "type": "string",
+                            "enum": [
+                              "info",
+                              "success",
+                              "warning",
+                              "danger"
+                            ]
+                          },
+                          "studentId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Family: the child it is about (switch to that child before opening the link)"
+                          },
+                          "read": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "A moment in UTC, ISO 8601"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "title",
+                          "body",
+                          "link",
+                          "tone",
+                          "studentId",
+                          "read",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "description": "Send back as `cursor` for the next page; null on the last page",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "unread",
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      },
+      "post": {
+        "operationId": "markNotificationsRead",
+        "summary": "Mark notifications as read",
+        "tags": [
+          "Notifications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "read": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "all"
+                      },
+                      {
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    ],
+                    "description": "\"all\", or the ids to mark as read"
+                  }
+                },
+                "required": [
+                  "read"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/me/pin": {
+      "get": {
+        "operationId": "getAppLock",
+        "summary": "This phone's app lock",
+        "tags": [
+          "App lock"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "set": {
+                      "type": "boolean",
+                      "description": "This phone has a PIN"
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "offer": {
+                      "type": "boolean",
+                      "description": "Show the offer to set a PIN after sign-in"
+                    },
+                    "fingerprint": {
+                      "type": "boolean",
+                      "description": "The phone also opens with its fingerprint sensor"
+                    },
+                    "lockAfterMinutes": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "set",
+                    "setAt",
+                    "offer",
+                    "fingerprint",
+                    "lockAfterMinutes"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setPin",
+        "summary": "Set or change this phone's PIN",
+        "tags": [
+          "App lock"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pin": {
+                    "type": "string",
+                    "maxLength": 8,
+                    "description": "4 digits; not 1111 or 1234"
+                  }
+                },
+                "required": [
+                  "pin"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "set": {
+                      "type": "boolean",
+                      "description": "This phone has a PIN"
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "offer": {
+                      "type": "boolean",
+                      "description": "Show the offer to set a PIN after sign-in"
+                    },
+                    "fingerprint": {
+                      "type": "boolean",
+                      "description": "The phone also opens with its fingerprint sensor"
+                    },
+                    "lockAfterMinutes": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "set",
+                    "setAt",
+                    "offer",
+                    "fingerprint",
+                    "lockAfterMinutes"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removePin",
+        "summary": "Turn the app lock off on this phone",
+        "tags": [
+          "App lock"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "set": {
+                      "type": "boolean",
+                      "description": "This phone has a PIN"
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "offer": {
+                      "type": "boolean",
+                      "description": "Show the offer to set a PIN after sign-in"
+                    },
+                    "fingerprint": {
+                      "type": "boolean",
+                      "description": "The phone also opens with its fingerprint sensor"
+                    },
+                    "lockAfterMinutes": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "set",
+                    "setAt",
+                    "offer",
+                    "fingerprint",
+                    "lockAfterMinutes"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/me/pin/lock": {
+      "post": {
+        "operationId": "lockNow",
+        "summary": "Lock now: the next refresh asks for the PIN",
+        "tags": [
+          "App lock"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "locked": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "locked"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          }
+        }
+      }
+    },
+    "/me/privacy": {
+      "get": {
+        "operationId": "getPrivacyNotice",
+        "summary": "The privacy notice and whether this parent has acknowledged it",
+        "tags": [
+          "Privacy"
+        ],
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "Defaults to Accept-Language",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "hi"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notice": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "type": "string",
+                          "enum": [
+                            "en",
+                            "hi"
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "intro": {
+                          "type": "string"
+                        },
+                        "sections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "heading": {
+                                "type": "string"
+                              },
+                              "points": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "heading",
+                              "points"
+                            ]
+                          }
+                        },
+                        "contactHeading": {
+                          "type": "string"
+                        },
+                        "contacts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "school": {
+                                "type": "string"
+                              },
+                              "phone": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "email": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "school",
+                              "phone",
+                              "email"
+                            ]
+                          }
+                        },
+                        "accept": {
+                          "type": "string",
+                          "description": "The button's words"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "language",
+                        "title",
+                        "intro",
+                        "sections",
+                        "contactHeading",
+                        "contacts",
+                        "accept"
+                      ]
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "acknowledged": {
+                      "type": "boolean"
+                    },
+                    "acknowledgedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "notice",
+                    "version",
+                    "acknowledged",
+                    "acknowledgedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          }
+        }
+      },
+      "post": {
+        "operationId": "acknowledgePrivacyNotice",
+        "summary": "Record that the parent read and accepted the notice",
+        "tags": [
+          "Privacy"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The notice version that was shown"
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "acknowledged": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "acknowledgedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "A moment in UTC, ISO 8601"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "acknowledged",
+                    "acknowledgedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/me/tour": {
+      "get": {
+        "operationId": "getTour",
+        "summary": "Whether the first-launch tour was seen",
+        "tags": [
+          "App"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "app": {
+                      "type": "string",
+                      "enum": [
+                        "teacher",
+                        "family"
+                      ]
+                    },
+                    "seen": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "app",
+                    "seen"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      },
+      "post": {
+        "operationId": "finishTour",
+        "summary": "The tour was finished or skipped",
+        "tags": [
+          "App"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "app": {
+                      "type": "string",
+                      "enum": [
+                        "teacher",
+                        "family"
+                      ]
+                    },
+                    "seen": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "app",
+                    "seen"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/announcements": {
+      "get": {
+        "operationId": "listNotices",
+        "summary": "Notices for a child's family, newest first",
+        "tags": [
+          "Notices"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "A past year's sessionId; this year when left out",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schoolYear": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "sessionId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "e.g. 2026-27"
+                            },
+                            "startDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "endDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            },
+                            "readOnly": {
+                              "type": "boolean",
+                              "description": "Past years can be read but not changed"
+                            },
+                            "classLabel": {
+                              "description": "The child's class that year, e.g. 7-B",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "asOf": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the year is shown on: today, or the last day the child was in school that year"
+                            }
+                          },
+                          "required": [
+                            "sessionId",
+                            "name",
+                            "startDate",
+                            "endDate",
+                            "current",
+                            "readOnly",
+                            "classLabel",
+                            "asOf"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The year shown; null when the child has no class this year"
+                    },
+                    "unread": {
+                      "type": "integer"
+                    },
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "urgent": {
+                            "type": "boolean"
+                          },
+                          "needsAck": {
+                            "type": "boolean"
+                          },
+                          "publishedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "A moment in UTC, ISO 8601"
+                          },
+                          "edited": {
+                            "type": "boolean"
+                          },
+                          "senderName": {
+                            "type": "string"
+                          },
+                          "senderLabel": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "read": {
+                            "type": "boolean"
+                          },
+                          "acknowledgedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "A moment in UTC, ISO 8601"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "file": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "description": "Signed link, valid for a limited time"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "url"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "body",
+                          "urgent",
+                          "needsAck",
+                          "publishedAt",
+                          "edited",
+                          "senderName",
+                          "senderLabel",
+                          "read",
+                          "acknowledgedAt",
+                          "file"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "description": "Send back as `cursor` for the next page; null on the last page",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schoolYear",
+                    "unread",
+                    "notices",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/announcements/{announcementId}/read": {
+      "post": {
+        "operationId": "readNotice",
+        "summary": "Mark a notice read, or acknowledge it",
+        "tags": [
+          "Notices"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "announcementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "acknowledge": {
+                    "description": "Also acknowledge, for notices that ask for it",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "read": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "read"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "acknowledgedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        }
+                      },
+                      "required": [
+                        "acknowledgedAt"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/attendance": {
+      "get": {
+        "operationId": "getAttendance",
+        "summary": "A child's attendance for a month",
+        "tags": [
+          "Attendance"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "description": "YYYY-MM; this month when left out",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "A past year's sessionId; this year when left out",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schoolYear": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "sessionId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "e.g. 2026-27"
+                            },
+                            "startDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "endDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            },
+                            "readOnly": {
+                              "type": "boolean",
+                              "description": "Past years can be read but not changed"
+                            },
+                            "classLabel": {
+                              "description": "The child's class that year, e.g. 7-B",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "asOf": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the year is shown on: today, or the last day the child was in school that year"
+                            }
+                          },
+                          "required": [
+                            "sessionId",
+                            "name",
+                            "startDate",
+                            "endDate",
+                            "current",
+                            "readOnly",
+                            "classLabel",
+                            "asOf"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The year shown; null when the child has no class this year"
+                    },
+                    "month": {
+                      "type": "string"
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "working",
+                              "holiday",
+                              "weekly_off",
+                              "outside_session"
+                            ]
+                          },
+                          "title": {
+                            "description": "The holiday's name",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "present",
+                                  "absent",
+                                  "late",
+                                  "leave"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "approvedLeave": {
+                            "type": "boolean"
+                          },
+                          "future": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "kind",
+                          "title",
+                          "status",
+                          "approvedLeave",
+                          "future"
+                        ]
+                      }
+                    },
+                    "monthTotals": {
+                      "type": "object",
+                      "properties": {
+                        "present": {
+                          "type": "integer"
+                        },
+                        "absent": {
+                          "type": "integer"
+                        },
+                        "late": {
+                          "type": "integer"
+                        },
+                        "leave": {
+                          "type": "integer"
+                        },
+                        "percent": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "present",
+                        "absent",
+                        "late",
+                        "leave",
+                        "percent"
+                      ]
+                    },
+                    "year": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "present": {
+                              "type": "integer"
+                            },
+                            "absent": {
+                              "type": "integer"
+                            },
+                            "late": {
+                              "type": "integer"
+                            },
+                            "leave": {
+                              "type": "integer"
+                            },
+                            "days": {
+                              "type": "integer"
+                            },
+                            "percent": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "present",
+                            "absent",
+                            "late",
+                            "leave",
+                            "days",
+                            "percent"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "requiredPercent": {
+                      "type": "number",
+                      "description": "The school's minimum attendance"
+                    }
+                  },
+                  "required": [
+                    "schoolYear",
+                    "month",
+                    "days",
+                    "monthTotals",
+                    "year",
+                    "requiredPercent"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/diary": {
+      "get": {
+        "operationId": "getDiary",
+        "summary": "A child's diary for a day",
+        "description": "Entries in subject order (general notes first), and homework from earlier days due that day.",
+        "tags": [
+          "Diary"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "description": "Today when left out (a past year: its last day with entries)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "A past year's sessionId; this year when left out",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schoolYear": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "sessionId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "e.g. 2026-27"
+                            },
+                            "startDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "endDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            },
+                            "readOnly": {
+                              "type": "boolean",
+                              "description": "Past years can be read but not changed"
+                            },
+                            "classLabel": {
+                              "description": "The child's class that year, e.g. 7-B",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "asOf": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the year is shown on: today, or the last day the child was in school that year"
+                            }
+                          },
+                          "required": [
+                            "sessionId",
+                            "name",
+                            "startDate",
+                            "endDate",
+                            "current",
+                            "readOnly",
+                            "classLabel",
+                            "asOf"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The year shown; null when the child has no class this year"
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "subject": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "color": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "color"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null for a general note to the class"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "homework",
+                              "classwork",
+                              "note"
+                            ]
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                          },
+                          "dueDate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "postedBy": {
+                            "type": "string"
+                          },
+                          "postedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "A moment in UTC, ISO 8601"
+                          },
+                          "editedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "A moment in UTC, ISO 8601"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "files": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "mimeType": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "integer"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "mimeType",
+                                "size",
+                                "url"
+                              ]
+                            }
+                          },
+                          "seen": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "subject",
+                          "type",
+                          "body",
+                          "date",
+                          "dueDate",
+                          "postedBy",
+                          "postedAt",
+                          "editedAt",
+                          "files",
+                          "seen"
+                        ]
+                      }
+                    },
+                    "due": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "subject": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "color": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "color"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null for a general note to the class"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "homework",
+                              "classwork",
+                              "note"
+                            ]
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                          },
+                          "dueDate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "postedBy": {
+                            "type": "string"
+                          },
+                          "postedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "A moment in UTC, ISO 8601"
+                          },
+                          "editedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "A moment in UTC, ISO 8601"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "files": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "mimeType": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "integer"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "mimeType",
+                                "size",
+                                "url"
+                              ]
+                            }
+                          },
+                          "seen": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "subject",
+                          "type",
+                          "body",
+                          "date",
+                          "dueDate",
+                          "postedBy",
+                          "postedAt",
+                          "editedAt",
+                          "files",
+                          "seen"
+                        ]
+                      }
+                    },
+                    "seenAcknowledgement": {
+                      "type": "boolean",
+                      "description": "Show the Seen button"
+                    }
+                  },
+                  "required": [
+                    "schoolYear",
+                    "date",
+                    "entries",
+                    "due",
+                    "seenAcknowledgement"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/diary/seen": {
+      "post": {
+        "operationId": "markDiarySeen",
+        "summary": "Mark diary entries as seen by a parent",
+        "tags": [
+          "Diary"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entryIds": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "entryIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "marked": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "marked"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/reportcards/{examId}": {
+      "get": {
+        "operationId": "getReportCard",
+        "summary": "A child's report card for an exam, as a PDF",
+        "tags": [
+          "Results"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "examId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "application/pdf"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/requests": {
+      "get": {
+        "operationId": "listRequests",
+        "summary": "What the parent can ask for, and the child's requests",
+        "description": "`types` is empty for a past year (read-only).",
+        "tags": [
+          "Requests"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "A past year's sessionId; this year when left out",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schoolYear": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "sessionId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "e.g. 2026-27"
+                            },
+                            "startDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "endDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            },
+                            "readOnly": {
+                              "type": "boolean",
+                              "description": "Past years can be read but not changed"
+                            },
+                            "classLabel": {
+                              "description": "The child's class that year, e.g. 7-B",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "asOf": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the year is shown on: today, or the last day the child was in school that year"
+                            }
+                          },
+                          "required": [
+                            "sessionId",
+                            "name",
+                            "startDate",
+                            "endDate",
+                            "current",
+                            "readOnly",
+                            "classLabel",
+                            "asOf"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The year shown; null when the child has no class this year"
+                    },
+                    "types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "leave",
+                              "profile_correction",
+                              "certificate",
+                              "meeting",
+                              "query"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "name",
+                          "description"
+                        ]
+                      }
+                    },
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "leave",
+                              "profile_correction",
+                              "certificate",
+                              "meeting",
+                              "query"
+                            ]
+                          },
+                          "type": {
+                            "type": "string",
+                            "description": "The request type's name, e.g. Leave application"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "submitted",
+                              "in_review",
+                              "approved",
+                              "rejected",
+                              "resolved",
+                              "withdrawn"
+                            ]
+                          },
+                          "route": {
+                            "type": "string",
+                            "enum": [
+                              "class_teacher",
+                              "office"
+                            ]
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "details": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "type": "string"
+                              },
+                              "changes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "field": {
+                                      "type": "string"
+                                    },
+                                    "from": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "field",
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              },
+                              "certificate": {
+                                "type": "string"
+                              },
+                              "purpose": {
+                                "type": "string"
+                              },
+                              "topic": {
+                                "type": "string"
+                              },
+                              "preferredTime": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "fromDate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "toDate": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date",
+                                "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "student": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "photo": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "photo",
+                              "label"
+                            ]
+                          },
+                          "raisedBy": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "A moment in UTC, ISO 8601"
+                          },
+                          "lastActivityAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "A moment in UTC, ISO 8601"
+                          },
+                          "decidedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "A moment in UTC, ISO 8601"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "type",
+                          "status",
+                          "route",
+                          "summary",
+                          "details",
+                          "fromDate",
+                          "toDate",
+                          "student",
+                          "raisedBy",
+                          "createdAt",
+                          "lastActivityAt",
+                          "decidedAt"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "description": "Send back as `cursor` for the next page; null on the last page",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "schoolYear",
+                    "types",
+                    "requests",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      },
+      "post": {
+        "operationId": "raiseRequest",
+        "summary": "Raise a request for a child",
+        "description": "Body by kind: leave { typeId, fromDate, toDate, reason }; profile correction { typeId, changes: [{ field, to }] }; certificate { typeId, certificate, purpose }; meeting { typeId, topic, fromDate?, preferredTime? }; query { typeId, message }.",
+        "tags": [
+          "Requests"
+        ],
+        "x-idempotent": true,
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "typeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "fromDate": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "toDate": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "changes": {
+                    "anyOf": [
+                      {
+                        "maxItems": 9,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string"
+                            },
+                            "to": {
+                              "type": "string",
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "field",
+                            "to"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "certificate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "purpose": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "topic": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "preferredTime": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "message": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "typeId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "route": {
+                      "type": "string",
+                      "enum": [
+                        "class_teacher",
+                        "office"
+                      ]
+                    },
+                    "summary": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "route",
+                    "summary"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/requests/{requestId}": {
+      "get": {
+        "operationId": "getRequest",
+        "summary": "One request with its conversation",
+        "tags": [
+          "Requests"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "leave",
+                        "profile_correction",
+                        "certificate",
+                        "meeting",
+                        "query"
+                      ]
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "The request type's name, e.g. Leave application"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "submitted",
+                        "in_review",
+                        "approved",
+                        "rejected",
+                        "resolved",
+                        "withdrawn"
+                      ]
+                    },
+                    "route": {
+                      "type": "string",
+                      "enum": [
+                        "class_teacher",
+                        "office"
+                      ]
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "object",
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "changes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "from": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "to": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "from",
+                              "to"
+                            ]
+                          }
+                        },
+                        "certificate": {
+                          "type": "string"
+                        },
+                        "purpose": {
+                          "type": "string"
+                        },
+                        "topic": {
+                          "type": "string"
+                        },
+                        "preferredTime": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "fromDate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "toDate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "student": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "photo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "photo",
+                        "label"
+                      ]
+                    },
+                    "raisedBy": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "A moment in UTC, ISO 8601"
+                    },
+                    "lastActivityAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "A moment in UTC, ISO 8601"
+                    },
+                    "decidedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "admissionNo": {
+                      "type": "string"
+                    },
+                    "decisionNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "relation": {
+                      "description": "Who raised it, e.g. Father",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "raisedMobile": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "handledBy": {
+                      "type": "string"
+                    },
+                    "file": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "type": "string",
+                              "description": "Signed link, valid for a limited time"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "type",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "thread": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "side": {
+                            "type": "string",
+                            "enum": [
+                              "family",
+                              "school"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "comment",
+                              "status"
+                            ]
+                          },
+                          "status": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "submitted",
+                                  "in_review",
+                                  "approved",
+                                  "rejected",
+                                  "resolved",
+                                  "withdrawn"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "body": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "author": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "A moment in UTC, ISO 8601"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "side",
+                          "kind",
+                          "status",
+                          "body",
+                          "author",
+                          "at"
+                        ]
+                      }
+                    },
+                    "can": {
+                      "type": "object",
+                      "properties": {
+                        "review": {
+                          "type": "boolean"
+                        },
+                        "decide": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "approve",
+                              "reject",
+                              "resolve"
+                            ]
+                          }
+                        },
+                        "reply": {
+                          "type": "boolean"
+                        },
+                        "withdraw": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "review",
+                        "decide",
+                        "reply",
+                        "withdraw"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "type",
+                    "status",
+                    "route",
+                    "summary",
+                    "details",
+                    "fromDate",
+                    "toDate",
+                    "student",
+                    "raisedBy",
+                    "createdAt",
+                    "lastActivityAt",
+                    "decidedAt",
+                    "admissionNo",
+                    "decisionNote",
+                    "relation",
+                    "raisedMobile",
+                    "handledBy",
+                    "file",
+                    "thread",
+                    "can"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/requests/{requestId}/comments": {
+      "post": {
+        "operationId": "commentOnRequest",
+        "summary": "Reply on a request",
+        "tags": [
+          "Requests"
+        ],
+        "x-idempotent": true,
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "submitted",
+                        "in_review",
+                        "approved",
+                        "rejected",
+                        "resolved",
+                        "withdrawn"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/results": {
+      "get": {
+        "operationId": "getResults",
+        "summary": "Upcoming tests and exams, published marks, and report cards",
+        "tags": [
+          "Results"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "A past year's sessionId; this year when left out",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schoolYear": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "sessionId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "e.g. 2026-27"
+                            },
+                            "startDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "endDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            },
+                            "readOnly": {
+                              "type": "boolean",
+                              "description": "Past years can be read but not changed"
+                            },
+                            "classLabel": {
+                              "description": "The child's class that year, e.g. 7-B",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "asOf": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the year is shown on: today, or the last day the child was in school that year"
+                            }
+                          },
+                          "required": [
+                            "sessionId",
+                            "name",
+                            "startDate",
+                            "endDate",
+                            "current",
+                            "readOnly",
+                            "classLabel",
+                            "asOf"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The year shown; null when the child has no class this year"
+                    },
+                    "section": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "className": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label",
+                            "className"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "upcoming": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "test",
+                              "exam_paper"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "exam": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "subject": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "color"
+                            ]
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                          },
+                          "startTime": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "A time of day, HH:MM, in the school's time zone"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "endTime": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "description": "A time of day, HH:MM, in the school's time zone"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "maxMarks": {
+                            "type": "number"
+                          },
+                          "syllabus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "title",
+                          "exam",
+                          "subject",
+                          "date",
+                          "startTime",
+                          "endTime",
+                          "maxMarks",
+                          "syllabus"
+                        ]
+                      }
+                    },
+                    "dateSheets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "examId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "papers": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "subject": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "color": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "color"
+                                  ]
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                                },
+                                "startTime": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "A time of day, HH:MM, in the school's time zone"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "endTime": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "description": "A time of day, HH:MM, in the school's time zone"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "maxMarks": {
+                                  "type": "number"
+                                },
+                                "syllabus": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "subject",
+                                "date",
+                                "startTime",
+                                "endTime",
+                                "maxMarks",
+                                "syllabus"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "examId",
+                          "name",
+                          "papers"
+                        ]
+                      }
+                    },
+                    "tests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "color"
+                            ]
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                          },
+                          "publishedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "A moment in UTC, ISO 8601"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "flag": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "AB",
+                                  "EX"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "maxMarks": {
+                            "type": "number"
+                          },
+                          "percent": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "grade": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "classAverage": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "subject",
+                          "date",
+                          "publishedAt",
+                          "value",
+                          "flag",
+                          "maxMarks",
+                          "percent",
+                          "grade",
+                          "classAverage"
+                        ]
+                      }
+                    },
+                    "exams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "got": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          },
+                          "percent": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "grade": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "publishedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "A moment in UTC, ISO 8601"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reportCardUrl": {
+                            "type": "string",
+                            "description": "GET it with the bearer token for the PDF"
+                          },
+                          "papers": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "subject": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "color": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "color"
+                                  ]
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                                },
+                                "value": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "flag": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "AB",
+                                        "EX"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "maxMarks": {
+                                  "type": "number"
+                                },
+                                "percent": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "grade": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "classAverage": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "subject",
+                                "date",
+                                "value",
+                                "flag",
+                                "maxMarks",
+                                "percent",
+                                "grade",
+                                "classAverage"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "got",
+                          "max",
+                          "percent",
+                          "grade",
+                          "publishedAt",
+                          "reportCardUrl",
+                          "papers"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "schoolYear",
+                    "section",
+                    "upcoming",
+                    "dateSheets",
+                    "tests",
+                    "exams"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "The accessToken from /api/auth/v1, scoped to this surface"
+      }
+    },
+    "parameters": {
+      "ClientId": {
+        "name": "X-Client-Id",
+        "in": "header",
+        "required": true,
+        "description": "The app's client id (the common app, or a school's branded app)",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "ClientIdOptional": {
+        "name": "X-Client-Id",
+        "in": "header",
+        "required": false,
+        "description": "The app's client id; send it on every call",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "AppVersion": {
+        "name": "X-App-Version",
+        "in": "header",
+        "required": false,
+        "description": "The app's version, e.g. 1.4.0; /config compares it with the minimum",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "AcceptLanguage": {
+        "name": "Accept-Language",
+        "in": "header",
+        "required": false,
+        "description": "en or hi",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "One per submission: a retry with the same key gets the first answer back instead of submitting twice",
+        "schema": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "responses": {
+      "E400": {
+        "description": "Bad request (e.g. UNKNOWN_CLIENT, FINGERPRINT_FAILED)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E401": {
+        "description": "Not signed in, or the token expired (UNAUTHENTICATED), or a wrong PIN (PIN_WRONG)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E403": {
+        "description": "Not allowed for this login (FORBIDDEN, MODULE_NOT_ENABLED)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E404": {
+        "description": "Not found, or not in this login's scope (NOT_FOUND)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E409": {
+        "description": "Conflicts with the current state (e.g. REQUEST_CLOSED, PIN_NOT_SET)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E422": {
+        "description": "Some fields are missing or invalid (VALIDATION_FAILED, with field details)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E423": {
+        "description": "The app is locked: ask for the PIN (PIN_REQUIRED)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E429": {
+        "description": "Too many attempts; try again later (RATE_LIMITED)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Stable, e.g. ATTENDANCE_ALREADY_SUBMITTED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "description": "Field errors for VALIDATION_FAILED, `triesLeft` for PIN_WRONG, …"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ]
+}

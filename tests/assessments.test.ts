@@ -27,6 +27,7 @@ import { admitStudent } from "@/server/core/people/students";
 import { addStaff } from "@/server/core/people/staff";
 import { calendarEvents } from "@/server/core/calendar/schema";
 import "@/server/modules/handlers";
+import { observe } from "./helpers/contract";
 import { NextRequest } from "next/server";
 import { signAccessToken } from "@/server/core/identity/tokens";
 import { assessments } from "@/server/modules/assessments/schema";
@@ -506,7 +507,9 @@ describe("REST for the apps", () => {
   };
   const call = async (...args: Parameters<typeof send>) => {
     const res = await send(...args);
-    return { status: res.status, json: await res.json() };
+    const json = await res.json();
+    observe(args[3]?.method ?? "GET", args[1], res.status, json, res.headers.get("content-type"));
+    return { status: res.status, json };
   };
   const teacher = (who: "neha" | "sam") => signAccessToken({ sub: people[who], srf: "teacher", cid: "test-app", did: "test-device", sch: S });
   const admin = (userId: string) => signAccessToken({ sub: userId, srf: "admin", cid: "vps-admin", did: "test-device", sch: S });
@@ -584,6 +587,7 @@ describe("REST for the apps", () => {
     expect(res.json.tests.map((t: { title: string }) => t.title)).not.toContain("Unit Test 9");
 
     const pdf = await send(cardGET, `/api/family/v1/students/${kids.Aarav}/reportcards/${ids.hy}`, { id: kids.Aarav, examId: ids.hy }, { token });
+    observe("GET", `/api/family/v1/students/${kids.Aarav}/reportcards/${ids.hy}`, pdf.status, null, pdf.headers.get("content-type"));
     expect(pdf.status).toBe(200);
     expect(pdf.headers.get("content-type")).toBe("application/pdf");
     expect(pdf.headers.get("x-api-version")).toBe("v1");

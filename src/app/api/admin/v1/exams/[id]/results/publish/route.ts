@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { api, body } from "@/server/http/api";
 import { withAdminApi } from "@/server/http/scope";
 import { Errors } from "@/server/core/http/errors";
@@ -6,8 +5,8 @@ import { once } from "@/server/core/http/idempotency";
 import { actorFrom } from "@/server/modules/assessments/common";
 import { publishExamResults } from "@/server/modules/assessments/marks";
 import { isUuid } from "@/lib/utils";
+import { adminBodies } from "@/server/api/contract/admin";
 
-const publishBody = z.object({ sectionIds: z.array(z.string().uuid()).optional() });
 
 /**
  * POST /api/admin/v1/exams/{id}/results/publish — publish an exam's results for every
@@ -16,7 +15,7 @@ const publishBody = z.object({ sectionIds: z.array(z.string().uuid()).optional()
  */
 export const POST = api({ surface: "admin" }, async ({ claims, params, req, ip }) => {
   if (!isUuid(params.id)) throw Errors.notFound("Exam");
-  const input = await body(req, publishBody);
+  const input = await body(req, adminBodies.publishResults);
   const key = req.headers.get("idempotency-key") ?? undefined;
   return withAdminApi(claims!, async (tx, ctx) => {
     if (!ctx.perms.moduleEnabled("marks")) throw Errors.moduleDisabled("Marks");

@@ -3,11 +3,12 @@ import { withStudentApi } from "@/server/http/scope";
 import { Errors } from "@/server/core/http/errors";
 import { once } from "@/server/core/http/idempotency";
 import { loadEnabledModules } from "@/server/core/rbac/engine";
-import { familyActorFor, familyList, listTypes, raiseInput, raiseRequest } from "@/server/modules/requests/service";
+import { familyActorFor, familyList, listTypes, raiseRequest } from "@/server/modules/requests/service";
 import { getSchoolById } from "@/server/core/platform/schools";
 import { yearFor, yearJson } from "@/server/core/academics/years";
 import { todayISO } from "@/lib/dates";
 import { isUuid } from "@/lib/utils";
+import { familyBodies } from "@/server/api/contract/family";
 
 /**
  * GET /api/family/v1/students/{id}/requests?cursor=&limit= — the child's requests, newest
@@ -39,7 +40,7 @@ export const GET = api({ surface: "family" }, async ({ claims, params, req }) =>
  */
 export const POST = api({ surface: "family" }, async ({ claims, params, req }) => {
   if (!isUuid(params.id)) throw Errors.notFound("Student");
-  const input = await body(req, raiseInput);
+  const input = await body(req, familyBodies.raiseRequest);
   const key = req.headers.get("idempotency-key") ?? undefined;
   return withStudentApi(claims!, params.id, async (tx, schoolId) => {
     if (!(await loadEnabledModules(tx, schoolId)).has("requests")) throw Errors.moduleDisabled("Requests");

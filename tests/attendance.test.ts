@@ -30,6 +30,7 @@ import { addStaff } from "@/server/core/people/staff";
 import { createEvent, dayKinds, deleteEvent, isWeeklyOff, listEvents, updateEvent } from "@/server/core/calendar";
 import { calendarEvents } from "@/server/core/calendar/schema";
 import "@/server/modules/handlers";
+import { observe } from "./helpers/contract";
 import { NextRequest } from "next/server";
 import { signAccessToken } from "@/server/core/identity/tokens";
 import { GET as registerGET, PUT as registerPUT } from "@/app/api/teacher/v1/sections/[id]/attendance/[date]/route";
@@ -398,7 +399,9 @@ describe("REST API for the apps", () => {
     const res = await handler(new NextRequest(`http://localhost${url}`, { method: init.method ?? "GET", headers, body: init.body ? JSON.stringify(init.body) : undefined }), {
       params: Promise.resolve(params),
     });
-    return { status: res.status, json: await res.json() };
+    const json = await res.json();
+    observe(init.method ?? "GET", url, res.status, json, res.headers.get("content-type"));
+    return { status: res.status, json };
   };
   const teacherToken = (userId: string) => signAccessToken({ sub: userId, srf: "teacher", cid: "test-app", did: "test-device", sch: S });
 

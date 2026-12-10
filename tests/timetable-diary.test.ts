@@ -24,6 +24,7 @@ import { staff } from "@/server/core/people/schema";
 import { admitStudent } from "@/server/core/people/students";
 import { addStaff } from "@/server/core/people/staff";
 import "@/server/modules/handlers";
+import { observe } from "./helpers/contract";
 import { NextRequest } from "next/server";
 import { signAccessToken } from "@/server/core/identity/tokens";
 import { GET as todayGET } from "@/app/api/teacher/v1/me/today/route";
@@ -481,7 +482,9 @@ describe("REST API for the apps", () => {
     const res = await handler(new NextRequest(`http://localhost${url}`, { method: init.method ?? "GET", headers, body: init.body ? JSON.stringify(init.body) : undefined }), {
       params: Promise.resolve(params),
     });
-    return { status: res.status, json: await res.json() };
+    const json = await res.json();
+    observe(init.method ?? "GET", url, res.status, json, res.headers.get("content-type"));
+    return { status: res.status, json };
   };
   const parent = async (mobile: string, children: string[]) => {
     const [u] = await withSystem((tx) => tx.select().from(users).where(eq(users.mobile, mobile)));

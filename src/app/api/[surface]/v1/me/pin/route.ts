@@ -1,6 +1,6 @@
-import { z } from "zod";
 import { api, body } from "@/server/http/api";
 import { pinCaller, pinStatus, removePin, setPin } from "@/server/core/identity/pin";
+import { sharedBodies } from "@/server/api/contract/shared";
 
 /**
  * GET /api/{teacher|family}/v1/me/pin — this phone's app lock: `set`, `setAt`,
@@ -15,7 +15,7 @@ export const GET = api({}, async ({ params, req }) => {
 /** PUT /api/{teacher|family}/v1/me/pin { pin } — set or change this phone's PIN (4 digits; not 1111 or 1234). */
 export const PUT = api({}, async ({ params, req, ip }) => {
   const { claims, surface } = await pinCaller(params.surface, req.headers.get("authorization"));
-  const { pin } = await body(req, z.object({ pin: z.string().max(8) }));
+  const { pin } = await body(req, sharedBodies.setPin);
   return setPin(claims.sub, claims.did, pin, { surface, ip });
 });
 

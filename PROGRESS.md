@@ -24,6 +24,24 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-10 · Cross-cutting — OpenAPI specs, typed api-client and contract tests
+- **Doc, "Versioning rules": "Each version has an OpenAPI spec in the repository. The typed api-client package is generated from it, and each surface keeps a changelog. Contract tests in CI fail any change that breaks a published spec."** Done for all five REST surfaces: `auth`, `platform`, `admin`, `teacher` and `family`, each at v1, 61 operations in all.
+  - **One source:** each operation is described once in zod (`src/server/api/contract/*.ts`: path, method, parameters, body, answer, the errors it can give, whether it takes an `Idempotency-Key`). The routes now validate their bodies with these same schemas, so the spec can't drift from what the server accepts.
+  - **`npm run api:spec`** writes `openapi/{surface}/v1.json` (OpenAPI 3.1, with the shared headers, error answers and bearer login) and the typed client in `packages/api-client`. It refuses to write a change that would break the spec already published.
+  - **Typed client** (`@vps/api-client`): `createClient("family.v1", { baseUrl, clientId, appVersion, language, token })`, then `call("getAttendance", { params: { studentId }, query: { month } })`, typed end to end from the spec. It sends the app headers, adds an `Idempotency-Key` to every submit action, throws one `ApiError`, and reports once when the server says the version is retiring.
+  - **Changelogs** beside each spec (`openapi/{surface}/CHANGELOG.md`), plus `openapi/README.md` on the conventions and how to make an additive or a breaking change.
+- **Doc: "A deprecated version answers with Deprecation and Sunset headers; the admin panel shows a banner."** Versions now live in one registry (`src/server/api/versions.ts`). Every answer carries `X-API-Version`. When a version is marked deprecated, every answer from it adds `Deprecation`, `Sunset` and a `Link` to its successor, and the admin panel shows a banner in plain words, for example "Older versions of the teacher app stop working on 1 Apr 2028. Ask teachers to update the app before then." Nothing shows today: every version is current.
+- **Contract tests:**
+  - Every REST call the test suite makes (all 20 files) is checked against the published JSON files. A successful answer must match the operation's schema exactly; a field the spec doesn't list fails too. Any other status must be one the operation documents, in the one error shape. All 61 operations are covered by at least one real successful answer.
+  - `tests/api-contract.test.ts` (18): every route file is in a spec and every operation has a route; the specs and client are up to date; ids, summaries and 401s; the breaking-change rules (field removed, made optional, retyped or made nullable in an answer; field made required, value dropped or limit tightened in a request; endpoint removed; token newly needed; new required parameter; `$ref`s and arrays), with additive changes allowed; deprecation headers and the banner list; the typed client with a fake network; and a self-check of the answer checker.
+  - Added parent-app runs of the PIN, lock and fingerprint calls, and the teacher and admin inboxes.
+- **CI:** a new step, `npm run api:check`. It fails when the committed specs or client are out of date with the contracts, or when anything breaks the specs on the base branch (a pull request's base, or the previous commit on main; the checkout now fetches full history for this).
+- **Checked:**
+  - A deliberate breaking change (dropping `subject` from the diary answer) is refused and both affected fields are named.
+  - With teacher v1 marked deprecated on the dev server, `/api/teacher/v1/config` answered `Deprecation: true`, `Sunset: Sat, 01 Apr 2028 00:00:00 GMT` and `Link: </api/teacher/v2>; rel="successor-version"`, while family v1 answered without them.
+  - In the browser, the admin dashboard showed the banner at 1440 px and at phone width, with no console errors. After the registry was put back it is gone.
+  - Full suite 288 passed; lint, typecheck and build clean.
+
 ### 2026-12-10 · Cross-cutting — Excel export and bulk actions on admin lists
 - **Doc, admin panel: "Bulk actions and Excel import and export on every list."** Every record list in the admin panel now has an **Export** button that downloads what the page shows, with its filters, as Excel:
   - **Staff** (employee no., designation, mobile, email, roles, class teacher of, subjects, joining date, status, last sign-in), **Parent requests** (open, closed or all, by kind and route), **Notices** (sent, scheduled or withdrawn, with how many parents were reached, read and acknowledged), **Audit log** (with the search, newest 10,000 entries), **Academic calendar** (the whole session, with the type filter) and **Class tests** (one section or the whole school, with marks entered and status).
@@ -628,7 +646,7 @@ From checking the document page by page against the build (in this order):
 - ✅ Session picker in the parent app to view past years read-only.
 - ✅ Full export of one school's data on request, deletion on request, and the backup and breach-response runbook.
 - ✅ Excel export on every admin list, and bulk actions (staff: add a role; requests: approve; students: move).
-- ⬜ OpenAPI spec per surface and version, with contract tests in CI.
+- ✅ OpenAPI spec per surface and version, the typed api-client, changelogs, contract tests in CI, and the deprecation headers and banner.
 - ⬜ PWA icons; optional student login (setting `auth.studentLogin`); then Fees (Module 11, later phase).
 - Push provider: plug FCM or web-push into `pushProvider()` when the native apps or PWA keys are ready (the console provider logs pushes until then).
 
@@ -709,3 +727,5 @@ From checking the document page by page against the build (in this order):
 | 2026-12-09 | Isolation tests check both the answer and the database | A 404 alone doesn't prove nothing was written into the other school |
 | 2026-12-10 | Bulk approve covers only leave, certificate and meeting requests; each one runs in its own savepoint | A profile correction rewrites a child's record and a question needs a written answer, so both deserve a look; a savepoint keeps one refusal from undoing the others |
 | 2026-12-10 | List exports run the page's own query with the page's filters, and `ids=` narrows to the ticked rows | What you see is what you get, permissions and row scope can't drift from the page, and one helper keeps every file looking the same |
+| 2026-12-10 | The API contract is zod in `src/server/api/contract`, and the OpenAPI files and client are generated from it and committed | The routes validate with the same schemas, so the spec can't drift from the server; committing the files lets CI compare them with what main has published |
+| 2026-12-10 | Every test call is checked against the committed JSON spec, strictly (no fields the spec doesn't list) | An answer that grows a field the spec doesn't list is caught the day it happens, not after an app depends on it; checking the published file, not the zod source, tests what the apps actually get |

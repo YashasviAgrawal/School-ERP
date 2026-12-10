@@ -1,7 +1,8 @@
 # The design doc's Phase-0 gate: "Tenant-isolation tests in CI call every endpoint with a
 # School A token and try to reach School B's data." Every push and pull request runs the
 # type check, lint, the full test suite (including tests/api-isolation.test.ts and
-# tests/tenant-isolation.test.ts) and a production build against a real PostgreSQL.
+# tests/tenant-isolation.test.ts) and a production build against a real PostgreSQL. The API
+# contract check fails any change that breaks a published OpenAPI spec (doc, "Versioning rules").
 name: CI
 
 on:
@@ -42,6 +43,9 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # the API contract check reads the specs published on the base branch
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -55,6 +59,11 @@ jobs:
         run: npm run db:seed
       - run: npm run typecheck
       - run: npm run lint
+      - name: API contract (specs and client up to date, nothing breaks a published spec)
+        run: npm run api:check
+        env:
+          # a pull request is compared with its base branch, a push to main with the commit before it
+          API_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
       - name: Tests (tenant isolation, RBAC and every module)
         run: npm test
       - run: npm run build

@@ -246,6 +246,11 @@ describe("turning it off", () => {
     expect(d.pinHash).toBeNull();
     expect(d.fingerprintId).toBeNull();
     expect(await appLock(p.userId, p.deviceId)).toEqual({ on: false, fingerprint: false });
+
+    // the parent app the same way
+    const q = await phone("parent");
+    await enrol(q);
+    expect((await call(fingerprintDELETE, "/api/family/v1/me/fingerprint", { surface: "family" }, { token: q.access, method: "DELETE" })).json).toMatchObject({ set: true, fingerprint: false });
   });
 
   it("a School A login reaches only its own phone", async () => {

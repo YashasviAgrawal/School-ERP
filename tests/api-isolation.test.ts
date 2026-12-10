@@ -153,6 +153,17 @@ describe("shared endpoints", () => {
     expect(b.readAt).toBeNull();
     // a teacher token can't open the family inbox, nor another surface's
     expect((await call(inboxGET, "/api/family/v1/me/notifications", { surface: "family" }, { token: await teacherA() })).status).toBe(401);
+    // the admin panel's inbox is the admin's own, in their school
+    const admin = await adminA();
+    const mine = await call(inboxGET, "/api/admin/v1/me/notifications", { surface: "admin" }, { token: admin });
+    works(mine);
+    works(await call(inboxPOST, "/api/admin/v1/me/notifications", { surface: "admin" }, { token: admin, method: "POST", body: { read: "all" } }));
+    // the teacher app's inbox the same way
+    const teacher = await teacherA();
+    works(await call(inboxGET, "/api/teacher/v1/me/notifications", { surface: "teacher" }, { token: teacher }));
+    works(await call(inboxPOST, "/api/teacher/v1/me/notifications", { surface: "teacher" }, { token: teacher, method: "POST", body: { read: "all" } }));
+    // and the platform console's config answers without a token
+    works(await call(configGET, "/api/platform/v1/config", { surface: "platform" }));
   });
 
   it("the tour is the caller's own: marking it touches no one else", async () => {
