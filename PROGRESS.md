@@ -17,12 +17,81 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 7 | Academic Calendar & Attendance | ✅ | Exam papers reach the calendar with Module 9 (`DateSheetPublished`); leave requests are sent from Module 10 (`LeaveApproved` is already handled) |
 | 8 | Timetable & Diary | ✅ | Copying one section's timetable onto another is left out (every lesson would clash); test dates on the diary arrive with Module 9 |
 | 9 | Tests, Exams, Marks & Report Cards | ✅ | Report card templates beyond CBSE marks-and-grades (co-scholastic areas, remarks per subject) can be added per board later |
-| 10 | Announcements, Parent Requests & Notification Centre | ✅ | Push goes through a console provider until the native apps bring FCM or web-push keys; Hindi wording covers alerts; the parent and teacher screens are in Hindi too |
+| 10 | Announcements, Parent Requests & Notification Centre | ✅ | Alerts reach the installed apps by web push (added later, cross-cutting); native apps' FCM tokens are kept and logged until the FCM key is set up; Hindi wording covers alerts; the parent and teacher screens are in Hindi too |
 | 11 | Fees | ⏭️ | Later phase (struck out in the sketch) |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-10 · Cross-cutting — Alerts on the phone (web push)
+- **Doc:**
+  - Notification centre: "Delivered as a push notification and kept in an in-app list; SMS fallback for urgent ones".
+  - "All alerts go through one Notifications service: push, SMS and the in-app inbox".
+  - Events: `StudentMarkedAbsent` → "Alert to the student's parents"; `AnnouncementPublished` → "Push, or SMS if urgent".
+  - Data model: `devices` "user, app client, push token, last seen · Push notifications; sign out".
+  - Until now every push only went to the server log: nothing ever set a phone's push token.
+- **Turning alerts on:**
+  - On the home screen of the parent and teacher apps, a card offers "Get alerts on this phone": Turn on, or Not now (asked again after 30 days). The phone asks "Allow" once.
+  - Notification settings has a "This phone" card: on or off, Send a test alert, and Turn off.
+    - When alerts are blocked in the phone's settings, the card says where to allow them.
+    - On an iPhone outside the home screen, it explains to add the app to the home screen first (iOS only gives alerts to home-screen apps).
+  - All of it in English and Hindi. The existing mute switches ("What you hear about") still choose which kinds of alert buzz the phone.
+  - A student's own login gets no alerts.
+- **An alert on the phone:**
+  - It shows even when the app is closed, with the app's icon: a school's own app shows the school's icon. A small white badge goes in the Android status bar.
+  - It is in the person's language. Urgent ones (absences, urgent notices) wake the phone.
+  - A tap opens `/{app}/notifications/open/{id}`, as a tap in the in-app list does: the notification is marked read, the parent app switches to the child it is about, a teacher in two schools is switched to that school, and the exact item opens.
+- **Who gets what:**
+  - Each alert goes only to the app it is for: a parent alert never shows in the teacher app of a person who is both. A school's own parent app gets only that school's alerts.
+  - Only phones still signed in get alerts. Signing out, a session that ran out, or five wrong PINs stop them, though the browser keeps its subscription. Signing in again on the same phone brings them back without asking.
+  - One subscription belongs to one sign-in: if someone else signs in on a phone, the subscription moves to them, so the last person's alerts stop showing there.
+  - A phone whose push service says it is gone (the app was removed, or alerts turned off in the phone's settings) is forgotten.
+- **How it works:**
+  - Standard web push, with no third-party account:
+    - each alert is encrypted to the phone's own keys (RFC 8291, aes128gcm), so Google's or Apple's push service can't read it;
+    - it is signed with the school system's own key (VAPID, RFC 8292), so no one else can send to our subscribers.
+  - Built on Node's crypto and `jose` (already used for tokens). The encryption reproduces the RFC's worked example byte for byte.
+  - The server only ever sends to the browsers' own push services (Google, Mozilla, Microsoft, Apple), so a made-up subscription can't make it call an address inside our network.
+  - Deliveries record which app an alert is for, its title and text, and the inbox item a tap opens (migration 0013). The delivery job sends ten at a time.
+  - Native apps: `PUT /me/push` also takes an FCM token, which is logged until the FCM key is set up.
+  - The service worker shows the alert, opens only the app's own pages from a tap, and renews the subscription when the browser rotates it.
+  - REST (teacher and family):
+    - `GET`, `PUT` and `DELETE /me/push`, and `POST /me/push/test` (5 in 15 minutes);
+    - `GET /config` answers `webPushKey`.
+  - Changelogs updated; the specs compare as additive only. `npm run push:keys` makes the key pair. README and the runbook explain the keys and why the pair stays fixed.
+- **Fixed on the way:** the installed apps' pages had lost their browser-tab icon (the app metadata replaced the site's icon link), so browsers asked for a `/favicon.ico` that doesn't exist. The tab icon is listed again.
+- **Tests:** `tests/push.test.ts` (16), four more in `tests/pwa.test.ts`, and the isolation suite.
+  - Cryptography:
+    - the RFC 8291 worked example, byte for byte;
+    - the VAPID token checked with our public key (audience, 12 hours, contact);
+    - only the browsers' push services are allowed (no internal address, port, login in the address or look-alike host).
+  - Turning on and off: a subscription is kept on this phone and removed. Unreal keys and addresses that aren't push services are refused. A subscription moves to the new sign-in on the same phone. FCM tokens are kept. The server says when push isn't set up, and the config hands out the key. A student's login is refused.
+  - Delivery, through a push service on the test machine that decrypts with the phone's own key:
+    - the alert arrives encrypted and signed, with the open link, and the push service can't read it;
+    - Hindi for a Hindi reader; urgent alerts wake the phone;
+    - only the app it is for: the common app and the school's own app get School A's alert, School B's reaches only the common app, and a teacher alert only the teacher app;
+    - muted alerts aren't sent, but urgent ones are;
+    - nothing goes to a signed-out phone or one whose session ran out;
+    - a failing push service is recorded, and a gone one is forgotten.
+  - The test alert, its limit, and opening only one's own notification (a link outside the app is never followed).
+  - Service worker:
+    - it shows the alert with its icon and badge;
+    - a tap never leaves the app, and pictures come only from the app;
+    - a tap opens the item in the app's open window, or a new one;
+    - the badge icon.
+  - Full suite: 23 files, 347 tests.
+- **Browser-checked on a production build** (full Chromium; headless Chrome can't reach a real push service, so the browser's subscription pointed at a stand-in push service that decrypted with the phone's key):
+  - **Parent (Pixel 7):**
+    - The home offer read "Get alerts on this phone · Know at once when your child is marked absent, and when homework or notices arrive". Turn on worked, and the offer went away.
+    - The settings card read "On. Absences, homework and notices reach you even when the app is closed."
+    - Send a test alert arrived encrypted and signed ("Alerts are working"). Handed to the real service worker, the phone showed it with the app's icon and badge.
+    - An absence alert for Aarav arrived marked urgent (urgency high, kept 4 hours) and showed. Opened while Diya was on screen, its link marked it read, switched to Aarav and opened his December attendance.
+    - After signing out, the next alert sent nothing. Signing in again brought alerts back without asking.
+  - **Teacher (Pixel 7):** the home offer ("when a parent sends a request, or marks come back to you"), turning on, a test alert with the teacher app's icon, and turning off (the server forgot the phone).
+  - **iPhone in Safari:** no offer, and the card explains adding the app to the home screen first.
+  - **In Hindi:** the offer "इस फ़ोन पर अलर्ट पाएँ" and the card "बंद। चालू करें, ताकि…" with "अलर्ट चालू करें".
+  - No console errors and no failed requests once the tab icon was fixed. The demo data was put back afterwards.
 
 ### 2026-12-10 · Cross-cutting — Optional student login
 - **Doc:**
@@ -758,7 +827,8 @@ From checking the document page by page against the build (in this order):
 - ✅ Installable teacher and parent apps (icons, a school's own app, offline pages and registers, the lock offline).
 - ✅ Optional student login (admission number and a password set by a parent; the school picks the classes; read-only).
 - ⬜ Fees (Module 11, later phase).
-- Push provider: plug FCM or web-push into `pushProvider()` when the native apps or PWA keys are ready (the console provider logs pushes until then).
+- ✅ Alerts on the phone: web push in the installed teacher and parent apps.
+- Native apps: send FCM tokens' pushes through Firebase once the native apps and their FCM key exist (the tokens are already kept; until then those pushes are logged).
 
 ## Decisions log
 | Date | Decision | Why |
@@ -845,3 +915,7 @@ From checking the document page by page against the build (in this order):
 | 2026-12-10 | A student is read-only by rule in `api()` (any write on the family surface is refused) and by the `readOnly` flag on screens | One check covers every route, today's and future ones; the screens reuse the past-year and former-student read-only path |
 | 2026-12-10 | Notices, requests, notifications and the privacy notice are parents only | The doc gives the student "Own record · View only"; requests are a parent's to raise, and notices are addressed to parents |
 | 2026-12-10 | No app lock for a student login, and the eligibility is checked again at every refresh | The student signs in with a password the parent controls; turning it off, a class change or leaving takes effect within 15 minutes |
+| 2026-12-10 | Web push written on Node's crypto and `jose`, not a web-push library | It is two short, standard algorithms (RFC 8291 and 8292), checked against the RFC's own example; no new dependency, and tests can point it at a local push service |
+| 2026-12-10 | Alerts go only to phones with a live session, and only in the app they are for | Signing out on a shared phone must stop a family's alerts there; a teacher-parent must not get parent alerts in the teacher app; a school's own app shows only its school |
+| 2026-12-10 | Push is sent only to the browsers' own push services | The address comes from the phone; an allowlist keeps the server from being used to call addresses inside our network |
+| 2026-12-10 | A tap on an alert opens a route that marks it read and switches child or school | The phone's alert and the in-app list behave the same, and a parent never lands on the wrong child's screen |

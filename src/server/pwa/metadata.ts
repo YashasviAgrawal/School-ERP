@@ -6,7 +6,14 @@ function metadataFor(a: AppIdentity): Metadata {
     manifest: `/pwa/${a.app}/manifest${a.iconQuery}`,
     applicationName: a.name,
     appleWebApp: { capable: true, title: a.shortName, statusBarStyle: "default" },
-    icons: { apple: [{ url: `/pwa/${a.app}/icon/180${a.iconQuery}`, sizes: "180x180", type: "image/png" }] },
+    // naming icons here replaces the site's icon.svg link, so the browser tab icon is listed again
+    icons: {
+      icon: [
+        { url: `/pwa/${a.app}/icon/192${a.iconQuery}`, sizes: "192x192", type: "image/png" },
+        { url: "/icon.svg", type: "image/svg+xml" },
+      ],
+      apple: [{ url: `/pwa/${a.app}/icon/180${a.iconQuery}`, sizes: "180x180", type: "image/png" }],
+    },
     formatDetection: { telephone: false },
   };
 }

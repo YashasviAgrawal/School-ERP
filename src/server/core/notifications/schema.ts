@@ -1,4 +1,4 @@
-import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { createdAt, emptyTextArray, id, updatedAt } from "@/server/db/columns";
 import { schools } from "@/server/core/platform/schema";
 import { users } from "@/server/core/identity/schema";
@@ -34,6 +34,12 @@ export const notificationDeliveries = pgTable("notification_deliveries", {
   channel: text({ enum: ["push", "sms", "email"] }).notNull(),
   to: text(),
   message: text().notNull(),
+  /** push: the alert as the phone shows it, which app it is for, and the inbox item a tap opens */
+  title: text(),
+  body: text(),
+  audience: text({ enum: ["family", "teacher", "admin"] }),
+  notificationId: uuid(),
+  urgent: boolean().notNull().default(false),
   status: text({ enum: ["queued", "sent", "failed", "skipped"] }).notNull().default("queued"),
   sentAt: timestamp({ withTimezone: true }),
   error: text(),

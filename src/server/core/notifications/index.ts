@@ -82,20 +82,27 @@ export async function notify(
   if (!list.length) return 0;
   const who = await profiles(tx, [...new Set(list.map((r) => r.userId))]);
   const text = (userId: string) => (n.hi && who.get(userId)?.lang === "hi" ? { title: n.hi.title, body: n.hi.body ?? n.body } : { title: n.title, body: n.body });
-  for (let i = 0; i < list.length; i += 1000)
-    await tx.insert(notifications).values(
-      list.slice(i, i + 1000).map((r) => ({
-        schoolId,
-        userId: r.userId,
-        studentId: r.studentId ?? null,
-        audience: n.audience,
-        type: n.type,
-        ...text(r.userId),
-        link: n.link,
-        tone: n.tone ?? "info",
-        data: n.data,
-      })),
-    );
+  // the first inbox item per person: what a tap on the push opens
+  const opens = new Map<string, string>();
+  for (let i = 0; i < list.length; i += 1000) {
+    const rows = await tx
+      .insert(notifications)
+      .values(
+        list.slice(i, i + 1000).map((r) => ({
+          schoolId,
+          userId: r.userId,
+          studentId: r.studentId ?? null,
+          audience: n.audience,
+          type: n.type,
+          ...text(r.userId),
+          link: n.link,
+          tone: n.tone ?? "info",
+          data: n.data,
+        })),
+      )
+      .returning({ id: notifications.id, userId: notifications.userId });
+    for (const r of rows) if (!opens.has(r.userId)) opens.set(r.userId, r.id);
+  }
   // Push (one per person, however many children it is about), unless muted.
   const category = categoryOf(n.type);
   const pushTo = [...new Set(list.map((r) => r.userId))].filter((u) => n.important || !category || !who.get(u)?.muted.has(category));
@@ -103,7 +110,18 @@ export async function notify(
     await tx.insert(notificationDeliveries).values(
       pushTo.slice(i, i + 1000).map((userId) => {
         const t = text(userId);
-        return { schoolId, userId, channel: "push" as const, message: `${t.title}${t.body ? ` — ${t.body}` : ""}`.slice(0, 500), status: "queued" as const };
+        return {
+          schoolId,
+          userId,
+          channel: "push" as const,
+          message: `${t.title}${t.body ? ` — ${t.body}` : ""}`.slice(0, 500),
+          title: t.title.slice(0, 200),
+          body: t.body ? t.body.slice(0, 500) : null,
+          audience: n.audience,
+          notificationId: opens.get(userId) ?? null,
+          urgent: Boolean(n.important),
+          status: "queued" as const,
+        };
       }),
     );
   if (n.sms) {

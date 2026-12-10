@@ -11,6 +11,7 @@
  * - Signing out (reaching the login page) deletes the saved pages.
  * - The app lock still holds offline: on a phone with a PIN, once the app has been away for the
  *   lock time a saved page is not shown; the "locked" page asks to reconnect and enter the PIN.
+ * - Alerts (web push) show even when the app is closed, and a tap opens the exact item.
  */
 const VERSION = "v1";
 const APP = new URL(self.registration.scope).pathname.split("/")[1] || "app";
@@ -207,3 +208,76 @@ async function warm(urls) {
     }
   }
 }
+
+// ---- alerts (web push) ----
+// The school's server sends each alert encrypted to this phone; the browser hands it here, and it
+// shows even when the app is closed. A tap opens the exact item (through /{app}/notifications/open,
+// which marks it read and switches to the right child or school).
+
+/** Only this app's own pages open from an alert. */
+function alertUrl(u) {
+  try {
+    const url = new URL(u, self.location.origin);
+    if (url.origin === self.location.origin && inScope(url.pathname)) return url.pathname + url.search;
+  } catch {
+    /* not an address */
+  }
+  return `/${APP}/notifications`;
+}
+
+const ownPath = (u, fallback) => {
+  try {
+    const url = new URL(u, self.location.origin);
+    if (url.origin === self.location.origin && url.pathname.startsWith(`/pwa/${APP}/`)) return url.pathname + url.search;
+  } catch {
+    /* not an address */
+  }
+  return fallback;
+};
+
+self.addEventListener("push", (event) => {
+  let msg = {};
+  try {
+    msg = event.data ? event.data.json() : {};
+  } catch {
+    msg = { title: event.data ? event.data.text() : "" };
+  }
+  const title = typeof msg.title === "string" && msg.title.trim() ? msg.title : APP === "teacher" ? "VPS Teacher" : "VPS Parent";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof msg.body === "string" ? msg.body : "",
+      icon: ownPath(msg.icon, `/pwa/${APP}/icon/192`),
+      badge: ownPath(msg.badge, `/pwa/${APP}/icon/96/badge`),
+      tag: typeof msg.tag === "string" ? msg.tag.slice(0, 64) : undefined,
+      data: { url: alertUrl(msg.url) },
+      requireInteraction: Boolean(msg.urgent),
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = alertUrl(event.notification.data && event.notification.data.url);
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const app = open.find((c) => inScope(new URL(c.url).pathname));
+      if (app) {
+        try {
+          await app.focus();
+          if (await app.navigate(url)) return;
+        } catch {
+          /* the window isn't ours to move: open a new one */
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});
+
+/** The browser renewed this phone's subscription: subscribe again with the same key; the app sends it to the school when it next opens. */
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const key = event.oldSubscription && event.oldSubscription.options && event.oldSubscription.options.applicationServerKey;
+  if (!key) return;
+  event.waitUntil(self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).catch(() => {}));
+});

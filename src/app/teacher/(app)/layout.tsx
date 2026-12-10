@@ -10,13 +10,16 @@ import { LockWatcher } from "@/components/lock/pin-pad";
 import { appLockOn } from "@/server/core/identity/pin";
 import { LOCK_AFTER_SEC } from "@/server/core/identity/lock";
 import { OfflineSupport } from "@/components/pwa/offline-support";
+import { PushSync } from "@/components/pwa/push-ui";
+import { phonePush } from "@/server/core/notifications/push";
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getTeacherContext();
-  const [unread, waiting, lockOn] = await Promise.all([
+  const [unread, waiting, lockOn, push] = await Promise.all([
     unreadCount(ctx.user.id, "teacher", ctx.school.id),
     ctx.perms.moduleEnabled("requests") ? withTenant({ schoolId: ctx.school.id, userId: ctx.user.id }, (tx) => openCount(tx, ctx.school.id, ctx.perms)) : 0,
     appLockOn(ctx.user.id, ctx.claims.did),
+    phonePush(ctx.user.id, ctx.claims.did),
   ]);
   return (
     <MobileShell
@@ -33,6 +36,8 @@ export default async function TeacherLayout({ children }: { children: React.Reac
         />
       }
     >
+      {/* alerts on this phone (doc: "Delivered as a push notification"): offered on home, kept in step */}
+      {push.key && <PushSync app="teacher" pushKey={push.key} endpoint={push.endpoint} />}
       {children}
       {ctx.perms.moduleEnabled("attendance") && <AttendanceSync />}
       {lockOn && <LockWatcher minutes={LOCK_AFTER_SEC / 60} />}

@@ -1,13 +1,23 @@
 import { z } from "zod";
 import { credentialJson } from "@/server/core/identity/fingerprint";
 import { op } from "./define";
-import { AppLock, Cursor, IsoDateTime, Ok, Uuid, WebAuthnOptions } from "./common";
+import { AppLock, Cursor, IsoDateTime, Ok, PushStatus, Uuid, WebAuthnOptions } from "./common";
 
 /** Operations every app surface has (`/api/{surface}/v1/...`), shaped once. */
 export const sharedBodies = {
   markRead: z.object({ read: z.union([z.literal("all"), z.array(z.uuid()).min(1).max(200)]).describe('"all", or the ids to mark as read') }),
   setPin: z.object({ pin: z.string().max(8).describe("4 digits; not 1111 or 1234") }),
   fingerprint: credentialJson,
+  push: z.discriminatedUnion("kind", [
+    z
+      .object({
+        kind: z.literal("web"),
+        endpoint: z.url().max(1000).describe("PushSubscription.endpoint"),
+        keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }).describe("PushSubscription keys, base64url"),
+      })
+      .describe("The installed app's web-push subscription (PushSubscription.toJSON())"),
+    z.object({ kind: z.literal("fcm"), token: z.string().min(20).max(4096).describe("The native app's FCM registration token") }),
+  ]),
 };
 
 export const configOp = (surface: "platform" | "admin" | "teacher" | "family") =>
@@ -32,7 +42,12 @@ export const configOp = (surface: "platform" | "admin" | "teacher" | "family") =
       permissions: z.record(z.string(), z.string()).describe("Permission key → scope (school or assigned)"),
       languages: z.array(z.string()),
       ...(surface === "family" ? { privacyNotice: z.object({ version: z.string(), acknowledged: z.boolean() }).optional().describe("Signed in: show the notice until it is acknowledged") } : {}),
-      ...(surface === "teacher" || surface === "family" ? { tour: z.object({ seen: z.boolean() }).optional().describe("Signed in: show the first-launch tour until seen") } : {}),
+      ...(surface === "teacher" || surface === "family"
+        ? {
+            tour: z.object({ seen: z.boolean() }).optional().describe("Signed in: show the first-launch tour until seen"),
+            webPushKey: z.string().nullable().optional().describe("The VAPID public key the installed app subscribes to web push with; null when push isn't set up"),
+          }
+        : {}),
     }),
     errors: [404],
   });
@@ -82,6 +97,29 @@ export const appOps = [
   }),
   op({ id: "setFingerprint", method: "put", path: "/me/fingerprint", tag: "App lock", summary: "Turn fingerprint unlock on with the sensor's answer", body: sharedBodies.fingerprint, response: AppLock, errors: [400, 401, 403, 404, 409, 422] }),
   op({ id: "removeFingerprint", method: "delete", path: "/me/fingerprint", tag: "App lock", summary: "Turn fingerprint unlock off; the PIN stays", response: AppLock, errors: [401, 403, 404] }),
+  op({
+    id: "getPush",
+    method: "get",
+    path: "/me/push",
+    tag: "Alerts",
+    summary: "Whether this phone gets alerts",
+    response: PushStatus,
+    errors: [401, 403, 404],
+  }),
+  op({
+    id: "setPush",
+    method: "put",
+    path: "/me/push",
+    tag: "Alerts",
+    summary: "Turn alerts on for this phone",
+    description:
+      "Send the installed app's web-push subscription, or a native app's FCM token. One per phone: sending again replaces it, and a subscription another sign-in on this phone had is taken from it. Web push goes only to the browsers' own push services.",
+    body: sharedBodies.push,
+    response: PushStatus,
+    errors: [401, 403, 404, 409, 422],
+  }),
+  op({ id: "removePush", method: "delete", path: "/me/push", tag: "Alerts", summary: "Turn alerts off for this phone (the inbox still gets everything)", response: PushStatus, errors: [401, 403, 404] }),
+  op({ id: "testPush", method: "post", path: "/me/push/test", tag: "Alerts", summary: "Send a test alert to this phone", response: z.object({ sent: z.literal(true) }), errors: [401, 403, 404, 409, 429] }),
   op({ id: "getTour", method: "get", path: "/me/tour", tag: "App", summary: "Whether the first-launch tour was seen", response: Tour, errors: [401, 404] }),
   op({ id: "finishTour", method: "post", path: "/me/tour", tag: "App", summary: "The tour was finished or skipped", response: Tour, errors: [401, 404] }),
 ];

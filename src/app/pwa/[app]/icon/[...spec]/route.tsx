@@ -7,6 +7,7 @@ import { getSchoolByCode } from "@/server/core/platform/schools";
 import { schoolLogo } from "@/server/core/platform/logo";
 
 const SIZES = [180, 192, 512];
+const BADGE = 96;
 
 let bold: Promise<ArrayBuffer | null> | null = null;
 /** Geist Bold for a school's monogram (the default face is too light at this size). */
@@ -16,13 +17,29 @@ const boldFont = () =>
     .catch(() => null));
 
 /**
- * Home-screen icons, as PNG: /pwa/{teacher|family}/icon/{180|192|512}[/maskable][?school=CODE].
+ * Home-screen icons, as PNG: /pwa/{teacher|family}/icon/{180|192|512}[/maskable][?school=CODE], and the
+ * alert badge /pwa/{teacher|family}/icon/96/badge.
  * "any" is a rounded tile; "maskable" (and the 180 px Apple touch icon) fills the square and keeps
  * the mark inside the safe zone, because the phone cuts its own shape.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ app: string; spec: string[] }> }) {
   const { app, spec } = await params;
   const size = Number(spec[0]);
+  // the small status-bar mark on an Android alert: white on clear, the phone colours it
+  if (spec[1] === "badge") {
+    if (!isPwaApp(app) || size !== BADGE || spec.length > 2) return new Response(null, { status: 404 });
+    return new ImageResponse(
+      (
+        <div style={{ width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <svg width={size * 0.8} height={size * 0.8} viewBox="0 0 64 64">
+            <path d="M14 22l18 28 18-28" fill="none" stroke="#ffffff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="32" cy="11" r="6" fill="#ffffff" />
+          </svg>
+        </div>
+      ),
+      { width: size, height: size, headers: { "Cache-Control": "public, max-age=86400" } },
+    );
+  }
   const maskable = spec[1] === "maskable" || size === 180;
   if (!isPwaApp(app) || !SIZES.includes(size) || spec.length > 2 || (spec[1] && spec[1] !== "maskable")) return new Response(null, { status: 404 });
   const who = await appIdentity(app, req.nextUrl.searchParams.get("school"));

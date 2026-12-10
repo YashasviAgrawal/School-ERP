@@ -8,6 +8,11 @@ Add an entry under **Unreleased** with every change to this surface, then move i
 
 ## Unreleased
 
+- Alerts on the phone (doc: "Delivered as a push notification and kept in an in-app list"):
+  - `GET`, `PUT` and `DELETE /me/push` (`getPush`, `setPush`, `removePush`): whether this phone gets alerts, turn them on with the installed app's web-push subscription (`{ kind: "web", endpoint, keys }`) or a native app's FCM token (`{ kind: "fcm", token }`), or turn them off. One per phone; web push goes only to the browsers' own push services.
+  - `POST /me/push/test` (`testPush`): a test alert to this phone, in the person's language (5 in 15 minutes). A student's own login gets no alerts: 403.
+  - `GET /config` answers `webPushKey`: the VAPID public key to subscribe with, or null when push isn't set up.
+  - A tapped alert opens `/{app}/notifications/open/{id}`, which marks the notification read and opens the exact item; native apps can do the same with the inbox item's `link`.
 - Student login (doc "Login methods": "Student (optional, senior classes) · Admission number + password set by the parent"):
   - `GET`, `PUT` and `DELETE /students/{studentId}/login` (`getStudentLogin`, `setStudentPassword`, `turnOffStudentLogin`): a parent sees whether the child can have a login, sets or changes the password (a change signs the child out everywhere), or turns it off.
   - `GET /me/children` gains `kind`: `parent`, or `student` for a student's own login, which gets just that student. Show no switcher for a student.

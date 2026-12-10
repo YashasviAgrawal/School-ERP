@@ -7,6 +7,7 @@ import { getCurrentSession } from "@/server/core/academics/sessions";
 import { AppError } from "@/server/core/http/errors";
 import { noticeStatus } from "@/server/core/privacy/service";
 import { isTourApp, tourStatus } from "@/server/core/onboarding/tour";
+import { webPushKey } from "@/server/core/notifications/push";
 
 /**
  * GET /api/{surface}/v1/config — modules on for the school, the user's
@@ -50,5 +51,7 @@ export const GET = api({}, async (ctx) => {
     languages: ["en", "hi"],
     ...(privacy ? { privacyNotice: { version: privacy.version, acknowledged: privacy.acknowledged } } : {}),
     ...(tour ? { tour: { seen: tour.seen } } : {}),
+    // the installed apps subscribe to web push with this key (null: push isn't set up)
+    ...(isTourApp(surface) ? { webPushKey: webPushKey() } : {}),
   };
 });

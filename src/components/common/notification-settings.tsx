@@ -8,6 +8,7 @@ import { savePreferencesAction } from "@/server/core/notifications/actions";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/client";
 import { LanguageSwitch } from "@/components/common/language-switch";
+import { PushCard } from "@/components/pwa/push-ui";
 
 type Category = "attendance" | "diary" | "results" | "notices" | "requests" | "calendar";
 
@@ -30,7 +31,16 @@ const FOR: Record<"family" | "teacher" | "admin", Category[]> = {
  * Which alerts buzz the phone, and the language they come in. Muting only stops the push:
  * everything still lands in the app's notifications.
  */
-export function NotificationSettings({ surface, initial }: { surface: "family" | "teacher" | "admin"; initial: { language: "en" | "hi"; muted: string[] } }) {
+export function NotificationSettings({
+  surface,
+  initial,
+  push,
+}: {
+  surface: "family" | "teacher" | "admin";
+  initial: { language: "en" | "hi"; muted: string[] };
+  /** this phone's alerts (the installed apps; absent when web push isn't set up) */
+  push?: { key: string; endpoint: string | null };
+}) {
   const t = useT();
   const [muted, setMuted] = React.useState(new Set(initial.muted));
   const [, start] = React.useTransition();
@@ -57,6 +67,8 @@ export function NotificationSettings({ surface, initial }: { surface: "family" |
   return (
     <div className="space-y-5">
       <LanguageSwitch surface={surface} initial={initial.language} />
+
+      {push && surface !== "admin" && <PushCard app={surface} pushKey={push.key} endpoint={push.endpoint} />}
 
       <section>
         <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t.alerts.onPhone}</h2>

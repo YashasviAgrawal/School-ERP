@@ -1,33 +1,15 @@
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { withSystem } from "@/server/db/tenant";
-import { devices } from "@/server/core/identity/schema";
 import { smsProvider } from "@/server/core/identity/sms";
 import { registerJob } from "@/server/jobs";
 import { notificationDeliveries } from "./schema";
+import { pushDevicesOf, pushToDevice, reaches, type PushDevice } from "./push";
 
 /**
- * Push adapter. The console provider logs each push for a device that has a push token;
- * an FCM or web-push provider plugs in here when the native apps ship.
- */
-export type PushMessage = { token: string; text: string };
-type PushProvider = { send(msg: PushMessage): Promise<void> };
-
-const consolePush: PushProvider = {
-  async send(msg) {
-    if (process.env.NODE_ENV !== "test") console.log(`[push → ${msg.token.slice(0, 12)}…] ${msg.text}`);
-  },
-};
-
-export function pushProvider(): PushProvider {
-  switch (process.env.PUSH_PROVIDER ?? "console") {
-    default:
-      return consolePush;
-  }
-}
-
-/**
- * Sends what notify() queued: SMS to the mobile, push to each signed-in device with a
- * push token. A person with no such device is marked "skipped" (the inbox still has it).
+ * Sends what notify() queued: SMS to the mobile, and push to each signed-in phone that has alerts
+ * on, in the app the alert is for (a parent alert never shows in the teacher app, and a school's own
+ * app only gets that school's alerts). A person with no such phone is marked "skipped": the inbox
+ * still has it. A phone whose push service says it's gone is forgotten.
  */
 export async function deliverQueued(limit = 500) {
   return withSystem(async (tx) => {
@@ -39,33 +21,45 @@ export async function deliverQueued(limit = 500) {
       .limit(limit)
       .for("update", { skipLocked: true });
     if (!batch.length) return 0;
-    const pushUsers = [...new Set(batch.filter((d) => d.channel === "push" && d.userId).map((d) => d.userId!))];
-    const tokens = pushUsers.length
-      ? await tx
-          .select({ userId: devices.userId, token: devices.pushToken })
-          .from(devices)
-          .where(and(inArray(devices.userId, pushUsers), isNotNull(devices.pushToken), isNull(devices.revokedAt)))
-      : [];
-    const byUser = new Map<string, string[]>();
-    for (const t of tokens) byUser.set(t.userId, [...(byUser.get(t.userId) ?? []), t.token!]);
-    for (const d of batch) {
+    const phones = await pushDevicesOf([...new Set(batch.filter((d) => d.channel === "push" && d.userId).map((d) => d.userId!))]);
+    const byUser = new Map<string, PushDevice[]>();
+    for (const p of phones) byUser.set(p.userId, [...(byUser.get(p.userId) ?? []), p]);
+
+    const one = async (d: (typeof batch)[number]) => {
       let status: "sent" | "failed" | "skipped" = "sent";
       let error: string | null = null;
       try {
         if (d.channel === "sms" && d.to) await smsProvider().send({ to: d.to, text: d.message });
-        else if (d.channel === "push") {
-          const list = d.userId ? (byUser.get(d.userId) ?? []) : [];
-          if (!list.length) status = "skipped";
-          for (const token of list) await pushProvider().send({ token, text: d.message });
-        } else status = "skipped";
+        else if (d.channel === "push") ({ status, error } = await pushOne(d, (d.userId ? byUser.get(d.userId) : undefined) ?? []));
+        else status = "skipped";
       } catch (e) {
         status = "failed";
         error = e instanceof Error ? e.message.slice(0, 300) : "Failed";
       }
       await tx.update(notificationDeliveries).set({ status, error, sentAt: sql`now()` }).where(eq(notificationDeliveries.id, d.id));
-    }
+    };
+    // a few at a time: each push is a call to the phone's push service
+    for (let i = 0; i < batch.length; i += 10) await Promise.all(batch.slice(i, i + 10).map(one));
     return batch.length;
   });
+}
+
+async function pushOne(d: typeof notificationDeliveries.$inferSelect, phones: PushDevice[]): Promise<{ status: "sent" | "failed" | "skipped"; error: string | null }> {
+  const to = phones.filter((p) => reaches(p, d));
+  if (!to.length) return { status: "skipped", error: null };
+  const app = d.audience ?? (to[0].app === "teacher" ? "teacher" : "family");
+  const alert = {
+    title: d.title ?? d.message,
+    body: d.title ? d.body : null,
+    url: d.notificationId ? `/${app}/notifications/open/${d.notificationId}` : `/${app}/notifications`,
+    tag: d.notificationId ?? d.id,
+    urgent: d.urgent,
+  };
+  const results = await Promise.allSettled(to.map((p) => pushToDevice(p, alert)));
+  if (results.some((r) => r.status === "fulfilled" && r.value === "sent")) return { status: "sent", error: null };
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed) return { status: "failed", error: failed.reason instanceof Error ? failed.reason.message.slice(0, 300) : "Failed" };
+  return { status: "skipped", error: "The phone no longer takes alerts." };
 }
 
 registerJob({ name: "notifications.deliver", everyMinutes: 1, run: () => deliverQueued().then(() => undefined) });

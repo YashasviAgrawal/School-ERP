@@ -13,6 +13,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQ
 ```bash
 npm install
 cp .env.example .env          # then set AUTH_SECRET and FILES_SECRET
+npm run push:keys >> .env       # optional: alerts on phones (web push); without it pushes go to the log
 npm run db:setup              # creates database vps_erp + roles vps_owner / vps_app
 npm run db:migrate            # tables + row-level security
 npm run db:seed               # demo schools, staff, students and families

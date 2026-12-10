@@ -17,8 +17,7 @@ import "./install-prompt";
 export function OfflineSupport({ app, lock, warm = [] }: { app: PwaApp; lock: { on: boolean; afterSec: number }; warm?: string[] }) {
   const warmKey = warm.join("|");
   React.useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-    if (process.env.NODE_ENV !== "production" && localStorage.getItem("vps:sw") !== "1") return;
+    if (!swAllowed()) return;
     let gone = false;
     (async () => {
       try {
@@ -38,6 +37,12 @@ export function OfflineSupport({ app, lock, warm = [] }: { app: PwaApp; lock: { 
     };
   }, [app, lock.on, lock.afterSec, warmKey]);
   return null;
+}
+
+/** Whether this app runs its service worker here (production, or "vps:sw" set in development). */
+export function swAllowed() {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return false;
+  return process.env.NODE_ENV === "production" || localStorage.getItem("vps:sw") === "1";
 }
 
 /** The code and styles this page loaded, so they're on the phone for the next offline start. */

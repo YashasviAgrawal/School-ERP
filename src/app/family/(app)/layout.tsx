@@ -10,6 +10,8 @@ import { appLockOn } from "@/server/core/identity/pin";
 import { LOCK_AFTER_SEC } from "@/server/core/identity/lock";
 import { YearBanner } from "@/components/family/years";
 import { OfflineSupport } from "@/components/pwa/offline-support";
+import { PushSync } from "@/components/pwa/push-ui";
+import { phonePush } from "@/server/core/notifications/push";
 import type { Metadata } from "next";
 import { familyAppMetadata } from "@/server/pwa/metadata";
 
@@ -22,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function FamilyLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getFamilyContext();
   if (ctx.student) return <StudentLayout ctx={ctx}>{children}</StudentLayout>;
-  const [unread, lockOn] = await Promise.all([unreadCount(ctx.user.id, "family", ctx.branded?.id), appLockOn(ctx.user.id, ctx.claims.did)]);
+  const [unread, lockOn, push] = await Promise.all([unreadCount(ctx.user.id, "family", ctx.branded?.id), appLockOn(ctx.user.id, ctx.claims.did), phonePush(ctx.user.id, ctx.claims.did)]);
   const brand = ctx.branded ?? (ctx.isCommonApp ? null : ctx.child.school);
   return (
     <MobileShell
@@ -47,6 +49,8 @@ export default async function FamilyLayout({ children }: { children: React.React
         />
       }
     >
+      {/* alerts on this phone (doc: "Delivered as a push notification"): offered on home, kept in step */}
+      {push.key && <PushSync app="family" pushKey={push.key} endpoint={push.endpoint} />}
       {ctx.child.pastYear && ctx.child.year && <YearBanner studentId={ctx.child.id} name={ctx.child.year.name} classLabel={ctx.child.classLabel} />}
       {children}
       {lockOn && <LockWatcher minutes={LOCK_AFTER_SEC / 60} />}

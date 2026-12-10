@@ -46,6 +46,13 @@ export const AppLock = z.object({
   lockAfterMinutes: z.number().int(),
 });
 
+export const PushStatus = z.object({
+  on: z.boolean().describe("This phone gets alerts"),
+  kind: z.enum(["web", "fcm"]).nullable().describe("How: the installed app's web-push subscription, or a native app's FCM token"),
+  setAt: IsoDateTime.nullable(),
+  webPushKey: z.string().nullable().describe("The VAPID public key to subscribe with (applicationServerKey); null when web push isn't set up"),
+});
+
 /** WebAuthn options are passed straight to the platform's credential API; their fields follow the WebAuthn spec. */
 export const WebAuthnOptions = z.record(z.string(), z.unknown()).describe("PublicKeyCredential options (WebAuthn Level 3), JSON-encoded");
 

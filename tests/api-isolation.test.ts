@@ -36,6 +36,8 @@ import { GET as inboxGET, POST as inboxPOST } from "@/app/api/[surface]/v1/me/no
 import { GET as tourGET, POST as tourPOST } from "@/app/api/[surface]/v1/me/tour/route";
 import { GET as pinGET, PUT as pinPUT } from "@/app/api/[surface]/v1/me/pin/route";
 import { POST as pinLockPOST } from "@/app/api/[surface]/v1/me/pin/lock/route";
+import { GET as pushGET, PUT as pushPUT } from "@/app/api/[surface]/v1/me/push/route";
+import { POST as pushTestPOST } from "@/app/api/[surface]/v1/me/push/test/route";
 import { POST as pinUnlockPOST } from "@/app/api/auth/v1/pin/unlock/route";
 import { POST as pinForgotPOST } from "@/app/api/auth/v1/pin/forgot/route";
 import { POST as fingerprintSetupPOST } from "@/app/api/[surface]/v1/me/fingerprint/options/route";
@@ -210,6 +212,10 @@ describe("shared endpoints", () => {
     expect((await call(pinGET, "/api/family/v1/me/pin", { surface: "family" }, { token: await parentA() })).status).toBe(401);
     expect((await call(pinPUT, "/api/teacher/v1/me/pin", { surface: "teacher" }, { token: await teacherA(), method: "PUT", body: { pin: "2580" } })).status).toBe(401);
     expect((await call(pinLockPOST, "/api/teacher/v1/me/pin/lock", { surface: "teacher" }, { token: await teacherA(), method: "POST" })).status).toBe(401);
+    // alerts on the phone: the same
+    expect((await call(pushGET, "/api/family/v1/me/push", { surface: "family" }, { token: await parentA() })).status).toBe(401);
+    expect((await call(pushPUT, "/api/teacher/v1/me/push", { surface: "teacher" }, { token: await teacherA(), method: "PUT", body: { kind: "fcm", token: "f".repeat(40) } })).status).toBe(401);
+    expect((await call(pushTestPOST, "/api/teacher/v1/me/push/test", { surface: "teacher" }, { token: await teacherA(), method: "POST" })).status).toBe(401);
     // unlocking needs a genuine refresh token for that app
     expect((await call(pinUnlockPOST, "/api/auth/v1/pin/unlock", {}, { method: "POST", body: { refreshToken: "x.y", surface: "teacher", pin: "2580" } })).status).toBe(401);
     // "Forgot PIN?" with a made-up token changes nothing and says nothing
@@ -399,6 +405,8 @@ describe("coverage", () => {
     "[surface]/v1/me/fingerprint/options",
     "[surface]/v1/me/pin",
     "[surface]/v1/me/pin/lock",
+    "[surface]/v1/me/push",
+    "[surface]/v1/me/push/test",
     "[surface]/v1/me/tour",
     "admin/v1/exams/[id]/results/publish",
     "auth/v1/logout",

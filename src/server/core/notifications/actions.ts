@@ -3,11 +3,10 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
 import { requireClaims } from "@/server/auth/web";
 import { baseCookieOptions, CHILD_COOKIE } from "@/server/auth/cookies";
 import { withUser } from "@/server/db/tenant";
-import { notifications } from "./schema";
+import { openNotification } from "./open";
 import { runAction } from "@/server/auth/run-action";
 import { markRead, savePreferences, type Audience, type NotificationCategory } from "./index";
 
@@ -25,16 +24,13 @@ export async function markAllReadAction(surface: InboxSurface) {
  */
 export async function openNotificationAction(surface: InboxSurface, id: string) {
   const claims = await requireClaims(surface);
-  const [n] = await withUser(claims.sub, (tx) =>
-    tx.select().from(notifications).where(and(eq(notifications.id, id), eq(notifications.userId, claims.sub))).limit(1),
-  );
+  const n = await openNotification(claims.sub, surface as Audience, id);
   if (!n) return;
-  await markRead(claims.sub, [n.id], surface as Audience);
   if (surface === "family" && n.studentId && claims.stu?.includes(n.studentId)) {
     (await cookies()).set(CHILD_COOKIE, n.studentId, { ...baseCookieOptions(), maxAge: 400 * 24 * 3600 });
   }
   revalidatePath(`/${surface}`, "layout");
-  if (n.link?.startsWith(`/${surface}`)) redirect(n.link);
+  if (n.link) redirect(n.link);
 }
 
 /** Notification settings: which alerts push to the phone, and the language they come in. */

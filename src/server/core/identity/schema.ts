@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { createdAt, id, updatedAt } from "@/server/db/columns";
 import { appClients, schools } from "@/server/core/platform/schema";
 
@@ -29,7 +29,15 @@ export const devices = pgTable("devices", {
   userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
   clientId: text().notNull().references(() => appClients.id),
   label: text(),
+  /**
+   * Alerts on this phone (doc: "Delivered as a push notification"): a web-push subscription
+   * from the installed app (`web`: the push service's address and the browser's keys) or a
+   * native app's FCM token (`fcm`). Cleared when the push service says it has expired.
+   */
+  pushKind: text({ enum: ["web", "fcm"] }),
   pushToken: text(),
+  pushKeys: jsonb().$type<{ p256dh: string; auth: string }>(),
+  pushSetAt: timestamp({ withTimezone: true }),
   /** last use of the app on this device; a device with a PIN locks after a while away (doc: "4-digit app PIN ... after the first login") */
   lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   /** the app PIN, hashed with this device's id; it unlocks this device only */

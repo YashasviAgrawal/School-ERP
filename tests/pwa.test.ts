@@ -98,6 +98,13 @@ describe("app icons", () => {
     }
   });
 
+  it("the alert badge is a small white mark on clear", async () => {
+    const res = await iconGET(new NextRequest("http://localhost/pwa/family/icon/96/badge"), route({ app: "family", spec: ["96", "badge"] }));
+    expect(res.status).toBe(200);
+    expect(pngSize(Buffer.from(await res.arrayBuffer()))).toEqual({ png: true, w: 96, h: 96 });
+    for (const spec of [["96"], ["192", "badge"], ["96", "badge", "x"]]) expect((await iconGET(new NextRequest("http://localhost/pwa/x"), route({ app: "teacher", spec }))).status, spec.join("/")).toBe(404);
+  });
+
   it("refuse sizes and shapes that don't exist", async () => {
     for (const [app, spec] of [
       ["teacher", ["64"]],
@@ -157,12 +164,25 @@ function worker(scope: "/teacher" | "/family", net: { handle: Net }) {
     static now = () => clock.now;
   };
   const handlers: Record<string, ((e: unknown) => void)[]> = {};
+  // what the phone shows, and the app's windows (for alerts)
+  const shown: { title: string; options: Record<string, unknown> }[] = [];
+  const windows: { url: string; focused?: boolean; navigatedTo?: string }[] = [];
+  const opened: string[] = [];
   const self = {
-    registration: { scope: `${ORIGIN}${scope}` },
+    registration: { scope: `${ORIGIN}${scope}`, showNotification: async (title: string, options: Record<string, unknown>) => void shown.push({ title, options }) },
     location: new URL(ORIGIN),
     addEventListener: (type: string, fn: (e: unknown) => void) => (handlers[type] ??= []).push(fn),
     skipWaiting: async () => {},
-    clients: { claim: async () => {} },
+    clients: {
+      claim: async () => {},
+      matchAll: async () =>
+        windows.map((w) => ({
+          url: w.url,
+          focus: async () => void (w.focused = true),
+          navigate: async (u: string) => ((w.navigatedTo = u), {}),
+        })),
+      openWindow: async (u: string) => void opened.push(u),
+    },
   };
   const fetch = (input: Request | string, init?: RequestInit) => net.handle(typeof input === "string" ? new Request(new URL(input, ORIGIN), init) : input);
   vm.runInNewContext(SW, { self, caches, fetch, Response, Request, Headers, URL, Date: FakeDate, console });
@@ -181,7 +201,9 @@ function worker(scope: "/teacher" | "/family", net: { handle: Net }) {
     return event("fetch", { request: req });
   };
   const saved = (name: string) => [...(stores.get(name)?.keys() ?? [])].map((u) => new URL(u).pathname + new URL(u).search);
-  return { event, visit, saved, stores, clock, message: (data: unknown) => event("message", { data }) };
+  const push = (data: unknown) => event("push", { data: { json: () => (typeof data === "string" ? JSON.parse(data) : data), text: () => String(data) } });
+  const tap = (url: unknown) => event("notificationclick", { notification: { data: { url }, close: () => {} } });
+  return { event, visit, saved, stores, clock, shown, windows, opened, push, tap, message: (data: unknown) => event("message", { data }) };
 }
 
 /** A network that answers every page with its own path, and can go down. */
@@ -325,5 +347,42 @@ describe("the service worker", () => {
     expect(state.calls).toEqual(["GET /teacher/attendance/s1"]);
     state.online = false;
     expect(await text(await sw.visit("/teacher/attendance/s2"))).toContain("/teacher/attendance/s2");
+  });
+});
+
+describe("alerts in the service worker", () => {
+  it("shows the alert with the app's icon, and keeps where a tap goes", async () => {
+    const { sw } = await installed("/family");
+    await sw.push({ title: "Aarav was marked absent", body: "Today, 10 Dec", url: "/family/notifications/open/n1", tag: "n1", icon: "/pwa/family/icon/192?school=STANTHONY", badge: "/pwa/family/icon/96/badge", urgent: true });
+    expect(sw.shown).toEqual([
+      {
+        title: "Aarav was marked absent",
+        options: { body: "Today, 10 Dec", icon: "/pwa/family/icon/192?school=STANTHONY", badge: "/pwa/family/icon/96/badge", tag: "n1", data: { url: "/family/notifications/open/n1" }, requireInteraction: true },
+      },
+    ]);
+  });
+
+  it("never sends a tap outside the app, and never shows a picture from elsewhere", async () => {
+    const { sw } = await installed("/family");
+    for (const url of ["https://evil.example/x", "/teacher/requests", "//evil.example/x", "javascript:alert(1)", 7]) await sw.push({ title: "x", url, icon: "https://evil.example/i.png", badge: "/pwa/teacher/icon/96/badge" });
+    expect(sw.shown.map((n) => (n.options.data as { url: string }).url)).toEqual(Array(5).fill("/family/notifications"));
+    expect(new Set(sw.shown.map((n) => `${n.options.icon} ${n.options.badge}`))).toEqual(new Set(["/pwa/family/icon/192 /pwa/family/icon/96/badge"]));
+    // a push with no readable text still shows something sensible
+    await sw.push("not json");
+    expect(sw.shown.at(-1)?.title).toBe("not json");
+    await sw.push({});
+    expect(sw.shown.at(-1)?.title).toBe("VPS Parent");
+  });
+
+  it("a tap opens the exact item: in the app's open window, or a new one", async () => {
+    const { sw } = await installed("/teacher");
+    await sw.tap("/teacher/notifications/open/n2");
+    expect(sw.opened).toEqual(["/teacher/notifications/open/n2"]);
+    sw.windows.push({ url: `${ORIGIN}/family` }, { url: `${ORIGIN}/teacher/classes` });
+    await sw.tap("/teacher/notifications/open/n3");
+    expect(sw.windows).toEqual([{ url: `${ORIGIN}/family` }, { url: `${ORIGIN}/teacher/classes`, focused: true, navigatedTo: "/teacher/notifications/open/n3" }]);
+    expect(sw.opened).toHaveLength(1);
+    await sw.tap("https://evil.example/x");
+    expect(sw.windows[1].navigatedTo).toBe("/teacher/notifications");
   });
 });

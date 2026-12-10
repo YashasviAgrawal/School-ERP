@@ -22,6 +22,9 @@
       "name": "App lock"
     },
     {
+      "name": "Alerts"
+    },
+    {
       "name": "Today"
     },
     {
@@ -1249,6 +1252,13 @@
                       "required": [
                         "seen"
                       ]
+                    },
+                    "webPushKey": {
+                      "description": "The VAPID public key the installed app subscribes to web push with; null when push isn't set up",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -2058,6 +2068,395 @@
           },
           "409": {
             "$ref": "#/components/responses/E409"
+          }
+        }
+      }
+    },
+    "/me/push": {
+      "get": {
+        "operationId": "getPush",
+        "summary": "Whether this phone gets alerts",
+        "tags": [
+          "Alerts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean",
+                      "description": "This phone gets alerts"
+                    },
+                    "kind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "web",
+                            "fcm"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How: the installed app's web-push subscription, or a native app's FCM token"
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "webPushKey": {
+                      "description": "The VAPID public key to subscribe with (applicationServerKey); null when web push isn't set up",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "kind",
+                    "setAt",
+                    "webPushKey"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setPush",
+        "summary": "Turn alerts on for this phone",
+        "description": "Send the installed app's web-push subscription, or a native app's FCM token. One per phone: sending again replaces it, and a subscription another sign-in on this phone had is taken from it. Web push goes only to the browsers' own push services.",
+        "tags": [
+          "Alerts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "web"
+                      },
+                      "endpoint": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "format": "uri",
+                        "description": "PushSubscription.endpoint"
+                      },
+                      "keys": {
+                        "type": "object",
+                        "properties": {
+                          "p256dh": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "auth": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "required": [
+                          "p256dh",
+                          "auth"
+                        ],
+                        "description": "PushSubscription keys, base64url"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "endpoint",
+                      "keys"
+                    ],
+                    "description": "The installed app's web-push subscription (PushSubscription.toJSON())"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fcm"
+                      },
+                      "token": {
+                        "type": "string",
+                        "minLength": 20,
+                        "maxLength": 4096,
+                        "description": "The native app's FCM registration token"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "token"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean",
+                      "description": "This phone gets alerts"
+                    },
+                    "kind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "web",
+                            "fcm"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How: the installed app's web-push subscription, or a native app's FCM token"
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "webPushKey": {
+                      "description": "The VAPID public key to subscribe with (applicationServerKey); null when web push isn't set up",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "kind",
+                    "setAt",
+                    "webPushKey"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removePush",
+        "summary": "Turn alerts off for this phone (the inbox still gets everything)",
+        "tags": [
+          "Alerts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean",
+                      "description": "This phone gets alerts"
+                    },
+                    "kind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "web",
+                            "fcm"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How: the installed app's web-push subscription, or a native app's FCM token"
+                    },
+                    "setAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "A moment in UTC, ISO 8601"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "webPushKey": {
+                      "description": "The VAPID public key to subscribe with (applicationServerKey); null when web push isn't set up",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "kind",
+                    "setAt",
+                    "webPushKey"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/me/push/test": {
+      "post": {
+        "operationId": "testPush",
+        "summary": "Send a test alert to this phone",
+        "tags": [
+          "Alerts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sent": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "sent"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
           }
         }
       }

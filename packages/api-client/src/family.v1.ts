@@ -30,6 +30,8 @@ export interface Operations {
       tour?: {
         seen: boolean;
       };
+      /** The VAPID public key the installed app subscribes to web push with; null when push isn't set up */
+      webPushKey?: string | null;
     };
   };
   /** Children this login may see; feeds the sibling switch */
@@ -257,6 +259,73 @@ export interface Operations {
       acknowledged: true;
       /** A moment in UTC, ISO 8601 */
       acknowledgedAt: string;
+    };
+  };
+  /** Whether this phone gets alerts */
+  getPush: {
+    params: Record<never, never>;
+    query: Record<never, never>;
+    body: undefined;
+    response: {
+      /** This phone gets alerts */
+      on: boolean;
+      /** How: the installed app's web-push subscription, or a native app's FCM token */
+      kind: "web" | "fcm" | null;
+      setAt: string | null;
+      /** The VAPID public key to subscribe with (applicationServerKey); null when web push isn't set up */
+      webPushKey: string | null;
+    };
+  };
+  /** Turn alerts on for this phone */
+  setPush: {
+    params: Record<never, never>;
+    query: Record<never, never>;
+    body: {
+      kind: "web";
+      /** PushSubscription.endpoint */
+      endpoint: string;
+      /** PushSubscription keys, base64url */
+      keys: {
+        p256dh: string;
+        auth: string;
+      };
+    } | {
+      kind: "fcm";
+      /** The native app's FCM registration token */
+      token: string;
+    };
+    response: {
+      /** This phone gets alerts */
+      on: boolean;
+      /** How: the installed app's web-push subscription, or a native app's FCM token */
+      kind: "web" | "fcm" | null;
+      setAt: string | null;
+      /** The VAPID public key to subscribe with (applicationServerKey); null when web push isn't set up */
+      webPushKey: string | null;
+    };
+  };
+  /** Turn alerts off for this phone (the inbox still gets everything) */
+  removePush: {
+    params: Record<never, never>;
+    query: Record<never, never>;
+    body: undefined;
+    response: {
+      /** This phone gets alerts */
+      on: boolean;
+      /** How: the installed app's web-push subscription, or a native app's FCM token */
+      kind: "web" | "fcm" | null;
+      setAt: string | null;
+      /** The VAPID public key to subscribe with (applicationServerKey); null when web push isn't set up */
+      webPushKey: string | null;
+    };
+  };
+  /** Send a test alert to this phone */
+  testPush: {
+    params: Record<never, never>;
+    query: Record<never, never>;
+    body: undefined;
+    response: {
+      sent: true;
     };
   };
   /** Whether the first-launch tour was seen */
@@ -862,6 +931,10 @@ export const operations = {
   lockNow: { method: "POST", path: "/me/pin/lock", idempotent: false, file: false },
   getPrivacyNotice: { method: "GET", path: "/me/privacy", idempotent: false, file: false },
   acknowledgePrivacyNotice: { method: "POST", path: "/me/privacy", idempotent: false, file: false },
+  getPush: { method: "GET", path: "/me/push", idempotent: false, file: false },
+  setPush: { method: "PUT", path: "/me/push", idempotent: false, file: false },
+  removePush: { method: "DELETE", path: "/me/push", idempotent: false, file: false },
+  testPush: { method: "POST", path: "/me/push/test", idempotent: false, file: false },
   getTour: { method: "GET", path: "/me/tour", idempotent: false, file: false },
   finishTour: { method: "POST", path: "/me/tour", idempotent: false, file: false },
   listNotices: { method: "GET", path: "/students/{studentId}/announcements", idempotent: false, file: false },

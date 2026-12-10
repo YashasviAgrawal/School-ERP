@@ -8,6 +8,11 @@ Add an entry under **Unreleased** with every change to this surface, then move i
 
 ## Unreleased
 
+- Alerts on the phone (doc: "Delivered as a push notification and kept in an in-app list"):
+  - `GET`, `PUT` and `DELETE /me/push` (`getPush`, `setPush`, `removePush`): whether this phone gets alerts, turn them on with the installed app's web-push subscription (`{ kind: "web", endpoint, keys }`) or a native app's FCM token (`{ kind: "fcm", token }`), or turn them off. One per phone; web push goes only to the browsers' own push services.
+  - `POST /me/push/test` (`testPush`): a test alert to this phone, in the person's language (5 in 15 minutes).
+  - `GET /config` answers `webPushKey`: the VAPID public key to subscribe with, or null when push isn't set up.
+  - A tapped alert opens `/{app}/notifications/open/{id}`, which marks the notification read and opens the exact item; native apps can do the same with the inbox item's `link`.
 - The app lock calls (`/me/pin`, `/me/pin/lock`, `/me/fingerprint`) now list 403. They are shared with the parent app, where a student's own login has no app lock; a teacher never gets it.
 
 ## v1

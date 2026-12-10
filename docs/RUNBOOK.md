@@ -25,9 +25,19 @@ example Mumbai with backup copies in Hyderabad. Nothing is copied outside India,
 support tooling and log shipping.
 
 **Settings** (see `.env.example`): `DATABASE_URL`, `DATABASE_ADMIN_URL`, `AUTH_SECRET`,
-`FILES_SECRET`, `APP_URL`, `WEBAUTHN_APP_ORIGINS`, `OTP_PROVIDER`, `SMS_PROVIDER`. Keep secrets
-in the cloud's secret manager, never in the repository. Rotating `AUTH_SECRET` signs everyone
-out; rotating `FILES_SECRET` only breaks links already handed out (they last minutes).
+`FILES_SECRET`, `APP_URL`, `WEBAUTHN_APP_ORIGINS`, `OTP_PROVIDER`, `SMS_PROVIDER`,
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Keep secrets in the cloud's secret
+manager, never in the repository. Rotating `AUTH_SECRET` signs everyone out; rotating
+`FILES_SECRET` only breaks links already handed out (they last minutes).
+
+**Alerts on phones (web push).** Make the VAPID pair once with `npm run push:keys` and never
+rotate it casually: every phone's subscription is tied to the public key, so a new pair stops
+alerts on every phone until each person turns them on again (the app offers it on the home
+screen). `VAPID_SUBJECT` is the ops team's `mailto:` address; push services write there about
+problems. The server only sends to the browsers' own push services (Google, Mozilla, Microsoft,
+Apple); `WEB_PUSH_EXTRA_HOSTS` adds a host for a local test push service and must stay empty in
+production. Without the pair, pushes are written to the server log and SMS and the in-app list
+work as usual.
 
 ---
 
