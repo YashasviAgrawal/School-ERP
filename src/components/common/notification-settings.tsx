@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { Award, CalendarCheck, CalendarDays, Inbox, Megaphone, NotebookPen, type LucideIcon } from "lucide-react";
+import { Award, CalendarCheck, CalendarDays, Inbox, Megaphone, NotebookPen, Wallet, type LucideIcon } from "lucide-react";
 import { Switch } from "@/components/ui/checkbox";
 import { savePreferencesAction } from "@/server/core/notifications/actions";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n/client";
 import { LanguageSwitch } from "@/components/common/language-switch";
 import { PushCard } from "@/components/pwa/push-ui";
 
-type Category = "attendance" | "diary" | "results" | "notices" | "requests" | "calendar";
+type Category = "attendance" | "diary" | "results" | "notices" | "requests" | "calendar" | "fees";
 
 const CATEGORY: Record<Category, { icon: LucideIcon; tone: string; title: string; family: string; teacher: string; always?: string }> = {
   attendance: { icon: CalendarCheck, tone: "bg-success-soft text-success", title: "Attendance", family: "When your child is marked late, or a mark is corrected", teacher: "Attendance reminders", always: "Absence alerts always come through." },
@@ -19,10 +19,11 @@ const CATEGORY: Record<Category, { icon: LucideIcon; tone: string; title: string
   notices: { icon: Megaphone, tone: "bg-warning-soft text-warning", title: "Notices", family: "Notices from the school and teachers", teacher: "Notices from the office", always: "Urgent notices always come through." },
   requests: { icon: Inbox, tone: "bg-primary/10 text-primary", title: "Requests", family: "Replies and decisions on your requests", teacher: "New requests from parents, and reminders" },
   calendar: { icon: CalendarDays, tone: "bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300", title: "Calendar", family: "Date sheets, PTMs and events", teacher: "Date sheets and events" },
+  fees: { icon: Wallet, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300", title: "Fees", family: "Due dates and reminders", teacher: "", always: "Receipts always come through." },
 };
 
 const FOR: Record<"family" | "teacher" | "admin", Category[]> = {
-  family: ["attendance", "diary", "results", "notices", "requests", "calendar"],
+  family: ["attendance", "diary", "results", "notices", "requests", "calendar", "fees"],
   teacher: ["requests", "notices", "results", "calendar"],
   admin: ["requests", "notices", "results"],
 };

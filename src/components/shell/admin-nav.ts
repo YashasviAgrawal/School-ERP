@@ -1,4 +1,4 @@
-import { Award, BarChart3, BookOpen, CalendarCheck, CalendarDays, ClipboardList, Clock, DatabaseBackup, FileSpreadsheet, GraduationCap, History, Inbox, Layers, LayoutDashboard, Megaphone, NotebookPen, Repeat, Settings, ShieldCheck, Upload, UserCog, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { Award, BarChart3, ClipboardCheck, Grid3x3, HandCoins, ReceiptText, SlidersHorizontal, Wallet, BookOpen, CalendarCheck, CalendarDays, ClipboardList, Clock, DatabaseBackup, FileSpreadsheet, GraduationCap, History, Inbox, Layers, LayoutDashboard, Megaphone, NotebookPen, Repeat, Settings, ShieldCheck, Upload, UserCog, UserPlus, Users, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   href: string;
@@ -52,6 +52,17 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { href: "/admin/announcements", label: "Announcements", icon: Megaphone, permission: ["announcements.send_school", "announcements.send_own"], module: "announcements" },
       { href: "/admin/requests", label: "Parent requests", icon: Inbox, permission: ["requests.act", "requests.configure"], module: "requests" },
+    ],
+  },
+  {
+    label: "Fees",
+    items: [
+      { href: "/admin/fees", label: "Fee overview", icon: Wallet, permission: ["fees.view", "fees.collect"], module: "fees", exact: true },
+      { href: "/admin/fees/collect", label: "Collect fee", icon: HandCoins, permission: ["fees.collect"], module: "fees" },
+      { href: "/admin/fees/dues", label: "Dues", icon: ClipboardCheck, permission: ["fees.view", "fees.collect"], module: "fees" },
+      { href: "/admin/fees/receipts", label: "Receipts", icon: ReceiptText, permission: ["fees.view", "fees.collect"], module: "fees" },
+      { href: "/admin/fees/structures", label: "Fee structures", icon: Grid3x3, permission: ["fees.manage", "fees.view"], module: "fees" },
+      { href: "/admin/fees/setup", label: "Fee setup", icon: SlidersHorizontal, permission: ["fees.manage"], module: "fees" },
     ],
   },
   {

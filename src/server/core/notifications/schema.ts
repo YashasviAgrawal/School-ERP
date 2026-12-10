@@ -50,7 +50,7 @@ export const notificationDeliveries = pgTable("notification_deliveries", {
  * What a person has chosen to hear about on their phone. The inbox always keeps
  * everything; muting only stops the push. Absence alerts and urgent notices can't be muted.
  */
-export const NOTIFICATION_CATEGORIES = ["attendance", "diary", "results", "notices", "requests", "calendar"] as const;
+export const NOTIFICATION_CATEGORIES = ["attendance", "diary", "results", "notices", "requests", "calendar", "fees"] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
 export const notificationPreferences = pgTable("notification_preferences", {

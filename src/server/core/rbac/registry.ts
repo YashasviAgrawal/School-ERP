@@ -139,8 +139,13 @@ export const MODULES: ModuleDef[] = [
     name: "Fees",
     description: "Fee structures, concessions, online payment and receipts.",
     icon: "Wallet",
-    comingSoon: true,
-    permissions: [],
+    permissions: [
+      { key: "fees.view", label: "View fees, dues and receipts" },
+      { key: "fees.collect", label: "Collect fees and issue receipts" },
+      { key: "fees.manage", label: "Set fee heads, structures and online payment" },
+      { key: "fees.concession", label: "Give concessions and waive late fines", description: "Every concession and waiver is audited." },
+      { key: "fees.cancel", label: "Cancel a receipt", description: "The receipt keeps its number and shows as cancelled. Audited." },
+    ],
   },
 ];
 
@@ -182,7 +187,7 @@ export const DEFAULT_ROLES: {
   {
     systemKey: "school_admin",
     name: "School admin",
-    description: "Students, staff, classes, timetable, exams, announcements, calendar and requests.",
+    description: "Students, staff, classes, timetable, exams, announcements, calendar, requests and fees.",
     color: "#2563eb",
     grants: all(ALL_PERMISSIONS.map((p) => p.key).filter((k) => !["settings.manage", "roles.manage"].includes(k))),
   },
@@ -214,6 +219,13 @@ export const DEFAULT_ROLES: {
     description: "Admissions and profiles only.",
     color: "#d97706",
     grants: all(["students.view", "students.manage", "students.import", "guardians.contact", "staff.view", "calendar.view"]),
+  },
+  {
+    systemKey: "accountant",
+    name: "Accountant",
+    description: "Fee structures, collection, receipts and dues.",
+    color: "#0891b2",
+    grants: all(["fees.view", "fees.collect", "fees.manage", "students.view", "calendar.view"]),
   },
 ];
 

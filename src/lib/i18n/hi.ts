@@ -1224,6 +1224,7 @@ export const hi: Dict = {
     notices: { title: "सूचनाएँ", family: "स्कूल और अध्यापकों की सूचनाएँ", teacher: "कार्यालय की सूचनाएँ", always: "ज़रूरी सूचनाएँ हमेशा आती हैं।" },
     requests: { title: "अनुरोध", family: "आपके अनुरोधों पर उत्तर और फ़ैसले", teacher: "अभिभावकों के नए अनुरोध, और याद", always: "" },
     calendar: { title: "कैलेंडर", family: "डेट शीट, PTM और कार्यक्रम", teacher: "डेट शीट और कार्यक्रम", always: "" },
+    fees: { title: "फ़ीस", family: "अंतिम तिथियाँ और रिमाइंडर", teacher: "", always: "रसीदें हमेशा आती हैं।" },
     saved: "सेव हो गया",
   },
 };

@@ -99,6 +99,13 @@
       "when": 1796887055469,
       "tag": "0013_web_push",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796900863836,
+      "tag": "0014_fees",
+      "breakpoints": true
     }
   ]
 }

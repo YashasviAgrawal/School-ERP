@@ -24,6 +24,13 @@ export const SETTING_DEFAULTS = {
   "announcements.smsForUrgent": false as boolean,
   "rollover.rollNumberRule": "alphabetical" as "alphabetical" | "previous",
   "branding.logoKey": "" as string,
+  /** receipt numbers start with this (empty: the school code), then the session and a running number */
+  "fees.receiptPrefix": "" as string,
+  "fees.lateFine": { mode: "none", amount: 0, graceDays: 0, max: 0 } as { mode: "none" | "flat" | "per_day"; amount: number; graceDays: number; max: number },
+  /** parents get a reminder this many days before an instalment is due (0: none) */
+  "fees.reminderDaysBefore": 3 as number,
+  /** and one the day after it falls overdue */
+  "fees.overdueReminder": true as boolean,
 } satisfies Record<string, unknown>;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

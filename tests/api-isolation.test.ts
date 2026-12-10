@@ -66,6 +66,7 @@ import { GET as requestsGET, POST as requestsPOST } from "@/app/api/family/v1/st
 import { GET as resultsGET } from "@/app/api/family/v1/students/[id]/results/route";
 import { GET as filesGET } from "@/app/api/files/route";
 import { GET as logoGET } from "@/app/api/schools/[code]/logo/route";
+import { POST as razorpayPOST } from "@/app/api/payments/v1/razorpay/[schoolId]/route";
 import { PUT as marksPUT } from "@/app/api/teacher/v1/assessments/[id]/marks/route";
 import { GET as sheetGET } from "@/app/api/teacher/v1/assessments/[id]/route";
 import { POST as submitPOST } from "@/app/api/teacher/v1/assessments/[id]/submit/route";
@@ -240,6 +241,14 @@ describe("shared endpoints", () => {
     await withTenant({ schoolId: w.B.id }, (tx) => setSetting(tx, w.B.id, "branding.logoKey", `${w.A.id}/branding/logo.png`));
     const res = await logoGET(new NextRequest(`http://localhost/api/schools/${SCHOOLS.B.code}/logo`), { params: Promise.resolve({ code: SCHOOLS.B.code }) });
     expect(res.status).toBe(404);
+  });
+
+  it("a school's payment webhook takes only bodies signed with that school's own secret", async () => {
+    // (the full flow, and A's signed body refused at B's address, is in fees.test.ts)
+    const body = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: "pay_x", order_id: "order_x", status: "captured" } } } });
+    const post = (id: string) => razorpayPOST(new NextRequest(`http://localhost/api/payments/v1/razorpay/${id}`, { method: "POST", body, headers: { "x-razorpay-signature": "0".repeat(64) } }), { params: Promise.resolve({ schoolId: id }) });
+    expect((await post(w.B.id)).status).toBe(400);
+    expect((await post("00000000-0000-4000-8000-000000000000")).status).toBe(404);
   });
 });
 
@@ -433,6 +442,7 @@ describe("coverage", () => {
     "family/v1/students/[id]/requests/[requestId]/comments",
     "family/v1/students/[id]/results",
     "files",
+    "payments/v1/razorpay/[schoolId]",
     "schools/[code]/logo",
     "teacher/v1/assessments",
     "teacher/v1/assessments/[id]",

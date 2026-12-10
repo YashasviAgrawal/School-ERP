@@ -45,6 +45,8 @@ export function categoryOf(type: string): NotificationCategory | null {
     case "exams":
     case "test":
       return "calendar";
+    case "fees":
+      return "fees";
     default:
       return null;
   }

@@ -8,3 +8,5 @@ import "@/server/modules/assessments/handlers";
 import "@/server/modules/announcements/handlers";
 import "@/server/modules/requests/handlers";
 import "@/server/core/notifications/delivery";
+import "@/server/modules/fees/online";
+import "@/server/modules/fees/reminders";

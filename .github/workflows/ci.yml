@@ -38,6 +38,8 @@ jobs:
       AUTH_SECRET: ci-only-secret-for-signing-test-tokens-0123456789abcdef
       FILES_SECRET: ci-only-secret-for-signing-file-links-0123456789abcdef
       APP_URL: http://localhost:3000
+      SECRETS_KEY: ci-only-key-for-sealing-gateway-secrets-0123456789abcdef
+      PAYMENTS_TEST_GATEWAY: "on"
       OTP_PROVIDER: console
       SMS_PROVIDER: console
       NEXT_TELEMETRY_DISABLED: "1"

@@ -1228,6 +1228,7 @@ export const en = {
     notices: { title: "Notices", family: "Notices from the school and teachers", teacher: "Notices from the office", always: "Urgent notices always come through." },
     requests: { title: "Requests", family: "Replies and decisions on your requests", teacher: "New requests from parents, and reminders", always: "" },
     calendar: { title: "Calendar", family: "Date sheets, PTMs and events", teacher: "Date sheets and events", always: "" },
+    fees: { title: "Fees", family: "Due dates and reminders", teacher: "", always: "Receipts always come through." },
     saved: "Saved",
   },
 };
