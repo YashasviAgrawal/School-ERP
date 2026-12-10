@@ -1,4 +1,4 @@
-import { BellRing, CalendarCheck, CalendarClock, CalendarDays, Inbox, Info, Megaphone, Phone, School, ShieldCheck, UserRound } from "lucide-react";
+import { BellRing, CalendarCheck, CalendarClock, CalendarDays, Inbox, Info, Megaphone, Phone, School, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { getFamilyContext, yearPicker, type FamilyContext } from "@/server/context/family";
 import { YearRow } from "@/components/family/years";
 import { Avatar } from "@/components/ui/misc";
@@ -54,6 +54,7 @@ export default async function FamilyMore() {
         {ctx.child.modules.includes("requests") && (
           <ListRow href="/family/requests" icon={Inbox} tone="bg-primary/10 text-primary" title={t.requests.title} subtitle={t.more.requestsHint} />
         )}
+        {ctx.child.modules.includes("fees") && <ListRow href="/family/fees" icon={Wallet} tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" title={t.fees.title} subtitle={t.fees.moreHint} />}
         <ListRow href="/family/calendar" icon={CalendarDays} tone="bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" title={t.calendar.title} subtitle={t.more.calendarHint} />
       </div>
       <SectionTitle>{t.more.help}</SectionTitle>

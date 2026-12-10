@@ -46,6 +46,9 @@
       "name": "Requests"
     },
     {
+      "name": "Fees"
+    },
+    {
       "name": "Student login"
     }
   ],
@@ -3010,6 +3013,1117 @@
           },
           "422": {
             "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/fees": {
+      "get": {
+        "operationId": "getFees",
+        "summary": "A child's fees: what is due, earlier years still owing, and receipts",
+        "description": "Parents only (a student's own login gets 403). `dues` is null until the school publishes the class's fees. `payNow` is what the app offers to pay first: everything already due, or else the next instalment. `canPay` is false when the school doesn't take fees online, or for a past year.",
+        "tags": [
+          "Fees"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "A past year's sessionId; this year when left out",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schoolYear": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "sessionId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "e.g. 2026-27"
+                            },
+                            "startDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "endDate": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                            },
+                            "current": {
+                              "type": "boolean"
+                            },
+                            "readOnly": {
+                              "type": "boolean",
+                              "description": "Past years can be read but not changed"
+                            },
+                            "classLabel": {
+                              "description": "The child's class that year, e.g. 7-B",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "asOf": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the year is shown on: today, or the last day the child was in school that year"
+                            }
+                          },
+                          "required": [
+                            "sessionId",
+                            "name",
+                            "startDate",
+                            "endDate",
+                            "current",
+                            "readOnly",
+                            "classLabel",
+                            "asOf"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The year shown; null when the child has no class this year"
+                    },
+                    "published": {
+                      "type": "boolean"
+                    },
+                    "dues": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "sessionId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "classLabel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "instalments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "dueDate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "paid",
+                                      "due",
+                                      "overdue",
+                                      "upcoming"
+                                    ]
+                                  },
+                                  "payable": {
+                                    "type": "integer",
+                                    "description": "After concessions"
+                                  },
+                                  "paid": {
+                                    "type": "integer",
+                                    "description": "Whole rupees"
+                                  },
+                                  "balance": {
+                                    "type": "integer",
+                                    "description": "Still to pay, without the late fine"
+                                  },
+                                  "fine": {
+                                    "type": "object",
+                                    "properties": {
+                                      "owed": {
+                                        "type": "integer",
+                                        "description": "Whole rupees"
+                                      },
+                                      "paid": {
+                                        "type": "integer",
+                                        "description": "Whole rupees"
+                                      },
+                                      "waived": {
+                                        "type": "integer",
+                                        "description": "Whole rupees"
+                                      },
+                                      "days": {
+                                        "type": "integer",
+                                        "description": "Days late, after the grace days"
+                                      }
+                                    },
+                                    "required": [
+                                      "owed",
+                                      "paid",
+                                      "waived",
+                                      "days"
+                                    ]
+                                  },
+                                  "toPay": {
+                                    "type": "integer",
+                                    "description": "balance + fine.owed"
+                                  },
+                                  "clearedOn": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date",
+                                        "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "lines": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "head": {
+                                          "type": "string"
+                                        },
+                                        "amount": {
+                                          "type": "integer",
+                                          "description": "Whole rupees"
+                                        },
+                                        "concession": {
+                                          "type": "integer",
+                                          "description": "Whole rupees"
+                                        },
+                                        "payable": {
+                                          "type": "integer",
+                                          "description": "Whole rupees"
+                                        },
+                                        "paid": {
+                                          "type": "integer",
+                                          "description": "Whole rupees"
+                                        }
+                                      },
+                                      "required": [
+                                        "head",
+                                        "amount",
+                                        "concession",
+                                        "payable",
+                                        "paid"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "dueDate",
+                                  "status",
+                                  "payable",
+                                  "paid",
+                                  "balance",
+                                  "fine",
+                                  "toPay",
+                                  "clearedOn",
+                                  "lines"
+                                ]
+                              }
+                            },
+                            "totals": {
+                              "type": "object",
+                              "properties": {
+                                "payable": {
+                                  "type": "integer",
+                                  "description": "Whole rupees"
+                                },
+                                "paid": {
+                                  "type": "integer",
+                                  "description": "Whole rupees"
+                                },
+                                "due": {
+                                  "type": "integer",
+                                  "description": "Still to pay this year, fines included"
+                                },
+                                "overdue": {
+                                  "type": "integer",
+                                  "description": "Whole rupees"
+                                },
+                                "fine": {
+                                  "type": "integer",
+                                  "description": "Whole rupees"
+                                },
+                                "concession": {
+                                  "type": "integer",
+                                  "description": "Whole rupees"
+                                }
+                              },
+                              "required": [
+                                "payable",
+                                "paid",
+                                "due",
+                                "overdue",
+                                "fine",
+                                "concession"
+                              ]
+                            },
+                            "payNow": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            }
+                          },
+                          "required": [
+                            "sessionId",
+                            "classLabel",
+                            "instalments",
+                            "totals",
+                            "payNow"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "arrears": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sessionId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "due": {
+                            "type": "integer",
+                            "description": "Whole rupees"
+                          },
+                          "instalmentIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          }
+                        },
+                        "required": [
+                          "sessionId",
+                          "name",
+                          "due",
+                          "instalmentIds"
+                        ]
+                      },
+                      "description": "Earlier years with fees still due (up to three); empty for a past year"
+                    },
+                    "receipts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "receiptNo": {
+                            "type": "string"
+                          },
+                          "paidOn": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                          },
+                          "amount": {
+                            "type": "integer",
+                            "description": "Whole rupees"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "cash",
+                              "cheque",
+                              "upi",
+                              "card",
+                              "bank",
+                              "online"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "counter",
+                              "online"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "paid",
+                              "cancelled"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "receiptNo",
+                          "paidOn",
+                          "amount",
+                          "mode",
+                          "source",
+                          "status"
+                        ]
+                      }
+                    },
+                    "online": {
+                      "type": "boolean"
+                    },
+                    "canPay": {
+                      "type": "boolean"
+                    },
+                    "pending": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "amount": {
+                              "type": "integer",
+                              "description": "Whole rupees"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "amount"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "A payment started in the last half hour that hasn't come back yet"
+                    }
+                  },
+                  "required": [
+                    "schoolYear",
+                    "published",
+                    "dues",
+                    "arrears",
+                    "receipts",
+                    "online",
+                    "canPay",
+                    "pending"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/fees/orders": {
+      "post": {
+        "operationId": "startFeePayment",
+        "summary": "Start paying instalments online",
+        "description": "Answers what the app needs to open the school's gateway. Razorpay: open its checkout with `keyId` and `providerOrderId`, then send what it returns to confirmFeePayment. Test gateway (development servers only): open `url`. Asking again for the same instalments returns the same open order. 409 ONLINE_PAYMENT_OFF when the school doesn't take fees online.",
+        "tags": [
+          "Fees"
+        ],
+        "x-idempotent": true,
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "instalmentIds": {
+                    "minItems": 1,
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "Whole instalments, oldest unpaid first (no skipping one)"
+                  },
+                  "sessionId": {
+                    "description": "The year the instalments belong to (`dues.sessionId` or an `arrears[].sessionId`); this year when left out",
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "instalmentIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "const": "razorpay"
+                        },
+                        "orderId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "description": "Whole rupees"
+                        },
+                        "keyId": {
+                          "type": "string"
+                        },
+                        "providerOrderId": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "const": "INR"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "prefill": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "contact": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "contact"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "orderId",
+                        "amount",
+                        "keyId",
+                        "providerOrderId",
+                        "currency",
+                        "name",
+                        "description",
+                        "prefill"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "const": "test"
+                        },
+                        "orderId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "description": "Whole rupees"
+                        },
+                        "url": {
+                          "type": "string",
+                          "description": "A page of the parent web app"
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "orderId",
+                        "amount",
+                        "url"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/fees/orders/{orderId}": {
+      "get": {
+        "operationId": "getFeePayment",
+        "summary": "How a payment stands (poll after the gateway closes)",
+        "tags": [
+          "Fees"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "paid",
+                        "failed",
+                        "expired"
+                      ]
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "description": "Whole rupees"
+                    },
+                    "paymentId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The receipt, once paid"
+                    },
+                    "receiptNo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "amount",
+                    "paymentId",
+                    "receiptNo",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/fees/orders/{orderId}/confirm": {
+      "post": {
+        "operationId": "confirmFeePayment",
+        "summary": "Hand back Razorpay's answer; the receipt is made once",
+        "description": "The signature is checked with the school's key secret (422 PAYMENT_NOT_VERIFIED when it doesn't match). Safe to repeat: `already` is true the second time. If this call never arrives, the payment is still recorded from Razorpay's webhook or the server's own check within minutes.",
+        "tags": [
+          "Fees"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "providerPaymentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "razorpay_payment_id from Razorpay's checkout"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "razorpay_signature from Razorpay's checkout"
+                  }
+                },
+                "required": [
+                  "providerPaymentId",
+                  "signature"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "paymentId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "already": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "paymentId",
+                    "already"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/fees/receipts/{receiptId}": {
+      "get": {
+        "operationId": "getFeeReceipt",
+        "summary": "One receipt",
+        "tags": [
+          "Fees"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "receiptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "receiptNo": {
+                      "type": "string"
+                    },
+                    "paidOn": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "A calendar day, YYYY-MM-DD, in the school's time zone"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "description": "Whole rupees"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "cash",
+                        "cheque",
+                        "upi",
+                        "card",
+                        "bank",
+                        "online"
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "counter",
+                        "online"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "paid",
+                        "cancelled"
+                      ]
+                    },
+                    "reference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cancelledReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "session": {
+                      "type": "string"
+                    },
+                    "student": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "admissionNo": {
+                          "type": "string"
+                        },
+                        "classLabel": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "admissionNo",
+                        "classLabel"
+                      ]
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "instalment": {
+                            "type": "string"
+                          },
+                          "head": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "integer",
+                            "description": "Whole rupees"
+                          }
+                        },
+                        "required": [
+                          "instalment",
+                          "head",
+                          "amount"
+                        ]
+                      }
+                    },
+                    "school": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "receiptNo",
+                    "paidOn",
+                    "amount",
+                    "mode",
+                    "source",
+                    "status",
+                    "reference",
+                    "cancelledReason",
+                    "session",
+                    "student",
+                    "lines",
+                    "school"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/fees/receipts/{receiptId}/pdf": {
+      "get": {
+        "operationId": "getFeeReceiptPdf",
+        "summary": "One receipt as a PDF",
+        "tags": [
+          "Fees"
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "receiptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "application/pdf"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
           }
         }
       }

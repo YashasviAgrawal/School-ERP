@@ -41,7 +41,7 @@ export default async function FeeSetupPage() {
         <div className="xl:col-span-2">
           <OnlineCard
             gateway={data.gateway ? { ...data.gateway, updatedAt: data.gateway.updatedAt.toISOString() } : null}
-            webhookUrl={`${base}/api/payments/v1/razorpay/${ctx.school.id}`}
+            webhookUrl={`${base}/api/webhooks/razorpay/${ctx.school.id}`}
             testAllowed={testGatewayAllowed()}
             secretsReady={secretsReady()}
             canManage={canManage}

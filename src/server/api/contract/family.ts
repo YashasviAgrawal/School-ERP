@@ -3,6 +3,7 @@ import { raiseInput, REQUEST_KINDS } from "@/server/modules/requests/service";
 import { ATTENDANCE_STATUSES } from "@/server/modules/attendance/schema";
 import { DIARY_TYPES } from "@/server/modules/diary/schema";
 import { ASSESSMENT_KINDS, MARK_FLAGS } from "@/server/modules/assessments/schema";
+import { PAYMENT_MODES } from "@/server/modules/fees/schema";
 import { op } from "./define";
 import { Cursor, IsoDate, IsoDateTime, SchoolYear, Time, Uuid } from "./common";
 import { RequestRowSchema } from "./teacher";
@@ -19,6 +20,14 @@ export const familyBodies = {
   raiseRequest: raiseInput,
   comment: z.object({ body: z.string() }),
   studentPassword: z.object({ password: z.string().max(64).describe("At least 8 characters, with letters and numbers; not the admission number") }),
+  startFeePayment: z.object({
+    instalmentIds: z.array(z.uuid()).min(1).max(24).describe("Whole instalments, oldest unpaid first (no skipping one)"),
+    sessionId: z.uuid().optional().describe("The year the instalments belong to (`dues.sessionId` or an `arrears[].sessionId`); this year when left out"),
+  }),
+  confirmFeePayment: z.object({
+    providerPaymentId: z.string().min(1).max(100).describe("razorpay_payment_id from Razorpay's checkout"),
+    signature: z.string().min(1).max(200).describe("razorpay_signature from Razorpay's checkout"),
+  }),
 };
 
 const student = { studentId: Uuid };
@@ -27,6 +36,30 @@ const File = z.object({ name: z.string(), type: z.string(), url: z.string().desc
 const Year = SchoolYear.nullable().describe("The year shown; null when the child has no class this year");
 const ColorSubject = z.object({ name: z.string(), color: z.string() });
 const Mark = { value: z.number().nullable(), flag: z.enum(MARK_FLAGS).nullable(), maxMarks: z.number(), percent: z.number().nullable(), grade: z.string().nullable(), classAverage: z.number().nullable() };
+
+const Money = z.number().int().describe("Whole rupees");
+const FeeInstalment = z.object({
+  id: Uuid,
+  name: z.string(),
+  dueDate: IsoDate,
+  status: z.enum(["paid", "due", "overdue", "upcoming"]),
+  payable: Money.describe("After concessions"),
+  paid: Money,
+  balance: Money.describe("Still to pay, without the late fine"),
+  fine: z.object({ owed: Money, paid: Money, waived: Money, days: z.number().int().describe("Days late, after the grace days") }),
+  toPay: Money.describe("balance + fine.owed"),
+  clearedOn: IsoDate.nullable(),
+  lines: z.array(z.object({ head: z.string(), amount: Money, concession: Money, payable: Money, paid: Money })),
+});
+const FeeReceiptRow = z.object({ id: Uuid, receiptNo: z.string(), paidOn: IsoDate, amount: Money, mode: z.enum(PAYMENT_MODES), source: z.enum(["counter", "online"]), status: z.enum(["paid", "cancelled"]) });
+const FeeReceipt = FeeReceiptRow.extend({
+  reference: z.string().nullable(),
+  cancelledReason: z.string().nullable(),
+  session: z.string(),
+  student: z.object({ name: z.string(), admissionNo: z.string(), classLabel: z.string().nullable() }),
+  lines: z.array(z.object({ instalment: z.string(), head: z.string(), amount: Money })),
+  school: z.object({ name: z.string() }),
+});
 
 const DiaryEntry = z.object({
   id: Uuid,
@@ -329,6 +362,77 @@ export const familyOps = [
     idempotent: true,
     response: z.object({ status: z.enum(["submitted", "in_review", "approved", "rejected", "resolved", "withdrawn"]) }),
     errors: [401, 403, 404, 409, 422],
+  }),
+  op({
+    id: "getFees",
+    method: "get",
+    path: "/students/{studentId}/fees",
+    tag: "Fees",
+    summary: "A child's fees: what is due, earlier years still owing, and receipts",
+    description:
+      "Parents only (a student's own login gets 403). `dues` is null until the school publishes the class's fees. `payNow` is what the app offers to pay first: everything already due, or else the next instalment. `canPay` is false when the school doesn't take fees online, or for a past year.",
+    params: student,
+    query: session,
+    response: z.object({
+      schoolYear: Year,
+      published: z.boolean(),
+      dues: z
+        .object({
+          sessionId: Uuid,
+          classLabel: z.string().nullable(),
+          instalments: z.array(FeeInstalment),
+          totals: z.object({ payable: Money, paid: Money, due: Money.describe("Still to pay this year, fines included"), overdue: Money, fine: Money, concession: Money }),
+          payNow: z.array(Uuid),
+        })
+        .nullable(),
+      arrears: z.array(z.object({ sessionId: Uuid, name: z.string(), due: Money, instalmentIds: z.array(Uuid) })).describe("Earlier years with fees still due (up to three); empty for a past year"),
+      receipts: z.array(FeeReceiptRow),
+      online: z.boolean(),
+      canPay: z.boolean(),
+      pending: z.object({ id: Uuid, amount: Money }).nullable().describe("A payment started in the last half hour that hasn't come back yet"),
+    }),
+    errors: [401, 403, 404, 422],
+  }),
+  op({ id: "getFeeReceipt", method: "get", path: "/students/{studentId}/fees/receipts/{receiptId}", tag: "Fees", summary: "One receipt", params: { studentId: Uuid, receiptId: Uuid }, response: FeeReceipt, errors: [401, 403, 404] }),
+  op({ id: "getFeeReceiptPdf", method: "get", path: "/students/{studentId}/fees/receipts/{receiptId}/pdf", tag: "Fees", summary: "One receipt as a PDF", params: { studentId: Uuid, receiptId: Uuid }, response: { file: "application/pdf" }, errors: [401, 403, 404] }),
+  op({
+    id: "startFeePayment",
+    method: "post",
+    path: "/students/{studentId}/fees/orders",
+    tag: "Fees",
+    summary: "Start paying instalments online",
+    description:
+      "Answers what the app needs to open the school's gateway. Razorpay: open its checkout with `keyId` and `providerOrderId`, then send what it returns to confirmFeePayment. Test gateway (development servers only): open `url`. Asking again for the same instalments returns the same open order. 409 ONLINE_PAYMENT_OFF when the school doesn't take fees online.",
+    params: student,
+    body: familyBodies.startFeePayment,
+    idempotent: true,
+    response: z.discriminatedUnion("provider", [
+      z.object({ provider: z.literal("razorpay"), orderId: Uuid, amount: Money, keyId: z.string(), providerOrderId: z.string(), currency: z.literal("INR"), name: z.string(), description: z.string(), prefill: z.object({ name: z.string(), contact: z.string().nullable() }) }),
+      z.object({ provider: z.literal("test"), orderId: Uuid, amount: Money, url: z.string().describe("A page of the parent web app") }),
+    ]),
+    errors: [401, 403, 404, 409, 422, 429],
+  }),
+  op({
+    id: "getFeePayment",
+    method: "get",
+    path: "/students/{studentId}/fees/orders/{orderId}",
+    tag: "Fees",
+    summary: "How a payment stands (poll after the gateway closes)",
+    params: { studentId: Uuid, orderId: Uuid },
+    response: z.object({ id: Uuid, status: z.enum(["created", "paid", "failed", "expired"]), amount: Money, paymentId: Uuid.nullable().describe("The receipt, once paid"), receiptNo: z.string().nullable(), error: z.string().nullable() }),
+    errors: [401, 403, 404],
+  }),
+  op({
+    id: "confirmFeePayment",
+    method: "post",
+    path: "/students/{studentId}/fees/orders/{orderId}/confirm",
+    tag: "Fees",
+    summary: "Hand back Razorpay's answer; the receipt is made once",
+    description: "The signature is checked with the school's key secret (422 PAYMENT_NOT_VERIFIED when it doesn't match). Safe to repeat: `already` is true the second time. If this call never arrives, the payment is still recorded from Razorpay's webhook or the server's own check within minutes.",
+    params: { studentId: Uuid, orderId: Uuid },
+    body: familyBodies.confirmFeePayment,
+    response: z.object({ paymentId: Uuid, already: z.boolean() }),
+    errors: [401, 403, 404, 422],
   }),
   op({
     id: "getStudentLogin",

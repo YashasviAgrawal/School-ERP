@@ -25,7 +25,7 @@ const call = (f: unknown) => (typeof f === "function" ? (f as (...a: unknown[]) 
 const DEVANAGARI = /[ऀ-ॿ]/;
 // words a Hindi-speaking family says in English too
 // (requests.ago only joins two translated values)
-const SAME_IN_BOTH = new Set(["language.english", "language.hindi", "calType.ptm", "statusShort.present", "requests.ago", "teacher.nt.pdf"]);
+const SAME_IN_BOTH = new Set(["language.english", "language.hindi", "calType.ptm", "statusShort.present", "requests.ago", "teacher.nt.pdf", "fees.mode.upi"]);
 
 describe("dictionaries", () => {
   const all = leaves(en, hi);

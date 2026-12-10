@@ -11,6 +11,8 @@ import { seedCommunication } from "./communication";
 import { seedPastYear } from "./past-year";
 import { setSetting } from "@/server/core/settings";
 import { setPassword } from "@/server/core/identity/student-login";
+import { todayISO } from "@/lib/dates";
+import { seedFees } from "./fees";
 
 export type SeedContext = {
   a: SeededSchool;
@@ -106,6 +108,7 @@ export async function runModuleSeeds(tx: Tx, ctx: SeedContext) {
   await welcomeNotifications(tx, ctx);
   await seedPastYear(tx, ctx);
   await seedStudentLogin(tx, ctx);
+  await seedFees(tx, { schoolId: ctx.a.id, sessionId: ctx.a.currentSessionId, principalUserId: ctx.a.staffByEmp.get("EMP001")!.userId, officeUserId: ctx.a.staffByEmp.get("EMP003")!.userId, aaravId: ctx.family.aarav.id, diyaId: ctx.family.diya.id }, todayISO());
 }
 
 /**

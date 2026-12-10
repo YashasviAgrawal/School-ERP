@@ -194,11 +194,11 @@ export async function saveGatewayAction(input: GatewayInput) {
 
 /* ----------------------------------------------------------------- parents */
 
-/** Paying is for parents: a student's own login shows fees but can't pay. */
+/** Fees are for parents: a student's own login neither sees nor pays them. */
 function parentPays<T>(studentId: string, fn: Parameters<typeof withChild<T>>[1]) {
   return withChild<T>(studentId, (tx, child, ctx) => {
     if (!child.modules.includes("fees")) throw Errors.moduleDisabled("Fees");
-    if (child.studentLogin) throw Errors.forbidden("pay fees from a student login");
+    if (child.studentLogin) throw Errors.forbidden("see or pay fees from a student login");
     return fn(tx, child, ctx);
   });
 }

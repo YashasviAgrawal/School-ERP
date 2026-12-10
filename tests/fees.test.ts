@@ -10,7 +10,6 @@ import { createServer, type Server } from "node:http";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { withSystem, withTenant } from "@/server/db/tenant";
 import { sqlClient, type Tx } from "@/server/db/client";
-import { schoolModules } from "@/server/core/platform/schema";
 import { enrollments } from "@/server/core/academics/schema";
 import { notifications } from "@/server/core/notifications/schema";
 import { auditLogs } from "@/server/core/audit/schema";
@@ -29,10 +28,17 @@ import { rupees, rupeesInWords, type FeeActor } from "@/server/modules/fees/comm
 import { feeFineWaivers, feeOrders, feePayments, feeReminders } from "@/server/modules/fees/schema";
 import { setSetting } from "@/server/core/settings";
 import { NextRequest } from "next/server";
-import { POST as webhookPOST } from "@/app/api/payments/v1/razorpay/[schoolId]/route";
-import { sessionDates, TODAY, twoSchools } from "./helpers/two-schools";
+import { POST as webhookPOST } from "@/app/api/webhooks/razorpay/[schoolId]/route";
+import { GET as feesGET } from "@/app/api/family/v1/students/[id]/fees/route";
+import { GET as feeReceiptGET } from "@/app/api/family/v1/students/[id]/fees/receipts/[receiptId]/route";
+import { GET as feeReceiptPdfGET } from "@/app/api/family/v1/students/[id]/fees/receipts/[receiptId]/pdf/route";
+import { POST as feeOrderPOST } from "@/app/api/family/v1/students/[id]/fees/orders/route";
+import { GET as feeOrderGET } from "@/app/api/family/v1/students/[id]/fees/orders/[orderId]/route";
+import { POST as feeConfirmPOST } from "@/app/api/family/v1/students/[id]/fees/orders/[orderId]/confirm/route";
+import { guardianLinks } from "@/server/core/people/schema";
+import { call, sessionDates, TODAY, twoSchools } from "./helpers/two-schools";
 
-const { w, setup, cleanup, m } = twoSchools({ hex: "fafa", code: "FEES", prefix: "9876549" });
+const { w, setup, cleanup, m, token, parentA } = twoSchools({ hex: "fafa", code: "FEES", prefix: "9876549" });
 const S = sessionDates();
 
 let A: FeeActor;
@@ -77,7 +83,6 @@ beforeAll(async () => {
   process.env.RAZORPAY_API_BASE = `http://127.0.0.1:${(rzp.address() as { port: number }).port}`;
 
   await setup();
-  await withSystem((tx) => tx.insert(schoolModules).values([w.A.id, w.B.id].map((schoolId) => ({ schoolId, moduleKey: "fees", enabled: true }))));
   const perms = (schoolId: string, userId: string, sessionId: string) => withTenant({ schoolId, userId }, (tx) => loadPermissionSet(tx, schoolId, userId, sessionId));
   A = { schoolId: w.A.id, userId: w.A.principal, name: "Asha Principal", perms: await perms(w.A.id, w.A.principal, w.A.sessionId) };
   B = { schoolId: w.B.id, userId: w.B.principal, name: "Zeta Principal", perms: await perms(w.B.id, w.B.principal, w.B.sessionId) };
@@ -402,7 +407,7 @@ describe("paying online", () => {
     if (co.provider !== "razorpay") throw new Error("expected a Razorpay order");
     const body = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: "pay_hook", order_id: co.providerOrderId, status: "captured", amount: co.amount * 100 } } } });
     const post = (schoolId: string, raw: string, sig: string | null) =>
-      webhookPOST(new NextRequest(`http://localhost/api/payments/v1/razorpay/${schoolId}`, { method: "POST", body: raw, headers: sig ? { "x-razorpay-signature": sig } : {} }), { params: Promise.resolve({ schoolId }) });
+      webhookPOST(new NextRequest(`http://localhost/api/webhooks/razorpay/${schoolId}`, { method: "POST", body: raw, headers: sig ? { "x-razorpay-signature": sig } : {} }), { params: Promise.resolve({ schoolId }) });
     const sign = (raw: string, secret = "hook-s3cret") => createHmac("sha256", secret).update(raw).digest("hex");
     expect((await post(w.A.id, body, null)).status).toBe(400);
     expect((await post(w.A.id, body, sign(body, "someone-else"))).status).toBe(400);
@@ -441,6 +446,83 @@ describe("paying online", () => {
     } finally {
       process.env.PAYMENTS_TEST_GATEWAY = saved;
     }
+  });
+});
+
+describe("the parent app's REST calls", () => {
+  const url = (id: string, rest = "") => `/api/family/v1/students/${id}/fees${rest}`;
+  let joinerParent = "";
+  const asJoinerParent = () => token({ sub: joinerParent, srf: "family", stu: [joiner] });
+  const reopen = async () => {
+    // put the joiner's last instalment back to unpaid (cancel what paid it)
+    const paid = await asA((tx) => tx.select().from(feePayments).where(and(eq(feePayments.studentId, joiner), eq(feePayments.status, "paid"))));
+    for (const p of paid) await asA((tx) => cancelReceipt(tx, A, p.id, "Reopened for the REST test"));
+  };
+  const asOf = () => (S.endDate > TODAY ? TODAY : S.endDate);
+
+  beforeAll(async () => {
+    [{ userId: joinerParent }] = await asA((tx) => tx.select({ userId: guardianLinks.userId }).from(guardianLinks).where(eq(guardianLinks.studentId, joiner)));
+  });
+
+  it("shows a parent the year's fees, receipts and what to pay first, and a student's own login nothing", async () => {
+    const res = await call(feesGET, url(w.A.kid), { id: w.A.kid }, { token: await parentA() });
+    expect(res.status, res.text).toBe(200);
+    const body = res.json as { published: boolean; dues: { instalments: { name: string; status: string }[]; totals: { due: number } }; receipts: { id: string; status: string }[]; online: boolean; canPay: boolean };
+    expect(body).toMatchObject({ published: true, online: true, canPay: true });
+    expect(body.dues.instalments.map((i) => i.status)).toEqual(["paid", "paid"]);
+    expect(body.receipts.length).toBeGreaterThanOrEqual(3);
+    expect(body.receipts.some((r) => r.status === "cancelled")).toBe(true);
+    const one = await call(feeReceiptGET, url(w.A.kid, `/receipts/${body.receipts[0].id}`), { id: w.A.kid, receiptId: body.receipts[0].id }, { token: await parentA() });
+    expect(one.status, one.text).toBe(200);
+    const pdf = await call(feeReceiptPdfGET, url(w.A.kid, `/receipts/${body.receipts[0].id}/pdf`), { id: w.A.kid, receiptId: body.receipts[0].id }, { token: await parentA() });
+    expect(pdf).toMatchObject({ status: 200, text: "[application/pdf]" });
+    // someone else's child, and another child's receipt
+    expect((await call(feesGET, url(joiner), { id: joiner }, { token: await parentA() })).status).toBe(403);
+    const joinerReceipt = (await asA((tx) => tx.select({ id: feePayments.id }).from(feePayments).where(eq(feePayments.studentId, joiner))))[0].id;
+    expect((await call(feeReceiptGET, url(w.A.kid, `/receipts/${joinerReceipt}`), { id: w.A.kid, receiptId: joinerReceipt }, { token: await parentA() })).status).toBe(404);
+    // a student's own login: fees are for parents
+    const student = await token({ sub: w.A.parent, srf: "family", stu: [w.A.kid], knd: "student" });
+    const own = await call(feesGET, url(w.A.kid), { id: w.A.kid }, { token: student });
+    expect(own.status).toBe(403);
+    expect(own.json).toMatchObject({ error: { code: "PARENTS_ONLY" } });
+  });
+
+  it("pays through the test gateway: an order, then a receipt", async () => {
+    await reopen();
+    const before = await call(feesGET, url(joiner), { id: joiner }, { token: await asJoinerParent() });
+    const payNow = (before.json as { dues: { payNow: string[] } }).dues.payNow;
+    expect(payNow).toEqual([term2]);
+    const start = await call(feeOrderPOST, url(joiner, "/orders"), { id: joiner }, { token: await asJoinerParent(), method: "POST", body: { instalmentIds: payNow } });
+    expect(start.status, start.text).toBe(200);
+    expect(start.json).toMatchObject({ provider: "test", url: expect.stringMatching(/^\/family\/fees\/checkout\//) });
+    const orderId = start.json.orderId as string;
+    expect((await call(feeOrderGET, url(joiner, `/orders/${orderId}`), { id: joiner, orderId }, { token: await asJoinerParent() })).json).toMatchObject({ status: "created", paymentId: null });
+    await asA((tx) => payTestOrder(tx, w.A.id, orderId, joinerParent, "success", asOf()));
+    const after = await call(feeOrderGET, url(joiner, `/orders/${orderId}`), { id: joiner, orderId }, { token: await asJoinerParent() });
+    expect(after.json).toMatchObject({ status: "paid", receiptNo: expect.stringMatching(/^FEES-A\//) });
+    // another parent can't look at it
+    expect((await call(feeOrderGET, url(w.A.kid, `/orders/${orderId}`), { id: w.A.kid, orderId }, { token: await parentA() })).status).toBe(404);
+  });
+
+  it("confirms a Razorpay payment only with the school's signature, once", async () => {
+    await asA((tx) => saveGateway(tx, A, { provider: "razorpay", keyId: "rzp_test_Abc123xyz", keySecret: "s3cret-key", enabled: true })); // the test gateway dropped the keys
+    await reopen();
+    const start = await call(feeOrderPOST, url(joiner, "/orders"), { id: joiner }, { token: await asJoinerParent(), method: "POST", body: { instalmentIds: [term2] } });
+    expect(start.status, start.text).toBe(200);
+    expect(start.json).toMatchObject({ provider: "razorpay", keyId: "rzp_test_Abc123xyz", currency: "INR" });
+    const orderId = start.json.orderId as string;
+    const sig = createHmac("sha256", "s3cret-key").update(`${start.json.providerOrderId}|pay_rest`).digest("hex");
+    const bad = await call(feeConfirmPOST, url(joiner, `/orders/${orderId}/confirm`), { id: joiner, orderId }, { token: await asJoinerParent(), method: "POST", body: { providerPaymentId: "pay_rest", signature: "0".repeat(64) } });
+    expect(bad.status).toBe(422);
+    const ok = await call(feeConfirmPOST, url(joiner, `/orders/${orderId}/confirm`), { id: joiner, orderId }, { token: await asJoinerParent(), method: "POST", body: { providerPaymentId: "pay_rest", signature: sig } });
+    expect(ok.status, ok.text).toBe(200);
+    expect(ok.json).toMatchObject({ already: false });
+    const again = await call(feeConfirmPOST, url(joiner, `/orders/${orderId}/confirm`), { id: joiner, orderId }, { token: await asJoinerParent(), method: "POST", body: { providerPaymentId: "pay_rest", signature: sig } });
+    expect(again.json).toEqual({ paymentId: ok.json.paymentId, already: true });
+    // nothing left to pay: asking again is refused
+    const none = await call(feeOrderPOST, url(joiner, "/orders"), { id: joiner }, { token: await asJoinerParent(), method: "POST", body: { instalmentIds: [term2] } });
+    expect(none.status).toBe(409);
+    expect(none.json).toMatchObject({ error: { code: "NOTHING_DUE" } });
   });
 });
 

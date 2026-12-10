@@ -554,6 +554,220 @@ export interface Operations {
       marked: number;
     };
   };
+  /** A child's fees: what is due, earlier years still owing, and receipts */
+  getFees: {
+    params: { studentId: string };
+    query: { session?: string };
+    body: undefined;
+    response: {
+      /** The year shown; null when the child has no class this year */
+      schoolYear: {
+        sessionId: string;
+        /** e.g. 2026-27 */
+        name: string;
+        /** A calendar day, YYYY-MM-DD, in the school's time zone */
+        startDate: string;
+        /** A calendar day, YYYY-MM-DD, in the school's time zone */
+        endDate: string;
+        current: boolean;
+        /** Past years can be read but not changed */
+        readOnly: boolean;
+        /** The child's class that year, e.g. 7-B */
+        classLabel: string | null;
+        /** The day the year is shown on: today, or the last day the child was in school that year */
+        asOf: string;
+      } | null;
+      published: boolean;
+      dues: {
+        sessionId: string;
+        classLabel: string | null;
+        instalments: Array<{
+          id: string;
+          name: string;
+          /** A calendar day, YYYY-MM-DD, in the school's time zone */
+          dueDate: string;
+          status: "paid" | "due" | "overdue" | "upcoming";
+          /** After concessions */
+          payable: number;
+          /** Whole rupees */
+          paid: number;
+          /** Still to pay, without the late fine */
+          balance: number;
+          fine: {
+            /** Whole rupees */
+            owed: number;
+            /** Whole rupees */
+            paid: number;
+            /** Whole rupees */
+            waived: number;
+            /** Days late, after the grace days */
+            days: number;
+          };
+          /** balance + fine.owed */
+          toPay: number;
+          clearedOn: string | null;
+          lines: Array<{
+            head: string;
+            /** Whole rupees */
+            amount: number;
+            /** Whole rupees */
+            concession: number;
+            /** Whole rupees */
+            payable: number;
+            /** Whole rupees */
+            paid: number;
+          }>;
+        }>;
+        totals: {
+          /** Whole rupees */
+          payable: number;
+          /** Whole rupees */
+          paid: number;
+          /** Still to pay this year, fines included */
+          due: number;
+          /** Whole rupees */
+          overdue: number;
+          /** Whole rupees */
+          fine: number;
+          /** Whole rupees */
+          concession: number;
+        };
+        payNow: Array<string>;
+      } | null;
+      /** Earlier years with fees still due (up to three); empty for a past year */
+      arrears: Array<{
+        sessionId: string;
+        name: string;
+        /** Whole rupees */
+        due: number;
+        instalmentIds: Array<string>;
+      }>;
+      receipts: Array<{
+        id: string;
+        receiptNo: string;
+        /** A calendar day, YYYY-MM-DD, in the school's time zone */
+        paidOn: string;
+        /** Whole rupees */
+        amount: number;
+        mode: "cash" | "cheque" | "upi" | "card" | "bank" | "online";
+        source: "counter" | "online";
+        status: "paid" | "cancelled";
+      }>;
+      online: boolean;
+      canPay: boolean;
+      /** A payment started in the last half hour that hasn't come back yet */
+      pending: {
+        id: string;
+        /** Whole rupees */
+        amount: number;
+      } | null;
+    };
+  };
+  /** Start paying instalments online */
+  startFeePayment: {
+    params: { studentId: string };
+    query: Record<never, never>;
+    body: {
+      /** Whole instalments, oldest unpaid first (no skipping one) */
+      instalmentIds: Array<string>;
+      /** The year the instalments belong to (`dues.sessionId` or an `arrears[].sessionId`); this year when left out */
+      sessionId?: string;
+    };
+    response: {
+      provider: "razorpay";
+      orderId: string;
+      /** Whole rupees */
+      amount: number;
+      keyId: string;
+      providerOrderId: string;
+      currency: "INR";
+      name: string;
+      description: string;
+      prefill: {
+        name: string;
+        contact: string | null;
+      };
+    } | {
+      provider: "test";
+      orderId: string;
+      /** Whole rupees */
+      amount: number;
+      /** A page of the parent web app */
+      url: string;
+    };
+  };
+  /** How a payment stands (poll after the gateway closes) */
+  getFeePayment: {
+    params: { studentId: string; orderId: string };
+    query: Record<never, never>;
+    body: undefined;
+    response: {
+      id: string;
+      status: "created" | "paid" | "failed" | "expired";
+      /** Whole rupees */
+      amount: number;
+      /** The receipt, once paid */
+      paymentId: string | null;
+      receiptNo: string | null;
+      error: string | null;
+    };
+  };
+  /** Hand back Razorpay's answer; the receipt is made once */
+  confirmFeePayment: {
+    params: { studentId: string; orderId: string };
+    query: Record<never, never>;
+    body: {
+      /** razorpay_payment_id from Razorpay's checkout */
+      providerPaymentId: string;
+      /** razorpay_signature from Razorpay's checkout */
+      signature: string;
+    };
+    response: {
+      paymentId: string;
+      already: boolean;
+    };
+  };
+  /** One receipt */
+  getFeeReceipt: {
+    params: { studentId: string; receiptId: string };
+    query: Record<never, never>;
+    body: undefined;
+    response: {
+      id: string;
+      receiptNo: string;
+      /** A calendar day, YYYY-MM-DD, in the school's time zone */
+      paidOn: string;
+      /** Whole rupees */
+      amount: number;
+      mode: "cash" | "cheque" | "upi" | "card" | "bank" | "online";
+      source: "counter" | "online";
+      status: "paid" | "cancelled";
+      reference: string | null;
+      cancelledReason: string | null;
+      session: string;
+      student: {
+        name: string;
+        admissionNo: string;
+        classLabel: string | null;
+      };
+      lines: Array<{
+        instalment: string;
+        head: string;
+        /** Whole rupees */
+        amount: number;
+      }>;
+      school: {
+        name: string;
+      };
+    };
+  };
+  /** One receipt as a PDF */
+  getFeeReceiptPdf: {
+    params: { studentId: string; receiptId: string };
+    query: Record<never, never>;
+    body: undefined;
+    response: Blob;
+  };
   /** The child's own login: whether it can be set up, and how it stands */
   getStudentLogin: {
     params: { studentId: string };
@@ -942,6 +1156,12 @@ export const operations = {
   getAttendance: { method: "GET", path: "/students/{studentId}/attendance", idempotent: false, file: false },
   getDiary: { method: "GET", path: "/students/{studentId}/diary", idempotent: false, file: false },
   markDiarySeen: { method: "POST", path: "/students/{studentId}/diary/seen", idempotent: false, file: false },
+  getFees: { method: "GET", path: "/students/{studentId}/fees", idempotent: false, file: false },
+  startFeePayment: { method: "POST", path: "/students/{studentId}/fees/orders", idempotent: true, file: false },
+  getFeePayment: { method: "GET", path: "/students/{studentId}/fees/orders/{orderId}", idempotent: false, file: false },
+  confirmFeePayment: { method: "POST", path: "/students/{studentId}/fees/orders/{orderId}/confirm", idempotent: false, file: false },
+  getFeeReceipt: { method: "GET", path: "/students/{studentId}/fees/receipts/{receiptId}", idempotent: false, file: false },
+  getFeeReceiptPdf: { method: "GET", path: "/students/{studentId}/fees/receipts/{receiptId}/pdf", idempotent: false, file: true },
   getStudentLogin: { method: "GET", path: "/students/{studentId}/login", idempotent: false, file: false },
   setStudentPassword: { method: "PUT", path: "/students/{studentId}/login", idempotent: false, file: false },
   turnOffStudentLogin: { method: "DELETE", path: "/students/{studentId}/login", idempotent: false, file: false },

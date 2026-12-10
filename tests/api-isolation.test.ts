@@ -29,7 +29,7 @@ import { requestComments, requests } from "@/server/modules/requests/schema";
 import { studentLogins, students } from "@/server/core/people/schema";
 import { setPassword } from "@/server/core/identity/student-login";
 import { COMMON_CLIENTS } from "@/server/core/platform/schools";
-import { call, MODULES, TODAY, twoSchools, type Handler, type Res } from "./helpers/two-schools";
+import { call, MODULES, TODAY, twoSchools, type Handler, type Res, sessionDates } from "./helpers/two-schools";
 
 import { GET as configGET } from "@/app/api/[surface]/v1/config/route";
 import { GET as inboxGET, POST as inboxPOST } from "@/app/api/[surface]/v1/me/notifications/route";
@@ -66,7 +66,18 @@ import { GET as requestsGET, POST as requestsPOST } from "@/app/api/family/v1/st
 import { GET as resultsGET } from "@/app/api/family/v1/students/[id]/results/route";
 import { GET as filesGET } from "@/app/api/files/route";
 import { GET as logoGET } from "@/app/api/schools/[code]/logo/route";
-import { POST as razorpayPOST } from "@/app/api/payments/v1/razorpay/[schoolId]/route";
+import { POST as razorpayPOST } from "@/app/api/webhooks/razorpay/[schoolId]/route";
+import { GET as feesGET } from "@/app/api/family/v1/students/[id]/fees/route";
+import { GET as feeReceiptGET } from "@/app/api/family/v1/students/[id]/fees/receipts/[receiptId]/route";
+import { GET as feeReceiptPdfGET } from "@/app/api/family/v1/students/[id]/fees/receipts/[receiptId]/pdf/route";
+import { POST as feeOrderPOST } from "@/app/api/family/v1/students/[id]/fees/orders/route";
+import { GET as feeOrderGET } from "@/app/api/family/v1/students/[id]/fees/orders/[orderId]/route";
+import { POST as feeConfirmPOST } from "@/app/api/family/v1/students/[id]/fees/orders/[orderId]/confirm/route";
+import { listHeads, publishStructure, saveStructure } from "@/server/modules/fees/setup";
+import { collect } from "@/server/modules/fees/collect";
+import { saveGateway } from "@/server/modules/fees/gateway";
+import { createOrder } from "@/server/modules/fees/online";
+import { loadPermissionSet } from "@/server/core/rbac/engine";
 import { PUT as marksPUT } from "@/app/api/teacher/v1/assessments/[id]/marks/route";
 import { GET as sheetGET } from "@/app/api/teacher/v1/assessments/[id]/route";
 import { POST as submitPOST } from "@/app/api/teacher/v1/assessments/[id]/submit/route";
@@ -246,7 +257,7 @@ describe("shared endpoints", () => {
   it("a school's payment webhook takes only bodies signed with that school's own secret", async () => {
     // (the full flow, and A's signed body refused at B's address, is in fees.test.ts)
     const body = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: "pay_x", order_id: "order_x", status: "captured" } } } });
-    const post = (id: string) => razorpayPOST(new NextRequest(`http://localhost/api/payments/v1/razorpay/${id}`, { method: "POST", body, headers: { "x-razorpay-signature": "0".repeat(64) } }), { params: Promise.resolve({ schoolId: id }) });
+    const post = (id: string) => razorpayPOST(new NextRequest(`http://localhost/api/webhooks/razorpay/${id}`, { method: "POST", body, headers: { "x-razorpay-signature": "0".repeat(64) } }), { params: Promise.resolve({ schoolId: id }) });
     expect((await post(w.B.id)).status).toBe(400);
     expect((await post("00000000-0000-4000-8000-000000000000")).status).toBe(404);
   });
@@ -335,6 +346,61 @@ describe("family surface: a School A parent", () => {
     // a School A request type can't be used to raise one in School B either
     const before = (await withSystem((tx) => tx.select().from(requests).where(eq(requests.schoolId, w.B.id)))).length;
     expect(before).toBe(1);
+  });
+});
+
+/* ------------------------------------------------------------------ fees */
+
+describe("family surface: fees", () => {
+  const fees = (id: string, rest = "") => `/api/family/v1/students/${id}/fees${rest}`;
+  const B = { receipt: "", order: "", instalment: "" };
+
+  beforeAll(async () => {
+    // School A takes fees online too, so a refusal below is about whose instalment it is
+    await withTenant({ schoolId: w.A.id, userId: w.A.principal }, async (tx) => {
+      const perms = await loadPermissionSet(tx, w.A.id, w.A.principal, w.A.sessionId);
+      await saveGateway(tx, { schoolId: w.A.id, userId: w.A.principal, name: "Asha Principal", perms }, { provider: "test", enabled: true });
+    });
+    // School B: a published structure, a counter receipt and an open online order for its child
+    await withTenant({ schoolId: w.B.id, userId: w.B.principal }, async (tx) => {
+      const perms = await loadPermissionSet(tx, w.B.id, w.B.principal, w.B.sessionId);
+      const a = { schoolId: w.B.id, userId: w.B.principal, name: "Zeta Principal", perms };
+      const [{ class_id }] = await tx.execute<{ class_id: string }>(sql`select class_id from sections where id = ${w.B.section}`);
+      const tuition = (await listHeads(tx, w.B.id)).find((h) => h.kind === "tuition")!.id;
+      const sd = sessionDates();
+      await saveStructure(tx, a, w.B.sessionId, class_id, { instalments: [{ key: "i1", name: "Term 1", dueDate: sd.startDate }, { key: "i2", name: "Term 2", dueDate: sd.endDate }], amounts: [{ key: "i1", headId: tuition, amount: 5000 }, { key: "i2", headId: tuition, amount: 5000 }] });
+      await publishStructure(tx, a, w.B.sessionId, class_id);
+      const [i1] = await tx.execute<{ id: string }>(sql`select i.id from fee_instalments i join fee_structures s on s.id = i.structure_id where s.school_id = ${w.B.id} order by i.due_date limit 1`);
+      B.instalment = i1.id;
+      B.receipt = (await collect(tx, a, { studentId: w.B.kid, sessionId: w.B.sessionId, instalmentIds: [i1.id], amount: 1000, mode: "cash", paidOn: sd.startDate }, sd.startDate)).id;
+      await saveGateway(tx, a, { provider: "test", enabled: true });
+      B.order = (await createOrder(tx, { schoolId: w.B.id, userId: w.B.parent, name: "Zeta Father" }, w.B.kid, w.B.sessionId, [i1.id], sd.startDate)).orderId;
+    });
+  }, 30_000);
+
+  it("cannot see or pay a School B child's fees", async () => {
+    const t = await parentA();
+    refused(await call(feesGET, fees(w.B.kid), { id: w.B.kid }, { token: t }));
+    refused(await call(feeReceiptGET, fees(w.B.kid, `/receipts/${B.receipt}`), { id: w.B.kid, receiptId: B.receipt }, { token: t }));
+    refused(await call(feeReceiptPdfGET, fees(w.B.kid, `/receipts/${B.receipt}/pdf`), { id: w.B.kid, receiptId: B.receipt }, { token: t }));
+    refused(await call(feeOrderPOST, fees(w.B.kid, "/orders"), { id: w.B.kid }, { token: t, method: "POST", body: { instalmentIds: [B.instalment] } }));
+    refused(await call(feeOrderGET, fees(w.B.kid, `/orders/${B.order}`), { id: w.B.kid, orderId: B.order }, { token: t }));
+    refused(await call(feeConfirmPOST, fees(w.B.kid, `/orders/${B.order}/confirm`), { id: w.B.kid, orderId: B.order }, { token: t, method: "POST", body: { providerPaymentId: "pay_x", signature: "x" } }));
+  });
+
+  it("cannot reach School B's receipts or orders through their own child's URL", async () => {
+    const t = await parentA();
+    const own = await call(feesGET, fees(w.A.kid), { id: w.A.kid }, { token: t });
+    works(own);
+    expect(own.json).toMatchObject({ published: false, dues: null, receipts: [] });
+    refused(await call(feeReceiptGET, fees(w.A.kid, `/receipts/${B.receipt}`), { id: w.A.kid, receiptId: B.receipt }, { token: t }));
+    refused(await call(feeReceiptPdfGET, fees(w.A.kid, `/receipts/${B.receipt}/pdf`), { id: w.A.kid, receiptId: B.receipt }, { token: t }));
+    refused(await call(feeOrderGET, fees(w.A.kid, `/orders/${B.order}`), { id: w.A.kid, orderId: B.order }, { token: t }));
+    refused(await call(feeConfirmPOST, fees(w.A.kid, `/orders/${B.order}/confirm`), { id: w.A.kid, orderId: B.order }, { token: t, method: "POST", body: { providerPaymentId: "pay_x", signature: "x" } }));
+    refused(await call(feeOrderPOST, fees(w.A.kid, "/orders"), { id: w.A.kid }, { token: t, method: "POST", body: { instalmentIds: [B.instalment] } }));
+    // School B's order is untouched
+    const [o] = await withSystem((tx) => tx.execute<{ status: string }>(sql`select status from fee_orders where id = ${B.order}`));
+    expect(o.status).toBe("created");
   });
 });
 
@@ -435,6 +501,12 @@ describe("coverage", () => {
     "family/v1/students/[id]/attendance",
     "family/v1/students/[id]/diary",
     "family/v1/students/[id]/diary/seen",
+    "family/v1/students/[id]/fees",
+    "family/v1/students/[id]/fees/orders",
+    "family/v1/students/[id]/fees/orders/[orderId]",
+    "family/v1/students/[id]/fees/orders/[orderId]/confirm",
+    "family/v1/students/[id]/fees/receipts/[receiptId]",
+    "family/v1/students/[id]/fees/receipts/[receiptId]/pdf",
     "family/v1/students/[id]/login",
     "family/v1/students/[id]/reportcards/[examId]",
     "family/v1/students/[id]/requests",
@@ -442,7 +514,7 @@ describe("coverage", () => {
     "family/v1/students/[id]/requests/[requestId]/comments",
     "family/v1/students/[id]/results",
     "files",
-    "payments/v1/razorpay/[schoolId]",
+    "webhooks/razorpay/[schoolId]",
     "schools/[code]/logo",
     "teacher/v1/assessments",
     "teacher/v1/assessments/[id]",

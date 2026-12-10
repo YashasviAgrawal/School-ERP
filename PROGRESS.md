@@ -10,7 +10,7 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 |---|---|---|---|
 | 1 | Project Foundation, Multi-tenant Core & Design System | ✅ | i18n dictionaries moved to cross-cutting work |
 | 2 | Identity, Login & App Scope | ✅ | Optional student login was added later (cross-cutting; off by default, the school picks the classes) |
-| 3 | Roles & Permissions (RBAC) ★ | ✅ | Accountant role arrives with Fees (Module 11) |
+| 3 | Roles & Permissions (RBAC) ★ | ✅ | The Accountant role arrived with Fees (Module 11) |
 | 4 | Platform Console & New-School Onboarding | ✅ | Full data export and deletion on request were added later (cross-cutting) |
 | 5 | Academic Spine & Sessions | ✅ | The parent app has its own year picker for past years (read-only); moving a student between sections is on the student profile (Module 6) |
 | 6 | People: Students, Staff & Guardians | ✅ | Parent correction requests are sent from Module 10; attendance/marks tabs fill in with Modules 7 and 9 |
@@ -18,11 +18,107 @@ Legend: ✅ done · 🟡 in progress / partial · ⬜ pending · ⏭️ deferred
 | 8 | Timetable & Diary | ✅ | Copying one section's timetable onto another is left out (every lesson would clash); test dates on the diary arrive with Module 9 |
 | 9 | Tests, Exams, Marks & Report Cards | ✅ | Report card templates beyond CBSE marks-and-grades (co-scholastic areas, remarks per subject) can be added per board later |
 | 10 | Announcements, Parent Requests & Notification Centre | ✅ | Alerts reach the installed apps by web push (added later, cross-cutting); native apps' FCM tokens are kept and logged until the FCM key is set up; Hindi wording covers alerts; the parent and teacher screens are in Hindi too |
-| 11 | Fees | ⏭️ | Later phase (struck out in the sketch) |
+| 11 | Fees | ✅ | Built after the first build as an optional module (Premium plan); online payment through each school's own Razorpay account |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-10 · Module 11 — Fees
+- **Doc:**
+  - "Fees (later phase)": "fee heads (tuition, transport, admission, exam, late fine), structures per class, concessions, instalments, online payment and receipts. It plugs in as one more module on the same spine (student enrollment for a session)".
+  - Module table: created by "Admin or accountant"; teacher app "None"; parent app "Dues, online payment, receipts"; admin panel "Fee structures, collection".
+  - Roles: "create custom roles such as Accountant".
+  - Built as the doc's Phase 3 item, after Modules 1–10 and the cross-cutting work. It is a module a school switches on (Premium plan), so schools that don't use it see nothing new.
+- **Setting up (admin panel → Fees → Fee setup and Fee structures):**
+  - Fee heads: tuition, transport, admission, exam and late fine to start with. Rename, add or archive them; a head can be optional (transport), switched on per student.
+  - A structure per class and session: a grid of instalments × heads.
+    - A plan maker for monthly, quarterly, half-yearly or yearly instalments with the due day; fill a row across; copy a class's structure to other classes.
+    - Save, then publish; parents of that class are told. Unpublishing asks first.
+    - Once something is paid, an amount can't drop below it (the cell shows a lock), and leaving with unsaved changes warns.
+  - Concessions: a percentage or a fixed amount, on chosen heads (Sibling 10%, Staff ward 50%, Merit ₹1,000 in the demo), given per student per session with a note.
+  - Late fine: none, flat, or per day after grace days, with a cap. Receipt prefix (default the school code). Reminder days before the due date, and the overdue reminder.
+  - Online payment: Razorpay Key ID and Key secret, and the webhook address to copy into Razorpay with its secret. Secrets are encrypted under `SECRETS_KEY` and never shown again.
+- **At the counter (Collect fee):**
+  - Find a student by name or admission number, tick instalments (oldest first, in order), and see each head, the fine and the total.
+  - Cash, cheque (its number is required), UPI, card or bank transfer. The amount can be part of what is owed; it is applied oldest first. A future date or more than is due is refused.
+  - Waive the late fine with a reason (needs `fees.concession`).
+  - The receipt is numbered per school and session (`SAPS/2026-27/00816`), opens as a PDF, and the parents are told at once.
+  - Cancelling a receipt (`fees.cancel`) needs a reason; it keeps its number, shows as cancelled, and the dues come back.
+- **Admin screens:**
+  - Overview: collected today and this month, still due, overdue, collection by class, and the latest receipts.
+  - A student's fee page: instalments, optional heads, concessions, receipts, and Collect.
+  - Receipts: by date, mode and class, with PDF and Excel.
+  - Dues: overdue, due or all, by class, with search, totals, Excel, and Remind for ticked families.
+  - The menu shows Fees only when the module is on, each item by its own permission.
+- **Roles:**
+  - Permissions `fees.view`, `fees.collect`, `fees.manage`, `fees.concession` and `fees.cancel`.
+  - A new default role, **Accountant** (view, collect, manage). The principal and the school admin hold all five.
+  - Every change, receipt, cancellation, concession, waiver and reminder is audited.
+- **Parent app (More → Fees, and a home card):**
+  - The top card shows what to pay now: Overdue (with "includes late fine ₹300"), Due now, or Next, with one Pay button.
+  - The year's instalments: each one expands to its heads, fine, what was paid and what is left. Tick several and pay together. They pay in order, so ticking a later one ticks the earlier ones.
+  - Arrears from last year show first, each with its own Pay.
+  - Receipts for the year, each with its own page and a PDF. After paying, a "Payment received" banner shows on the receipt.
+  - A school that doesn't take fees online shows "Pay at the school office". A school without Fees shows that it isn't used.
+  - The home card shows only when something is overdue or due within 15 days.
+  - English and Hindi; a help clip for the Fees screen.
+  - A student's own login doesn't see fees: no card, no menu row, the page redirects, and receipts answer 403.
+- **Paying online:**
+  - The app asks the server for an order for the chosen instalments. The amount is worked out on the server, never taken from the phone.
+  - Razorpay's checkout opens in the school's colour. Its answer is confirmed on the server by its signature, and the receipt opens.
+  - If the phone loses signal after paying, the webhook (`/api/webhooks/razorpay/{schoolId}`) or the worker's check every 5 minutes records it.
+  - Whichever of the three comes first records the payment, and the others find it already recorded, so it is never counted twice. A payment that arrives for instalments paid at the counter in the meantime is still recorded, since the money was taken; the student's fee page and the counter show the extra as "paid ahead".
+  - An order nobody pays closes after a day; one left open is shown as "Payment in progress" for 30 minutes.
+  - A test gateway (`PAYMENTS_TEST_GATEWAY=on`, no money) gives a Pay and Fail page for development, the demo and the tests.
+- **Reminders:**
+  - Parents get one reminder a few days before an instalment is due (school setting, 3 by default) and one the day after it falls overdue, with the fine.
+  - They go between 9 am and 8 pm school time, in each parent's language, and once only.
+  - The office can remind ticked families from the dues list, at most once a day each.
+- **REST (family surface):**
+  - `GET /students/{id}/fees`;
+  - `GET …/fees/receipts/{receiptId}` and `/pdf`;
+  - `POST …/fees/orders` (idempotent, answers the Razorpay or test checkout);
+  - `GET …/fees/orders/{orderId}`;
+  - `POST …/fees/orders/{orderId}/confirm`.
+  - Each takes `?session=` for past years; the changelog lists them and the four new alert types. The specs compare as additive only.
+  - The webhook sits outside the versioned API, since Razorpay calls it, not an app.
+- **Data:**
+  - 14 tables (migration 0014), each with `school_id` and row-level security. Amounts are whole rupees.
+  - Dues are worked out from the structure, the student's heads and concessions, the payments and the fine rule, never stored, so a change to a structure or a concession shows everywhere at once.
+- **Demo:**
+  - St. Anthony's has Fees on, with quarterly structures for every class (tuition from ₹4,500 a quarter, rising ₹300 a class, admission ₹5,000 and exam ₹750 in Q1 and Q3, transport ₹2,100), all published.
+  - Transport for about a quarter of the students and for Aarav; the sibling concession for Diya; the staff ward concession for a few.
+  - 815 receipts (₹59,95,050) collected in date order over the year; a per-day late fine of ₹10 after 5 days, up to ₹300.
+  - Pooja Nair is the Accountant.
+  - Aarav has paid two quarters, so his October quarter shows overdue with the full fine; Diya has paid three.
+- **Fixed on the way:**
+  - The webhook first sat under `/api/payments/v1`, where the contract check rightly asked for a spec; it moved to `/api/webhooks/razorpay/{schoolId}`.
+  - A wrong signature from the app now answers 422 (as the spec says) and tells the parent the receipt will show within minutes if money was taken.
+  - An order for an instalment that isn't the child's answers 404 instead of "nothing due".
+- **Tests:**
+  - `tests/fees.test.ts` (32):
+    - the dues engine: admission for new admissions only, transport at the student's own amount, the sibling concession, a child who joins late, the late fine after grace days and its cap;
+    - structures: a draft parents can't see, date and name checks, publishing tells the parents, copying, and the guard on paid instalments and amounts;
+    - collection: part payments oldest head first, refusals, the fine waived, receipt numbers in order, cancelling, the PDF, the day's sum;
+    - permissions (an accountant collects but can't waive or cancel) and each school's own scope;
+    - online: off until set up, the secret kept encrypted, oldest instalment first, the signature checked once, the reconcile job, the webhook, the test gateway on development servers only;
+    - the parent's REST calls end to end, including a student login refused;
+    - reminders before the due date (once) and the office's reminder (once a day).
+  - `tests/api-isolation.test.ts`: every new endpoint with a School A login against School B's student, receipt and order. A school's webhook takes only bodies signed with its own secret.
+  - Full suite: 24 files, 382 tests. Types, lint and `npm run api:check` are clean.
+- **Browser-checked:**
+  - **Office (principal):**
+    - overview, structures and the grid, setup;
+    - the dues list (153 overdue), with Remind ("Reminder sent to 2 families");
+    - collected at the counter (receipt PDF opens), and both Excel exports.
+  - **Parent (Anita, Aarav):**
+    - the home card "October quarter, due 10 Oct 2026, ₹10,350"; More → Fees;
+    - "Overdue ₹10,350, includes late fine ₹300"; ticking the next quarter gave "Pay ₹19,650 · 2 instalments";
+    - paid at the test gateway: the receipt with the "Payment received" banner, and the PDF; the top card moved on to "Next ₹9,300, January quarter";
+    - the page in Hindi.
+  - **Others:** Kabir's school (no Fees) shows "Not used by the school". Aarav's own student login sees no fees anywhere.
+  - No console errors. The demo payments made during the check were removed afterwards.
 
 ### 2026-12-10 · Cross-cutting — Alerts on the phone (web push)
 - **Doc:**
@@ -826,7 +922,7 @@ From checking the document page by page against the build (in this order):
 - ✅ OpenAPI spec per surface and version, the typed api-client, changelogs, contract tests in CI, and the deprecation headers and banner.
 - ✅ Installable teacher and parent apps (icons, a school's own app, offline pages and registers, the lock offline).
 - ✅ Optional student login (admission number and a password set by a parent; the school picks the classes; read-only).
-- ⬜ Fees (Module 11, later phase).
+- ✅ Fees (Module 11): structures, concessions, late fines, counter collection, receipts, dues, reminders, and online payment in the parent app.
 - ✅ Alerts on the phone: web push in the installed teacher and parent apps.
 - Native apps: send FCM tokens' pushes through Firebase once the native apps and their FCM key exist (the tokens are already kept; until then those pushes are logged).
 
@@ -919,3 +1015,11 @@ From checking the document page by page against the build (in this order):
 | 2026-12-10 | Alerts go only to phones with a live session, and only in the app they are for | Signing out on a shared phone must stop a family's alerts there; a teacher-parent must not get parent alerts in the teacher app; a school's own app shows only its school |
 | 2026-12-10 | Push is sent only to the browsers' own push services | The address comes from the phone; an allowlist keeps the server from being used to call addresses inside our network |
 | 2026-12-10 | A tap on an alert opens a route that marks it read and switches child or school | The phone's alert and the in-app list behave the same, and a parent never lands on the wrong child's screen |
+| 2026-12-10 | Fees built as an optional module (Premium plan), after the first build | The doc keeps it for later and says it must plug in without changing other modules; switched off, a school sees nothing new |
+| 2026-12-10 | Amounts are whole rupees, and dues are worked out each time instead of stored | Indian school fees are whole rupees; computed dues can't drift from the structure, concessions and payments |
+| 2026-12-10 | Parents pay whole instalments, oldest first; only the counter takes part payments | Keeps online payments simple to follow and reconcile; the office can still accept what a family brings |
+| 2026-12-10 | A student's own login neither sees nor pays fees | The doc gives the student "own record, view only", and fees are the parents' business |
+| 2026-12-10 | Each school's own Razorpay account and keys, encrypted under `SECRETS_KEY` | The money goes straight to the school; VPS never holds it, and a database leak alone doesn't give anyone the keys |
+| 2026-12-10 | An online payment is recorded by whichever arrives first: the phone, the webhook or the reconcile job | Phones lose signal after paying; the order is claimed once, so the other two find it recorded and nothing is counted twice |
+| 2026-12-10 | The payment webhook lives at `/api/webhooks/razorpay/{schoolId}`, outside the versioned API | Razorpay calls it, not an app; it has no contract to version, and the school id picks the secret that checks the signature |
+| 2026-12-10 | Receipt numbers per school and session, from a counter row (`PREFIX/2026-27/00001`) | Numbers are gapless and readable; a cancelled receipt keeps its number, as auditors expect |

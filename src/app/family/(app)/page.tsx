@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Award, CalendarCheck, Check, Clock, Megaphone, NotebookPen, PartyPopper, Sparkles, Sun } from "lucide-react";
+import { Award, CalendarCheck, Check, Clock, Megaphone, NotebookPen, PartyPopper, Sparkles, Sun, Wallet } from "lucide-react";
 import { getFamilyContext, withChild } from "@/server/context/family";
 import { upcoming } from "@/server/core/calendar";
 import { todayForStudents } from "@/server/modules/attendance/service";
@@ -18,6 +18,8 @@ import { fmtMarks } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 import { HelpButton } from "@/components/onboarding/help-clip";
 import { PastYearHome } from "@/components/family/past-year-home";
+import { feesGlance } from "@/server/modules/fees/family";
+import { inr } from "@/components/fees/bits";
 
 export default async function FamilyHome() {
   const { child, user, t } = await getFamilyContext();
@@ -29,9 +31,11 @@ export default async function FamilyHome() {
   const marksOn = child.modules.includes("marks") && !!child.sectionId && !!child.sessionId;
   // notices are addressed to parents; a student's own login doesn't see them
   const noticesOn = child.modules.includes("announcements") && !child.studentLogin;
+  // fees are for parents too
+  const feesOn = child.modules.includes("fees") && !child.studentLogin && !!child.sessionId;
   const sectionId = child.sectionId;
   const data = await withChild(child.id, async (tx) => {
-    const [att, next, week, diary, due, results, notices] = await Promise.all([
+    const [att, next, week, diary, due, results, notices, fees] = await Promise.all([
       attendanceOn ? todayForStudents(tx, child.schoolId, [{ studentId: child.id, sectionId: child.sectionId }], today) : null,
       child.sessionId ? upcoming(tx, child.schoolId, child.sessionId, today, child.sectionId ? [child.sectionId] : [], 30, 4) : [],
       timetableOn ? sectionWeek(tx, child.schoolId, sectionId!) : null,
@@ -39,8 +43,9 @@ export default async function FamilyHome() {
       diaryOn ? dueOn(tx, child.schoolId, sectionId!, today, child.id) : [],
       marksOn ? studentResults(tx, child.schoolId, child.id, child.sessionId!, today) : null,
       noticesOn ? inbox(tx, child.schoolId, { userId: user.id, role: "family", studentId: child.id }, { limit: 12 }) : [],
+      feesOn ? feesGlance(tx, child.schoolId, child.id, child.sessionId!, today) : null,
     ]);
-    return { att: att?.get(child.id) ?? null, next, week, diary, due, results, notices };
+    return { att: att?.get(child.id) ?? null, next, week, diary, due, results, notices, fees };
   });
   const att = data.att;
   const schoolToday = !att?.day || att.day.kind === "working";
@@ -196,6 +201,17 @@ export default async function FamilyHome() {
           ) : (
             <MobileEmpty>{data.notices.length ? t.home.allRead(data.notices[0].title) : t.home.noNotices}</MobileEmpty>
           )}
+        </TodayCard>
+      )}
+      {data.fees && (
+        <TodayCard title={data.fees.overdue ? t.fees.overdueNow : t.fees.title} icon={Wallet} tone={data.fees.overdue ? "danger" : "warning"} href="/family/fees" action={t.common.open}>
+          <Link href="/family/fees" className="flex items-center gap-3 rounded-xl bg-muted/60 px-3 py-2.5 transition active:scale-[0.99]" data-testid="home-fees">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-medium">{data.fees.names.join(", ")}</span>
+              <span className={cn("block text-[13px]", data.fees.overdue ? "text-danger" : "text-muted-foreground")}>{t.fees.dueOn(t.date(data.fees.dueDate, "medium"))}</span>
+            </span>
+            <span className="text-lg font-semibold tabular-nums">{inr(data.fees.amount)}</span>
+          </Link>
         </TodayCard>
       )}
       <TodayCard title={t.home.comingUp} icon={Sparkles} tone="info" href="/family/calendar" action={t.home.calendar}>

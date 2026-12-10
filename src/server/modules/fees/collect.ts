@@ -218,7 +218,7 @@ export async function receiptDetail(tx: Tx, schoolId: string, paymentId: string)
       .where(eq(feePaymentLines.paymentId, paymentId))
       .orderBy(asc(feeInstalments.dueDate), asc(feeHeads.sortOrder)),
     tx
-      .select({ className: classes.name, section: sections.name })
+      .select({ className: classes.name, classShort: classes.shortName, section: sections.name })
       .from(enrollments)
       .innerJoin(sections, eq(sections.id, enrollments.sectionId))
       .innerJoin(classes, eq(classes.id, sections.classId))
@@ -229,7 +229,7 @@ export async function receiptDetail(tx: Tx, schoolId: string, paymentId: string)
   ]);
   return {
     ...p.p,
-    student: { name: [p.firstName, p.lastName].filter(Boolean).join(" "), firstName: p.firstName, admissionNo: p.admissionNo, classLabel: place[0] ? `${place[0].className}-${place[0].section}` : null },
+    student: { name: [p.firstName, p.lastName].filter(Boolean).join(" "), firstName: p.firstName, admissionNo: p.admissionNo, classLabel: place[0] ? `${place[0].className}-${place[0].section}` : null, shortLabel: place[0] ? `${place[0].classShort}-${place[0].section}` : null },
     session: p.session,
     lines,
     school: { name: school.name, code: school.code, addressLine: school.addressLine, city: school.city, state: school.state, pincode: school.pincode, phone: school.phone, email: school.email, brandColor: school.brandColor, logoUrl: school.logoUrl },

@@ -283,7 +283,7 @@ export const DEFAULT_PLANS = [
   {
     key: "premium",
     name: "Premium",
-    description: "Everything, including term exams, date sheets and report cards.",
+    description: "Everything, including term exams, date sheets, report cards and fees.",
     modules: TOGGLEABLE_MODULES.map((m) => m.key),
     sortOrder: 3,
   },

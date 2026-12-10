@@ -44,6 +44,9 @@ import {
   Users,
   Zap,
   type LucideIcon,
+  CreditCard,
+  ReceiptText,
+  Wallet,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -71,6 +74,7 @@ export const HELP_ICONS: { family: Record<keyof Dict["help"]["family"], LucideIc
     attendance: [CalendarCheck, CalendarDays, CalendarX],
     notices: [Megaphone, ListChecks, Smartphone],
     timetable: [Sun, CalendarRange, CalendarX],
+    fees: [Wallet, CreditCard, ReceiptText],
   },
   teacher: {
     home: [Sunrise, ListTodo, Zap],

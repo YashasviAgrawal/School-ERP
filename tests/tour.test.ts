@@ -104,7 +104,7 @@ describe("tour and help clip content", () => {
 
   it("every main screen has a clip of three steps, in both languages, each with its picture", () => {
     const screens = {
-      family: ["home", "diary", "results", "requests", "attendance", "notices", "timetable"],
+      family: ["home", "diary", "results", "requests", "attendance", "notices", "timetable", "fees"],
       teacher: ["home", "classes", "timetable", "requests", "attendance", "diary", "marks", "announcements"],
     } as const;
     for (const app of ["family", "teacher"] as const) {

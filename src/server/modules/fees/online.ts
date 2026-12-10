@@ -35,6 +35,7 @@ export async function createOrder(tx: Tx, p: Parent, studentId: string, sessionI
   if (!ids.length) throw Errors.validation("Pick what to pay.");
   const dues = await studentDues(tx, p.schoolId, studentId, sessionId, today);
   if (!dues || dues.structure !== "published") throw Errors.notFound("Fees");
+  if (ids.some((id) => !dues.instalments.some((d) => d.id === id))) throw Errors.notFound("Instalment");
   const open = dues.instalments.filter((d) => d.status !== "paid");
   const pick = new Set(ids);
   if (ids.some((id) => !open.some((d) => d.id === id))) throw Errors.conflict("NOTHING_DUE", "That instalment is already paid. Pull down to refresh.");
@@ -92,10 +93,8 @@ export async function confirmOrder(tx: Tx, schoolId: string, orderId: string, pr
   if (!o.providerOrderId) throw Errors.notFound("Payment");
   if (via === "app") {
     const ok = !!proof.signature && (await gatewayVerify(tx, schoolId, o.provider as Provider, o.providerOrderId, proof.providerPaymentId, proof.signature));
-    if (!ok) {
-      await tx.update(feeOrders).set({ error: "The payment could not be verified." }).where(eq(feeOrders.id, o.id));
-      throw new AppError("PAYMENT_NOT_VERIFIED", "We couldn't confirm this payment with the bank. If money left your account, the school will see it within the hour.", 400);
-    }
+    // a forged or garbled answer: nothing is recorded; a real payment still arrives by webhook or reconcile
+    if (!ok) throw new AppError("PAYMENT_NOT_VERIFIED", "We couldn't confirm this payment with the bank. If money left your account, the receipt shows in the app within a few minutes.", 422);
   }
   const pay = await recordPayment(tx, {
     schoolId,

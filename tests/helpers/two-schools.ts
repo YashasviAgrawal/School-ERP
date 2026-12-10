@@ -37,7 +37,7 @@ import { todayISO } from "@/lib/dates";
 
 export const TZ = "Asia/Kolkata";
 export const TODAY = todayISO(TZ);
-export const MODULES = ["attendance", "calendar", "timetable", "diary", "tests", "exams", "marks", "announcements", "requests"];
+export const MODULES = ["attendance", "calendar", "timetable", "diary", "tests", "exams", "marks", "announcements", "requests", "fees"];
 
 /** The academic year around today, so the suites run on any date. */
 export function sessionDates() {

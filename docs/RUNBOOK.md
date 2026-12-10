@@ -16,7 +16,7 @@ section, "a breach response process, and export or deletion of a school's data o
 | Part | What it is | Notes |
 |---|---|---|
 | Web | `npm run build && npm start` (Next.js) | Admin panel, teacher and parent apps, REST API. Stateless; run two or more behind the load balancer. |
-| Worker | `npm run worker` | Drains the event outbox and runs scheduled jobs: alerts, diary digest, request reminders, scheduled notices, **school data exports** (every minute) and **due deletions** (every 15 minutes). Run exactly one per environment; two are safe (jobs claim their work) but wasteful. |
+| Worker | `npm run worker` | Drains the event outbox and runs scheduled jobs: alerts, diary digest, request reminders, scheduled notices, fee reminders (every 30 minutes, sent 9 am to 8 pm school time), **online payment checks** (every 5 minutes), **school data exports** (every minute) and **due deletions** (every 15 minutes). Run exactly one per environment; two are safe (jobs claim their work) but wasteful. |
 | Database | PostgreSQL 16 | Row-level security on every school table (`scripts/rls.sql`, applied by `npm run db:migrate`). The app connects as `DATABASE_URL` (RLS applies); migrations use `DATABASE_ADMIN_URL`. |
 | Files | `storage/{schoolId}/…` | Local disk in development; an S3-compatible bucket in production. Files are only served through signed links that expire. Exports are kept under `storage/{schoolId}/exports/`. |
 
@@ -26,7 +26,7 @@ support tooling and log shipping.
 
 **Settings** (see `.env.example`): `DATABASE_URL`, `DATABASE_ADMIN_URL`, `AUTH_SECRET`,
 `FILES_SECRET`, `APP_URL`, `WEBAUTHN_APP_ORIGINS`, `OTP_PROVIDER`, `SMS_PROVIDER`,
-`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Keep secrets in the cloud's secret
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `SECRETS_KEY`, `PAYMENTS_TEST_GATEWAY`. Keep secrets in the cloud's secret
 manager, never in the repository. Rotating `AUTH_SECRET` signs everyone out; rotating
 `FILES_SECRET` only breaks links already handed out (they last minutes).
 
@@ -38,6 +38,28 @@ problems. The server only sends to the browsers' own push services (Google, Mozi
 Apple); `WEB_PUSH_EXTRA_HOSTS` adds a host for a local test push service and must stay empty in
 production. Without the pair, pushes are written to the server log and SMS and the in-app list
 work as usual.
+
+**Online fee payments (Razorpay).** Each school takes payments into its own Razorpay account;
+VPS never holds the money.
+- `SECRETS_KEY` (32 or more random characters) encrypts each school's key secret and webhook
+  secret in `fee_gateways`. They are never shown again, not even to the school. Without it, the
+  setup page says online payment can't be switched on yet. Keep it in the secret manager
+  and don't rotate it: a new key means every school types its Razorpay keys again (the old
+  rows can't be read).
+- A school sets it up in Admin → Fee setup → Online payment: Key ID and Key secret from the
+  Razorpay dashboard, then a webhook in Razorpay pointing at
+  `{APP_URL}/api/webhooks/razorpay/{schoolId}` (the page shows the address with a copy button)
+  with the events `payment.captured` and `order.paid` and a secret of their choosing, entered on
+  the same page.
+- A payment is recorded once, by whichever comes first: the parent's phone (a signed
+  confirmation), the webhook, or the worker's check every 5 minutes, which asks Razorpay about
+  orders left open (the phone lost signal) and closes orders nobody paid within a day.
+- The webhook answers 400 to a body not signed with that school's secret, and 200 otherwise
+  (Razorpay retries anything else). A run of 400s in the log means the secret in Razorpay and in
+  the school's setup differ.
+- `PAYMENTS_TEST_GATEWAY=on` offers a built-in test gateway (a "Pay" and "Fail" page, no money)
+  for development, the demo and the automated tests. It must stay empty in production; with it
+  empty, the test gateway can't be chosen and orders made with it can't be paid.
 
 ---
 
@@ -216,7 +238,7 @@ unauthorised access) to CERT-In within **6 hours of noticing them** (CERT-In dir
 | When | What |
 |---|---|
 | Daily | Check the worker is running (its log prints each pass) and the backup alert is quiet. |
-| Weekly | Look at failed exports (console → schools) and failed SMS/push deliveries. |
+| Weekly | Look at failed exports (console → schools) and failed SMS/push deliveries. Search the worker log for `[fees] could not check order` and the web log for webhook 400s. |
 | Monthly | Restore drill (section 2). Review who has platform roles; remove leavers the same day. |
 | Each release | `npm run typecheck`, `npm run lint`, `npm test` (includes both isolation suites) and `npm run build` pass in CI before deploy. |
-| Yearly | Rotate `AUTH_SECRET` and `FILES_SECRET` in a quiet week; review this runbook. |
+| Yearly | Rotate `AUTH_SECRET` and `FILES_SECRET` in a quiet week (never `SECRETS_KEY`, see section 1); review this runbook. |

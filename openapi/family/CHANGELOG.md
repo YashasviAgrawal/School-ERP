@@ -8,6 +8,12 @@ Add an entry under **Unreleased** with every change to this surface, then move i
 
 ## Unreleased
 
+- Fees (doc Module 11, "Student/parent app: Dues, online payment, receipts"). Parents only: a student's own login gets `403 PARENTS_ONLY`.
+  - `GET /students/{studentId}/fees` (`getFees`): the year's instalments with what each asks, what was paid, late fines and status; totals; `payNow`, the instalments to offer first; earlier years still owing (`arrears`); receipts; whether the parent can pay online. `dues` is null until the school publishes the class's fees. `?session=` shows a past year.
+  - `GET /students/{studentId}/fees/receipts/{receiptId}` and `.../pdf` (`getFeeReceipt`, `getFeeReceiptPdf`): one receipt, as JSON or a PDF.
+  - `POST /students/{studentId}/fees/orders` (`startFeePayment`): start paying whole instalments, oldest first, into the school's own Razorpay account; answers the key and order to open Razorpay's checkout with (or, on development servers, a test gateway page). Send an Idempotency-Key.
+  - `POST /students/{studentId}/fees/orders/{orderId}/confirm` (`confirmFeePayment`) hands back Razorpay's payment id and signature; the receipt is made once. `GET /students/{studentId}/fees/orders/{orderId}` (`getFeePayment`) says how a payment stands.
+  - Alerts of the new `fees` category: `fees.structure` (fees published), `fees.receipt` and `fees.receipt_cancelled`, and `fees.reminder` (before a due date, once overdue, or sent by the office). Each links to `/family/fees` or the receipt.
 - Alerts on the phone (doc: "Delivered as a push notification and kept in an in-app list"):
   - `GET`, `PUT` and `DELETE /me/push` (`getPush`, `setPush`, `removePush`): whether this phone gets alerts, turn them on with the installed app's web-push subscription (`{ kind: "web", endpoint, keys }`) or a native app's FCM token (`{ kind: "fcm", token }`), or turn them off. One per phone; web push goes only to the browsers' own push services.
   - `POST /me/push/test` (`testPush`): a test alert to this phone, in the person's language (5 in 15 minutes). A student's own login gets no alerts: 403.

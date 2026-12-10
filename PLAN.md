@@ -50,7 +50,7 @@ The document defines the *model* (permission keys, default roles, `roles`/`role_
 
 | Decision (doc p.31–32) | Default chosen for the build |
 |---|---|
-| Fees in first build? | **No** — kept as Module 11 (later phase); the spine leaves room for it |
+| Fees in first build? | **No** — kept as Module 11 (later phase); the spine leaves room for it. _(Built after Modules 1–10 and the cross-cutting work, as an optional module a school switches on.)_ |
 | Teacher app common or branded? | **One common VPS Teacher app** with a school switcher; branding hook kept |
 | Separate student login? | **Optional, off by default**; parent sets the student password (admission no. + password) |
 | iOS branded apps | Web PWA works everywhere today; native apps are a later phase |
@@ -89,7 +89,7 @@ School-ERP/
 │     │  ├─ notifications/   files/   events/   audit/   platform/   settings/
 │     └─ modules/
 │        ├─ attendance/  assessments/  marks/  diary/  timetable/
-│        ├─ announcements/  requests/  calendar/   (fees/ later)
+│        ├─ announcements/  requests/  calendar/  fees/
 │        └─ each: schema.ts · service.ts (only public entry) · permissions.ts · events.ts · actions.ts
 └─ tests/  (unit · isolation · e2e)
 ```
@@ -136,7 +136,7 @@ Each module is independently shippable and builds on the ones before it. Modules
                │                                                     ├─ 8 Timetable & Diary
                │                                                     ├─ 9 Tests, Exams, Marks & Report cards
                └─────────────────────────────────────────────────────└─ 10 Announcements, Requests & Notification centre
- (11 Fees — later phase)
+ (11 Fees — later phase; built last, on the same spine)
 ```
 
 ---
@@ -200,7 +200,7 @@ Acceptance: a parent with a child in School A and one in School B sees both in t
 Checklist
 - [x] Permission registry: each module declares `{ key, label, description, supportsAssignedScope }` in its `permissions.ts`
 - [x] Tables: `roles` (school, name, description, system/custom, colour), `role_permissions` (role, key, scope `school|assigned`), `user_roles` (user, school, role)
-- [x] Default roles seeded per school: **Principal**, **School admin**, **Teacher**, **Office staff**, (**Accountant** placeholder for fees); Parent & Student shown as fixed implicit roles
+- [x] Default roles seeded per school: **Principal**, **School admin**, **Teacher**, **Office staff**, (**Accountant** placeholder for fees, filled in by Module 11); Parent & Student shown as fixed implicit roles
 - [x] Permission engine: `can(ctx, key, target?)` → role check + assignment check (`class_teacher`, `subject_teacher`, `any_teacher` rules); cached per request
 - [x] `requirePermission()` for server actions/API; `<Can>` component and menu filtering
 - [x] Roles page: list with member counts, create / duplicate / edit / delete custom role, colour tag
@@ -362,8 +362,27 @@ Acceptance: the "One day, end to end" steps 3–6 work exactly as written in the
 
 ---
 
-### Module 11 — Fees (later phase, not in the first build)
-Fee heads (tuition, transport, admission, exam, late fine), structures per class, concessions, instalments, online payment, receipts — plugs into the same spine (enrollment per session) with no change to other modules.
+### Module 11 — Fees (later phase, built after the first build)
+**Goal:** every fee type a school charges, collected at the counter or paid in the parent app, with a receipt each time.
+**Doc refs:** "Fees (later phase)": fee heads (tuition, transport, admission, exam, late fine), structures per class, concessions, instalments, online payment and receipts; module table: created by admin or accountant, nothing in the teacher app, parents see dues, online payment and receipts, the admin panel has fee structures and collection; "plugs in as one more module on the same spine (student enrollment for a session)".
+
+Checklist
+- [x] Tables: `fee_heads`, `fee_structures`, `fee_instalments`, `fee_amounts`, `fee_student_heads`, `fee_concessions`, `fee_student_concessions`, `fee_payments`, `fee_payment_lines`, `fee_fine_waivers`, `fee_receipt_counters`, `fee_orders`, `fee_gateways`, `fee_reminders` (migration 0014; every table has `school_id` and row-level security) _(amounts are whole rupees; dues are worked out from the structure and the payments, never stored)_
+- [x] Permissions `fees.view`, `fees.collect`, `fees.manage`, `fees.concession`, `fees.cancel`; the **Accountant** default role (view, collect, manage; concessions and cancelling stay with the principal and school admin unless the school grants them); Fees is a module a school switches on, in the Premium plan _(the teacher app has no fees, as the doc says)_
+- [x] Fee heads: tuition, transport, admission, exam and late fine to start with; the office renames, adds and archives them; optional heads (transport) are switched on per student
+- [x] Structure per class and session: instalments × heads grid, plan maker (monthly, quarterly, half-yearly, yearly, with the due day), fill across, copy to other classes, publish and unpublish _(amounts already paid can't drop below what was paid; parents are told when a class's structure is published)_
+- [x] Concessions: percentage or fixed amount, on chosen heads, given per student per session with a note; audited
+- [x] Late fine: none, flat or per day after grace days, with a cap; the office can waive it with a reason (`fees.concession`, audited)
+- [x] Collection at the counter: find the student, tick instalments (oldest first), cash, cheque, UPI, card or bank transfer, receipt numbered per school and session (`PREFIX/2026-27/00001`), PDF receipt, parents alerted
+- [x] Cancel a receipt (`fees.cancel`, reason required): it keeps its number and shows as cancelled; the dues come back
+- [x] Admin screens: overview (collected today and this month, still due, overdue), collect, a student's fee page, receipts (filters, PDF, Excel), dues list (overdue / due / all, by class, Excel, remind chosen families), structures, setup _(the Fees menu shows only when the module is on, each item by its own permission)_
+- [x] Online payment: Razorpay with the school's own keys (stored encrypted under `SECRETS_KEY`, never shown again), signed checkout confirmation, a webhook at `/api/webhooks/razorpay/{schoolId}` for payments the phone couldn't confirm, and a reconcile job every 5 minutes; a test gateway for development and the tests (`PAYMENTS_TEST_GATEWAY=on`) _(one payment can never be recorded twice: the order is claimed once, by whichever of the phone, the webhook or the reconcile job gets there first)_
+- [x] Parent app: Fees screen (what is overdue or due now, with the fine, Pay; the year's instalments with what each covers; arrears from last year; receipts), receipt screen and PDF, a home card when something is due or overdue, More → Fees; English and Hindi, tour help clip _(parents pay whole instalments, oldest first; a student's own login doesn't see fees)_
+- [x] Reminders: before the due date (school setting, default 3 days) and the day after it falls overdue, once each, sent between 9 am and 8 pm school time; the office can remind chosen families from the dues list (once a day each)
+- [x] REST (family): `GET /students/{id}/fees`, `GET …/fees/receipts/{receiptId}` and `/pdf`, `POST …/fees/orders` (idempotent), `GET …/fees/orders/{orderId}`, `POST …/fees/orders/{orderId}/confirm`
+- [x] Demo data: St. Anthony's with fees on, quarterly structures for every class, concessions, transport for about a quarter of students, 815 receipts; Pooja Nair is the Accountant
+
+Acceptance: a structure is published, a parent sees the dues and pays online, the receipt reaches the parent app and the office's receipt list, and the counter collects the next instalment with a printed receipt. ✅ (`tests/fees.test.ts`, 32 tests; endpoint isolation in `tests/api-isolation.test.ts`; also checked in the browser as the office, a parent and a student)
 
 ---
 
@@ -389,4 +408,4 @@ Fee heads (tuition, transport, admission, exam, late fine), structures per class
 | Phase 0 Foundation | 1, 2, 3, 4, 5, 6 | Isolation tests pass |
 | Phase 1 Daily school life | 7, 8, 10 (+ teacher/family shells from 2) | Pilot school runs one month |
 | Phase 2 Academics | 9, rollover (5) | One term of results published |
-| Phase 3 Scale | Branded native builds, Fees (11), period attendance, substitution, analytics, self-service linking | — |
+| Phase 3 Scale | Branded native builds, Fees (11) ✅, period attendance, substitution, analytics, self-service linking | — |
