@@ -4,6 +4,7 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Controller, Get, HttpStatus, Inject, Param, Put, Req, Res } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
+import { Public } from "../auth/decorators";
 import type { Request, Response } from "express";
 import { AppError, Errors } from "../common/errors";
 import { PURPOSES } from "./purposes";
@@ -19,6 +20,7 @@ const TYPES: Record<string, string> = Object.fromEntries(
  * permission, so these two routes need no sign-in. With the S3 driver they
  * answer 404.
  */
+@Public()
 @SkipThrottle()
 @Controller("files/local")
 export class LocalFilesController {

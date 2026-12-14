@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { MODULE_KEYS, type ModuleKey } from "@erp/contracts";
+import { MODULE_KEYS, type ModuleKey, type SystemRoleKey } from "@erp/contracts";
 import { Client } from "pg";
+import { createDb } from "../src/client";
+import { DEV_SECRETS_KEY, encryptSecret, hashPassword } from "../src/crypto";
+import { ensureDefaultRoles } from "../src/roles";
 import { ownerUrl } from "./urls";
 
 /**
@@ -55,7 +58,95 @@ const SCHOOLS = [
   },
 ];
 
+/**
+ * Demo people, one per default role, for trying every sign-in. Development
+ * only: the seed refuses to run with NODE_ENV=production.
+ */
+export const DEMO_PASSWORD = "School@123";
+type DemoPerson = { name: string; email?: string; phone?: string; password?: string; roles: { school: string; role: SystemRoleKey }[]; admissionNo?: string };
+const PEOPLE: DemoPerson[] = [
+  { name: "Anita Sharma", email: "admin@stanthony.test", phone: "+919810000001", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "school_admin" }] },
+  { name: "Dr. Rajesh Mehta", email: "principal@stanthony.test", phone: "+919810000002", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "principal" }] },
+  { name: "Pooja Jain", email: "accounts@stanthony.test", phone: "+919810000003", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "accountant" }] },
+  { name: "Vikram Singh", email: "office@stanthony.test", phone: "+919810000004", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "front_office" }] },
+  { name: "Sunita Verma", phone: "+919810000005", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "teacher" }] },
+  // a parent with one child in each school: two memberships, picks the school after signing in
+  {
+    name: "Ramesh Gupta",
+    phone: "+919810000006",
+    roles: [
+      { school: "STANTHONY", role: "parent" },
+      { school: "GREENVALLEY", role: "parent" },
+    ],
+  },
+  { name: "Aarav Gupta", password: "Student@123", admissionNo: "SA-2026-001", roles: [{ school: "STANTHONY", role: "student" }] },
+  { name: "Meera Joshi", email: "admin@greenvalley.test", phone: "+919810000011", password: DEMO_PASSWORD, roles: [{ school: "GREENVALLEY", role: "school_admin" }] },
+  { name: "Kavita Rao", phone: "+919810000012", password: DEMO_PASSWORD, roles: [{ school: "GREENVALLEY", role: "teacher" }] },
+];
+
+/** The console's demo super admin; the code comes from any authenticator app with this key. */
+export const DEMO_PLATFORM = { email: "platform@erp.test", name: "Platform Admin", password: "Platform@123", totp: "JBSWY3DPEHPK3PXP" };
+
+async function seedPeople() {
+  const db = createDb(ownerUrl(), { max: 2 });
+  try {
+    const schools = await db.platform((tx) => tx.school.findMany({ where: { code: { in: SCHOOLS.map((s) => s.code) } }, select: { id: true, code: true } }));
+    const schoolId = new Map(schools.map((s) => [s.code, s.id]));
+    const roleIds = new Map<string, Record<SystemRoleKey, string>>();
+    for (const s of schools) roleIds.set(s.code, await db.school(s.id, (tx) => ensureDefaultRoles(tx, s.id)));
+
+    for (const p of PEOPLE) {
+      const passwordHash = p.password ? await hashPassword(p.password) : null;
+      const where = p.email ? { email: p.email } : p.phone ? { phone: p.phone } : null;
+      const user = await db.platform(async (tx) => {
+        const found = where
+          ? await tx.user.findUnique({ where })
+          : p.admissionNo
+            ? await tx.user.findFirst({ where: { name: p.name, email: null, phone: null } })
+            : null;
+        const data = { name: p.name, email: p.email ?? null, phone: p.phone ?? null, passwordHash, active: true };
+        return found ? tx.user.update({ where: { id: found.id }, data }) : tx.user.create({ data });
+      });
+      for (const r of p.roles) {
+        const sid = schoolId.get(r.school)!;
+        const roleId = roleIds.get(r.school)![r.role];
+        await db.school(sid, async (tx) => {
+          await tx.membership.upsert({
+            where: { schoolId_userId_roleId: { schoolId: sid, userId: user.id, roleId } },
+            create: { schoolId: sid, userId: user.id, roleId },
+            update: { status: "active" },
+          });
+          if (p.admissionNo) {
+            await tx.studentLogin.upsert({
+              where: { schoolId_admissionNo: { schoolId: sid, admissionNo: p.admissionNo } },
+              create: { schoolId: sid, userId: user.id, admissionNo: p.admissionNo },
+              update: { userId: user.id },
+            });
+          }
+        });
+      }
+    }
+
+    const secretsKey = process.env.SECRETS_KEY || DEV_SECRETS_KEY;
+    const platformHash = await hashPassword(DEMO_PLATFORM.password);
+    await db.platform((tx) =>
+      tx.platformUser.upsert({
+        where: { email: DEMO_PLATFORM.email },
+        create: { email: DEMO_PLATFORM.email, name: DEMO_PLATFORM.name, passwordHash: platformHash, totpSecret: encryptSecret(DEMO_PLATFORM.totp, secretsKey), role: "super_admin" },
+        update: { passwordHash: platformHash, totpSecret: encryptSecret(DEMO_PLATFORM.totp, secretsKey), active: true },
+      }),
+    );
+    console.log(`Seeded ${PEOPLE.length} demo people (password ${DEMO_PASSWORD}; student Aarav: SA-2026-001 / Student@123; parent +91 98100 00006 signs in with an SMS code)`);
+    console.log(`Console: ${DEMO_PLATFORM.email} / ${DEMO_PLATFORM.password}, authenticator key ${DEMO_PLATFORM.totp}`);
+  } finally {
+    await db.disconnect();
+  }
+}
+
 async function main() {
+  if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
+    throw new Error("The seed adds demo schools and people with known passwords. It does not run with NODE_ENV=production.");
+  }
   const db = new Client({ connectionString: ownerUrl() });
   await db.connect();
   try {
@@ -94,6 +185,7 @@ async function main() {
   } finally {
     await db.end();
   }
+  await seedPeople();
 }
 
 main().catch((e: unknown) => {

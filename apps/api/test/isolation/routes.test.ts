@@ -1,5 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import request from "supertest";
 import { listRoutes, startApp } from "../app";
 import { ROUTES } from "./routes";
 
@@ -27,5 +28,22 @@ describe("lock 3: every route is in the cross-school registry", () => {
   it("gives every school route a probe for the School A / School B check", () => {
     const noProbe = Object.entries(ROUTES).filter(([, r]) => r.kind === "school" && !r.probe?.path);
     expect(noProbe.map(([k]) => k)).toEqual([]);
+  });
+
+  it("lets a route that takes an id be a 'school' route (probed) or a signed link, never 'self' or public", () => {
+    const wrong = Object.entries(ROUTES).filter(([k, r]) => /\/:\w+/.test(k) && r.kind !== "school" && r.kind !== "signed-link" && r.kind !== "platform");
+    expect(wrong.map(([k]) => k)).toEqual([]);
+  });
+
+  it("answers 401 without a token on every route that isn't public (so none is open by mistake)", async () => {
+    const closed = Object.entries(ROUTES).filter(([, r]) => r.kind === "self" || r.kind === "school" || r.kind === "platform");
+    const open: string[] = [];
+    for (const [route] of closed) {
+      const [method, path] = route.split(" ") as [string, string];
+      const url = path.replace(/:\w+/g, "00000000-0000-4000-8000-000000000000");
+      const res = await request(app.getHttpServer())[method.toLowerCase() as "get"](url).send({});
+      if (res.status !== 401) open.push(`${route} → ${res.status}`);
+    }
+    expect(open).toEqual([]);
   });
 });

@@ -16,6 +16,8 @@ x-server-env: &server-env
   STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
   STORAGE_DIR: /data/files
   FILES_SIGNING_KEY: ${FILES_SIGNING_KEY:?set FILES_SIGNING_KEY in infra/.env (openssl rand -hex 32)}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in infra/.env (openssl rand -hex 32)}
+  SECRETS_KEY: ${SECRETS_KEY:?set SECRETS_KEY in infra/.env (openssl rand -hex 32)}
   S3_BUCKET: ${S3_BUCKET:-}
   S3_REGION: ${S3_REGION:-ap-south-1}
 

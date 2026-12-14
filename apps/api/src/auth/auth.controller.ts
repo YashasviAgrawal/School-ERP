@@ -1,0 +1,234 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, Res } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
+import type { Request, Response } from "express";
+import {
+  ChangePassword,
+  type ClientKind,
+  type DeviceSession,
+  type Me,
+  OtpRequest,
+  type OtpSent,
+  OtpSignIn,
+  PasswordSignIn,
+  PlatformSignIn,
+  RefreshRequest,
+  SelectMembership,
+  StudentSignIn,
+} from "@erp/contracts";
+import { env } from "../config/env";
+import { AppError } from "../common/errors";
+import { ZodPipe } from "../common/zod.pipe";
+import type { PlatformAccess, SchoolAccess } from "./access";
+import { AuthService, type Meta } from "./auth.service";
+import { Member, PlatformOnly, PlatformUser, Public, SignedIn } from "./decorators";
+import type { Issued } from "./sessions";
+
+/** The web keeps its refresh token here: httpOnly, first-party (same origin through the proxy). */
+export const SCHOOL_COOKIE = "erp_rt";
+export const PLATFORM_COOKIE = "erp_prt";
+const SCHOOL_COOKIE_PATH = "/api/v2/auth";
+const PLATFORM_COOKIE_PATH = "/api/v2/platform/auth";
+
+/** Sign-in routes: 10 tries a minute from one address, on top of the per-account lock. */
+const SIGN_IN_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+
+const secure = () => env().COOKIE_SECURE ?? env().NODE_ENV === "production";
+
+function meta(req: Request, device?: string): Meta {
+  return { ip: req.ip ?? null, device: device ?? deviceName(req.headers["user-agent"]), requestId: typeof (req as { id?: unknown }).id === "string" ? (req as { id: string }).id : null };
+}
+
+/** "Chrome on Windows", "Safari on iPhone"… from the User-Agent. */
+export function deviceName(ua: string | undefined): string | null {
+  if (!ua) return null;
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : null;
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : null;
+  if (browser && os) return `${browser} on ${os}`;
+  return browser ?? os ?? ua.slice(0, 60);
+}
+
+function setCookie(res: Response, name: string, path: string, issued: Issued) {
+  res.cookie(name, issued.refreshToken, { httpOnly: true, sameSite: "lax", secure: secure(), path, expires: issued.refreshExpires });
+}
+
+function clearCookie(res: Response, name: string, path: string) {
+  res.clearCookie(name, { httpOnly: true, sameSite: "lax", secure: secure(), path });
+}
+
+/**
+ * The refresh token comes from the app's body, or from the web's cookie. A
+ * cookie is only accepted with the X-ERP-Client header, which a page on
+ * another site can't send without CORS allowing it.
+ */
+function refreshToken(req: Request, cookie: string, bodyToken?: string): { token?: string; client: ClientKind } {
+  if (bodyToken) return { token: bodyToken, client: "app" };
+  const fromCookie = (req.cookies as Record<string, string> | undefined)?.[cookie];
+  if (fromCookie && req.headers["x-erp-client"] !== "web") throw new AppError("CLIENT_HEADER_MISSING", "This request needs the X-ERP-Client header.", 400);
+  return { token: fromCookie, client: "web" };
+}
+
+@Controller("auth")
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  private send(res: Response, out: { body: unknown; issued?: Issued }, client: ClientKind) {
+    if (out.issued && client === "web") setCookie(res, SCHOOL_COOKIE, SCHOOL_COOKIE_PATH, out.issued);
+    return out.body;
+  }
+
+  @Public()
+  @Throttle(SIGN_IN_LIMIT)
+  @Post("password")
+  @HttpCode(200)
+  async password(@Body(new ZodPipe(PasswordSignIn)) body: PasswordSignIn, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.send(res, await this.auth.password(body, meta(req, body.device)), body.client);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post("otp/request")
+  @HttpCode(200)
+  requestOtp(@Body(new ZodPipe(OtpRequest)) body: { phone: string; surface: "admin" | "app" }): Promise<OtpSent> {
+    return this.auth.requestOtp(body);
+  }
+
+  @Public()
+  @Throttle(SIGN_IN_LIMIT)
+  @Post("otp/verify")
+  @HttpCode(200)
+  async verifyOtp(
+    @Body(new ZodPipe(OtpSignIn)) body: { phone: string; code: string; surface: "admin" | "app"; client: ClientKind; school?: string; device?: string },
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.send(res, await this.auth.verifyOtp(body, meta(req, body.device)), body.client);
+  }
+
+  @Public()
+  @Throttle(SIGN_IN_LIMIT)
+  @Post("student")
+  @HttpCode(200)
+  async student(
+    @Body(new ZodPipe(StudentSignIn)) body: { school: string; admissionNo: string; password: string; client: ClientKind; device?: string },
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.send(res, await this.auth.student(body, meta(req, body.device)), body.client);
+  }
+
+  @Public()
+  @Throttle(SIGN_IN_LIMIT)
+  @Post("select")
+  @HttpCode(200)
+  async select(
+    @Body(new ZodPipe(SelectMembership)) body: { selectionToken: string; membershipId: string; client: ClientKind; device?: string },
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.send(res, await this.auth.select(body, meta(req, body.device)), body.client);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post("refresh")
+  @HttpCode(200)
+  async refresh(@Body(new ZodPipe(RefreshRequest)) body: { refreshToken?: string }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const { token, client } = refreshToken(req, SCHOOL_COOKIE, body.refreshToken);
+    try {
+      return this.send(res, await this.auth.refresh(token, client, meta(req)), client);
+    } catch (e) {
+      if (client === "web" && e instanceof AppError && e.code === "UNAUTHENTICATED") clearCookie(res, SCHOOL_COOKIE, SCHOOL_COOKIE_PATH);
+      throw e;
+    }
+  }
+
+  /** Sign out this device. Works with an expired access token, so it is public; the refresh token is the proof. */
+  @Public()
+  @Post("sign-out")
+  @HttpCode(204)
+  async signOut(@Body(new ZodPipe(RefreshRequest)) body: { refreshToken?: string }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = body.refreshToken ?? (req.cookies as Record<string, string> | undefined)?.[SCHOOL_COOKIE];
+    await this.auth.signOutDevice(token);
+    clearCookie(res, SCHOOL_COOKIE, SCHOOL_COOKIE_PATH);
+  }
+
+  @SignedIn()
+  @Post("sign-out-everywhere")
+  @HttpCode(204)
+  async signOutEverywhere(@Member() who: SchoolAccess, @Res({ passthrough: true }) res: Response) {
+    await this.auth.signOutEverywhere(who);
+    clearCookie(res, SCHOOL_COOKIE, SCHOOL_COOKIE_PATH);
+  }
+
+  @SignedIn()
+  @Get("me")
+  me(@Member() who: SchoolAccess): Promise<Me> {
+    return this.auth.me(who);
+  }
+
+  @SignedIn()
+  @Get("devices")
+  devices(@Member() who: SchoolAccess): Promise<DeviceSession[]> {
+    return this.auth.devices(who);
+  }
+
+  @SignedIn()
+  @Delete("devices/:id")
+  @HttpCode(204)
+  async endDevice(@Member() who: SchoolAccess, @Param("id", new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string) {
+    await this.auth.endDevice(who, id);
+  }
+
+  @SignedIn()
+  @Throttle(SIGN_IN_LIMIT)
+  @Put("password")
+  @HttpCode(204)
+  async changePassword(@Member() who: SchoolAccess, @Body(new ZodPipe(ChangePassword)) body: { current?: string; next: string }, @Req() req: Request) {
+    await this.auth.changePassword(who, body, meta(req));
+  }
+}
+
+@Controller("platform/auth")
+export class PlatformAuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Public()
+  @Throttle(SIGN_IN_LIMIT)
+  @Post("sign-in")
+  @HttpCode(200)
+  async signIn(@Body(new ZodPipe(PlatformSignIn)) body: { email: string; password: string; code: string }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const out = await this.auth.platformSignIn(body, meta(req));
+    setCookie(res, PLATFORM_COOKIE, PLATFORM_COOKIE_PATH, out.issued);
+    return out.body;
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post("refresh")
+  @HttpCode(200)
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const { token } = refreshToken(req, PLATFORM_COOKIE);
+    try {
+      const out = await this.auth.platformRefresh(token, meta(req));
+      setCookie(res, PLATFORM_COOKIE, PLATFORM_COOKIE_PATH, out.issued);
+      return out.body;
+    } catch (e) {
+      if (e instanceof AppError && e.code === "UNAUTHENTICATED") clearCookie(res, PLATFORM_COOKIE, PLATFORM_COOKIE_PATH);
+      throw e;
+    }
+  }
+
+  @Public()
+  @Post("sign-out")
+  @HttpCode(204)
+  async signOut(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.auth.platformSignOut((req.cookies as Record<string, string> | undefined)?.[PLATFORM_COOKIE]);
+    clearCookie(res, PLATFORM_COOKIE, PLATFORM_COOKIE_PATH);
+  }
+
+  @PlatformOnly()
+  @Get("me")
+  me(@PlatformUser() who: PlatformAccess) {
+    return this.auth.platformMe(who);
+  }
+}

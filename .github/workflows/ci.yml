@@ -80,4 +80,4 @@ jobs:
             -v "$PWD/infra/nginx/proxy.conf:/etc/nginx/snippets/proxy.conf:ro" \
             nginx:1.27-alpine nginx -t
       - name: Compose file is valid
-        run: FILES_SIGNING_KEY=ci-only-0123456789abcdef0123456789abcdef docker compose -f infra/docker-compose.yml config --quiet
+        run: FILES_SIGNING_KEY=ci-only-0123456789abcdef0123456789abcdef JWT_SECRET=ci-only-jwt-0123456789abcdef0123456789 SECRETS_KEY=$(openssl rand -hex 32) docker compose -f infra/docker-compose.yml config --quiet

@@ -10,7 +10,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 |---|---|---|---|
 | 1 | Monorepo foundation, infra & design system | ✅ | `pnpm dev` runs API, worker, admin, console and the mobile web app; typecheck, lint, tests and builds green |
 | 2 | Multi-school data core (the three locks) | ✅ | Prisma 7 schema and migrations, FORCE RLS on every school table, `db.school()`, audit and platform access logs, files service, route registry; 19 database and 19 API tests |
-| 3 | Identity, roles & permissions ★ | ⬜ | |
+| 3 | Identity, roles & permissions ★ | 🟡 | Sign-in API done (all seven roles, tokens, guard, cross-school probes); roles API and screens next |
 | 4 | Platform console | ⬜ | |
 | 5 | Academic structure & people | ⬜ | |
 | 6 | Mobile app, notifications & notices | ⬜ | |
@@ -22,6 +22,15 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-14 · Module 3 (part 1) — Sign-in API and the permission guard
+- **Tables:** `users` (one person across schools; email and phone unique), `memberships` (person, school, role), `roles`, `role_permissions` (with "all classes" or "own classes only"), `refresh_tokens`, `student_logins`, `otp_codes`, `platform_sessions`. School tables get row-level security from the same function as before. Two read-only policies let a person see **their own** memberships and those roles' names, and only while no school is set (`db.user()`), which the school picker needs; a schema test allows no other extra policy.
+- **Permissions:** the catalogue lives in `packages/contracts` (39 permissions in 13 groups, each tied to a plan module or always on) with the seven default roles of the tech plan: School admin, Principal, Accountant, Front office, Teacher (own classes only), Student, Parent. `ensureDefaultRoles()` gives a school its roles; the seed now uses it.
+- **Sign-in:** staff and teachers with email or mobile number and a password; parents and teachers with a 6-digit SMS code (DLT template id on every message, 5 minutes, one use, 5 tries; one code every 30 seconds and 5 an hour per number; the same answer for unknown numbers); students with the school code, admission number and password; console users with email, password and an authenticator code (RFC 6238, each code works once). Five wrong passwords lock that account's password sign-in for 15 minutes. Several schools or roles ⇒ a signed 10-minute choice token and a picker; a school hint (branded app, own admin address) narrows the choice.
+- **Tokens:** 15-minute access JWT with the school in it; refresh tokens rotate on every use and are stored hashed; an old token coming back ends that device's whole sign-in, while a repeat within seconds (two tabs) gets "try again". Web: httpOnly cookie on `/api/v2/auth`, accepted only with the `X-ERP-Client` header. App: token in the body for SecureStore. Sign out, sign out everywhere, a list of signed-in devices with "sign out this device", and password change (which signs out the other devices).
+- **Guard:** one global guard; every route declares `@Public()`, `@SignedIn()`, `@Permission("fees.waive")` or `@PlatformOnly()`, and a route without one is refused. The caller is loaded from the database on each request, so a suspended membership, a paused school or a downgraded plan applies at once; a permission outside the plan answers "isn't part of your school's plan".
+- **Lock 3:** the route registry now has "self" routes (no id) and probed "school" routes; `cross-school.test.ts` signs in as School A's admin and sends School B's ids, which must answer 404; every non-public route must answer 401 without a token.
+- **Checked:** 21 sign-in tests, 4 cross-school and registry tests, 11 new database tests (default roles, the sign-in policies, password hashing, sealed secrets, the report role can't read hashes); 45 API and 30 database tests in all.
 
 ### 2026-12-14 · Module 2 — Multi-school data core (the three locks)
 - **`packages/db`:** Prisma 7 (`prisma-client` generator, CommonJS output, `pg` driver adapter). Global tables `plans`, `plan_modules`, `schools` (code, slug, own domain, status, plan, brand), `platform_users` (role, TOTP secret). School tables `audit_log`, `platform_access_log` and `files`; every one has `school_id` first, `UNIQUE (school_id, id)` and indexes that start with `school_id`. Ids are UUID v7.
@@ -54,8 +63,8 @@ _Newest first. Each entry: date · module · what changed._
 - Started this rebuild on its own branch, `claude/erp-v2-monorepo`, from `main`. The first build (single Next.js app with Drizzle) stays on `claude/vigilant-cerf-9dkx5x`; its working domain logic is ported here module by module.
 
 ## Pending (next up)
-- Module 3: identity, roles and permissions: staff and parent sign-in (OTP), JWT with the school inside, refresh in an httpOnly cookie (web) or SecureStore (app), the permission catalogue, editable roles, the guard, and the first school routes in the cross-school registry with School A tokens probing School B.
-- Module 3 also adds the signed-in file endpoints (ask for an upload link, confirm, download link) on top of the files service.
+- Module 3, rest: roles and team access API (editable roles within the plan, the last-admin guard, audit log viewer), the admin panel's sign-in, picker, roles editor, team and audit screens, and the app's sign-in for each role.
+- The signed-in file endpoints (ask for an upload link, confirm, download link) arrive with the first screen that uploads (school logo, Module 4).
 - Module 4: the console guard that calls `logPlatformVisit()` on every visit into a school.
 - S3 is tested by checking the presigned links; a real bucket or MinIO has not been exercised here.
 - Docker images are built in CI only: this environment has no Docker daemon. Their bundles were checked by running the same `pnpm deploy` output and the Next standalone server directly.
@@ -75,3 +84,7 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-14 | Audit and platform access rows are insert-only for the app role | A log that the app can rewrite proves nothing |
 | 2026-12-14 | Console visits are logged in the visited school's own table | The school can see who from the platform looked at its data, and why |
 | 2026-12-14 | Prisma 7 client generated as CommonJS with `.js` import paths | The NestJS API and the worker load it as compiled JavaScript without a bundler |
+| 2026-12-14 | Tokens signed in-house (HS256 with `node:crypto`), passwords with scrypt, authenticator codes per RFC 6238 | No native modules in the Docker images; each piece is small and covered by tests |
+| 2026-12-14 | The caller's role and permissions are read from the database on every request, not trusted from the token | Removing someone, changing a role or downgrading a plan works at once, not after 15 minutes |
+| 2026-12-14 | Refresh tokens carry their school (`<school>.<id>.<secret>`) and live in a school table | Refreshing runs inside that school's row-level security like everything else |
+| 2026-12-14 | Sign-in before a school is chosen uses two narrow read-only policies (own memberships, their roles), active only when no school is set | The picker needs a person's schools; a school transaction still sees only its own school |

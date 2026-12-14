@@ -84,6 +84,10 @@ model School {
   auditLog       AuditLog[]
   platformVisits PlatformAccessLog[]
   files          File[]
+  roles          Role[]
+  memberships    Membership[]
+  refreshTokens  RefreshToken[]
+  studentLogins  StudentLogin[]
 
   @@map("schools")
 }
@@ -112,9 +116,72 @@ model PlatformUser {
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  visits PlatformAccessLog[]
+  visits   PlatformAccessLog[]
+  sessions PlatformSession[]
 
   @@map("platform_users")
+}
+
+/// A console sign-in: one row per refresh token. Rotated on every refresh;
+/// showing an already-rotated token again ends the whole family (stolen token).
+model PlatformSession {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  platformUserId String    @map("platform_user_id") @db.Uuid
+  familyId       String    @map("family_id") @db.Uuid
+  secretHash     String    @map("secret_hash")
+  device         String?
+  ip             String?
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  rotatedAt      DateTime? @map("rotated_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  platformUser PlatformUser @relation(fields: [platformUserId], references: [id], onDelete: Cascade)
+
+  @@index([platformUserId])
+  @@index([familyId])
+  @@map("platform_sessions")
+}
+
+/// One person, whatever their schools and roles. Phone and email are unique
+/// across the platform: a parent with children in two schools is one user
+/// with two memberships, and picks the school after signing in.
+model User {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  name         String
+  /// stored lower-case
+  email        String?   @unique
+  /// +<country><number>, e.g. +919829012345
+  phone        String?   @unique
+  /// scrypt; null for people who sign in with an OTP only
+  passwordHash String?   @map("password_hash")
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+  studentLogins StudentLogin[]
+
+  @@map("users")
+}
+
+/// Sign-in codes sent by SMS. Only a hash is kept; a code works once, for
+/// five minutes, and five wrong tries burn it.
+model OtpCode {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  phone      String
+  purpose    String    @default("sign_in")
+  codeHash   String    @map("code_hash")
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([phone, createdAt(sort: Desc)])
+  @@map("otp_codes")
 }
 
 // ---------------------------------------------------------------------------
@@ -196,4 +263,140 @@ model File {
   @@unique([schoolId, key])
   @@index([schoolId, purpose, createdAt(sort: Desc)])
   @@map("files")
+}
+
+enum Audience {
+  staff
+  student
+  parent
+
+  @@map("audience")
+}
+
+enum GrantScope {
+  all
+  assigned
+
+  @@map("grant_scope")
+}
+
+/// A school's roles. Every school starts with the default roles (School
+/// admin, Principal, Accountant, Front office, Teacher, Student, Parent);
+/// its admin can change them and add more, within the school's plan.
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  /// the default role this is ("school_admin", "teacher"…); null for roles the school made
+  key         String?
+  name        String
+  description String?
+  audience    Audience @default(staff)
+  color       String   @default("#4f46e5")
+  /// Student and Parent are fixed: their access comes from the family link
+  editable    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  memberships Membership[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@unique([schoolId, key])
+  @@map("roles")
+}
+
+/// One permission of a role ("fees.collect"), for every class or only the
+/// person's own classes.
+model RolePermission {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  schoolId   String     @map("school_id") @db.Uuid
+  roleId     String     @map("role_id") @db.Uuid
+  permission String
+  scope      GrantScope @default(all)
+
+  role Role @relation(fields: [schoolId, roleId], references: [schoolId, id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, roleId, permission])
+  @@map("role_permissions")
+}
+
+enum MembershipStatus {
+  active
+  suspended
+
+  @@map("membership_status")
+}
+
+/// A person in a school with a role. A teacher whose child studies in the
+/// same school has two memberships (Teacher and Parent) and picks one.
+model Membership {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  schoolId   String           @map("school_id") @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  roleId     String           @map("role_id") @db.Uuid
+  status     MembershipStatus @default(active)
+  lastSeenAt DateTime?        @map("last_seen_at") @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school        School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role          Role           @relation(fields: [schoolId, roleId], references: [schoolId, id], onDelete: Restrict, onUpdate: NoAction)
+  refreshTokens RefreshToken[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, userId, roleId])
+  @@index([schoolId, roleId])
+  @@map("memberships")
+}
+
+/// A signed-in device: one row per refresh token. Rotated on every refresh;
+/// an already-rotated token shown again ends the whole family. Revoking the
+/// rows of a lost phone signs it out.
+model RefreshToken {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  schoolId      String    @map("school_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  membershipId  String    @map("membership_id") @db.Uuid
+  familyId      String    @map("family_id") @db.Uuid
+  secretHash    String    @map("secret_hash")
+  device        String?
+  ip            String?
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  rotatedAt     DateTime? @map("rotated_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?   @map("revoked_reason")
+  lastUsedAt    DateTime? @map("last_used_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school     School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, membershipId])
+  @@index([schoolId, familyId])
+  @@map("refresh_tokens")
+}
+
+/// How a student signs in: the school's code, their admission number and a
+/// password (kept on the user). Module 5 links it to the student record.
+model StudentLogin {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  admissionNo String   @map("admission_no")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, admissionNo])
+  @@unique([schoolId, userId])
+  @@map("student_logins")
 }

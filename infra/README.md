@@ -15,7 +15,7 @@ one Redis, one file store.
 
 ## Run it all in Docker
 
-Copy the settings and set `FILES_SIGNING_KEY` (compose refuses to start without it):
+Copy the settings and set `FILES_SIGNING_KEY`, `JWT_SECRET` and `SECRETS_KEY` (compose refuses to start without them; each one from `openssl rand -hex 32`):
 
 ```bash
 cp infra/.env.example infra/.env

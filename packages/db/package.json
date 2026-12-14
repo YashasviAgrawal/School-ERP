@@ -16,8 +16,8 @@
   },
   "scripts": {
     "generate": "prisma generate",
-    "build": "prisma generate && tsc -p tsconfig.json",
-    "typecheck": "prisma generate && tsc -p tsconfig.check.json",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.check.json",
     "lint": "eslint src scripts test",
     "test": "vitest run",
     "migrate": "prisma migrate deploy && tsx scripts/rls.ts",
@@ -27,6 +27,7 @@
     "dev": "prisma generate && tsc -p tsconfig.json --watch --preserveWatchOutput"
   },
   "dependencies": {
+    "@erp/contracts": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "pg": "8.23.1"
@@ -37,7 +38,6 @@
     "@types/pg": "8.23.1",
     "prisma": "7.10.1",
     "tsx": "4.23.16",
-    "vitest": "5.1.2",
-    "@erp/contracts": "workspace:*"
+    "vitest": "5.1.2"
   }
 }

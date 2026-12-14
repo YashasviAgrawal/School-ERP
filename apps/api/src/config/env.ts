@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { DEV_SECRETS_KEY } from "@erp/db";
+
+const DEV_JWT_SECRET = "dev-only-jwt-secret-change-me-0123456789abcdef";
+const bool = z.enum(["true", "false", "1", "0"]).transform((v) => v === "true" || v === "1");
 
 const Env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -26,6 +30,28 @@ const Env = z.object({
   S3_REGION: z.string().default("ap-south-1"),
   /** for S3-compatible stores (MinIO) */
   S3_ENDPOINT: z.string().url().optional(),
+  /** signs access tokens (HS256); a long random value in production */
+  JWT_SECRET: z.string().min(32).default(DEV_JWT_SECRET),
+  /** encrypts secrets kept in the database (authenticator seeds): 64 hex characters */
+  SECRETS_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, "use 64 hex characters (openssl rand -hex 32)")
+    .default(DEV_SECRETS_KEY),
+  /** minutes an access token works */
+  ACCESS_TOKEN_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+  /** days a signed-in phone stays signed in without opening the app */
+  APP_SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+  /** days a browser stays signed in */
+  WEB_SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+  /** hours a console sign-in lasts */
+  PLATFORM_SESSION_HOURS: z.coerce.number().int().min(1).max(72).default(12),
+  /** Secure cookies (HTTPS only); on by default in production */
+  COOKIE_SECURE: bool.optional(),
+  /** SMS: "console" logs the message (development); real providers arrive with notifications (Module 6) */
+  SMS_DRIVER: z.enum(["console"]).default("console"),
+  /** the DLT template id registered for the sign-in code SMS */
+  SMS_DLT_OTP_TEMPLATE_ID: z.string().default("1107000000000000000"),
+  SMS_SENDER_ID: z.string().default("SCHERP"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
@@ -62,6 +88,12 @@ export function env(): Env {
   }
   if (parsed.data.NODE_ENV === "production" && parsed.data.FILES_SIGNING_KEY.startsWith("dev-only")) {
     throw new Error("Invalid environment:\n  FILES_SIGNING_KEY: set a long random value in production");
+  }
+  if (parsed.data.NODE_ENV === "production" && parsed.data.JWT_SECRET === DEV_JWT_SECRET) {
+    throw new Error("Invalid environment:\n  JWT_SECRET: set a long random value in production (openssl rand -hex 32)");
+  }
+  if (parsed.data.NODE_ENV === "production" && parsed.data.SECRETS_KEY.toLowerCase() === DEV_SECRETS_KEY) {
+    throw new Error("Invalid environment:\n  SECRETS_KEY: set your own value in production (openssl rand -hex 32)");
   }
   if (parsed.data.STORAGE_DRIVER === "s3" && !parsed.data.S3_BUCKET) {
     throw new Error("Invalid environment:\n  S3_BUCKET: required when STORAGE_DRIVER is s3");

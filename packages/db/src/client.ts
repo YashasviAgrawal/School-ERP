@@ -53,6 +53,23 @@ export function createDb(connectionString: string, opts: DbOptions = {}) {
   }
 
   /**
+   * The signed-in person before a school is chosen: no school in the
+   * context, only app.user_id. School tables then show nothing, except the
+   * person's own memberships and their roles (read-only), which the school
+   * picker needs.
+   */
+  async function user<T>(userId: string, fn: (tx: Tx) => Promise<T>, timeoutMs = 15_000): Promise<T> {
+    if (typeof userId !== "string" || !UUID.test(userId)) throw new Error(`db.user() needs the person's id; got ${JSON.stringify(userId)}`);
+    return prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`select set_config('app.school_id', '', true), set_config('app.user_id', ${userId}, true)`;
+        return fn(tx);
+      },
+      { timeout: timeoutMs, maxWait: 5_000 },
+    );
+  }
+
+  /**
    * Platform tables (plans, schools, platform users) without a school.
    * School tables answer nothing here: there is no school in the context.
    */
@@ -63,6 +80,7 @@ export function createDb(connectionString: string, opts: DbOptions = {}) {
   return {
     prisma,
     school,
+    user,
     platform,
     /** for health checks */
     ping: () => prisma.$queryRaw`select 1`,

@@ -8,10 +8,13 @@ import { env } from "./config/env";
 import { ErrorFilter } from "./common/error.filter";
 import { RedisThrottlerStorage } from "./common/throttler.storage";
 import { REDIS, RedisModule } from "./common/redis.module";
+import { AuthGuard } from "./auth/auth.guard";
+import { AuthModule } from "./auth/auth.module";
 import { DbModule } from "./db/db.module";
 import { FilesModule } from "./files/files.module";
 import { HealthModule } from "./health/health.module";
 import { JobsModule } from "./jobs/jobs.module";
+import { SmsModule } from "./notify/sms";
 
 @Module({
   imports: [
@@ -27,8 +30,9 @@ import { JobsModule } from "./jobs/jobs.module";
         },
         // every line carries the school, so one school's issues can be filtered
         customProps: (req) => {
-          const auth = (req as { auth?: { sid?: string | null; role?: string } }).auth;
-          return { schoolId: auth?.sid ?? null, role: auth?.role ?? null };
+          const auth = (req as { auth?: { kind: string; schoolId?: string; roleKey?: string | null; role?: string } }).auth;
+          if (!auth) return { schoolId: null, role: null };
+          return auth.kind === "platform" ? { schoolId: null, role: `platform:${auth.role}` } : { schoolId: auth.schoolId ?? null, role: auth.roleKey ?? "custom" };
         },
         redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
         autoLogging: { ignore: (req) => req.url === "/api/v2/health" },
@@ -37,7 +41,7 @@ import { JobsModule } from "./jobs/jobs.module";
     }),
     RedisModule,
     DbModule,
-    // 300 requests a minute per client by default; sign-in routes set tighter limits (Module 3)
+    // 300 requests a minute per client by default; sign-in routes set tighter limits
     ThrottlerModule.forRootAsync({
       useFactory: (redis: Redis) => ({
         throttlers: [{ name: "default", ttl: 60_000, limit: 300 }],
@@ -45,13 +49,17 @@ import { JobsModule } from "./jobs/jobs.module";
       }),
       inject: [REDIS],
     }),
+    SmsModule,
+    AuthModule,
     JobsModule,
     FilesModule,
     HealthModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
+    // rate limits first, then who may call the route (every route declares it)
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useExisting: AuthGuard },
   ],
 })
 export class AppModule {}

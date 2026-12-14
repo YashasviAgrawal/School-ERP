@@ -13,8 +13,8 @@
     "test": "turbo run test",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\"",
     "db:migrate": "pnpm --filter @erp/db run migrate",
-    "db:seed": "turbo run build --filter=@erp/db^... --output-logs=errors-only && pnpm --filter @erp/db run seed",
-    "db:reset": "turbo run build --filter=@erp/db^... --output-logs=errors-only && pnpm --filter @erp/db run reset"
+    "db:seed": "turbo run build --filter=@erp/db --output-logs=errors-only && pnpm --filter @erp/db run seed",
+    "db:reset": "turbo run build --filter=@erp/db --output-logs=errors-only && pnpm --filter @erp/db run reset"
   },
   "devDependencies": {
     "prettier": "3.10.3",

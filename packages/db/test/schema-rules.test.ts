@@ -18,7 +18,9 @@ afterAll(() => c?.end());
 
 describe("schema rules (fail when a new table breaks them)", () => {
   it("finds the school tables", () => {
-    expect(schoolTables).toEqual(expect.arrayContaining(["audit_log", "files", "platform_access_log"]));
+    expect(schoolTables).toEqual(
+      expect.arrayContaining(["audit_log", "files", "platform_access_log", "roles", "role_permissions", "memberships", "refresh_tokens", "student_logins"]),
+    );
   });
 
   it("every school table has FORCE row-level security and the one school policy", async () => {
@@ -31,6 +33,21 @@ describe("schema rules (fail when a new table breaks them)", () => {
     );
     const bad = rows.filter((r) => !r.rls || !r.force || !/erp_current_school\(\)/.test(r.using_expr ?? "") || !/erp_current_school\(\)/.test(r.check_expr ?? ""));
     expect(bad.map((r) => r.t), "school tables without RLS: run erp_secure_school_tables() in the migration").toEqual([]);
+  });
+
+  it("has no extra policy on a school table but the two read-only sign-in ones, and those only work without a school", async () => {
+    const ALLOWED = new Set(["memberships.own_memberships", "roles.own_roles"]);
+    const { rows } = await c.query(
+      `select c.relname || '.' || p.polname as name, p.polcmd as cmd, pg_get_expr(p.polqual, p.polrelid) as qual
+       from pg_policy p join pg_class c on c.oid = p.polrelid
+       where c.relname = any($1) and p.polname not in ('school_isolation', 'report_read_all')`,
+      [schoolTables],
+    );
+    expect(rows.filter((r) => !ALLOWED.has(r.name)).map((r) => r.name)).toEqual([]);
+    for (const r of rows) {
+      expect(r.cmd, r.name).toBe("r");
+      expect(r.qual, r.name).toMatch(/erp_current_school\(\) IS NULL/);
+    }
   });
 
   it("every school table has UNIQUE (school_id, id), so others can point at it with a composite key", async () => {

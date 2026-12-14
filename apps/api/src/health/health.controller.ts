@@ -1,6 +1,7 @@
 import { Controller, Get, Inject } from "@nestjs/common";
 import type { Redis } from "ioredis";
 import { SkipThrottle } from "@nestjs/throttler";
+import { Public } from "../auth/decorators";
 import type { HealthResponse } from "@erp/contracts";
 import { DB, type Db } from "../db/db.module";
 import { REDIS } from "../common/redis.module";
@@ -18,6 +19,7 @@ async function timed(fn: () => Promise<unknown>) {
 }
 
 /** For the uptime check: answers 200 with each dependency's state. */
+@Public()
 @SkipThrottle()
 @Controller("health")
 export class HealthController {
