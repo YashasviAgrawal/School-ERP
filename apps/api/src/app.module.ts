@@ -5,10 +5,11 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import type { Redis } from "ioredis";
 import { LoggerModule } from "nestjs-pino";
 import { env } from "./config/env";
-import { DatabaseModule } from "./common/database.module";
 import { ErrorFilter } from "./common/error.filter";
 import { RedisThrottlerStorage } from "./common/throttler.storage";
 import { REDIS, RedisModule } from "./common/redis.module";
+import { DbModule } from "./db/db.module";
+import { FilesModule } from "./files/files.module";
 import { HealthModule } from "./health/health.module";
 import { JobsModule } from "./jobs/jobs.module";
 
@@ -35,7 +36,7 @@ import { JobsModule } from "./jobs/jobs.module";
       },
     }),
     RedisModule,
-    DatabaseModule,
+    DbModule,
     // 300 requests a minute per client by default; sign-in routes set tighter limits (Module 3)
     ThrottlerModule.forRootAsync({
       useFactory: (redis: Redis) => ({
@@ -45,6 +46,7 @@ import { JobsModule } from "./jobs/jobs.module";
       inject: [REDIS],
     }),
     JobsModule,
+    FilesModule,
     HealthModule,
   ],
   providers: [

@@ -1,9 +1,8 @@
 import { Controller, Get, Inject } from "@nestjs/common";
 import type { Redis } from "ioredis";
-import type { Pool } from "pg";
 import { SkipThrottle } from "@nestjs/throttler";
 import type { HealthResponse } from "@erp/contracts";
-import { PG } from "../common/database.module";
+import { DB, type Db } from "../db/db.module";
 import { REDIS } from "../common/redis.module";
 import { env } from "../config/env";
 import { HEARTBEAT_KEY } from "../worker/heartbeat";
@@ -24,12 +23,12 @@ async function timed(fn: () => Promise<unknown>) {
 export class HealthController {
   constructor(
     @Inject(REDIS) private readonly redis: Redis,
-    @Inject(PG) private readonly pg: Pool,
+    @Inject(DB) private readonly db: Db,
   ) {}
 
   @Get()
   async health(): Promise<HealthResponse> {
-    const [db, redis] = await Promise.all([timed(() => this.pg.query("select 1")), timed(() => this.redis.ping())]);
+    const [db, redis] = await Promise.all([timed(() => this.db.ping()), timed(() => this.redis.ping())]);
     const checks: HealthResponse["checks"] = { db, redis };
     // the worker writes a heartbeat each minute; older than 3 minutes means it isn't running
     const beat = Number((await this.redis.get(HEARTBEAT_KEY).catch(() => null)) ?? 0);

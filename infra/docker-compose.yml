@@ -12,6 +12,12 @@ x-server-env: &server-env
   WEB_ORIGINS: ${WEB_ORIGINS:-http://localhost:8080,http://console.localhost:8080}
   APP_VERSION: ${APP_VERSION:-0.1.0}
   LOG_LEVEL: ${LOG_LEVEL:-info}
+  PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+  STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+  STORAGE_DIR: /data/files
+  FILES_SIGNING_KEY: ${FILES_SIGNING_KEY:?set FILES_SIGNING_KEY in infra/.env (openssl rand -hex 32)}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_REGION: ${S3_REGION:-ap-south-1}
 
 services:
   postgres:
@@ -37,19 +43,30 @@ services:
       interval: 5s
       retries: 10
 
+  # migrations and row-level security, as the owner role, before the API starts
+  migrate:
+    build: { context: .., dockerfile: infra/docker/Dockerfile, target: migrate }
+    environment:
+      DATABASE_OWNER_URL: postgresql://erp_owner:${ERP_OWNER_PASSWORD:-erp_owner_dev}@postgres:5432/erp
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
   api:
     build: { context: .., dockerfile: infra/docker/Dockerfile, target: api }
     environment: *server-env
+    volumes: [files:/data/files]
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     restart: unless-stopped
 
   worker:
     build: { context: .., dockerfile: infra/docker/Dockerfile, target: worker }
     environment: *server-env
+    volumes: [files:/data/files]
     depends_on:
-      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     restart: unless-stopped
 
@@ -75,3 +92,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  files:

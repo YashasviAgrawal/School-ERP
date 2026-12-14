@@ -6,6 +6,7 @@ import { Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { AppModule } from "../app.module";
 import { env } from "../config/env";
+import { DB, type Db } from "../db/db.module";
 import { JobsService, redisConnection } from "../jobs/jobs.service";
 import { handlerFor, registered } from "../jobs/processors";
 import { QUEUES } from "../jobs/queues";
@@ -20,6 +21,7 @@ export async function startWorker() {
   const app = await NestFactory.createApplicationContext(AppModule, { bufferLogs: true });
   app.useLogger(app.get(PinoLogger));
   const redis = new Redis(env().REDIS_URL);
+  const ctx = { db: app.get<Db>(DB) };
   registerHeartbeat((at) => redis.set(HEARTBEAT_KEY, String(at), "EX", 600));
   const workers = QUEUES.map(
     (q) =>
@@ -28,7 +30,7 @@ export async function startWorker() {
         async (job) => {
           const fn = handlerFor(q, job.name);
           if (!fn) throw new Error(`No handler for ${q}/${job.name}`);
-          return fn(job);
+          return fn(job, ctx);
         },
         { connection: redisConnection(), prefix: "erp", concurrency: q === "pdf" ? 2 : 5 },
       ),

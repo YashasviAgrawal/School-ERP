@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # One Dockerfile, one image per part (build with --target):
+#   migrate       applies migrations and row-level security (owner role)
 #   api, worker   NestJS API and the BullMQ worker (same code)
 #   admin, console  Next.js standalone servers
 # Build from the repo root: docker build -f infra/docker/Dockerfile --target api .
@@ -20,11 +21,18 @@ RUN pnpm turbo run build --filter=@erp/api --filter=@erp/worker --filter=@erp/ad
 RUN pnpm --filter=@erp/api --prod deploy --legacy /out/api \
  && pnpm --filter=@erp/worker --prod deploy --legacy /out/worker
 
+# ---- database migrations (run once per deploy, as the owner role) ----------
+FROM build AS migrate
+ENV NODE_ENV=production
+CMD ["pnpm", "--filter", "@erp/db", "run", "migrate"]
+
 # ---- API -------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS api
 WORKDIR /app
 ENV NODE_ENV=production PORT=4000
 COPY --from=build --chown=node:node /out/api ./
+# the files volume (local storage driver) must be writable by the app user
+RUN mkdir -p /data/files && chown node:node /data/files
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD wget -qO- http://127.0.0.1:4000/api/v2/health || exit 1
@@ -35,6 +43,7 @@ FROM ${NODE_IMAGE} AS worker
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /out/worker ./
+RUN mkdir -p /data/files && chown node:node /data/files
 USER node
 CMD ["node", "dist/main.js"]
 

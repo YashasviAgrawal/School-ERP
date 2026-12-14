@@ -140,17 +140,17 @@ Acceptance: `pnpm dev` starts all apps; `/api/v2/health` is green; admin, consol
 
 ### Module 2 — Multi-school data core (the three locks)
 **Goal:** one database that can't leak between schools. **Plan refs:** Multi-school data; Schema rules; Beyond the database.
-- [ ] `packages/db`: Prisma 7 schema (driver adapter), migrations, seed; global tables `schools`, `plans`, `plan_modules`, `platform_users`; school tables carry `school_id` first
-- [ ] Three database roles: owner (migrations), `app` (no BYPASSRLS), `report_ro` (read-only, console reports)
-- [ ] RLS generator: `FORCE ROW LEVEL SECURITY` + one policy on every table with `school_id`; a check that fails when a school table lacks it
-- [ ] Prisma school-context extension (`set_config('app.school_id', …, true)` in a transaction) and `db.school(id, fn)` for services; the same in the worker
-- [ ] Composite foreign keys `(school_id, id)` so a row can't point at another school's row
-- [ ] `audit_log` (user, school, action, entity, before/after, ip) with a helper used by every sensitive action
-- [ ] `platform_access_log` for every console visit into a school
-- [ ] Files service: keys `schools/<school_id>/…`, signed upload and download URLs after an access check; local-disk driver with the same interface, S3 driver
-- [ ] Redis key and job helpers that require `school_id`
-- [ ] Cross-school test harness: two schools, a School A login, and a registry of routes that **must** be listed (unlisted route ⇒ failing test)
-Acceptance: with RLS on and the app role, a query without a school context returns nothing; the database isolation tests pass.
+- [x] `packages/db`: Prisma 7 schema (driver adapter), migrations, seed; global tables `schools`, `plans`, `plan_modules`, `platform_users`; school tables carry `school_id` first
+- [x] Three database roles: owner (migrations), `app` (no BYPASSRLS), `report_ro` (read-only, console reports)
+- [x] RLS generator: `FORCE ROW LEVEL SECURITY` + one policy on every table with `school_id`; a check that fails when a school table lacks it
+- [x] Prisma school-context extension (`set_config('app.school_id', …, true)` in a transaction) and `db.school(id, fn)` for services; the same in the worker
+- [x] Composite foreign keys `(school_id, id)` so a row can't point at another school's row
+- [x] `audit_log` (user, school, action, entity, before/after, ip) with a helper used by every sensitive action
+- [x] `platform_access_log` for every console visit into a school (`logPlatformVisit`; the console guard that calls it lands with console sign-in in Module 4)
+- [x] Files service: keys `schools/<school_id>/…`, signed upload and download URLs after an access check; local-disk driver with the same interface, S3 driver
+- [x] Redis key and job helpers that require `school_id`
+- [x] Cross-school test harness: two schools, a School A login, and a registry of routes that **must** be listed (unlisted route ⇒ failing test) (two-school database suite and the route registry now; the School A sign-in and per-route probes run from Module 3, when there are tokens)
+Acceptance: with RLS on and the app role, a query without a school context returns nothing; the database isolation tests pass. ✅ (checked 2026-12-14)
 
 ### Module 3 — Identity, roles & permissions ★ (permissions management is the added feature)
 **Goal:** everyone signs in the way the plan says, and every route checks role and school in one line. **Plan refs:** Logins, roles and permissions.

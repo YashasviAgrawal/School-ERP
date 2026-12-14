@@ -10,6 +10,8 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'erp_owner') THEN
     CREATE ROLE erp_owner LOGIN PASSWORD 'erp_owner_dev';
   END IF;
+  -- prisma migrate dev makes a throwaway "shadow" database to check migrations
+  ALTER ROLE erp_owner CREATEDB;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'erp_app') THEN
     CREATE ROLE erp_app LOGIN PASSWORD 'erp_app_dev' NOBYPASSRLS;
   END IF;

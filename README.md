@@ -15,6 +15,7 @@ One TypeScript monorepo for a multi-school ERP: a NestJS + Prisma API, a Next.js
 | `apps/admin` | School admin panel, Next.js (port 3000) |
 | `apps/console` | Platform console, Next.js (port 3001) |
 | `apps/mobile` | Expo app for parents, students, teachers and staff (web on port 8081); `brands/<slug>.json` per school app |
+| `packages/db` | Prisma 7 schema, migrations (with row-level security), seed and `db.school(id, fn)` |
 | `packages/contracts` | Zod schemas and types shared by the API and every app |
 | `packages/api-client` | Typed fetch client with token refresh |
 | `packages/ui` | Design tokens, `styles.css`, shared components and the app shell |
@@ -37,11 +38,23 @@ cp .env.example .env
 psql -U postgres -f infra/postgres/init.sql
 ```
 
+Create the tables, switch on row-level security and add the demo plans and schools:
+
+```bash
+pnpm db:migrate
+```
+
+```bash
+pnpm db:seed
+```
+
 ```bash
 pnpm dev
 ```
 
 That starts the API (http://localhost:4000/api/v2/health), the worker, the admin panel (http://localhost:3000), the console (http://localhost:3001) and the mobile app on the web (http://localhost:8081).
+
+`pnpm db:reset` drops everything and runs the migrations and the seed again.
 
 Checks, as CI runs them:
 

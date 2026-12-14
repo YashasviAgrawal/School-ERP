@@ -9,7 +9,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | # | Module | Status | Notes |
 |---|---|---|---|
 | 1 | Monorepo foundation, infra & design system | ✅ | `pnpm dev` runs API, worker, admin, console and the mobile web app; typecheck, lint, tests and builds green |
-| 2 | Multi-school data core (the three locks) | ⬜ | |
+| 2 | Multi-school data core (the three locks) | ✅ | Prisma 7 schema and migrations, FORCE RLS on every school table, `db.school()`, audit and platform access logs, files service, route registry; 19 database and 19 API tests |
 | 3 | Identity, roles & permissions ★ | ⬜ | |
 | 4 | Platform console | ⬜ | |
 | 5 | Academic structure & people | ⬜ | |
@@ -22,6 +22,20 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-14 · Module 2 — Multi-school data core (the three locks)
+- **`packages/db`:** Prisma 7 (`prisma-client` generator, CommonJS output, `pg` driver adapter). Global tables `plans`, `plan_modules`, `schools` (code, slug, own domain, status, plan, brand), `platform_users` (role, TOTP secret). School tables `audit_log`, `platform_access_log` and `files`; every one has `school_id` first, `UNIQUE (school_id, id)` and indexes that start with `school_id`. Ids are UUID v7.
+- **Lock 2, row-level security:** the migration adds `erp_current_school()` and `erp_secure_school_tables()`, which finds every table with a `school_id` column and turns on `FORCE ROW LEVEL SECURITY` with one `school_isolation` policy (read and write), a read-only policy for `erp_report`, and the grants. `pnpm db:migrate` runs the migrations and then this function, so a new table is covered as soon as it exists. `erp_app` can't change or delete audit rows, can't read the migrations table, and can't turn RLS off; `erp_report` reads every school but can't write or read platform users.
+- **School context:** `db.school(id, fn)` opens a transaction and sets `app.school_id` (and the user id) for that transaction only, so a pooled connection never carries one school into the next request. A missing or malformed id is refused before any query. `db.platform(fn)` is for the global tables.
+- **Composite foreign keys:** a row that points at another row of a school table does so through `(school_id, id)`, so it can't point into another school even by mistake (`files.replaces_id` is the first one; a schema test fails if a future one leaves `school_id` out).
+- **Audit:** `audit(tx, schoolId, entry)` and `changes(before, after)` keep only what changed and hide passwords, secrets, tokens, OTPs and PINs.
+- **Platform visits:** `logPlatformVisit()` writes who opened a school from the console, why (a reason is required) and what they did, into that school's own `platform_access_log`, so the school can see it.
+- **Files:** keys are `schools/<school_id>/<purpose>/<uuid>.<ext>`; each purpose (logo, photos, attachments, report cards, exam papers, imports, exports) has its own allowed types and size limit. Uploads and downloads go through short-lived signed links after a school check. Two drivers behind one interface: **local disk** (HMAC-signed links served by the API, written to a temporary file then moved into place, path checks) and **S3** (presigned PUT with type and size signed in, presigned GET).
+- **Jobs and Redis:** `schoolProcessor()` runs a job inside `db.school(job.schoolId)` and refuses a job without one; Redis keys for a school go through `schoolKey()`.
+- **Lock 3, the route registry:** `apps/api/test/isolation/routes.ts` lists every route with its kind (public, signed link, school, platform). The suite reads the live router and fails on any route that isn't listed, so a new endpoint can't ship without a cross-school check.
+- **Infra and CI:** a `migrate` image target and Compose service that runs before the API and worker; a `files` volume; `FILES_SIGNING_KEY` must be set in production (Compose stops with a message if it isn't). CI now migrates and seeds before the tests. `erp_owner` gets `CREATEDB` for Prisma's shadow database.
+- **Seed:** three plans (Starter, Standard, Premium, with their modules) and two schools, St. Anthony's Public School (Premium, CBSE) and Green Valley School (Standard, on trial). Safe to run again.
+- **Checked:** 19 database tests (no school context ⇒ no rows; School A can't read, change, delete, insert into or move rows to School B; the composite key refuses B's file; no leak through the pool; audit rows insert-only; RLS can't be switched off; the report role; schema rules on every school table and role) and 19 API tests (route registry, local upload and download round trip, other school's file ⇒ not found, forged, expired, wrong-type and too-big links, S3 presigning, school jobs, platform visit logging). Full `turbo run typecheck lint test build` green (31 tasks); the API runs from a production `pnpm deploy` bundle with `@erp/db`; `pnpm dev` from scratch brings up all four apps and the admin status card shows the database connected through Prisma.
 
 ### 2026-12-14 · Module 1 — Monorepo foundation, infra & design system
 - **Workspace:** pnpm workspaces (hoisted, so Metro and Next share one React) + Turborepo with `build`, `dev`, `typecheck`, `lint`, `test`. `pnpm dev` builds the shared packages first, then starts everything. `packages/config` holds the TypeScript bases (library, Nest, Next, React Native), ESLint flat configs and Prettier.
@@ -40,7 +54,10 @@ _Newest first. Each entry: date · module · what changed._
 - Started this rebuild on its own branch, `claude/erp-v2-monorepo`, from `main`. The first build (single Next.js app with Drizzle) stays on `claude/vigilant-cerf-9dkx5x`; its working domain logic is ported here module by module.
 
 ## Pending (next up)
-- Module 2: multi-school data core: `packages/db` (Prisma 7 schema, migrations, seed), FORCE RLS on every school table, `db.school(id, fn)`, composite foreign keys, `audit_log`, `platform_access_log`, files service, the cross-school test harness.
+- Module 3: identity, roles and permissions: staff and parent sign-in (OTP), JWT with the school inside, refresh in an httpOnly cookie (web) or SecureStore (app), the permission catalogue, editable roles, the guard, and the first school routes in the cross-school registry with School A tokens probing School B.
+- Module 3 also adds the signed-in file endpoints (ask for an upload link, confirm, download link) on top of the files service.
+- Module 4: the console guard that calls `logPlatformVisit()` on every visit into a school.
+- S3 is tested by checking the presigned links; a real bucket or MinIO has not been exercised here.
 - Docker images are built in CI only: this environment has no Docker daemon. Their bundles were checked by running the same `pnpm deploy` output and the Next standalone server directly.
 
 ## Decisions log
@@ -54,3 +71,7 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-14 | Shared UI shipped as TypeScript source (`transpilePackages`), contracts and client compiled to CommonJS | The NestJS API needs compiled packages; the design system needs Tailwind to see its class names |
 | 2026-12-14 | Upcoming features appear in the navigation with a page that says what they will do and which module builds them | People see the whole product from day one, and nothing pretends to work before it does |
 | 2026-12-14 | Outside services behind adapters with local stand-ins (files on disk with signed URLs, console SMS/WhatsApp/push, test payment gateway) | Everything can be run and tested here; production switches by environment variable |
+| 2026-12-14 | RLS is applied by a database function that migrations and `db:migrate` call, not written table by table | A new school table can't be forgotten; a schema test fails if one slips through |
+| 2026-12-14 | Audit and platform access rows are insert-only for the app role | A log that the app can rewrite proves nothing |
+| 2026-12-14 | Console visits are logged in the visited school's own table | The school can see who from the platform looked at its data, and why |
+| 2026-12-14 | Prisma 7 client generated as CommonJS with `.js` import paths | The NestJS API and the worker load it as compiled JavaScript without a bundler |

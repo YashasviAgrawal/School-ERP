@@ -1,0 +1,199 @@
+// School ERP database. Two kinds of table:
+//
+// * Platform tables (plans, schools, platform users): no school_id, used by
+//   the platform console.
+// * School tables: school_id on every row, FORCE ROW LEVEL SECURITY with one
+//   policy (school_id = the transaction's app.school_id), a UNIQUE
+//   (school_id, id) so other school tables can point at them with a
+//   composite foreign key, and every index starting with school_id.
+//   scripts/rls.ts applies the policy to every table with a school_id
+//   column; test/schema-rules.test.ts fails when one is missing.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  runtime             = "nodejs"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Platform tables
+// ---------------------------------------------------------------------------
+
+/// What a school pays for: the modules it can use and its limits.
+model Plan {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  code        String       @unique
+  name        String
+  description String?
+  /// e.g. { "students": 1500, "smsPerMonth": 5000 }
+  limits      Json         @default("{}")
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  modules     PlanModule[]
+  schools     School[]
+
+  @@map("plans")
+}
+
+/// One row per module a plan includes ("attendance", "fees"…). Permissions of
+/// modules a school's plan doesn't include are switched off (Module 3).
+model PlanModule {
+  planId String @map("plan_id") @db.Uuid
+  module String
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, module])
+  @@map("plan_modules")
+}
+
+enum SchoolStatus {
+  trial
+  active
+  suspended
+  archived
+
+  @@map("school_status")
+}
+
+model School {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  /// what people type in the common app ("STANTHONY")
+  code         String       @unique
+  /// the admin panel lives at <slug>.<ADMIN_BASE_DOMAIN>
+  slug         String       @unique
+  name         String
+  board        String?
+  timezone     String       @default("Asia/Kolkata")
+  status       SchoolStatus @default(trial)
+  planId       String?      @map("plan_id") @db.Uuid
+  customDomain String?      @unique @map("custom_domain")
+  /// logo, colours and app name: { "color": "#4338ca", "logoKey": "...", "appName": "..." }
+  brand        Json         @default("{}")
+  address      Json?
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  plan           Plan?               @relation(fields: [planId], references: [id])
+  auditLog       AuditLog[]
+  platformVisits PlatformAccessLog[]
+  files          File[]
+
+  @@map("schools")
+}
+
+enum PlatformRole {
+  super_admin
+  onboarding
+  support
+
+  @@map("platform_role")
+}
+
+/// The platform team (console users). They sign in with a password and an
+/// authenticator code (Module 4).
+model PlatformUser {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  /// stored lower-case
+  email        String       @unique
+  name         String
+  passwordHash String       @map("password_hash")
+  /// encrypted TOTP secret; null until set up
+  totpSecret   String?      @map("totp_secret")
+  role         PlatformRole @default(support)
+  active       Boolean      @default(true)
+  lastLoginAt  DateTime?    @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  visits PlatformAccessLog[]
+
+  @@map("platform_users")
+}
+
+// ---------------------------------------------------------------------------
+// School tables (school_id + row-level security)
+// ---------------------------------------------------------------------------
+
+/// Every sensitive change: who, what, the before and after. The app role may
+/// only add and read rows (no update or delete).
+model AuditLog {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  /// a school user (Module 3) or a platform user
+  actorId   String?  @map("actor_id") @db.Uuid
+  /// "user" | "platform" | "system"
+  actorType String   @map("actor_type")
+  /// "role.update", "student.delete"…
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  before    Json?
+  after     Json?
+  ip        String?
+  requestId String?  @map("request_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@index([schoolId, entity, entityId])
+  @@map("audit_log")
+}
+
+/// Every time the platform team opens a school from the console: who, why
+/// and when. The school can see its own rows.
+model PlatformAccessLog {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  platformUserId String   @map("platform_user_id") @db.Uuid
+  reason         String
+  /// "read" for support views, "write" for onboarding changes
+  access         String   @default("read")
+  method         String?
+  path           String?
+  ip             String?
+  requestId      String?  @map("request_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  platformUser PlatformUser @relation(fields: [platformUserId], references: [id])
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@map("platform_access_log")
+}
+
+/// A stored file. Its key is always schools/<school_id>/…; downloads go
+/// through short-lived signed URLs after an access check.
+model File {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  key         String
+  /// what it is for: "student-photo", "notice-attachment", "report-card"…
+  purpose     String
+  name        String?
+  contentType String    @map("content_type")
+  size        Int
+  uploadedBy  String?   @map("uploaded_by") @db.Uuid
+  /// the earlier version this file replaces (same school, by the composite key)
+  replacesId  String?   @map("replaces_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  replaces File?  @relation("FileVersions", fields: [schoolId, replacesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  versions File[] @relation("FileVersions")
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, key])
+  @@index([schoolId, purpose, createdAt(sort: Desc)])
+  @@map("files")
+}

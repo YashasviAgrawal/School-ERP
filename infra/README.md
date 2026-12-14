@@ -6,8 +6,8 @@ one Redis, one file store.
 
 | File | What it is |
 |---|---|
-| `docker-compose.yml` | The whole platform on one machine: Postgres 16, Redis 7, API, worker, admin panel, console, Nginx |
-| `docker/Dockerfile` | One multi-stage build; `--target api`, `worker`, `admin` or `console` |
+| `docker-compose.yml` | The whole platform on one machine: Postgres 16, Redis 7, migrations, API, worker, admin panel, console, Nginx |
+| `docker/Dockerfile` | One multi-stage build; `--target api`, `worker`, `admin`, `console` or `migrate` |
 | `nginx/default.conf` | `/api/v2/*` → API on every host; `console.*` → console; any other host → the school admin panel |
 | `nginx/proxy.conf` | Forwarded headers and the request id passed to the API |
 | `postgres/init.sql` | The three database roles: `erp_owner` (migrations), `erp_app` (no BYPASSRLS), `erp_report` (read-only) |
@@ -15,9 +15,21 @@ one Redis, one file store.
 
 ## Run it all in Docker
 
+Copy the settings and set `FILES_SIGNING_KEY` (compose refuses to start without it):
+
+```bash
+cp infra/.env.example infra/.env
+```
+
+```bash
+openssl rand -hex 32
+```
+
 ```bash
 docker compose -f infra/docker-compose.yml up --build
 ```
+
+The `migrate` service runs the migrations and switches on row-level security as the owner role, then exits; the API and worker start after it succeeds.
 
 - School admin panel: http://localhost:8080
 - Platform console: http://console.localhost:8080
@@ -40,4 +52,6 @@ psql -U postgres -f infra/postgres/init.sql
 - TLS ends in front of Nginx (a load balancer, or certbot on the box). School admin panels are `<slug>.<ADMIN_BASE_DOMAIN>` (a wildcard certificate) or the school's own domain pointed here.
 - The passwords in `postgres/init.sql` are for local use only. In production create the roles with your own passwords and give the API and worker `DATABASE_URL` for `erp_app`, never the owner.
 - Scale by adding API containers behind Nginx; the API keeps no state (rate limits and queues live in Redis).
+- Run migrations only as `erp_owner` (`DATABASE_OWNER_URL`). They end by calling `erp_secure_school_tables()`, which puts `FORCE ROW LEVEL SECURITY` and the school policy on every table with a `school_id` column.
+- Files: `STORAGE_DRIVER=local` keeps them in the `files` volume behind signed links; `STORAGE_DRIVER=s3` with `S3_BUCKET` and `S3_REGION` (and `S3_ENDPOINT` for MinIO or R2) uses presigned links instead.
 - The worker runs as its own container from the same code; run one, or more for heavy queues.
