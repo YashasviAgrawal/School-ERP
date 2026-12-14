@@ -126,17 +126,17 @@ Inter + a calm indigo primary, soft shadows, 12–16 px radii, generous spacing,
 
 ### Module 1 — Monorepo foundation, infra & design system
 **Goal:** the empty-but-real skeleton every later module builds on. **Plan refs:** Repo layout; Recommended stack; How code gets deployed.
-- [ ] pnpm workspaces + Turborepo (`build`, `dev`, `lint`, `typecheck`, `test` pipelines, caching)
-- [ ] `packages/config`: shared tsconfig bases (node, next, react-native), ESLint flat config, Prettier
-- [ ] `apps/api`: NestJS app, `/api/v2` prefix, `/health` (DB + Redis), config validation with Zod, JSON logs with request id, global error filter (one error shape), helmet/CORS, rate limiting
-- [ ] `apps/worker`: BullMQ worker process sharing the API's modules, graceful shutdown, a heartbeat job
-- [ ] `apps/admin` and `apps/console`: Next.js 16 App Router + Tailwind 4 + shadcn/ui from `packages/ui`; premium shells (sidebar, top bar, command search, breadcrumbs), light/dark
-- [ ] `apps/mobile`: Expo (expo-router) skeleton that runs on web and native; theme tokens shared with the web design
-- [ ] `packages/ui`: design tokens + shadcn components (button, input, select, dialog, sheet, table, card, badge, tabs, toast, skeleton, empty state, stat card, page header)
-- [ ] `packages/contracts` and `packages/api-client` skeletons (Zod → types → fetch client with token refresh)
-- [ ] `infra/`: `docker-compose.yml` (postgres, redis, api, worker, admin, console, nginx), Dockerfiles, `.env` templates, Nginx config with `/api/v2` routing
-- [ ] GitHub Actions: install, typecheck, lint, test (with Postgres + Redis services), build
-Acceptance: `pnpm dev` starts all apps; `/api/v2/health` is green; admin, console and the mobile web app render their shells.
+- [x] pnpm workspaces + Turborepo (`build`, `dev`, `lint`, `typecheck`, `test` pipelines, caching)
+- [x] `packages/config`: shared tsconfig bases (node, next, react-native), ESLint flat config, Prettier
+- [x] `apps/api`: NestJS app, `/api/v2` prefix, `/health` (DB + Redis), config validation with Zod, JSON logs with request id, global error filter (one error shape), helmet/CORS, rate limiting
+- [x] `apps/worker`: BullMQ worker process sharing the API's modules, graceful shutdown, a heartbeat job
+- [x] `apps/admin` and `apps/console`: Next.js 16 App Router + Tailwind 4 + shadcn/ui from `packages/ui`; premium shells (sidebar, top bar, command search, breadcrumbs), light/dark
+- [x] `apps/mobile`: Expo (expo-router) skeleton that runs on web and native; theme tokens shared with the web design
+- [x] `packages/ui`: design tokens + shadcn components (button, input, select, dialog, sheet, table, card, badge, tabs, toast, skeleton, empty state, stat card, page header)
+- [x] `packages/contracts` and `packages/api-client` skeletons (Zod → types → fetch client with token refresh)
+- [x] `infra/`: `docker-compose.yml` (postgres, redis, api, worker, admin, console, nginx), Dockerfiles, `.env` templates, Nginx config with `/api/v2` routing
+- [x] GitHub Actions: install, typecheck, lint, test (with Postgres + Redis services), build
+Acceptance: `pnpm dev` starts all apps; `/api/v2/health` is green; admin, console and the mobile web app render their shells. ✅ (checked 2026-12-14; Docker images build in CI, as this environment has no Docker daemon)
 
 ### Module 2 — Multi-school data core (the three locks)
 **Goal:** one database that can't leak between schools. **Plan refs:** Multi-school data; Schema rules; Beyond the database.

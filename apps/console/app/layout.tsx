@@ -1,0 +1,29 @@
+import type { Metadata, Viewport } from "next";
+import { Providers } from "@erp/ui/shell";
+import "@fontsource-variable/inter";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: { default: "Platform console", template: "%s · Platform console" },
+  description: "Onboard schools, manage plans and brands, and support every school on the platform.",
+  applicationName: "School ERP",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f9fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0d14" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning className="h-full">
+      <body className="min-h-full antialiased">
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  );
+}

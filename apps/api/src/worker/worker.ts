@@ -1,0 +1,47 @@
+import "reflect-metadata";
+import { Logger } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import { Logger as PinoLogger } from "nestjs-pino";
+import { Worker } from "bullmq";
+import { Redis } from "ioredis";
+import { AppModule } from "../app.module";
+import { env } from "../config/env";
+import { JobsService, redisConnection } from "../jobs/jobs.service";
+import { handlerFor, registered } from "../jobs/processors";
+import { QUEUES } from "../jobs/queues";
+import { HEARTBEAT_KEY, registerHeartbeat } from "./heartbeat";
+
+/**
+ * The worker: the same modules as the API in a separate process (no HTTP server). It drains
+ * every queue; a job's handler is looked up by queue and name.
+ */
+export async function startWorker() {
+  const log = new Logger("Worker");
+  const app = await NestFactory.createApplicationContext(AppModule, { bufferLogs: true });
+  app.useLogger(app.get(PinoLogger));
+  const redis = new Redis(env().REDIS_URL);
+  registerHeartbeat((at) => redis.set(HEARTBEAT_KEY, String(at), "EX", 600));
+  const workers = QUEUES.map(
+    (q) =>
+      new Worker(
+        q,
+        async (job) => {
+          const fn = handlerFor(q, job.name);
+          if (!fn) throw new Error(`No handler for ${q}/${job.name}`);
+          return fn(job);
+        },
+        { connection: redisConnection(), prefix: "erp", concurrency: q === "pdf" ? 2 : 5 },
+      ),
+  );
+  for (const w of workers) w.on("failed", (job, err) => log.error(`${w.name}/${job?.name} failed (school ${job?.data?.schoolId ?? "-"}): ${err.message}`));
+  await app.get(JobsService).queue("platform").upsertJobScheduler("heartbeat", { every: 60_000 }, { name: "heartbeat", data: {} });
+  log.log(`Worker running: ${registered().length} job types on ${QUEUES.length} queues`);
+  const stop = async () => {
+    await Promise.all(workers.map((w) => w.close()));
+    await redis.quit();
+    await app.close();
+    process.exit(0);
+  };
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+}

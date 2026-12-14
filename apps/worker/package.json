@@ -1,0 +1,24 @@
+{
+  "name": "@erp/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BullMQ worker: reminders, PDFs and bulk messages. Same code as the API, its own process.",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json && node --watch-path=../api/dist --watch-path=dist dist/main.js",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@erp/api": "workspace:*"
+  },
+  "devDependencies": {
+    "@erp/config": "workspace:*",
+    "@types/node": "22.20.8"
+  },
+  "files": [
+    "dist"
+  ]
+}
