@@ -10,7 +10,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 |---|---|---|---|
 | 1 | Monorepo foundation, infra & design system | ✅ | `pnpm dev` runs API, worker, admin, console and the mobile web app; typecheck, lint, tests and builds green |
 | 2 | Multi-school data core (the three locks) | ✅ | Prisma 7 schema and migrations, FORCE RLS on every school table, `db.school()`, audit and platform access logs, files service, route registry; 19 database and 19 API tests |
-| 3 | Identity, roles & permissions ★ | 🟡 | Sign-in, roles, team access and audit: APIs and the admin panel done and checked in a browser; the app's sign-in screens next |
+| 3 | Identity, roles & permissions ★ | ✅ | Every role signs in its own way (admin panel and app), roles and permissions editor, team access, audit log, switching school; 74 API, 17 app tests; checked in a browser |
 | 4 | Platform console | ⬜ | |
 | 5 | Academic structure & people | ⬜ | |
 | 6 | Mobile app, notifications & notices | ⬜ | |
@@ -22,6 +22,13 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-14 · Module 3 (part 4) — The app: sign-in for each role and a signed-in home
+- **Sign-in per role:** parents by mobile number and SMS code; teachers by SMS code or password (a switch at the top); students by school code, admission number and password (the branded app knows its school, so the code box becomes "Signing in to …"); school staff by work email or mobile number and password. Numbers can be typed the way people write them ("98100 00002"). The code goes in six boxes fed by one hidden box, so the phone's SMS autofill and paste both work, and it signs in on the sixth digit; "Send again" counts down. Wrong details get the server's plain sentence under the form. People with more than one school or role choose from cards (school mark and role) after signing in.
+- **Session (`src/lib/session-core.ts`, no React, 10 tests):** the 15-minute access token in memory and the refresh token in SecureStore (Keychain / Keystore, readable after first unlock). One renewal at a time; a token the server ended signs the person out with "You were signed out. Please sign in again."; no network or a server error keeps the saved session and shows **Can't reach the school** with Try again instead of signing out. The web build of the app sends `client: "web"` and lets the API keep the refresh token in its httpOnly cookie, so no token ever sits in `localStorage`.
+- **Signed-in home:** greeting by India time and first name, the role in its colour, a card in the school's colour, what is coming to this person's app (parent, student, teacher or staff list, limited to the school's plan), and the account card: phone and email, **Switch school** (a sheet with the person's schools, the current one ticked), **Sign out**, and **Sign out on every device** after a confirm. After sign-in, home is the only screen, so Back closes the app rather than returning to the form.
+- **Fix:** Expo's config serializer turns `schoolCode: null` into `{}` in the web bundle; the brand is now read back as a string or nothing.
+- **Checked:** app typecheck, lint, 17 tests (session, India-time greeting, brands); the whole monorepo's typecheck, lint, tests (API 74, db 30, app 17, client 7, UI 3) and builds. In a browser at an iPhone 13 viewport (13 steps): welcome; parent with a bad number, a wrong code, the right code, the school picker and home; reload stays signed in with nothing in `localStorage`; switch to Green Valley; launch while offline, then Try again; sign out (stays out after reload); student with a wrong then right password; teacher by password; principal by email with sign out on every device; the home in dark mode. Only the expected 401s (the launch check with no session, the wrong-details answers) in the console.
 
 ### 2026-12-14 · Module 3 (part 3) — The admin panel: sign-in, roles, team access, audit log
 - **Sign-in page:** a two-column page (the product's promise on the brand gradient; the form on the right, alone on phones). Password or SMS code tabs; the code goes into six boxes that take a paste or the phone's SMS autofill and sign in on the sixth digit, with a resend countdown. People in more than one school pick one from cards with the school's mark and their role. Back to the page they asked for afterwards (`?next=`, inside the panel only). In development, one-click demo accounts.
@@ -82,7 +89,8 @@ _Newest first. Each entry: date · module · what changed._
 - Started this rebuild on its own branch, `claude/erp-v2-monorepo`, from `main`. The first build (single Next.js app with Drizzle) stays on `claude/vigilant-cerf-9dkx5x`; its working domain logic is ported here module by module.
 
 ## Pending (next up)
-- Module 3, rest: the app's sign-in for each role (parent by SMS code, teacher by code or password, student by school code and admission number, staff by password), the school picker and a signed-in home.
+- Module 4 next: the console's sign-in (email, password and authenticator code), onboarding a school, plans and brands.
+- The app's quick unlock (PIN or fingerprint) and role-based tabs arrive with Module 6, with the first screens that have data.
 - The admin panel's own address per school (`<slug>.<ADMIN_BASE_DOMAIN>`) as a school hint at sign-in: Module 4, with onboarding.
 - The signed-in file endpoints (ask for an upload link, confirm, download link) arrive with the first screen that uploads (school logo, Module 4).
 - Module 4: the console guard that calls `logPlatformVisit()` on every visit into a school.
@@ -110,3 +118,5 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-14 | Sign-in before a school is chosen uses two narrow read-only policies (own memberships, their roles), active only when no school is set | The picker needs a person's schools; a school transaction still sees only its own school |
 | 2026-12-14 | Switching school ends this device's sign-in and starts a new one, rather than one token for several schools | Every token still names exactly one school, so the three locks don't change |
 | 2026-12-14 | Audit entries keep a `subject` (the name at the time) beside the before/after | The log must say whose role changed even when the name didn't, and after the person is renamed or removed |
+| 2026-12-14 | The app's web build keeps its refresh token in the API's httpOnly cookie; phones keep it in SecureStore | A token in `localStorage` could be read by any script on the page; the cookie path was already there for the admin panel |
+| 2026-12-14 | A saved app session that can't be checked (no network, server error) is kept, and only a refusal from the server signs out | Parents open the app on weak connections; being signed out by a dropped signal would mean another SMS code every time |

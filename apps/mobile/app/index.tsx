@@ -1,15 +1,22 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ServerStatus } from "../src/components/server-status";
+import { Offline, Splash } from "../src/components/session-states";
+import { Note } from "../src/components/ui";
 import { brand } from "../src/lib/brand";
 import { ROLES } from "../src/lib/roles";
+import { useSession } from "../src/lib/session";
 import { font, useTheme } from "../src/theme";
 
-/** First screen: who are you? One big, clear choice per role. */
+/** First screen: who are you? One big, clear choice per role. Signed-in people go straight home. */
 export default function Welcome() {
   const { c, radius } = useTheme();
+  const { state } = useSession();
+  if (state.status === "loading") return <Splash />;
+  if (state.status === "offline") return <Offline />;
+  if (state.status === "signed_in") return <Redirect href="/home" />;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={styles.page}>
@@ -20,6 +27,8 @@ export default function Welcome() {
           <Text style={[font.title, { color: c.foreground, textAlign: "center" }]}>{brand.appName}</Text>
           <Text style={[font.body, { color: c.mutedForeground, textAlign: "center", maxWidth: 300 }]}>School, in your pocket. Choose how you use the app.</Text>
         </View>
+
+        {state.reason === "expired" ? <Note tone="info">You were signed out. Please sign in again.</Note> : null}
 
         <View style={{ gap: 12 }}>
           {ROLES.map((r) => (

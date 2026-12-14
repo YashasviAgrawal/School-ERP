@@ -163,8 +163,8 @@ Acceptance: with RLS on and the app role, a query without a school context retur
 - [x] OTP via the SMS adapter with a DLT template id; resend limits; lockouts
 - [x] Admin panel: sign-in pages, role list, role editor (permissions by module; plan-limited ones disabled), assign roles to staff, audit log viewer with filters
 - [x] Lock-out guard: the last School admin keeps `roles.manage`
-- [ ] App: sign-in for each role (parent and teacher by SMS code, teacher by password, student by school code and admission number), school picker, secure token storage, signed-in home
-Acceptance: each of the seven roles signs in with its own method; a teacher sees only assigned classes; a role change is audited with before/after.
+- [x] App: sign-in for each role (parent and teacher by SMS code, teacher by password, student by school code and admission number), school picker, secure token storage, signed-in home (SecureStore on phones; the web build leaves the refresh token to the httpOnly cookie)
+Acceptance: each of the seven roles signs in with its own method; a teacher sees only assigned classes; a role change is audited with before/after. ✅ (checked 2026-12-14: school admin, principal, accountant and front office in the admin panel; parent by SMS code with the school picker, teacher by password, student by school code and admission number, and staff in the app; the class scope is in the guard and the role editor, and gets its classes from Module 5's assignments; role and access changes are in the audit log with before/after)
 
 ### Module 4 — Platform console (onboarding, plans, brands)
 **Goal:** "a new school can be set up in under an hour without touching code". **Plan refs:** Platform console phase; Lock 1 (console access logging); White-label apps; Domains.
