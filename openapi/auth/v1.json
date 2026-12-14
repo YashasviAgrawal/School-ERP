@@ -1,0 +1,1218 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "VPS School ERP · Sign-in API",
+    "version": "v1",
+    "description": "Sign-in for every client: OTP for the parent and teacher apps, employee ID and password for teachers, token refresh, and the app lock (PIN and fingerprint).\n\nConventions: JSON with camelCase fields; ids are UUIDs; dates are ISO 8601 and times are in the school's time zone; lists page with `cursor` and `limit`; one error shape; submit actions take an `Idempotency-Key`. Within a version changes are additive only (new endpoints, new optional fields, new enum values apps must tolerate); a breaking change creates a new version of this surface. See CHANGELOG.md beside this file.",
+    "x-status": "current"
+  },
+  "servers": [
+    {
+      "url": "/api/auth/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Sign-in"
+    },
+    {
+      "name": "Tokens"
+    },
+    {
+      "name": "App lock"
+    }
+  ],
+  "paths": {
+    "/fingerprint/options": {
+      "post": {
+        "operationId": "fingerprintUnlockOptions",
+        "summary": "WebAuthn request options for opening the app with the fingerprint",
+        "description": "409 FINGERPRINT_NOT_SET when the phone only has a PIN.",
+        "tags": [
+          "App lock"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "teacher",
+                      "family"
+                    ]
+                  }
+                },
+                "required": [
+                  "refreshToken",
+                  "surface"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {},
+                  "description": "PublicKeyCredential options (WebAuthn Level 3), JSON-encoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/fingerprint/unlock": {
+      "post": {
+        "operationId": "unlockWithFingerprint",
+        "summary": "Open the app with the fingerprint",
+        "description": "One that doesn't verify is 401 FINGERPRINT_FAILED with `details.triesLeft`, counted with wrong PINs.",
+        "tags": [
+          "App lock"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "teacher",
+                      "family"
+                    ]
+                  },
+                  "credential": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 4096,
+                        "pattern": "^[A-Za-z0-9_-]*$"
+                      },
+                      "rawId": {
+                        "type": "string",
+                        "maxLength": 4096,
+                        "pattern": "^[A-Za-z0-9_-]*$"
+                      },
+                      "type": {
+                        "type": "string",
+                        "const": "public-key"
+                      },
+                      "response": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      "clientExtensionResults": {
+                        "default": {},
+                        "type": "object",
+                        "additionalProperties": {}
+                      },
+                      "authenticatorAttachment": {
+                        "type": "string",
+                        "enum": [
+                          "platform",
+                          "cross-platform"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "rawId",
+                      "type",
+                      "response"
+                    ]
+                  }
+                },
+                "required": [
+                  "refreshToken",
+                  "surface",
+                  "credential"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "Bearer token for the surface's endpoints; short-lived"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Rotated on every refresh; keep it in secure storage"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "description": "Seconds until the access token expires"
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresIn"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "Sign this device out (revokes its refresh token)",
+        "tags": [
+          "Tokens"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "refreshToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/otp/send": {
+      "post": {
+        "operationId": "sendOtp",
+        "summary": "Send an OTP to a mobile number",
+        "description": "The family app and the teacher app sign in with a one-time code sent by SMS. Rate-limited per mobile and per IP.",
+        "tags": [
+          "Sign-in"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientId"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mobile": {
+                    "type": "string",
+                    "minLength": 10,
+                    "description": "10-digit Indian mobile number"
+                  }
+                },
+                "required": [
+                  "mobile"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "expiresInSec": {
+                      "type": "integer"
+                    },
+                    "maskedMobile": {
+                      "type": "string",
+                      "description": "e.g. 98••••••10, to show on the code screen"
+                    },
+                    "devCode": {
+                      "description": "Development only: the code itself",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "expiresInSec",
+                    "maskedMobile"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          }
+        }
+      }
+    },
+    "/otp/verify": {
+      "post": {
+        "operationId": "verifyOtp",
+        "summary": "Verify the OTP; returns tokens scoped to the calling app",
+        "description": "A branded school app is scoped to its school's children; the common VPS app to every linked child.",
+        "tags": [
+          "Sign-in"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientId"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mobile": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 6
+                  },
+                  "deviceId": {
+                    "description": "Send the deviceId from an earlier sign-in to keep this phone's app lock",
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "deviceName": {
+                    "description": "Shown under Signed-in devices, e.g. Pixel 7",
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "schoolId": {
+                    "description": "Teacher app: the school to sign in to, when the mobile is on the staff of more than one",
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "mobile",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "Bearer token for the surface's endpoints; short-lived"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Rotated on every refresh; keep it in secure storage"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "description": "Seconds until the access token expires"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Keep it: send it again at the next sign-in on this phone"
+                    },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "surface": {
+                          "type": "string",
+                          "enum": [
+                            "teacher",
+                            "family"
+                          ]
+                        },
+                        "schoolId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Teacher app: the school; family apps: null (a parent may have children in several schools)"
+                        },
+                        "studentIds": {
+                          "description": "Family apps: the children this login may see",
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        }
+                      },
+                      "required": [
+                        "surface",
+                        "schoolId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresIn",
+                    "deviceId",
+                    "scope"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          }
+        }
+      }
+    },
+    "/password/login": {
+      "post": {
+        "operationId": "passwordLogin",
+        "summary": "Teacher app: sign in with school code, employee ID and password",
+        "tags": [
+          "Sign-in"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "schoolCode": {
+                    "type": "string"
+                  },
+                  "employeeId": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "deviceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "schoolCode",
+                  "employeeId",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "Bearer token for the surface's endpoints; short-lived"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Rotated on every refresh; keep it in secure storage"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "description": "Seconds until the access token expires"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Keep it: send it again at the next sign-in on this phone"
+                    },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "surface": {
+                          "type": "string",
+                          "const": "teacher"
+                        },
+                        "schoolId": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "surface",
+                        "schoolId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresIn",
+                    "deviceId",
+                    "scope"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          }
+        }
+      }
+    },
+    "/pin/forgot": {
+      "post": {
+        "operationId": "forgotPin",
+        "summary": "Forgot PIN: sign this phone out and clear its PIN",
+        "tags": [
+          "App lock"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "teacher",
+                      "family"
+                    ]
+                  }
+                },
+                "required": [
+                  "refreshToken",
+                  "surface"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/pin/unlock": {
+      "post": {
+        "operationId": "unlockWithPin",
+        "summary": "Open the app with its 4-digit PIN",
+        "description": "A wrong PIN is 401 PIN_WRONG with `details.triesLeft`; the fifth is 401 PIN_LOCKED_OUT and the phone must sign in again.",
+        "tags": [
+          "App lock"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "teacher",
+                      "family"
+                    ]
+                  },
+                  "pin": {
+                    "type": "string",
+                    "maxLength": 8
+                  }
+                },
+                "required": [
+                  "refreshToken",
+                  "surface",
+                  "pin"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "Bearer token for the surface's endpoints; short-lived"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Rotated on every refresh; keep it in secure storage"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "description": "Seconds until the access token expires"
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresIn"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          }
+        }
+      }
+    },
+    "/student/login": {
+      "post": {
+        "operationId": "studentLogin",
+        "summary": "Parent app: a student signs in with admission number and the password a parent set",
+        "description": "Only when the school allows student login for the student's class and a parent has set a password. The token is for the family surface with `kind: student`: that one student, read-only (writes answer 403 STUDENT_READ_ONLY; requests, notices and the privacy notice answer 403 PARENTS_ONLY). A student login has no app lock. Rate-limited per admission number and per IP.",
+        "tags": [
+          "Sign-in"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientId"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "schoolCode": {
+                    "description": "The common VPS app: the student's school code. A school's own app leaves it out (its X-Client-Id names the school)",
+                    "type": "string"
+                  },
+                  "admissionNo": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "deviceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "deviceName": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "admissionNo",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "Bearer token for the surface's endpoints; short-lived"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Rotated on every refresh; keep it in secure storage"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "description": "Seconds until the access token expires"
+                    },
+                    "deviceId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Keep it: send it again at the next sign-in on this phone"
+                    },
+                    "scope": {
+                      "type": "object",
+                      "properties": {
+                        "surface": {
+                          "type": "string",
+                          "const": "family"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "student"
+                        },
+                        "schoolId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "studentIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "description": "Just the student"
+                        }
+                      },
+                      "required": [
+                        "surface",
+                        "kind",
+                        "schoolId",
+                        "studentIds"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresIn",
+                    "deviceId",
+                    "scope"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          }
+        }
+      }
+    },
+    "/token/refresh": {
+      "post": {
+        "operationId": "refreshToken",
+        "summary": "Rotate the refresh token and get a new access token",
+        "description": "423 PIN_REQUIRED when the phone has an app lock and has been away longer than its lock time: show the PIN pad and call /pin/unlock.",
+        "tags": [
+          "Tokens"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientIdOptional"
+          },
+          {
+            "$ref": "#/components/parameters/AppVersion"
+          },
+          {
+            "$ref": "#/components/parameters/AcceptLanguage"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  },
+                  "surface": {
+                    "type": "string",
+                    "enum": [
+                      "teacher",
+                      "family",
+                      "admin",
+                      "platform"
+                    ]
+                  }
+                },
+                "required": [
+                  "refreshToken",
+                  "surface"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accessToken": {
+                      "type": "string",
+                      "description": "Bearer token for the surface's endpoints; short-lived"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Rotated on every refresh; keep it in secure storage"
+                    },
+                    "expiresIn": {
+                      "type": "integer",
+                      "description": "Seconds until the access token expires"
+                    }
+                  },
+                  "required": [
+                    "accessToken",
+                    "refreshToken",
+                    "expiresIn"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "422": {
+            "$ref": "#/components/responses/E422"
+          },
+          "423": {
+            "$ref": "#/components/responses/E423"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "The accessToken from /api/auth/v1, scoped to this surface"
+      }
+    },
+    "parameters": {
+      "ClientId": {
+        "name": "X-Client-Id",
+        "in": "header",
+        "required": true,
+        "description": "The app's client id (the common app, or a school's branded app)",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "ClientIdOptional": {
+        "name": "X-Client-Id",
+        "in": "header",
+        "required": false,
+        "description": "The app's client id; send it on every call",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "AppVersion": {
+        "name": "X-App-Version",
+        "in": "header",
+        "required": false,
+        "description": "The app's version, e.g. 1.4.0; /config compares it with the minimum",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "AcceptLanguage": {
+        "name": "Accept-Language",
+        "in": "header",
+        "required": false,
+        "description": "en or hi",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "One per submission: a retry with the same key gets the first answer back instead of submitting twice",
+        "schema": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "responses": {
+      "E400": {
+        "description": "Bad request (e.g. UNKNOWN_CLIENT, FINGERPRINT_FAILED)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E401": {
+        "description": "Not signed in, or the token expired (UNAUTHENTICATED), or a wrong PIN (PIN_WRONG)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E403": {
+        "description": "Not allowed for this login (FORBIDDEN, MODULE_NOT_ENABLED)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E404": {
+        "description": "Not found, or not in this login's scope (NOT_FOUND)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E409": {
+        "description": "Conflicts with the current state (e.g. REQUEST_CLOSED, PIN_NOT_SET)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E422": {
+        "description": "Some fields are missing or invalid (VALIDATION_FAILED, with field details)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E423": {
+        "description": "The app is locked: ask for the PIN (PIN_REQUIRED)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E429": {
+        "description": "Too many attempts; try again later (RATE_LIMITED)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Stable, e.g. ATTENDANCE_ALREADY_SUBMITTED"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "description": "Field errors for VALIDATION_FAILED, `triesLeft` for PIN_WRONG, …"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  }
+}
