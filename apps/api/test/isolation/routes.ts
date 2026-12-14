@@ -45,6 +45,8 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/platform/auth/sign-out": signIn("Ends the console sign-in of the cookie presented."),
 
   "GET /api/v2/auth/me": { kind: "self", why: "The person, school, role and permissions of the token." },
+  "GET /api/v2/auth/memberships": { kind: "self", why: "The person's own memberships; crossing schools is the point, and only their own rows are visible (own_memberships policy)." },
+  "POST /api/v2/auth/switch": { kind: "school", probe: { method: "POST", path: "/api/v2/auth/switch", body: { membershipId: "{member}", surface: "admin", client: "app" } } },
   "GET /api/v2/auth/devices": { kind: "self", why: "The person's devices in the token's school." },
   "POST /api/v2/auth/sign-out-everywhere": { kind: "self", why: "The person's devices in the token's school." },
   "PUT /api/v2/auth/password": { kind: "self", why: "The person's own password." },

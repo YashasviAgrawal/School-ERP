@@ -119,6 +119,8 @@ export const AuditEntryView = z.object({
   action: z.string(),
   entity: z.string(),
   entityId: z.string().nullable(),
+  /** who or what the entry is about (a person's or role's name at the time) */
+  subject: z.string().nullable(),
   actor: z.object({ id: z.string().nullable(), type: z.string(), name: z.string() }),
   before: z.unknown().nullable(),
   after: z.unknown().nullable(),
@@ -140,6 +142,6 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "role.delete": "Deleted a role",
   "member.add": "Gave someone access",
   "member.role": "Changed someone's role",
-  "member.status": "Suspended or restored someone",
+  "member.status": "Changed someone's access",
   "member.sign_out": "Signed someone out on every device",
 };

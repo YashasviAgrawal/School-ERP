@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import {
@@ -6,6 +6,8 @@ import {
   type ClientKind,
   type DeviceSession,
   type Me,
+  type MembershipOption,
+  MembershipsQuery,
   OtpRequest,
   type OtpSent,
   OtpSignIn,
@@ -14,6 +16,7 @@ import {
   RefreshRequest,
   SelectMembership,
   StudentSignIn,
+  SwitchMembership,
 } from "@erp/contracts";
 import { env } from "../config/env";
 import { AppError } from "../common/errors";
@@ -164,6 +167,26 @@ export class AuthController {
   @Get("me")
   me(@Member() who: SchoolAccess): Promise<Me> {
     return this.auth.me(who);
+  }
+
+  /** The person's schools and roles, to switch without signing in again. */
+  @SignedIn()
+  @Get("memberships")
+  memberships(@Member() who: SchoolAccess, @Query(new ZodPipe(MembershipsQuery)) q: { surface: "admin" | "app" }): Promise<MembershipOption[]> {
+    return this.auth.memberships(who, q.surface);
+  }
+
+  @SignedIn()
+  @Throttle(SIGN_IN_LIMIT)
+  @Post("switch")
+  @HttpCode(200)
+  async switchTo(
+    @Member() who: SchoolAccess,
+    @Body(new ZodPipe(SwitchMembership)) body: { membershipId: string; surface: "admin" | "app"; client: ClientKind; device?: string },
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.send(res, await this.auth.switchTo(who, body, meta(req, body.device)), body.client);
   }
 
   @SignedIn()

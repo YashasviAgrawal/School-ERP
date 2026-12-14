@@ -201,6 +201,8 @@ model AuditLog {
   action    String
   entity    String
   entityId  String?  @map("entity_id")
+  /// who or what the entry is about, in words at the time (a person's or a role's name)
+  subject   String?
   before    Json?
   after     Json?
   ip        String?

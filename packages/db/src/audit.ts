@@ -43,6 +43,8 @@ export type AuditEntry = {
   action: string;
   entity: string;
   entityId?: string | null;
+  /** who or what the entry is about, in words (kept whole; before/after keep only what changed) */
+  subject?: string | null;
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
   actorId?: string | null;
@@ -63,6 +65,7 @@ export async function audit(tx: Tx, schoolId: string, e: AuditEntry) {
       action: e.action,
       entity: e.entity,
       entityId: e.entityId ?? null,
+      subject: e.subject ?? null,
       before: (diff.before ?? undefined) as Json | undefined,
       after: (diff.after ?? undefined) as Json | undefined,
       actorId: e.actorId ?? null,

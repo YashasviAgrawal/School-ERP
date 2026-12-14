@@ -154,15 +154,16 @@ Acceptance: with RLS on and the app role, a query without a school context retur
 
 ### Module 3 — Identity, roles & permissions ★ (permissions management is the added feature)
 **Goal:** everyone signs in the way the plan says, and every route checks role and school in one line. **Plan refs:** Logins, roles and permissions.
-- [ ] Tables: `users`, `memberships (user_id, school_id, role_id)`, `roles (school_id, name)`, `role_permissions`, `refresh_tokens` (rotating, device-bound, reuse detection), `otp_codes`, `student_logins`
-- [ ] Permission registry in `packages/contracts` (module → permissions, plan modules); default roles per school: School admin, Principal, Accountant, Front office, Teacher, Student, Parent
-- [ ] `@Permission()` + `@Public()` decorators, `AuthGuard`, `PermissionGuard` (plan-limited), teacher class scope helper for services
-- [ ] Sign-in flows: staff email/phone + password; teacher phone + OTP or password; parent phone + OTP; student admission number + password; platform admin email + password + **TOTP** (authenticator)
-- [ ] 15-min access JWT + rotating refresh (httpOnly cookie on web, SecureStore on mobile), sign out, sign out everywhere, revoke a lost phone
-- [ ] School picker for people with several memberships (parent in two schools, teacher in two schools)
-- [ ] OTP via the SMS adapter with a DLT template id; resend limits; lockouts
-- [ ] Admin panel: sign-in pages, role list, role editor (permissions by module; plan-limited ones disabled), assign roles to staff, audit log viewer with filters
-- [ ] Lock-out guard: the last School admin keeps `roles.manage`
+- [x] Tables: `users`, `memberships (user_id, school_id, role_id)`, `roles (school_id, name)`, `role_permissions`, `refresh_tokens` (rotating, device-bound, reuse detection), `otp_codes`, `student_logins`
+- [x] Permission registry in `packages/contracts` (module → permissions, plan modules); default roles per school: School admin, Principal, Accountant, Front office, Teacher, Student, Parent
+- [x] `@Permission()` + `@Public()` decorators, `AuthGuard`, `PermissionGuard` (plan-limited), teacher class scope helper for services (one global guard does both; `scopeOf()` gives "all" or "own classes", and Module 5's assignments give it the classes)
+- [x] Sign-in flows: staff email/phone + password; teacher phone + OTP or password; parent phone + OTP; student admission number + password; platform admin email + password + **TOTP** (authenticator) (API and the admin panel; the app's screens in part 4, the console's in Module 4)
+- [x] 15-min access JWT + rotating refresh (httpOnly cookie on web, SecureStore on mobile), sign out, sign out everywhere, revoke a lost phone
+- [x] School picker for people with several memberships (parent in two schools, teacher in two schools), and switching school without signing in again
+- [x] OTP via the SMS adapter with a DLT template id; resend limits; lockouts
+- [x] Admin panel: sign-in pages, role list, role editor (permissions by module; plan-limited ones disabled), assign roles to staff, audit log viewer with filters
+- [x] Lock-out guard: the last School admin keeps `roles.manage`
+- [ ] App: sign-in for each role (parent and teacher by SMS code, teacher by password, student by school code and admission number), school picker, secure token storage, signed-in home
 Acceptance: each of the seven roles signs in with its own method; a teacher sees only assigned classes; a role change is audited with before/after.
 
 ### Module 4 — Platform console (onboarding, plans, brands)

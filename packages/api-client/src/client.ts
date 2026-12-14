@@ -47,9 +47,14 @@ export type RequestOptions<T> = {
   schema?: z.ZodType<T>;
   signal?: AbortSignal;
   headers?: Record<string, string>;
+  /** don't try a token refresh on 401 (the sign-in steps themselves) */
+  skipRefresh?: boolean;
 };
 
 const PREFIX = "/api/v2";
+
+/** The sign-in steps: a 401 there means wrong details, not an expired token. */
+const SIGN_IN_STEP = /^\/(platform\/)?auth\/(password|otp\/request|otp\/verify|student|select|refresh|sign-in|sign-out)$/;
 
 export function createApiClient(opts: ClientOptions) {
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
@@ -97,7 +102,9 @@ export function createApiClient(opts: ClientOptions) {
 
   async function request<T = unknown>(path: string, o: RequestOptions<T> = {}): Promise<T> {
     let res = await send(path, o);
-    if (res.status === 401 && opts.refresh && !path.startsWith("/auth/")) {
+    const method = o.method ?? (o.body === undefined ? "GET" : "POST");
+    const signInStep = method === "POST" && SIGN_IN_STEP.test(path);
+    if (res.status === 401 && opts.refresh && !o.skipRefresh && !signInStep) {
       if (await refreshOnce()) res = await send(path, o);
       else opts.onSignedOut?.();
     }

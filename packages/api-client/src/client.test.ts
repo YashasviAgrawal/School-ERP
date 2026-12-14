@@ -53,6 +53,18 @@ describe("api client", () => {
     expect(onSignedOut).toHaveBeenCalledOnce();
   });
 
+  it("doesn't refresh on a wrong password, but does for the signed-in /auth routes", async () => {
+    const refresh = vi.fn(async () => false);
+    const fetch = async () => json(401, { error: { code: "WRONG_PASSWORD", message: "No match" } });
+    const api = createApiClient({ baseUrl: "", refresh, fetch });
+    await expect(api.post("/auth/password", { identifier: "a", password: "b" })).rejects.toMatchObject({ code: "WRONG_PASSWORD" });
+    await expect(api.post("/platform/auth/sign-in", {})).rejects.toMatchObject({ status: 401 });
+    expect(refresh).not.toHaveBeenCalled();
+    await expect(api.get("/auth/me")).rejects.toMatchObject({ status: 401 });
+    await expect(api.put("/auth/password", { next: "x" })).rejects.toMatchObject({ status: 401 });
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
   it("reports a network failure in plain words", async () => {
     const api = createApiClient({
       baseUrl: "",

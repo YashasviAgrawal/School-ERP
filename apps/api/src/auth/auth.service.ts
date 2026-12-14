@@ -4,6 +4,7 @@ import {
   type ClientKind,
   type Me,
   type MembershipChoice,
+  type MembershipOption,
   normalizePhone,
   type OtpSent,
   type PlatformMe,
@@ -283,6 +284,28 @@ export class AuthService {
       modules: who.modules,
       otherMemberships: Math.max(0, memberships - 1),
     };
+  }
+
+  /** The person's schools and roles open on this surface, marking the one they are in. */
+  async memberships(who: SchoolAccess, surface: Surface): Promise<MembershipOption[]> {
+    const all = await this.choices(who.userId, surface);
+    return all.filter((c) => !c.paused).map(({ paused: _paused, ...c }) => ({ ...c, current: c.membershipId === who.membershipId }));
+  }
+
+  /** Move to another of the person's memberships: this device's sign-in ends and a new one starts there. */
+  async switchTo(who: SchoolAccess, input: { membershipId: string; surface: Surface; client: ClientKind }, meta: Meta): Promise<SignedIn> {
+    const target = (await this.choices(who.userId, input.surface)).find((c) => c.membershipId === input.membershipId);
+    if (!target) throw Errors.notFound("School");
+    if (target.paused) throw schoolPaused();
+    if (who.familyId) {
+      await this.db.school(who.schoolId, (tx) =>
+        tx.refreshToken.updateMany({
+          where: { schoolId: who.schoolId, familyId: who.familyId!, revokedAt: null },
+          data: { revokedAt: new Date(), revokedReason: "switched" },
+        }),
+      );
+    }
+    return this.begin({ userId: who.userId, schoolId: target.school.id, membershipId: target.membershipId }, "switch", input.client, meta);
   }
 
   signOutDevice(token: string | undefined) {

@@ -10,7 +10,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 |---|---|---|---|
 | 1 | Monorepo foundation, infra & design system | ✅ | `pnpm dev` runs API, worker, admin, console and the mobile web app; typecheck, lint, tests and builds green |
 | 2 | Multi-school data core (the three locks) | ✅ | Prisma 7 schema and migrations, FORCE RLS on every school table, `db.school()`, audit and platform access logs, files service, route registry; 19 database and 19 API tests |
-| 3 | Identity, roles & permissions ★ | 🟡 | Sign-in, roles, team access and audit APIs done and tested; admin and app screens next |
+| 3 | Identity, roles & permissions ★ | 🟡 | Sign-in, roles, team access and audit: APIs and the admin panel done and checked in a browser; the app's sign-in screens next |
 | 4 | Platform console | ⬜ | |
 | 5 | Academic structure & people | ⬜ | |
 | 6 | Mobile app, notifications & notices | ⬜ | |
@@ -22,6 +22,17 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-14 · Module 3 (part 3) — The admin panel: sign-in, roles, team access, audit log
+- **Sign-in page:** a two-column page (the product's promise on the brand gradient; the form on the right, alone on phones). Password or SMS code tabs; the code goes into six boxes that take a paste or the phone's SMS autofill and sign in on the sixth digit, with a resend countdown. People in more than one school pick one from cards with the school's mark and their role. Back to the page they asked for afterwards (`?next=`, inside the panel only). In development, one-click demo accounts.
+- **Session:** the 15-minute access token lives in memory only; the httpOnly cookie renews it on load and on any 401, and calls in one tab share one renewal so the rotating token never races itself. Pages inside the panel send signed-out people to sign-in; a server that can't be reached shows "Can't reach the school's server" with Try again, not a sign-in loop.
+- **The shell:** the school's name, logo and brand colour (also on dialogs), the person and their role, and a sidebar that shows only what the role and the school's plan open. People in two schools get **Switch school** in the top bar: new `GET /auth/memberships` and `POST /auth/switch` end this device's sign-in and start one in the other school, without a password again (cross-school probe: someone else's membership answers 404).
+- **Roles & permissions:** role cards with colour, permission count and who has them; a new role can start from a copy. The editor groups permissions as in the tech plan, with switches, "All classes / Own classes" where it applies, "Turn all on/off" per group, a search, greyed-out groups marked "Not in your plan", a sticky save bar and a warning before leaving with unsaved changes. Student and Parent show as fixed. Saving your own role refreshes your menu at once.
+- **Team access:** staff, parents and students tabs; search; filter by role (linked from a role's page); add a person (an existing account is added as it is; a suggested first password and a "share these details" card); change role; suspend and restore; sign out on every device.
+- **Audit log:** a timeline by day in plain sentences ("Anita Sharma changed Neha Kapoor's role to Accountant"), filters by kind, dates and text, before and after on request, older entries on demand. A new `subject` column keeps the person's or role's name with each entry, because before/after hold only what changed.
+- **My account:** profile, change or set a password, the devices signed in with "sign out" each or everywhere.
+- **Dashboard:** greets the person by name with their role, shortcuts their role can use, and only the upcoming pages they will be able to open.
+- **Checked:** a browser run of the whole path at 1440 and on a 390-pixel phone: signed-out redirect, a wrong password, sign-in, editing and saving the Teacher role, adding, moving and suspending a person, the audit sentences, sign-out, the two-school accountant's picker, a refused page, switching school, and sign-in by SMS code; no errors besides the expected 401s. 74 API tests (one new for switching), admin typecheck and lint clean.
 
 ### 2026-12-14 · Module 3 (part 2) — Roles, team access and the audit log (API)
 - **Roles:** list (in the default order, with members), create (optionally copying another role), rename and recolour, set permissions, delete. Permissions outside the school's plan can't be given ("isn't part of your school's plan"); ones a role already holds outside the plan are kept, so they come back on an upgrade. "Own classes only" is accepted only for permissions where it means something. Student and Parent are fixed roles; default roles can't be deleted; a role in use can't be deleted.
@@ -71,7 +82,8 @@ _Newest first. Each entry: date · module · what changed._
 - Started this rebuild on its own branch, `claude/erp-v2-monorepo`, from `main`. The first build (single Next.js app with Drizzle) stays on `claude/vigilant-cerf-9dkx5x`; its working domain logic is ported here module by module.
 
 ## Pending (next up)
-- Module 3, rest: the admin panel's sign-in, school picker, roles editor, team access and audit log screens, and the app's sign-in for each role.
+- Module 3, rest: the app's sign-in for each role (parent by SMS code, teacher by code or password, student by school code and admission number, staff by password), the school picker and a signed-in home.
+- The admin panel's own address per school (`<slug>.<ADMIN_BASE_DOMAIN>`) as a school hint at sign-in: Module 4, with onboarding.
 - The signed-in file endpoints (ask for an upload link, confirm, download link) arrive with the first screen that uploads (school logo, Module 4).
 - Module 4: the console guard that calls `logPlatformVisit()` on every visit into a school.
 - S3 is tested by checking the presigned links; a real bucket or MinIO has not been exercised here.
@@ -96,3 +108,5 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-14 | The caller's role and permissions are read from the database on every request, not trusted from the token | Removing someone, changing a role or downgrading a plan works at once, not after 15 minutes |
 | 2026-12-14 | Refresh tokens carry their school (`<school>.<id>.<secret>`) and live in a school table | Refreshing runs inside that school's row-level security like everything else |
 | 2026-12-14 | Sign-in before a school is chosen uses two narrow read-only policies (own memberships, their roles), active only when no school is set | The picker needs a person's schools; a school transaction still sees only its own school |
+| 2026-12-14 | Switching school ends this device's sign-in and starts a new one, rather than one token for several schools | Every token still names exactly one school, so the three locks don't change |
+| 2026-12-14 | Audit entries keep a `subject` (the name at the time) beside the before/after | The log must say whose role changed even when the name didn't, and after the person is renamed or removed |

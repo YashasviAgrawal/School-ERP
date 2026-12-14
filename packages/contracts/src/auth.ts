@@ -116,6 +116,20 @@ export type RoleBrief = z.infer<typeof RoleBrief>;
 export const MembershipChoice = z.object({ membershipId: z.uuid(), school: SchoolBrief, role: RoleBrief });
 export type MembershipChoice = z.infer<typeof MembershipChoice>;
 
+/** A signed-in person's schools and roles, to switch between without signing in again. */
+export const MembershipOption = MembershipChoice.extend({ current: z.boolean() });
+export type MembershipOption = z.infer<typeof MembershipOption>;
+
+export const MembershipsQuery = z.object({ surface: Surface.default("app") });
+
+export const SwitchMembership = z.object({
+  membershipId: z.uuid(),
+  surface: Surface.default("app"),
+  client: ClientKind.default("web"),
+  device: z.string().trim().max(120).optional(),
+});
+export type SwitchMembership = z.input<typeof SwitchMembership>;
+
 export const Me = z.object({
   user: z.object({ id: z.uuid(), name: z.string(), email: z.string().nullable(), phone: z.string().nullable(), hasPassword: z.boolean() }),
   school: SchoolBrief,

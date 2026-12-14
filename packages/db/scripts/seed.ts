@@ -67,7 +67,17 @@ type DemoPerson = { name: string; email?: string; phone?: string; password?: str
 const PEOPLE: DemoPerson[] = [
   { name: "Anita Sharma", email: "admin@stanthony.test", phone: "+919810000001", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "school_admin" }] },
   { name: "Dr. Rajesh Mehta", email: "principal@stanthony.test", phone: "+919810000002", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "principal" }] },
-  { name: "Pooja Jain", email: "accounts@stanthony.test", phone: "+919810000003", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "accountant" }] },
+  // works the accounts desk at both schools: the school picker and switcher
+  {
+    name: "Pooja Jain",
+    email: "accounts@stanthony.test",
+    phone: "+919810000003",
+    password: DEMO_PASSWORD,
+    roles: [
+      { school: "STANTHONY", role: "accountant" },
+      { school: "GREENVALLEY", role: "accountant" },
+    ],
+  },
   { name: "Vikram Singh", email: "office@stanthony.test", phone: "+919810000004", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "front_office" }] },
   { name: "Sunita Verma", phone: "+919810000005", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "teacher" }] },
   // a parent with one child in each school: two memberships, picks the school after signing in

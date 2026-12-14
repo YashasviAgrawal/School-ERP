@@ -43,7 +43,7 @@ export class RolesService {
     return this.db.school(c.who.schoolId, fn, { userId: c.who.userId });
   }
 
-  private log(tx: Tx, c: Ctx, e: { action: string; entity: string; entityId: string; before?: Record<string, unknown> | null; after?: Record<string, unknown> | null }) {
+  private log(tx: Tx, c: Ctx, e: { action: string; entity: string; entityId: string; subject: string; before?: Record<string, unknown> | null; after?: Record<string, unknown> | null }) {
     return audit(tx, c.who.schoolId, { ...e, actorId: c.who.userId, actorType: "user", ip: c.ip, requestId: c.requestId });
   }
 
@@ -132,7 +132,7 @@ export class RolesService {
         data: { schoolId: c.who.schoolId, name: input.name, description: input.description ?? null, color: input.color, audience: "staff", editable: true },
       });
       if (grants.length) await tx.rolePermission.createMany({ data: grants.map((g) => ({ schoolId: c.who.schoolId, roleId: role.id, permission: g.permission, scope: g.scope })) });
-      await this.log(tx, c, { action: "role.create", entity: "role", entityId: role.id, after: { name: role.name, color: role.color, permissions: grants.length } });
+      await this.log(tx, c, { action: "role.create", entity: "role", entityId: role.id, subject: role.name, after: { name: role.name, color: role.color, permissions: grants.length } });
       return role.id;
     });
     return this.get(c, id);
@@ -154,6 +154,7 @@ export class RolesService {
         action: "role.update",
         entity: "role",
         entityId: r.id,
+        subject: data.name,
         before: { name: r.name, description: r.description, color: r.color },
         after: data,
       });
@@ -194,8 +195,9 @@ export class RolesService {
         action: "role.permissions",
         entity: "role",
         entityId: r.id,
-        before: { role: r.name, permissions: Object.fromEntries([...added, ...removed].filter((k) => k in before).map((k) => [k, before[k]])) },
-        after: { role: r.name, permissions: Object.fromEntries([...added, ...removed].filter((k) => k in next).map((k) => [k, next[k]])) },
+        subject: r.name,
+        before: { permissions: Object.fromEntries([...added, ...removed].filter((k) => k in before).map((k) => [k, before[k]])) },
+        after: { permissions: Object.fromEntries([...added, ...removed].filter((k) => k in next).map((k) => [k, next[k]])) },
       });
     });
     return this.get(c, id);
@@ -208,7 +210,7 @@ export class RolesService {
       const used = await tx.membership.count({ where: { schoolId: c.who.schoolId, roleId: r.id } });
       if (used > 0) throw Errors.conflict("ROLE_IN_USE", `${used} ${used === 1 ? "person has" : "people have"} this role. Give them another role first.`);
       await tx.role.delete({ where: { id: r.id } });
-      await this.log(tx, c, { action: "role.delete", entity: "role", entityId: r.id, before: { name: r.name, permissions: r.permissions.length } });
+      await this.log(tx, c, { action: "role.delete", entity: "role", entityId: r.id, subject: r.name, before: { name: r.name, permissions: r.permissions.length } });
     });
   }
 
@@ -298,7 +300,8 @@ export class RolesService {
         action: "member.add",
         entity: "membership",
         entityId: m.id,
-        after: { person: existing?.name ?? input.name, role: role.name, existingPerson: Boolean(existing), passwordSet },
+        subject: existing?.name ?? input.name,
+        after: { role: role.name, existingPerson: Boolean(existing), passwordSet },
       });
       const full = await this.findMember(tx, c.who.schoolId, m.id);
       return { member: this.member(full, 0, c.who.userId), existingPerson: Boolean(existing), passwordSet };
@@ -315,14 +318,14 @@ export class RolesService {
         const dup = await tx.membership.findFirst({ where: { schoolId: c.who.schoolId, userId: m.userId, roleId: role.id } });
         if (dup) throw Errors.conflict("ALREADY_MEMBER", `${m.user.name} already has the ${role.name} role here.`);
         await tx.membership.update({ where: { id: m.id }, data: { roleId: role.id } });
-        await this.log(tx, c, { action: "member.role", entity: "membership", entityId: m.id, before: { person: m.user.name, role: m.role.name }, after: { person: m.user.name, role: role.name } });
+        await this.log(tx, c, { action: "member.role", entity: "membership", entityId: m.id, subject: m.user.name, before: { role: m.role.name }, after: { role: role.name } });
       }
       if (input.status && input.status !== m.status) {
         await tx.membership.update({ where: { id: m.id }, data: { status: input.status } });
         if (input.status === "suspended") {
           await tx.refreshToken.updateMany({ where: { schoolId: c.who.schoolId, membershipId: m.id, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "suspended" } });
         }
-        await this.log(tx, c, { action: "member.status", entity: "membership", entityId: m.id, before: { person: m.user.name, status: m.status }, after: { person: m.user.name, status: input.status } });
+        await this.log(tx, c, { action: "member.status", entity: "membership", entityId: m.id, subject: m.user.name, before: { status: m.status }, after: { status: input.status } });
       }
       await this.assertManagerRemains(tx, c.who.schoolId);
       const full = await this.findMember(tx, c.who.schoolId, m.id);
@@ -336,7 +339,7 @@ export class RolesService {
     await this.run(c, async (tx) => {
       const m = await this.findMember(tx, c.who.schoolId, id);
       const r = await tx.refreshToken.updateMany({ where: { schoolId: c.who.schoolId, membershipId: m.id, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "signed_out_by_admin" } });
-      await this.log(tx, c, { action: "member.sign_out", entity: "membership", entityId: m.id, after: { person: m.user.name, devices: r.count } });
+      await this.log(tx, c, { action: "member.sign_out", entity: "membership", entityId: m.id, subject: m.user.name, after: { devices: r.count } });
     });
   }
 
@@ -367,6 +370,7 @@ export class RolesService {
         action: r.action,
         entity: r.entity,
         entityId: r.entityId,
+        subject: r.subject,
         actor: {
           id: r.actorId,
           type: r.actorType,
@@ -378,7 +382,7 @@ export class RolesService {
       }));
       if (q.q) {
         const needle = q.q.toLowerCase();
-        items = items.filter((i) => `${i.actor.name} ${i.action} ${JSON.stringify(i.before)} ${JSON.stringify(i.after)}`.toLowerCase().includes(needle));
+        items = items.filter((i) => `${i.actor.name} ${i.subject ?? ""} ${i.action} ${JSON.stringify(i.before)} ${JSON.stringify(i.after)}`.toLowerCase().includes(needle));
       }
       return { items, nextCursor: rows.length > q.limit ? page[page.length - 1]!.id : null };
     });

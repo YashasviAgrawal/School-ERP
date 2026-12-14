@@ -1,5 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { hashPassword } from "@erp/db";
 import { signJwt } from "../src/auth/jwt";
 import { totp } from "../src/auth/totp";
 import { env } from "../src/config/env";
@@ -304,5 +305,35 @@ describe("the console: email, password and an authenticator code", () => {
     const res = await api.post("/api/v2/platform/auth/sign-in").send({ email: w.platform.email, password: "wrong", code: totp(w.platform.totp) });
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe("WRONG_PASSWORD");
+  });
+});
+
+describe("switching school without signing in again", () => {
+  it("lists the person's schools, moves this device to the one picked and ends the old sign-in", async () => {
+    // the parent of two sets a password, so the test can sign in without a code
+    await w.db.platform(async (tx) => tx.user.update({ where: { id: w.people.parent.id }, data: { passwordHash: await hashPassword(PASSWORD) } }));
+    const first = await signIn(app, w.people.parent.phone!, { school: w.A.code.toLowerCase() });
+
+    const list = await api.get("/api/v2/auth/memberships").set(bearer(first.accessToken));
+    expect(list.status).toBe(200);
+    expect(list.body.map((o: { school: { id: string } }) => o.school.id).sort()).toEqual([w.A.id, w.B.id].sort());
+    expect(list.body.find((o: { current: boolean }) => o.current).school.id).toBe(w.A.id);
+    const toB = list.body.find((o: { school: { id: string } }) => o.school.id === w.B.id);
+
+    // the admin panel lists only staff roles: the parent has none
+    const admin = await api.get("/api/v2/auth/memberships?surface=admin").set(bearer(first.accessToken));
+    expect(admin.body).toEqual([]);
+    expect((await api.post("/api/v2/auth/switch").set(bearer(first.accessToken)).send({ membershipId: toB.membershipId, surface: "admin", client: "app" })).status).toBe(404);
+
+    // someone else's membership, even in a school the person belongs to, is not found
+    expect((await api.post("/api/v2/auth/switch").set(bearer(first.accessToken)).send({ membershipId: w.m.adminB.id, client: "app" })).status).toBe(404);
+
+    const res = await api.post("/api/v2/auth/switch").set(bearer(first.accessToken)).send({ membershipId: toB.membershipId, client: "app" });
+    expect(res.status).toBe(200);
+    expect(res.body.me.school.id).toBe(w.B.id);
+    expect(res.body.tokens.refreshToken).toMatch(new RegExp(`^${w.B.id}\\.`));
+    // the old sign-in on this device is over
+    expect((await api.post("/api/v2/auth/refresh").send({ refreshToken: first.refreshToken })).status).toBe(401);
+    expect((await api.post("/api/v2/auth/refresh").send({ refreshToken: res.body.tokens.refreshToken })).status).toBe(200);
   });
 });

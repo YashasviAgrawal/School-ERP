@@ -80,6 +80,7 @@ describe("roles", () => {
     const log = await api.get("/api/v2/audit?action=role.permissions").set(auth(admin));
     const entry = log.body.items.find((i: { entityId: string }) => i.entityId === custom);
     expect(entry.actor.name).toBe("Admin A");
+    expect(entry.subject).toBe("Exam cell");
     expect(entry.before.permissions["fees.collect"]).toBe("all");
     expect(entry.after.permissions["marks.enter"]).toBe("assigned");
   });
@@ -174,6 +175,11 @@ describe("team access", () => {
     const log = await api.get("/api/v2/audit?entity=membership").set(auth(admin));
     const actions = log.body.items.filter((i: { entityId: string }) => i.entityId === newcomer).map((i: { action: string }) => i.action);
     expect(actions).toEqual(expect.arrayContaining(["member.add", "member.role", "member.status"]));
+    // each entry names the person, though only the role or status changed
+    const moved = log.body.items.find((i: { entityId: string; action: string }) => i.entityId === newcomer && i.action === "member.role");
+    expect(moved.subject).toBe("Neha Kapoor");
+    expect(moved.before).toEqual({ role: "Front office" });
+    expect(moved.after).toEqual({ role: "Accountant" });
   });
 
   it("signs a lost phone out", async () => {
