@@ -47,9 +47,9 @@ jobs:
       - name: Database roles (owner, app without BYPASSRLS, read-only)
         run: psql "postgresql://postgres:postgres@localhost:5432/postgres" -v ON_ERROR_STOP=1 -f infra/postgres/init.sql
       - name: Migrations and row-level security
-        run: pnpm --filter @erp/db run migrate
+        run: pnpm db:migrate
       - name: Seed (plans and demo schools)
-        run: pnpm --filter @erp/db run seed
+        run: pnpm db:seed
       - run: pnpm turbo run typecheck lint
       - run: pnpm turbo run test
       - run: pnpm turbo run build
