@@ -131,7 +131,15 @@ export const SwitchMembership = z.object({
 export type SwitchMembership = z.input<typeof SwitchMembership>;
 
 export const Me = z.object({
-  user: z.object({ id: z.uuid(), name: z.string(), email: z.string().nullable(), phone: z.string().nullable(), hasPassword: z.boolean() }),
+  user: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    email: z.string().nullable(),
+    phone: z.string().nullable(),
+    hasPassword: z.boolean(),
+    /** signed in with a temporary password: ask for their own before anything else */
+    mustChangePassword: z.boolean(),
+  }),
   school: SchoolBrief,
   membershipId: z.uuid(),
   role: RoleBrief,
@@ -190,7 +198,10 @@ export const PlatformSignIn = z.object({
 });
 export type PlatformSignIn = z.input<typeof PlatformSignIn>;
 
-export const PlatformMe = z.object({ id: z.uuid(), name: z.string(), email: z.string(), role: PlatformRoleKey });
+export const PlatformMe = z.object({ id: z.uuid(), name: z.string(), email: z.string(), role: PlatformRoleKey, mustChangePassword: z.boolean() });
+
+export const PlatformChangePassword = z.object({ current: z.string().min(1, "Enter your current password.").max(128), next: NewPassword });
+export type PlatformChangePassword = z.input<typeof PlatformChangePassword>;
 export type PlatformMe = z.infer<typeof PlatformMe>;
 
 export const PlatformSignInResult = z.object({ tokens: SessionTokens, me: PlatformMe });

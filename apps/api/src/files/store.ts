@@ -1,3 +1,5 @@
+import type { Readable } from "node:stream";
+
 /** A signed request the browser or app makes directly to the file store. */
 export type SignedUpload = { url: string; method: "PUT"; headers: Record<string, string>; expiresAt: string };
 
@@ -15,6 +17,10 @@ export interface FileStore {
   signDownload(key: string, spec?: DownloadSpec): Promise<string>;
   remove(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
+  /** The file's bytes, for server-side work (exports); people get signed links instead. */
+  read(key: string): Promise<Readable>;
+  /** Store a file the server made (an export) from a path on local disk. */
+  putFile(key: string, sourcePath: string, contentType: string): Promise<void>;
 }
 
 export const FILE_STORE = Symbol("FILE_STORE");

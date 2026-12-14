@@ -11,7 +11,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | 1 | Monorepo foundation, infra & design system | ✅ | `pnpm dev` runs API, worker, admin, console and the mobile web app; typecheck, lint, tests and builds green |
 | 2 | Multi-school data core (the three locks) | ✅ | Prisma 7 schema and migrations, FORCE RLS on every school table, `db.school()`, audit and platform access logs, files service, route registry; 19 database and 19 API tests |
 | 3 | Identity, roles & permissions ★ | ✅ | Every role signs in its own way (admin panel and app), roles and permissions editor, team access, audit log, switching school; 74 API, 17 app tests; checked in a browser |
-| 4 | Platform console | ⬜ | |
+| 4 | Platform console | 🟡 | Console API done and tested (schools, plans, first admin, support visits with a reason, reports, team, logo, export); screens next |
 | 5 | Academic structure & people | ⬜ | |
 | 6 | Mobile app, notifications & notices | ⬜ | |
 | 7 | Attendance & timetable | ⬜ | |
@@ -22,6 +22,20 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-14 · Module 4 (part 1) — The console API: onboarding, plans, support visits, reports, export
+- **Schools:** create in one step (details, code and address checked for clashes, plan, brand colour and app name, and the first School admin), with the default roles made inside the new school. A new admin, or an existing person without a password, gets a **temporary password** shown once; an existing person keeps theirs. Edit details, brand and custom domain (before/after in the school's audit log), move status (trial, live, suspended, archived: onboarding can only take a school live, super admins do the rest, with a reason), change plan.
+- **Temporary passwords are enforced by the guard:** while `must_change_password` is set (school users and console users), every route except "me", sign out, switching and changing the password answers `PASSWORD_CHANGE_REQUIRED`. The console got its own change-password route, which also ends the person's other console sessions.
+- **Plans:** modules and limits (students, SMS per month), super admins create and edit them. A smaller plan **switches off** the permissions outside it at once (the guard checks the plan on every request) without deleting them; the answer lists what each role lost, and moving back lists what came back.
+- **Onboarding checklist per school:** details, brand (colour, app name, logo), plan, admin, the admin's first sign-in, at least three staff; classes and students (Module 5) and fees (Module 10) show as upcoming.
+- **Support access (Lock 1):** any console route into a school's own data names the school in the path and needs an `X-ERP-Reason` header (URI-encoded, at least 5 characters, quick picks offered in the screens). `SchoolVisitGuard` writes the visit to that school's `platform_access_log`; the school reads it at `GET /audit/platform-visits`. Console changes (create, edit, logo, status, plan) log a visit with what was done. Support gets a read-only view: people by audience, roles with member counts, recent audit entries and sign-ins.
+- **All-schools reports through the read-only role:** a separate `erp_report` connection (read-only transactions, 15-second limit) counts staff, students, parents and people active in the last 7 days per school, and the overview totals. It may read seven columns of `refresh_tokens` (when a device was last used) and never the token hashes, devices or addresses; that grant lives in `erp_secure_school_tables()`, because a column grant made in a migration was wiped by the function's table-level `REVOKE` on the next deploy.
+- **School logo:** a signed upload straight to the file store under `schools/<id>/school-logo/`, then confirm; the old logo is kept as an earlier version. People see it through `GET /public/schools/:id/logo` (a redirect to a short-lived link, cached 5 minutes), so the key never leaves the API. Sign-in screens, school pickers and the app now get `logoUrl` from that.
+- **Admin panel address:** `GET /public/schools/by-host?host=` finds the school from `<slug>` in `ADMIN_URL_PATTERN` (default `https://{slug}.yourerp.in`) or from its custom domain, and returns only what the sign-in screen shows (name, code, colour, logo).
+- **Export one school's data:** a super admin asks with a reason (the school sees it); the worker writes a ZIP with `school.json`, one CSV per school table (UTF-8 with BOM for Excel, read 2,000 rows at a time, password/token/secret columns never included, sign-in sessions left out), `people.csv` with everyone's role, the school's files, and a README with row counts. Formula-like text starts with `'`. The link lasts 5 minutes; the export is deleted 7 days later by a daily job. New table `school_exports` (row-level security like every school table).
+- **Console team:** super admins add members (temporary password and an authenticator key shown once), change roles, switch people off (their sessions end), reset sign-in; nobody can demote or switch off themselves, and the last super admin can't be removed.
+- **Lock 3:** every new route is in the registry; a new rule kind, `brand`, covers the one public route that takes a school id (the logo). Test jobs use their own Redis prefix (`QUEUE_PREFIX`), so a running worker never takes them.
+- **Checked:** 22 console tests (who may call what, form checks, create with a temporary password and the forced change, duplicate code, reason required and visits seen by both sides, platform actor in the school's audit log, admin reset and a second admin, status with a suspended school refused, plan down and up, plans, overview counts, support view, team, logo upload with a foreign key refused and the public link serving the bytes, the address lookup, the export ZIP's contents with nothing from another school and no secret columns, expiry, logo removal); the whole monorepo's typecheck, lint, tests (API 97, db 30, app 17, client 7, UI 3) and builds.
 
 ### 2026-12-14 · Module 3 (part 4) — The app: sign-in for each role and a signed-in home
 - **Sign-in per role:** parents by mobile number and SMS code; teachers by SMS code or password (a switch at the top); students by school code, admission number and password (the branded app knows its school, so the code box becomes "Signing in to …"); school staff by work email or mobile number and password. Numbers can be typed the way people write them ("98100 00002"). The code goes in six boxes fed by one hidden box, so the phone's SMS autofill and paste both work, and it signs in on the sixth digit; "Send again" counts down. Wrong details get the server's plain sentence under the form. People with more than one school or role choose from cards (school mark and role) after signing in.
@@ -89,11 +103,10 @@ _Newest first. Each entry: date · module · what changed._
 - Started this rebuild on its own branch, `claude/erp-v2-monorepo`, from `main`. The first build (single Next.js app with Drizzle) stays on `claude/vigilant-cerf-9dkx5x`; its working domain logic is ported here module by module.
 
 ## Pending (next up)
-- Module 4 next: the console's sign-in (email, password and authenticator code), onboarding a school, plans and brands.
+- Module 4 (part 2) next: the console screens (sign-in, overview, schools, the new-school wizard, school detail with visits, plans, team), the admin panel's forced password change, its "Platform visits" tab and the school hint from its address.
 - The app's quick unlock (PIN or fingerprint) and role-based tabs arrive with Module 6, with the first screens that have data.
-- The admin panel's own address per school (`<slug>.<ADMIN_BASE_DOMAIN>`) as a school hint at sign-in: Module 4, with onboarding.
-- The signed-in file endpoints (ask for an upload link, confirm, download link) arrive with the first screen that uploads (school logo, Module 4).
-- Module 4: the console guard that calls `logPlatformVisit()` on every visit into a school.
+- The school's own upload endpoints (photos, attachments) arrive with the first school screen that uploads (Module 5); the console's logo upload is the first user of the files service.
+- Exports are written to a temporary file and copied to the store; a school with many gigabytes of files would want a streamed multipart upload to S3.
 - S3 is tested by checking the presigned links; a real bucket or MinIO has not been exercised here.
 - Docker images are built in CI only: this environment has no Docker daemon. Their bundles were checked by running the same `pnpm deploy` output and the Next standalone server directly.
 
@@ -120,3 +133,8 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-14 | Audit entries keep a `subject` (the name at the time) beside the before/after | The log must say whose role changed even when the name didn't, and after the person is renamed or removed |
 | 2026-12-14 | The app's web build keeps its refresh token in the API's httpOnly cookie; phones keep it in SecureStore | A token in `localStorage` could be read by any script on the page; the cookie path was already there for the admin panel |
 | 2026-12-14 | A saved app session that can't be checked (no network, server error) is kept, and only a refusal from the server signs out | Parents open the app on weak connections; being signed out by a dropped signal would mean another SMS code every time |
+| 2026-12-14 | A smaller plan switches permissions off without deleting them | Moving back to the bigger plan restores each role exactly as the school had set it |
+| 2026-12-14 | Temporary passwords, with the change enforced by the guard on every route | The person who reads the password out (onboarding, a reset) must not keep a working password for someone else's account |
+| 2026-12-14 | A console visit into a school needs a reason in the `X-ERP-Reason` header, and is written to the school's own log by a guard | Lock 1: the reason is required by the route, not remembered by the screen, and the school sees every visit |
+| 2026-12-14 | The report role reads seven columns of `refresh_tokens`, granted inside `erp_secure_school_tables()` | "Active in the last 7 days" needs device last-use times; the hashes stay out of reach, and the grant survives every deploy |
+| 2026-12-14 | School logos are served by a public redirect route, not stored as a URL | The file stays private in the school's folder; the link always points at the current logo and caches briefly |

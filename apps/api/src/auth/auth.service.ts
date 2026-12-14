@@ -22,6 +22,7 @@ import { signJwt, verifyJwt } from "./jwt";
 import { OTP_COOLDOWN_SECONDS, SignInLimits } from "./limits";
 import { type Issued, SessionService } from "./sessions";
 import { verifyTotp } from "./totp";
+import { logoUrl, readBrand } from "../platform/brand";
 
 export type Meta = { ip: string | null; device: string | null; requestId?: string | null };
 /** What a successful sign-in hands the controller: the body, plus the refresh token for the cookie or the app. */
@@ -35,15 +36,8 @@ const wrongPassword = (what: string) => new AppError("WRONG_PASSWORD", `That ${w
 const wrongCode = () => new AppError("WRONG_CODE", "That code is wrong or has expired. Ask for a new one.", HttpStatus.UNAUTHORIZED);
 
 function brief(s: { id: string; name: string; code: string; slug: string; brand: unknown }): SchoolBrief {
-  const brand = (s.brand ?? {}) as { color?: unknown; logoUrl?: unknown };
-  return {
-    id: s.id,
-    name: s.name,
-    code: s.code,
-    slug: s.slug,
-    color: typeof brand.color === "string" ? brand.color : null,
-    logoUrl: typeof brand.logoUrl === "string" ? brand.logoUrl : null,
-  };
+  const brand = readBrand(s.brand);
+  return { id: s.id, name: s.name, code: s.code, slug: s.slug, color: brand.color ?? null, logoUrl: logoUrl(s.id, brand) };
 }
 
 @Injectable()
@@ -269,14 +263,14 @@ export class AuthService {
   async me(who: SchoolAccess): Promise<Me> {
     const [{ user, school, role }, memberships] = await Promise.all([
       this.db.school(who.schoolId, async (tx) => ({
-        user: await tx.user.findUniqueOrThrow({ where: { id: who.userId }, select: { id: true, name: true, email: true, phone: true, passwordHash: true } }),
+        user: await tx.user.findUniqueOrThrow({ where: { id: who.userId }, select: { id: true, name: true, email: true, phone: true, passwordHash: true, mustChangePassword: true } }),
         school: await tx.school.findUniqueOrThrow({ where: { id: who.schoolId }, select: { id: true, name: true, code: true, slug: true, brand: true } }),
         role: await tx.role.findUniqueOrThrow({ where: { schoolId_id: { schoolId: who.schoolId, id: who.roleId } }, select: { color: true } }),
       })),
       this.db.user(who.userId, (tx) => tx.membership.count({ where: { userId: who.userId, status: "active" } })),
     ]);
     return {
-      user: { id: user.id, name: user.name, email: user.email, phone: user.phone, hasPassword: Boolean(user.passwordHash) },
+      user: { id: user.id, name: user.name, email: user.email, phone: user.phone, hasPassword: Boolean(user.passwordHash), mustChangePassword: user.mustChangePassword },
       school: brief(school),
       membershipId: who.membershipId,
       role: { id: who.roleId, key: who.roleKey, name: who.roleName, audience: who.audience, color: role.color },
@@ -364,7 +358,7 @@ export class AuthService {
     await this.db.school(
       who.schoolId,
       async (tx) => {
-        await tx.user.update({ where: { id: who.userId }, data: { passwordHash } });
+        await tx.user.update({ where: { id: who.userId }, data: { passwordHash, mustChangePassword: false } });
         // every other device signs in again with the new password
         await tx.refreshToken.updateMany({
           where: { schoolId: who.schoolId, userId: who.userId, revokedAt: null, NOT: who.familyId ? { familyId: who.familyId } : undefined },
@@ -402,7 +396,7 @@ export class AuthService {
     await this.limits.clear("pf", input.email);
     await this.db.platform((tx) => tx.platformUser.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } }));
     const issued = await this.sessions.startPlatform(u.id, meta);
-    return { body: { tokens: { accessToken: issued.accessToken, expiresAt: issued.expiresAt }, me: this.platformMe({ kind: "platform", platformUserId: u.id, role: u.role, email: u.email, name: u.name }) }, issued };
+    return { body: { tokens: { accessToken: issued.accessToken, expiresAt: issued.expiresAt }, me: this.platformMe({ kind: "platform", platformUserId: u.id, role: u.role, email: u.email, name: u.name, mustChangePassword: u.mustChangePassword }) }, issued };
   }
 
   async platformRefresh(token: string | undefined, meta: Meta) {
@@ -413,6 +407,25 @@ export class AuthService {
   }
 
   platformMe(who: PlatformAccess): PlatformMe {
-    return { id: who.platformUserId, name: who.name, email: who.email, role: who.role };
+    return { id: who.platformUserId, name: who.name, email: who.email, role: who.role, mustChangePassword: who.mustChangePassword };
+  }
+
+  /** A console user's own password (the temporary one from a super admin, or any time). Other console sign-ins end. */
+  async platformChangePassword(who: PlatformAccess, input: { current: string; next: string }, sessionFamily: string | null) {
+    const u = await this.db.platform((tx) => tx.platformUser.findUniqueOrThrow({ where: { id: who.platformUserId }, select: { passwordHash: true } }));
+    if (!(await verifyPassword(input.current, u.passwordHash))) {
+      throw new AppError("WRONG_PASSWORD", "Your current password isn't right.", HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+    if (await verifyPassword(input.next, u.passwordHash)) {
+      throw Errors.validation("Choose a password different from the one you have now.");
+    }
+    const passwordHash = await hashPassword(input.next);
+    await this.db.platform(async (tx) => {
+      await tx.platformUser.update({ where: { id: who.platformUserId }, data: { passwordHash, mustChangePassword: false } });
+      await tx.platformSession.updateMany({
+        where: { platformUserId: who.platformUserId, revokedAt: null, NOT: sessionFamily ? { familyId: sessionFamily } : undefined },
+        data: { revokedAt: new Date() },
+      });
+    });
   }
 }

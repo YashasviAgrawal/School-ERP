@@ -35,6 +35,15 @@ export const Permission = (...anyOf: [Perm, ...Perm[]]) => SetMetadata(ACCESS_KE
 export const PlatformOnly = (...roles: ("super_admin" | "onboarding" | "support")[]) =>
   SetMetadata(ACCESS_KEY, { kind: "platform", roles: roles.length ? roles : undefined } satisfies AccessRule);
 
+export const TEMP_PASSWORD_OK = "erp:tempPasswordOk";
+
+/**
+ * Open to someone still on a temporary password (their profile, choosing a
+ * password, signing out, switching school). Every other route answers
+ * PASSWORD_CHANGE_REQUIRED until they choose their own.
+ */
+export const TemporaryPasswordOk = () => SetMetadata(TEMP_PASSWORD_OK, true);
+
 type WithAuth = { auth?: SchoolAccess | PlatformAccess };
 
 /** The signed-in school member (routes with @SignedIn or @Permission). */

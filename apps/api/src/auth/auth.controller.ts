@@ -12,6 +12,7 @@ import {
   type OtpSent,
   OtpSignIn,
   PasswordSignIn,
+  PlatformChangePassword,
   PlatformSignIn,
   RefreshRequest,
   SelectMembership,
@@ -23,7 +24,7 @@ import { AppError } from "../common/errors";
 import { ZodPipe } from "../common/zod.pipe";
 import type { PlatformAccess, SchoolAccess } from "./access";
 import { AuthService, type Meta } from "./auth.service";
-import { Member, PlatformOnly, PlatformUser, Public, SignedIn } from "./decorators";
+import { Member, PlatformOnly, PlatformUser, Public, SignedIn, TemporaryPasswordOk } from "./decorators";
 import type { Issued } from "./sessions";
 
 /** The web keeps its refresh token here: httpOnly, first-party (same origin through the proxy). */
@@ -155,6 +156,7 @@ export class AuthController {
     clearCookie(res, SCHOOL_COOKIE, SCHOOL_COOKIE_PATH);
   }
 
+  @TemporaryPasswordOk()
   @SignedIn()
   @Post("sign-out-everywhere")
   @HttpCode(204)
@@ -163,6 +165,7 @@ export class AuthController {
     clearCookie(res, SCHOOL_COOKIE, SCHOOL_COOKIE_PATH);
   }
 
+  @TemporaryPasswordOk()
   @SignedIn()
   @Get("me")
   me(@Member() who: SchoolAccess): Promise<Me> {
@@ -170,12 +173,14 @@ export class AuthController {
   }
 
   /** The person's schools and roles, to switch without signing in again. */
+  @TemporaryPasswordOk()
   @SignedIn()
   @Get("memberships")
   memberships(@Member() who: SchoolAccess, @Query(new ZodPipe(MembershipsQuery)) q: { surface: "admin" | "app" }): Promise<MembershipOption[]> {
     return this.auth.memberships(who, q.surface);
   }
 
+  @TemporaryPasswordOk()
   @SignedIn()
   @Throttle(SIGN_IN_LIMIT)
   @Post("switch")
@@ -189,12 +194,14 @@ export class AuthController {
     return this.send(res, await this.auth.switchTo(who, body, meta(req, body.device)), body.client);
   }
 
+  @TemporaryPasswordOk()
   @SignedIn()
   @Get("devices")
   devices(@Member() who: SchoolAccess): Promise<DeviceSession[]> {
     return this.auth.devices(who);
   }
 
+  @TemporaryPasswordOk()
   @SignedIn()
   @Delete("devices/:id")
   @HttpCode(204)
@@ -202,6 +209,7 @@ export class AuthController {
     await this.auth.endDevice(who, id);
   }
 
+  @TemporaryPasswordOk()
   @SignedIn()
   @Throttle(SIGN_IN_LIMIT)
   @Put("password")
@@ -249,9 +257,20 @@ export class PlatformAuthController {
     clearCookie(res, PLATFORM_COOKIE, PLATFORM_COOKIE_PATH);
   }
 
+  @TemporaryPasswordOk()
   @PlatformOnly()
   @Get("me")
   me(@PlatformUser() who: PlatformAccess) {
     return this.auth.platformMe(who);
+  }
+
+  /** A console user's own password; other console sign-ins end. */
+  @TemporaryPasswordOk()
+  @PlatformOnly()
+  @Throttle(SIGN_IN_LIMIT)
+  @Put("password")
+  @HttpCode(204)
+  async changePassword(@PlatformUser() who: PlatformAccess, @Body(new ZodPipe(PlatformChangePassword)) body: { current: string; next: string }) {
+    await this.auth.platformChangePassword(who, body, who.familyId ?? null);
   }
 }

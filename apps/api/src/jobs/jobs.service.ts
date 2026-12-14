@@ -16,7 +16,7 @@ export class JobsService implements OnApplicationShutdown {
   queue(name: QueueName) {
     let q = this.queues.get(name);
     if (!q) {
-      q = new Queue(name, { connection: connection(), prefix: "erp" });
+      q = new Queue(name, { connection: connection(), prefix: env().QUEUE_PREFIX });
       this.queues.set(name, q);
     }
     return q;

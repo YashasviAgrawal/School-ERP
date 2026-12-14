@@ -12,7 +12,16 @@ const Env = z.object({
   /** the app role: no BYPASSRLS, so row-level security always applies */
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  /** read-only, all schools: the console's reports only */
+  DATABASE_REPORT_URL: z.string().default("postgresql://erp_report:erp_report_dev@localhost:5432/erp"),
+  /** a school's admin panel address; {slug} is replaced (production: https://{slug}.yourerp.in) */
+  ADMIN_URL_PATTERN: z
+    .string()
+    .default("https://{slug}.yourerp.in")
+    .refine((v) => v.includes("{slug}"), "must contain {slug}"),
   REDIS_URL: z.string().default("redis://127.0.0.1:6379"),
+  /** Redis key prefix for the job queues (tests use their own, so a running worker never takes their jobs) */
+  QUEUE_PREFIX: z.string().regex(/^[a-z0-9-]+$/).default("erp"),
   /** where the admin panel, console and the mobile web app run (CORS) */
   WEB_ORIGINS: z
     .string()

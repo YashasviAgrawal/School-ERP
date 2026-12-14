@@ -5,6 +5,8 @@
  *
  *   public       no sign-in and no school data (health, the sign-in steps)
  *   signed-link  the permission is a signed, expiring token for one file
+ *   brand        no sign-in, takes a school id, but serves only what that
+ *                school shows before anyone signs in (its logo)
  *   self         the signed-in person's own things; the route takes no id,
  *                so the school can only be the one in the token
  *   school       a signed-in school route: the cross-school suite signs in as
@@ -13,15 +15,19 @@
  *                query or body. By default the answer must be 404; with
  *                expect "no-leak" (lists) it must succeed without a single
  *                School B id in it
- *   platform     the console only; Module 4 adds X-School-Id, checked and
- *                written to platform_access_log
+ *   platform     the console only (a platform token; a school's token is
+ *                refused). Routes into one school's own data name it in the
+ *                path (:schoolId) and carry visit: "read" | "write": they
+ *                need an X-ERP-Reason header and are written to that
+ *                school's platform_access_log (console.test.ts checks both)
  */
 export type RouteRule =
   | { kind: "public"; why: string }
   | { kind: "signed-link"; why: string }
+  | { kind: "brand"; why: string }
   | { kind: "self"; why: string }
   | { kind: "school"; probe: Probe }
-  | { kind: "platform"; why: string };
+  | { kind: "platform"; why: string; visit?: "read" | "write" };
 
 export type Probe = { method: string; path: string; body?: unknown; expect?: 404 | "no-leak" };
 
@@ -29,6 +35,8 @@ const signIn = (why: string): RouteRule => ({ kind: "public", why });
 
 export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/health": { kind: "public", why: "Uptime check: dependency states only." },
+  "GET /api/v2/public/schools/by-host": { kind: "public", why: "The school an admin panel address belongs to: name, code, colour and logo, which its sign-in screen shows anyway." },
+  "GET /api/v2/public/schools/:schoolId/logo": { kind: "brand", why: "The school's logo, shown on its sign-in screens before anyone signs in." },
   "PUT /api/v2/files/local/:token": { kind: "signed-link", why: "Local stand-in for an S3 presigned upload: one key, one size, one type, 10 minutes." },
   "GET /api/v2/files/local/:token": { kind: "signed-link", why: "Local stand-in for an S3 presigned download: one key, 5 minutes." },
 
@@ -53,6 +61,35 @@ export const ROUTES: Record<string, RouteRule> = {
   "DELETE /api/v2/auth/devices/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/auth/devices/{device}" } },
 
   "GET /api/v2/platform/auth/me": { kind: "platform", why: "The console user of the token." },
+  "PUT /api/v2/platform/auth/password": { kind: "platform", why: "The console user's own password." },
+
+  // the platform console (Module 4)
+  "GET /api/v2/platform/overview": { kind: "platform", why: "All-schools counts, from the read-only report role." },
+  "GET /api/v2/platform/schools": { kind: "platform", why: "School records (a platform table) with counts from the report role." },
+  "GET /api/v2/platform/schools/availability": { kind: "platform", why: "Is a school code or admin address free?" },
+  "POST /api/v2/platform/schools": { kind: "platform", why: "Creates a school; its roles, first admin, audit entry and visit row are written inside the new school's own context." },
+  "GET /api/v2/platform/schools/:schoolId": { kind: "platform", why: "The school record and counts; nothing from inside the school beyond counts." },
+  "PATCH /api/v2/platform/schools/:schoolId": { kind: "platform", why: "School record; the change is audited and logged as a visit in that school." },
+  "PUT /api/v2/platform/schools/:schoolId/status": { kind: "platform", why: "Status with a reason, audited and logged as a visit in that school." },
+  "PUT /api/v2/platform/schools/:schoolId/plan": { kind: "platform", why: "Plan change, audited and logged as a visit in that school." },
+  "GET /api/v2/platform/schools/:schoolId/visits": { kind: "platform", why: "That school's platform_access_log, read with the report role." },
+  "GET /api/v2/platform/schools/:schoolId/admins": { kind: "platform", why: "The school's admins: inside the school's data.", visit: "read" },
+  "POST /api/v2/platform/schools/:schoolId/admins": { kind: "platform", why: "Adds a school admin inside the school's data.", visit: "write" },
+  "POST /api/v2/platform/schools/:schoolId/admins/:membershipId/reset-password": { kind: "platform", why: "A new temporary password for one of that school's admins.", visit: "write" },
+  "GET /api/v2/platform/schools/:schoolId/support": { kind: "platform", why: "Read-only support view of the school.", visit: "read" },
+  "POST /api/v2/platform/schools/:schoolId/logo/upload": { kind: "platform", why: "A signed upload link for the school's logo, under the school's own folder." },
+  "PUT /api/v2/platform/schools/:schoolId/logo": { kind: "platform", why: "Sets the uploaded logo; logged as a visit and in the school's audit log." },
+  "DELETE /api/v2/platform/schools/:schoolId/logo": { kind: "platform", why: "Removes the logo; logged as a visit and in the school's audit log." },
+  "GET /api/v2/platform/schools/:schoolId/exports": { kind: "platform", why: "The school's exports: status and who asked, no school data." },
+  "POST /api/v2/platform/schools/:schoolId/exports": { kind: "platform", why: "Packs the school's data for handing over.", visit: "read" },
+  "GET /api/v2/platform/schools/:schoolId/exports/:exportId/download": { kind: "platform", why: "A five-minute link to the school's data.", visit: "read" },
+  "GET /api/v2/platform/plans": { kind: "platform", why: "Plans (a platform table)." },
+  "POST /api/v2/platform/plans": { kind: "platform", why: "Plans (a platform table); super admins." },
+  "PATCH /api/v2/platform/plans/:id": { kind: "platform", why: "Plans (a platform table); super admins." },
+  "GET /api/v2/platform/team": { kind: "platform", why: "The console team (a platform table); super admins." },
+  "POST /api/v2/platform/team": { kind: "platform", why: "The console team; super admins." },
+  "PATCH /api/v2/platform/team/:id": { kind: "platform", why: "The console team; super admins." },
+  "POST /api/v2/platform/team/:id/reset": { kind: "platform", why: "The console team; super admins." },
 
   // roles and team access
   "GET /api/v2/roles": { kind: "school", probe: { method: "GET", path: "/api/v2/roles", expect: "no-leak" } },
@@ -66,4 +103,5 @@ export const ROUTES: Record<string, RouteRule> = {
   "PATCH /api/v2/team/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/team/{member}", body: { status: "suspended" } } },
   "POST /api/v2/team/:id/sign-out": { kind: "school", probe: { method: "POST", path: "/api/v2/team/{member}/sign-out" } },
   "GET /api/v2/audit": { kind: "school", probe: { method: "GET", path: "/api/v2/audit?actorId={user}", expect: "no-leak" } },
+  "GET /api/v2/audit/platform-visits": { kind: "school", probe: { method: "GET", path: "/api/v2/audit/platform-visits", expect: "no-leak" } },
 };

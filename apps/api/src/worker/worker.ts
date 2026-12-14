@@ -32,11 +32,14 @@ export async function startWorker() {
           if (!fn) throw new Error(`No handler for ${q}/${job.name}`);
           return fn(job, ctx);
         },
-        { connection: redisConnection(), prefix: "erp", concurrency: q === "pdf" ? 2 : 5 },
+        { connection: redisConnection(), prefix: env().QUEUE_PREFIX, concurrency: q === "pdf" ? 2 : 5 },
       ),
   );
   for (const w of workers) w.on("failed", (job, err) => log.error(`${w.name}/${job?.name} failed (school ${job?.data?.schoolId ?? "-"}): ${err.message}`));
-  await app.get(JobsService).queue("platform").upsertJobScheduler("heartbeat", { every: 60_000 }, { name: "heartbeat", data: {} });
+  const platform = app.get(JobsService).queue("platform");
+  await platform.upsertJobScheduler("heartbeat", { every: 60_000 }, { name: "heartbeat", data: {} });
+  // finished school exports are deleted after their keep date (03:17 India time)
+  await platform.upsertJobScheduler("expire-exports", { pattern: "17 3 * * *", tz: "Asia/Kolkata" }, { name: "expire-exports", data: {} });
   log.log(`Worker running: ${registered().length} job types on ${QUEUES.length} queues`);
   const stop = async () => {
     await Promise.all(workers.map((w) => w.close()));

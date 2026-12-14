@@ -21,6 +21,8 @@ export type SchoolAccess = {
   audience: Audience;
   /** the signed-in device's token family (null for tokens made without one) */
   familyId: string | null;
+  /** signed in with a temporary password: most routes wait until they choose their own */
+  mustChangePassword: boolean;
   /** effective permissions: the role's grants that the school's plan includes */
   permissions: Partial<Record<Permission, GrantScope>>;
   /** every grant of the role, in the plan or not (to explain "not in your plan") */
@@ -34,6 +36,9 @@ export type PlatformAccess = {
   role: "super_admin" | "onboarding" | "support";
   email: string;
   name: string;
+  mustChangePassword: boolean;
+  /** the console sign-in's token family */
+  familyId?: string | null;
 };
 
 export const can = (a: SchoolAccess, p: Permission) => a.permissions[p] !== undefined;
@@ -57,7 +62,7 @@ export class AccessService {
     // one after the other: a transaction is one connection
     const m = await tx.membership.findFirst({
       where: { id: ids.membershipId, schoolId: ids.schoolId, userId: ids.userId, status: "active" },
-      include: { role: { include: { permissions: { select: { permission: true, scope: true } } } }, user: { select: { active: true } } },
+      include: { role: { include: { permissions: { select: { permission: true, scope: true } } } }, user: { select: { active: true, mustChangePassword: true } } },
     });
     const school = await tx.school.findUnique({ where: { id: ids.schoolId }, select: { status: true, plan: { select: { modules: { select: { module: true } } } } } });
     if (!m || !m.user.active || !school) return null;
@@ -73,6 +78,7 @@ export class AccessService {
       roleName: m.role.name,
       audience: m.role.audience,
       familyId: ids.familyId ?? null,
+      mustChangePassword: m.user.mustChangePassword,
       permissions: effectivePermissions(m.role.permissions, modules) as SchoolAccess["permissions"],
       granted: m.role.permissions.map((p) => p.permission),
       modules,
@@ -80,9 +86,11 @@ export class AccessService {
   }
 
   async platform(platformUserId: string): Promise<PlatformAccess | null> {
-    const u = await this.db.platform((tx) => tx.platformUser.findUnique({ where: { id: platformUserId }, select: { id: true, role: true, email: true, name: true, active: true } }));
+    const u = await this.db.platform((tx) =>
+      tx.platformUser.findUnique({ where: { id: platformUserId }, select: { id: true, role: true, email: true, name: true, active: true, mustChangePassword: true } }),
+    );
     if (!u?.active) return null;
-    return { kind: "platform", platformUserId: u.id, role: u.role, email: u.email, name: u.name };
+    return { kind: "platform", platformUserId: u.id, role: u.role, email: u.email, name: u.name, mustChangePassword: u.mustChangePassword };
   }
 }
 

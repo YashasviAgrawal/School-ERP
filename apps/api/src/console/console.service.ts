@@ -1,0 +1,811 @@
+import { Inject, Injectable } from "@nestjs/common";
+import {
+  type ChecklistItem,
+  type CreatedSchool,
+  type IssuedCredentials,
+  type LogoConfirm,
+  type LogoUpload,
+  type SchoolBrief,
+  type UploadTicket,
+  type PlanChange,
+  type PlanLimits,
+  type PlanView,
+  type PlatformOverview,
+  type PlatformSchool,
+  type PlatformSchoolDetail,
+  type PlatformVisitPage,
+  type SchoolAddress,
+  type SchoolAdmin,
+  type SchoolCounts,
+  type SchoolStatus,
+  type SupportView,
+  STATUS_MOVES,
+  SCHOOL_STATUS_LABEL,
+  inPlan,
+  permissionInfo,
+} from "@erp/contracts";
+import { Prisma, audit, ensureDefaultRoles, hashPassword } from "@erp/db";
+import { AppError, Errors } from "../common/errors";
+import { env } from "../config/env";
+import type { PlatformAccess } from "../auth/access";
+import { DB, type Db, REPORT_DB, type ReportDb, type Tx } from "../db/db.module";
+import { temporaryPassword } from "./temp-password";
+import { uuidv7 } from "./uuid";
+import type { Visit } from "./visit.guard";
+import { brandJson, logoUrl, readBrand } from "../platform/brand";
+import { FilesService } from "../files/files.service";
+import { FILE_STORE, type FileStore } from "../files/store";
+
+/** The console user acting, and where the request came from (for the logs). */
+export type Actor = { who: PlatformAccess; ip: string | null; requestId: string | null };
+
+type SchoolRow = Prisma.SchoolGetPayload<{ include: { plan: { include: { modules: true } } } }>;
+
+const EMPTY_COUNTS: SchoolCounts = { staff: 0, students: 0, parents: 0, activeLast7Days: 0 };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const brandOf = (s: { brand: unknown }) => readBrand(s.brand);
+
+const limitsOf = (v: unknown): PlanLimits => {
+  const l = (v ?? {}) as Record<string, unknown>;
+  return {
+    students: typeof l.students === "number" ? l.students : undefined,
+    smsPerMonth: typeof l.smsPerMonth === "number" ? l.smsPerMonth : undefined,
+  };
+};
+
+/** A Prisma unique-key clash on these columns, as a sentence. */
+function uniqueClash(e: unknown): AppError | null {
+  if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== "P2002") return null;
+  const target = JSON.stringify(e.meta ?? {});
+  if (target.includes("code")) return Errors.conflict("CODE_TAKEN", "Another school already uses that code.");
+  if (target.includes("slug")) return Errors.conflict("SLUG_TAKEN", "Another school already uses that admin address.");
+  if (target.includes("custom_domain") || target.includes("customDomain")) return Errors.conflict("DOMAIN_TAKEN", "Another school already uses that domain.");
+  if (target.includes("email")) return Errors.conflict("EMAIL_TAKEN", "Someone already uses that email.");
+  return Errors.conflict("ALREADY_EXISTS", "That already exists.");
+}
+
+/**
+ * The platform console's work: schools, plans, first admins, support access
+ * and all-schools reports. School-owned rows are only ever touched inside
+ * db.school(id) for the school named in the path, and every such access
+ * leaves a row in that school's platform_access_log (Lock 1). Counts across
+ * schools come from the read-only report role.
+ */
+@Injectable()
+export class ConsoleService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(REPORT_DB) private readonly report: ReportDb,
+    private readonly files: FilesService,
+    @Inject(FILE_STORE) private readonly store: FileStore,
+  ) {}
+
+  /* ------------------------------------------------------------ reads */
+
+  adminUrl(slug: string) {
+    return env().ADMIN_URL_PATTERN.replace("{slug}", slug);
+  }
+
+  /** People and recent activity per school, from the report role. */
+  async counts(schoolIds?: string[]): Promise<Map<string, SchoolCounts>> {
+    const filter = schoolIds ? "where m.school_id = any($1::uuid[])" : "";
+    const params = schoolIds ? [schoolIds] : [];
+    const people = await this.report.query<{ school_id: string; staff: number; students: number; parents: number }>(
+      `select m.school_id,
+              count(*) filter (where r.audience = 'staff')::int as staff,
+              count(*) filter (where r.audience = 'student')::int as students,
+              count(*) filter (where r.audience = 'parent')::int as parents
+         from memberships m
+         join roles r on r.school_id = m.school_id and r.id = m.role_id
+        ${filter} ${filter ? "and" : "where"} m.status = 'active'
+        group by m.school_id`,
+      params,
+    );
+    const active = await this.report.query<{ school_id: string; n: number }>(
+      `select t.school_id, count(distinct t.user_id)::int as n
+         from refresh_tokens t
+        where coalesce(t.last_used_at, t.created_at) > now() - interval '7 days'
+          ${schoolIds ? "and t.school_id = any($1::uuid[])" : ""}
+        group by t.school_id`,
+      params,
+    );
+    const out = new Map<string, SchoolCounts>();
+    for (const p of people) out.set(p.school_id, { staff: p.staff, students: p.students, parents: p.parents, activeLast7Days: 0 });
+    for (const a of active) out.set(a.school_id, { ...(out.get(a.school_id) ?? EMPTY_COUNTS), activeLast7Days: a.n });
+    return out;
+  }
+
+  private view(s: SchoolRow, counts: SchoolCounts): PlatformSchool {
+    const brand = brandOf(s);
+    return {
+      id: s.id,
+      name: s.name,
+      code: s.code,
+      slug: s.slug,
+      board: s.board,
+      timezone: s.timezone,
+      status: s.status,
+      plan: s.plan ? { id: s.plan.id, code: s.plan.code, name: s.plan.name } : null,
+      brand: { color: brand.color ?? null, appName: brand.appName ?? null, logoUrl: logoUrl(s.id, brand) },
+      address: (s.address as SchoolAddress | null) ?? null,
+      customDomain: s.customDomain,
+      adminUrl: this.adminUrl(s.slug),
+      createdAt: s.createdAt.toISOString(),
+      counts,
+    };
+  }
+
+  async list(q: { q?: string; status?: SchoolStatus } = {}): Promise<PlatformSchool[]> {
+    const term = q.q?.trim();
+    const rows = await this.db.platform((tx) =>
+      tx.school.findMany({
+        where: {
+          status: q.status,
+          OR: term
+            ? [
+                { name: { contains: term, mode: "insensitive" } },
+                { code: { contains: term, mode: "insensitive" } },
+                { slug: { contains: term, mode: "insensitive" } },
+              ]
+            : undefined,
+        },
+        include: { plan: { include: { modules: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+    const counts = await this.counts(rows.map((r) => r.id));
+    return rows.map((r) => this.view(r, counts.get(r.id) ?? EMPTY_COUNTS));
+  }
+
+  async overview(): Promise<PlatformOverview> {
+    const schools = await this.list();
+    const byStatus = { trial: 0, active: 0, suspended: 0, archived: 0 } as Record<SchoolStatus, number>;
+    const totals = { schools: schools.length, byStatus, staff: 0, students: 0, parents: 0, activeLast7Days: 0 };
+    for (const s of schools) {
+      byStatus[s.status] += 1;
+      if (s.status === "archived") continue;
+      totals.staff += s.counts.staff;
+      totals.students += s.counts.students;
+      totals.parents += s.counts.parents;
+      totals.activeLast7Days += s.counts.activeLast7Days;
+    }
+    return { totals, schools };
+  }
+
+  async find(id: string): Promise<SchoolRow> {
+    if (!UUID.test(id)) throw Errors.notFound("School");
+    const s = await this.db.platform((tx) => tx.school.findUnique({ where: { id }, include: { plan: { include: { modules: true } } } }));
+    if (!s) throw Errors.notFound("School");
+    return s;
+  }
+
+  async detail(id: string): Promise<PlatformSchoolDetail> {
+    const s = await this.find(id);
+    const counts = (await this.counts([s.id])).get(s.id) ?? EMPTY_COUNTS;
+    const admins = await this.report.query<{ n: number; first_login: Date | null }>(
+      `select count(*)::int as n, min(u.last_login_at) as first_login
+         from memberships m
+         join roles r on r.school_id = m.school_id and r.id = m.role_id
+         join users u on u.id = m.user_id
+        where m.school_id = $1 and r.key = 'school_admin' and m.status = 'active'`,
+      [s.id],
+    );
+    const a = admins[0] ?? { n: 0, first_login: null };
+    return {
+      ...this.view(s, counts),
+      modules: s.plan?.modules.map((m) => m.module) ?? [],
+      limits: limitsOf(s.plan?.limits),
+      checklist: this.checklist(s, counts, a.n, a.first_login),
+    };
+  }
+
+  /** What is left before the school runs on its own; later modules fill in their items. */
+  private checklist(s: SchoolRow, counts: SchoolCounts, admins: number, firstLogin: Date | null): ChecklistItem[] {
+    const brand = brandOf(s);
+    const address = (s.address ?? {}) as SchoolAddress;
+    const item = (key: string, label: string, done: boolean, detail: string, upcoming: string | null = null): ChecklistItem => ({
+      key,
+      label,
+      done,
+      detail,
+      upcoming,
+    });
+    return [
+      item(
+        "details",
+        "School details",
+        Boolean(s.board && address.city),
+        s.board && address.city ? `${s.board}, ${address.city}` : "Add the board and the city.",
+      ),
+      item(
+        "brand",
+        "Brand",
+        Boolean(brand.color),
+        brand.color
+          ? [`Colour ${brand.color}`, brand.appName ? `app name ${brand.appName}` : null, brand.logoKey ? "logo added" : "no logo yet"]
+              .filter(Boolean)
+              .join(", ")
+          : "Pick the school's colour.",
+      ),
+      item("plan", "Plan and modules", Boolean(s.plan), s.plan ? `${s.plan.name}: ${s.plan.modules.length} modules` : "Pick a plan."),
+      item(
+        "admin",
+        "First admin",
+        admins > 0,
+        admins > 0 ? `${admins} school admin${admins === 1 ? "" : "s"}` : "Add the person who will run the admin panel.",
+      ),
+      item(
+        "admin-signed-in",
+        "Admin has signed in",
+        Boolean(firstLogin),
+        firstLogin ? "They have signed in and chosen their password." : "Waiting for their first sign-in with the temporary password.",
+      ),
+      item(
+        "staff",
+        "Staff accounts",
+        counts.staff >= 3,
+        `${counts.staff} staff so far. The admin adds the principal, accounts and front office from Team access.`,
+      ),
+      item("classes", "Classes, sections and subjects", false, "Set up from the admin panel.", "Module 5"),
+      item("students", "Students and parents", false, "Imported from the Excel template.", "Module 5"),
+      item("fees", "Fee structure", false, "Fee heads and instalments for the year.", "Module 10"),
+      item("live", "Live", s.status === "active", s.status === "active" ? "The school is live." : "Switch from trial to live when they are ready."),
+    ];
+  }
+
+  /** Who from the platform opened this school and why (read with the report role: no new visit). */
+  async visits(schoolId: string, cursor?: string, limit = 30): Promise<PlatformVisitPage> {
+    await this.find(schoolId);
+    return this.visitPage((sql, params) => this.report.query(sql, params), schoolId, cursor, limit);
+  }
+
+  /** One page of a school's platform_access_log, newest first, with the visitors' names. */
+  async visitPage(
+    query: <T>(sql: string, params: unknown[]) => Promise<T[]>,
+    schoolId: string,
+    cursor: string | undefined,
+    limit: number,
+  ): Promise<PlatformVisitPage> {
+    const rows = await query<{
+      id: string;
+      platform_user_id: string;
+      reason: string;
+      access: string;
+      method: string | null;
+      path: string | null;
+      created_at: Date;
+    }>(
+      `select id, platform_user_id, reason, access, method, path, created_at
+         from platform_access_log
+        where school_id = $1 ${cursor && UUID.test(cursor) ? "and id < $3::uuid" : ""}
+        order by id desc
+        limit $2`,
+      cursor && UUID.test(cursor) ? [schoolId, limit + 1, cursor] : [schoolId, limit + 1],
+    );
+    const page = rows.slice(0, limit);
+    const ids = [...new Set(page.map((r) => r.platform_user_id))];
+    const people = await this.db.platform((tx) => tx.platformUser.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, role: true } }));
+    const byId = new Map(people.map((p) => [p.id, p]));
+    return {
+      items: page.map((r) => ({
+        id: r.id,
+        at: new Date(r.created_at).toISOString(),
+        who: { id: r.platform_user_id, name: byId.get(r.platform_user_id)?.name ?? "Former platform user", role: byId.get(r.platform_user_id)?.role ?? null },
+        reason: r.reason,
+        access: r.access === "write" ? "write" : "read",
+        method: r.method,
+        path: r.path,
+      })),
+      nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
+    };
+  }
+
+  /* ------------------------------------------------------------ writes */
+
+  /** A visit row in the school's own log, inside the same transaction as the change. */
+  visitRow(tx: Tx, a: Actor, schoolId: string, reason: string, method: string, path: string) {
+    return tx.platformAccessLog.create({
+      data: { schoolId, platformUserId: a.who.platformUserId, reason: reason.slice(0, 500), access: "write", method, path, ip: a.ip, requestId: a.requestId },
+    });
+  }
+
+  auditAs(
+    tx: Tx,
+    a: Actor,
+    schoolId: string,
+    e: { action: string; entity: string; entityId?: string; subject?: string; before?: Record<string, unknown> | null; after?: Record<string, unknown> | null },
+  ) {
+    return audit(tx, schoolId, { ...e, actorId: a.who.platformUserId, actorType: "platform", ip: a.ip, requestId: a.requestId });
+  }
+
+  /**
+   * Add someone as School admin: an existing account (matched by email or
+   * phone) keeps its password; a new one gets a temporary password, shown
+   * once, to be changed at the first sign-in.
+   */
+  private async grantAdmin(
+    tx: Tx,
+    a: Actor,
+    schoolId: string,
+    input: { name: string; email?: string; phone?: string },
+  ): Promise<IssuedCredentials & { membershipId: string }> {
+    const roles = await ensureDefaultRoles(tx, schoolId);
+    const byEmail = input.email ? await tx.user.findUnique({ where: { email: input.email } }) : null;
+    const byPhone = input.phone ? await tx.user.findUnique({ where: { phone: input.phone } }) : null;
+    if (byEmail && byPhone && byEmail.id !== byPhone.id)
+      throw Errors.conflict("PERSON_MISMATCH", "That email and that mobile number belong to two different people.");
+    const existing = byEmail ?? byPhone;
+    let temporary: string | null = null;
+    let userId: string;
+    if (existing) {
+      userId = existing.id;
+      if (!existing.active) throw Errors.conflict("PERSON_INACTIVE", `${existing.name}'s account is switched off. Ask support to switch it on first.`);
+      if (!existing.passwordHash) {
+        // someone who signed in by SMS code only (a parent): give them a password for the admin panel
+        temporary = temporaryPassword();
+        await tx.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(temporary), mustChangePassword: true } });
+      }
+    } else {
+      temporary = temporaryPassword();
+      const created = await tx.user.create({
+        data: {
+          name: input.name,
+          email: input.email ?? null,
+          phone: input.phone ?? null,
+          passwordHash: await hashPassword(temporary),
+          mustChangePassword: true,
+        },
+      });
+      userId = created.id;
+    }
+    const dup = await tx.membership.findFirst({ where: { schoolId, userId, roleId: roles.school_admin } });
+    if (dup) throw Errors.conflict("ALREADY_MEMBER", `${existing?.name ?? input.name} is already a School admin here.`);
+    const m = await tx.membership.create({ data: { schoolId, userId, roleId: roles.school_admin } });
+    const person = existing ?? { name: input.name, email: input.email ?? null, phone: input.phone ?? null };
+    await this.auditAs(tx, a, schoolId, {
+      action: "member.add",
+      entity: "membership",
+      entityId: m.id,
+      subject: person.name,
+      after: { role: "School admin", existingPerson: Boolean(existing), passwordSet: Boolean(temporary) },
+    });
+    return { membershipId: m.id, name: person.name, email: person.email, phone: person.phone, temporaryPassword: temporary, existingPerson: Boolean(existing) };
+  }
+
+  async create(
+    a: Actor,
+    input: {
+      name: string;
+      code: string;
+      slug: string;
+      board?: string;
+      timezone: string;
+      address?: SchoolAddress;
+      planId: string;
+      status: "trial" | "active";
+      brand: { color: string; appName?: string };
+      admin: { name: string; email?: string; phone?: string };
+    },
+  ): Promise<CreatedSchool> {
+    const plan = await this.db.platform((tx) => tx.plan.findUnique({ where: { id: input.planId } }));
+    if (!plan || !plan.active) throw Errors.validation("Pick a plan that is on offer.");
+    const id = uuidv7();
+    let admin: IssuedCredentials;
+    try {
+      admin = await this.db.school(
+        id,
+        async (tx) => {
+          await tx.school.create({
+            data: {
+              id,
+              name: input.name,
+              code: input.code,
+              slug: input.slug,
+              board: input.board ?? null,
+              timezone: input.timezone,
+              address: input.address ? (input.address as Prisma.InputJsonValue) : Prisma.DbNull,
+              planId: plan.id,
+              status: input.status,
+              brand: { color: input.brand.color, ...(input.brand.appName ? { appName: input.brand.appName } : {}) },
+            },
+          });
+          await this.visitRow(tx, a, id, "Set up the school", "POST", "/api/v2/platform/schools");
+          await this.auditAs(tx, a, id, {
+            action: "school.create",
+            entity: "school",
+            entityId: id,
+            subject: input.name,
+            after: { code: input.code, slug: input.slug, plan: plan.name, status: input.status },
+          });
+          const { membershipId: _m, ...issued } = await this.grantAdmin(tx, a, id, input.admin);
+          return issued;
+        },
+        { timeoutMs: 30_000 },
+      );
+    } catch (e) {
+      throw uniqueClash(e) ?? e;
+    }
+    return { school: await this.detail(id), admin };
+  }
+
+  /** Are a code and an admin address free? For the new-school form, as people type. */
+  async availability(q: { code?: string; slug?: string }) {
+    const [code, slug] = await this.db.platform(async (tx) => [
+      q.code ? await tx.school.findUnique({ where: { code: q.code.trim().toUpperCase() }, select: { id: true } }) : null,
+      q.slug ? await tx.school.findUnique({ where: { slug: q.slug.trim().toLowerCase() }, select: { id: true } }) : null,
+    ]);
+    return { code: q.code ? !code : null, slug: q.slug ? !slug : null };
+  }
+
+  async update(
+    a: Actor,
+    id: string,
+    input: {
+      name?: string;
+      board?: string | null;
+      timezone?: string;
+      address?: SchoolAddress | null;
+      brand?: { color?: string; appName?: string };
+      customDomain?: string | null;
+    },
+  ): Promise<PlatformSchoolDetail> {
+    const s = await this.find(id);
+    const brand = brandOf(s);
+    const nextBrand = input.brand ? { ...brand, ...input.brand } : brand;
+    if (input.brand && input.brand.appName === "") delete nextBrand.appName;
+    const before = {
+      name: s.name,
+      board: s.board,
+      timezone: s.timezone,
+      address: s.address,
+      color: brand.color ?? null,
+      appName: brand.appName ?? null,
+      customDomain: s.customDomain,
+    };
+    try {
+      await this.db.school(id, async (tx) => {
+        const u = await tx.school.update({
+          where: { id },
+          data: {
+            name: input.name,
+            board: input.board === undefined ? undefined : input.board,
+            timezone: input.timezone,
+            address: input.address === undefined ? undefined : input.address === null ? Prisma.DbNull : (input.address as Prisma.InputJsonValue),
+            brand: input.brand ? brandJson(nextBrand) : undefined,
+            customDomain: input.customDomain === undefined ? undefined : input.customDomain,
+          },
+        });
+        const ub = brandOf(u);
+        await this.visitRow(tx, a, id, "Changed the school's details", "PATCH", `/api/v2/platform/schools/${id}`);
+        await this.auditAs(tx, a, id, {
+          action: "school.update",
+          entity: "school",
+          entityId: id,
+          subject: u.name,
+          before,
+          after: {
+            name: u.name,
+            board: u.board,
+            timezone: u.timezone,
+            address: u.address,
+            color: ub.color ?? null,
+            appName: ub.appName ?? null,
+            customDomain: u.customDomain,
+          },
+        });
+      });
+    } catch (e) {
+      throw uniqueClash(e) ?? e;
+    }
+    return this.detail(id);
+  }
+
+  /* ------------------------------------------------------------ logo */
+
+  /** A signed link to upload the school's logo straight to the file store. */
+  async logoUpload(id: string, input: LogoUpload): Promise<UploadTicket> {
+    const s = await this.find(id);
+    return this.files.createUpload(s.id, { purpose: "school-logo", contentType: input.contentType, size: input.size, name: input.name });
+  }
+
+  /** After the upload: the new logo shows everywhere; the old file is kept as an earlier version. */
+  async setLogo(a: Actor, id: string, input: LogoConfirm): Promise<PlatformSchoolDetail> {
+    const s = await this.find(id);
+    const brand = brandOf(s);
+    await this.db.school(id, async (tx) => {
+      const previous = brand.logoKey ? await tx.file.findFirst({ where: { schoolId: id, key: brand.logoKey, deletedAt: null } }) : null;
+      const file = await this.files.confirmUpload(tx, id, {
+        purpose: "school-logo",
+        key: input.key,
+        contentType: input.contentType,
+        size: input.size,
+        name: input.name,
+        replacesId: previous?.id ?? null,
+      });
+      if (previous) await tx.file.update({ where: { id: previous.id }, data: { deletedAt: new Date() } });
+      await tx.school.update({ where: { id }, data: { brand: brandJson({ ...brand, logoKey: file.key, logoVersion: file.id.slice(-12) }) } });
+      await this.visitRow(tx, a, id, "Changed the school's logo", "PUT", `/api/v2/platform/schools/${id}/logo`);
+      await this.auditAs(tx, a, id, {
+        action: "school.logo",
+        entity: "school",
+        entityId: id,
+        subject: s.name,
+        before: { logo: Boolean(previous) },
+        after: { logo: true, file: file.name ?? null },
+      });
+    });
+    return this.detail(id);
+  }
+
+  async removeLogo(a: Actor, id: string): Promise<PlatformSchoolDetail> {
+    const s = await this.find(id);
+    const brand = brandOf(s);
+    if (!brand.logoKey) return this.detail(id);
+    await this.db.school(id, async (tx) => {
+      await tx.file.updateMany({ where: { schoolId: id, key: brand.logoKey, deletedAt: null }, data: { deletedAt: new Date() } });
+      await tx.school.update({ where: { id }, data: { brand: brandJson({ ...brand, logoKey: undefined, logoVersion: undefined }) } });
+      await this.visitRow(tx, a, id, "Removed the school's logo", "DELETE", `/api/v2/platform/schools/${id}/logo`);
+      await this.auditAs(tx, a, id, { action: "school.logo", entity: "school", entityId: id, subject: s.name, before: { logo: true }, after: { logo: false } });
+    });
+    return this.detail(id);
+  }
+
+  /** For the public logo link: a short-lived signed link to the current logo, or null. */
+  async logoLink(id: string): Promise<string | null> {
+    if (!UUID.test(id)) return null;
+    const s = await this.db.platform((tx) => tx.school.findUnique({ where: { id }, select: { brand: true, status: true } }));
+    const key = s && s.status !== "archived" ? readBrand(s.brand).logoKey : undefined;
+    return key ? this.store.signDownload(key, { inline: true, expiresInSec: 3600 }) : null;
+  }
+
+  /** The school an admin panel address belongs to (its <slug> subdomain or custom domain), for the sign-in screen. */
+  async schoolForHost(host: string): Promise<SchoolBrief | null> {
+    const h = host.trim().toLowerCase().replace(/:\d+$/, "");
+    if (!/^[a-z0-9.-]{1,253}$/.test(h)) return null;
+    const marker = "slugmarker";
+    const pattern = new URL(env().ADMIN_URL_PATTERN.replace("{slug}", marker)).hostname;
+    const [pre = "", post = ""] = pattern.split(marker);
+    const slug = h.startsWith(pre) && h.endsWith(post) && h.length > pre.length + post.length ? h.slice(pre.length, h.length - post.length) : null;
+    const s = await this.db.platform((tx) =>
+      tx.school.findFirst({
+        where: { status: { not: "archived" }, OR: [{ customDomain: h }, ...(slug && /^[a-z0-9-]+$/.test(slug) ? [{ slug }] : [])] },
+        select: { id: true, name: true, code: true, slug: true, brand: true },
+      }),
+    );
+    if (!s) return null;
+    const brand = brandOf(s);
+    return { id: s.id, name: s.name, code: s.code, slug: s.slug, color: brand.color ?? null, logoUrl: logoUrl(s.id, brand) };
+  }
+
+  async setStatus(a: Actor, id: string, input: { status: SchoolStatus; reason: string }): Promise<PlatformSchoolDetail> {
+    const s = await this.find(id);
+    if (s.status === input.status) return this.detail(id);
+    if (!STATUS_MOVES[s.status].includes(input.status)) {
+      throw Errors.validation(
+        `A school that is ${SCHOOL_STATUS_LABEL[s.status].toLowerCase()} can't be made ${SCHOOL_STATUS_LABEL[input.status].toLowerCase()} directly.`,
+      );
+    }
+    // onboarding takes schools live; suspending and archiving are for super admins
+    if (a.who.role !== "super_admin" && !(s.status === "trial" && input.status === "active")) throw Errors.forbidden("change this school's status");
+    await this.db.school(id, async (tx) => {
+      await tx.school.update({ where: { id }, data: { status: input.status } });
+      await this.visitRow(tx, a, id, input.reason, "PUT", `/api/v2/platform/schools/${id}/status`);
+      await this.auditAs(tx, a, id, {
+        action: "school.status",
+        entity: "school",
+        entityId: id,
+        subject: s.name,
+        before: { status: s.status },
+        after: { status: input.status, reason: input.reason },
+      });
+    });
+    return this.detail(id);
+  }
+
+  /**
+   * Move a school to another plan. Role grants outside the new plan are not
+   * deleted: they stop working at once (the guard checks the plan on every
+   * request) and come back if the plan does. The answer lists what changed.
+   */
+  async setPlan(a: Actor, id: string, planId: string): Promise<PlanChange> {
+    const s = await this.find(id);
+    const plan = await this.db.platform((tx) => tx.plan.findUnique({ where: { id: planId }, include: { modules: true } }));
+    if (!plan) throw Errors.notFound("Plan");
+    if (!plan.active && s.planId !== plan.id) throw Errors.validation("That plan is no longer on offer.");
+    const before = s.plan?.modules.map((m) => m.module) ?? [];
+    const after = plan.modules.map((m) => m.module);
+    const diff = await this.db.school(id, async (tx) => {
+      const roles = await tx.role.findMany({ where: { schoolId: id }, include: { permissions: { select: { permission: true } } }, orderBy: { name: "asc" } });
+      const label = (k: string) => permissionInfo(k)?.label ?? k;
+      const off: PlanChange["switchedOff"] = [];
+      const on: PlanChange["switchedOn"] = [];
+      for (const r of roles) {
+        const keys = r.permissions.map((p) => p.permission);
+        const lost = keys.filter((k) => inPlan(k, before) && !inPlan(k, after)).map(label);
+        const won = keys.filter((k) => !inPlan(k, before) && inPlan(k, after)).map(label);
+        if (lost.length) off.push({ role: r.name, permissions: lost });
+        if (won.length) on.push({ role: r.name, permissions: won });
+      }
+      if (s.planId !== plan.id) {
+        await tx.school.update({ where: { id }, data: { planId: plan.id } });
+        await this.visitRow(tx, a, id, `Changed the plan to ${plan.name}`, "PUT", `/api/v2/platform/schools/${id}/plan`);
+        await this.auditAs(tx, a, id, {
+          action: "school.plan",
+          entity: "school",
+          entityId: id,
+          subject: s.name,
+          before: { plan: s.plan?.name ?? null, modules: before },
+          after: { plan: plan.name, modules: after },
+        });
+      }
+      return { off, on };
+    });
+    return { school: await this.detail(id), switchedOff: diff.off, switchedOn: diff.on };
+  }
+
+  /* -------------------------------------- inside a school (visit logged) */
+
+  async admins(v: Visit): Promise<SchoolAdmin[]> {
+    return this.db.school(v.schoolId, async (tx) => {
+      const rows = await tx.membership.findMany({
+        where: { schoolId: v.schoolId, role: { key: "school_admin" } },
+        include: { user: { select: { id: true, name: true, email: true, phone: true, passwordHash: true, mustChangePassword: true, lastLoginAt: true } } },
+        orderBy: { createdAt: "asc" },
+      });
+      return rows.map((m) => ({
+        membershipId: m.id,
+        userId: m.user.id,
+        name: m.user.name,
+        email: m.user.email,
+        phone: m.user.phone,
+        status: m.status === "active" ? "active" : "suspended",
+        hasPassword: Boolean(m.user.passwordHash),
+        mustChangePassword: m.user.mustChangePassword,
+        lastLoginAt: m.user.lastLoginAt?.toISOString() ?? null,
+      }));
+    });
+  }
+
+  async addAdmin(a: Actor, v: Visit, input: { name: string; email?: string; phone?: string }): Promise<IssuedCredentials> {
+    try {
+      return await this.db.school(v.schoolId, async (tx) => {
+        const { membershipId: _m, ...issued } = await this.grantAdmin(tx, a, v.schoolId, input);
+        return issued;
+      });
+    } catch (e) {
+      throw uniqueClash(e) ?? e;
+    }
+  }
+
+  /** A new temporary password for a school admin who is locked out; their signed-in devices here sign out. */
+  async resetAdmin(a: Actor, v: Visit, membershipId: string): Promise<IssuedCredentials> {
+    if (!UUID.test(membershipId)) throw Errors.notFound("Admin");
+    return this.db.school(v.schoolId, async (tx) => {
+      const m = await tx.membership.findFirst({ where: { id: membershipId, schoolId: v.schoolId, role: { key: "school_admin" } }, include: { user: true } });
+      if (!m) throw Errors.notFound("Admin");
+      const temporary = temporaryPassword();
+      await tx.user.update({ where: { id: m.userId }, data: { passwordHash: await hashPassword(temporary), mustChangePassword: true } });
+      await tx.refreshToken.updateMany({
+        where: { schoolId: v.schoolId, userId: m.userId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: "password_reset" },
+      });
+      await this.auditAs(tx, a, v.schoolId, {
+        action: "auth.password_reset",
+        entity: "user",
+        entityId: m.userId,
+        subject: m.user.name,
+        after: { by: "platform" },
+      });
+      return { name: m.user.name, email: m.user.email, phone: m.user.phone, temporaryPassword: temporary, existingPerson: true };
+    });
+  }
+
+  /** A read-only look inside a school for support: who is there, recent changes and sign-ins. No personal details beyond names. */
+  async support(v: Visit): Promise<SupportView> {
+    return this.db.school(v.schoolId, async (tx) => {
+      const roles = await tx.role.findMany({
+        where: { schoolId: v.schoolId },
+        include: { _count: { select: { memberships: { where: { status: "active" } } } } },
+        orderBy: [{ audience: "asc" }, { name: "asc" }],
+      });
+      const people = { staff: 0, student: 0, parent: 0 } as SupportView["people"];
+      for (const r of roles) people[r.audience] += r._count.memberships;
+
+      const changes = await tx.auditLog.findMany({ where: { schoolId: v.schoolId }, orderBy: { id: "desc" }, take: 15 });
+      const userIds = [...new Set(changes.filter((c) => c.actorType === "user" && c.actorId).map((c) => c.actorId!))];
+      const platformIds = [...new Set(changes.filter((c) => c.actorType === "platform" && c.actorId).map((c) => c.actorId!))];
+      const users = new Map((await tx.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+      const staff = new Map(
+        (await tx.platformUser.findMany({ where: { id: { in: platformIds } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]),
+      );
+
+      const signIns = await tx.membership.findMany({
+        where: { schoolId: v.schoolId, status: "active", user: { lastLoginAt: { not: null } } },
+        include: { user: { select: { name: true, lastLoginAt: true } }, role: { select: { name: true } } },
+        orderBy: { user: { lastLoginAt: "desc" } },
+        take: 10,
+      });
+
+      return {
+        people,
+        roles: roles.map((r) => ({ id: r.id, name: r.name, color: r.color, audience: r.audience, members: r._count.memberships })),
+        recentChanges: changes.map((c) => ({
+          id: c.id,
+          at: c.createdAt.toISOString(),
+          action: c.action,
+          subject: c.subject,
+          actor:
+            c.actorType === "platform"
+              ? `${staff.get(c.actorId ?? "") ?? "Platform team"} (platform)`
+              : c.actorType === "system"
+                ? "System"
+                : (users.get(c.actorId ?? "") ?? "Someone removed"),
+        })),
+        recentSignIns: signIns.map((m) => ({ name: m.user.name, role: m.role.name, at: m.user.lastLoginAt!.toISOString() })),
+      };
+    });
+  }
+
+  /* ------------------------------------------------------------ plans */
+
+  async plans(): Promise<PlanView[]> {
+    const rows = await this.db.platform((tx) =>
+      tx.plan.findMany({ include: { modules: true, _count: { select: { schools: true } } }, orderBy: [{ active: "desc" }, { createdAt: "asc" }] }),
+    );
+    return rows.map((p) => ({
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      description: p.description,
+      modules: p.modules.map((m) => m.module),
+      limits: limitsOf(p.limits),
+      active: p.active,
+      schools: p._count.schools,
+    }));
+  }
+
+  async createPlan(input: { code: string; name: string; description?: string; modules: string[]; limits: PlanLimits; active: boolean }): Promise<PlanView> {
+    try {
+      const p = await this.db.platform((tx) =>
+        tx.plan.create({
+          data: {
+            code: input.code,
+            name: input.name,
+            description: input.description ?? null,
+            limits: input.limits as Prisma.InputJsonValue,
+            active: input.active,
+            modules: { create: [...new Set(input.modules)].map((module) => ({ module })) },
+          },
+        }),
+      );
+      return (await this.plans()).find((x) => x.id === p.id)!;
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw Errors.conflict("CODE_TAKEN", "Another plan already uses that code.");
+      throw e;
+    }
+  }
+
+  async updatePlan(id: string, input: { name?: string; description?: string; modules?: string[]; limits?: PlanLimits; active?: boolean }): Promise<PlanView> {
+    if (!UUID.test(id)) throw Errors.notFound("Plan");
+    await this.db.platform(async (tx) => {
+      // taking a plan off offer keeps it for the schools on it; new schools can't pick it
+      const p = await tx.plan.findUnique({ where: { id }, select: { id: true } });
+      if (!p) throw Errors.notFound("Plan");
+      await tx.plan.update({
+        where: { id },
+        data: {
+          name: input.name,
+          description: input.description,
+          limits: input.limits ? (input.limits as Prisma.InputJsonValue) : undefined,
+          active: input.active,
+        },
+      });
+      if (input.modules) {
+        await tx.planModule.deleteMany({ where: { planId: id } });
+        await tx.planModule.createMany({ data: [...new Set(input.modules)].map((module) => ({ planId: id, module })) });
+      }
+    });
+    return (await this.plans()).find((x) => x.id === id)!;
+  }
+}

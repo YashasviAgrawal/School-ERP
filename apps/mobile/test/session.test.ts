@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createSession, type TokenStore } from "../src/lib/session-core";
 
 const me = (name = "Sunita Verma") => ({
-  user: { id: "00000000-0000-4000-8000-000000000001", name, email: null, phone: "+919810000004", hasPassword: false },
+  user: { id: "00000000-0000-4000-8000-000000000001", name, email: null, phone: "+919810000004", hasPassword: false, mustChangePassword: false },
   school: { id: "00000000-0000-4000-8000-0000000000a1", name: "St. Anthony's", code: "STANTHONY", slug: "stanthony", color: null, logoUrl: null },
   membershipId: "00000000-0000-4000-8000-0000000000b1",
   role: { id: "00000000-0000-4000-8000-0000000000c1", key: "parent", name: "Parent", audience: "parent" as const, color: "#0ea5e9" },

@@ -1,8 +1,10 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
-import { createDb, type Db } from "@erp/db";
+import { createDb, createReportDb, type Db, type ReportDb } from "@erp/db";
 import { env } from "../config/env";
 
 export const DB = Symbol("DB");
+/** The console's read-only, all-schools connection (reports only). */
+export const REPORT_DB = Symbol("REPORT_DB");
 
 /**
  * The database for every feature module. School data only through
@@ -11,15 +13,21 @@ export const DB = Symbol("DB");
  */
 @Global()
 @Module({
-  providers: [{ provide: DB, useFactory: (): Db => createDb(env().DATABASE_URL, { max: env().DATABASE_POOL_MAX }) }],
-  exports: [DB],
+  providers: [
+    { provide: DB, useFactory: (): Db => createDb(env().DATABASE_URL, { max: env().DATABASE_POOL_MAX }) },
+    { provide: REPORT_DB, useFactory: (): ReportDb => createReportDb(env().DATABASE_REPORT_URL) },
+  ],
+  exports: [DB, REPORT_DB],
 })
 export class DbModule implements OnApplicationShutdown {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(REPORT_DB) private readonly report: ReportDb,
+  ) {}
 
   async onApplicationShutdown() {
-    await this.db.disconnect().catch(() => undefined);
+    await Promise.all([this.db.disconnect().catch(() => undefined), this.report.end().catch(() => undefined)]);
   }
 }
 
-export type { Db, Tx } from "@erp/db";
+export type { Db, ReportDb, Tx } from "@erp/db";

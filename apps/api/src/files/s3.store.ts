@@ -1,5 +1,8 @@
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import type { Readable } from "node:stream";
 import { DEFAULT_DOWNLOAD_SECONDS, DEFAULT_UPLOAD_SECONDS, disposition, type DownloadSpec, type FileStore, type UploadSpec } from "./store";
 
 export type S3Options = { bucket: string; region: string; endpoint?: string; client?: S3Client };
@@ -42,5 +45,18 @@ export class S3FileStore implements FileStore {
       if ((e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) return false;
       throw e;
     }
+  }
+
+  async read(key: string) {
+    const out = await this.s3.send(new GetObjectCommand({ Bucket: this.opts.bucket, Key: key }));
+    if (!out.Body) throw new Error(`empty object ${key}`);
+    return out.Body as Readable;
+  }
+
+  async putFile(key: string, sourcePath: string, contentType: string) {
+    const { size } = await stat(sourcePath);
+    await this.s3.send(
+      new PutObjectCommand({ Bucket: this.opts.bucket, Key: key, Body: createReadStream(sourcePath), ContentType: contentType, ContentLength: size }),
+    );
   }
 }

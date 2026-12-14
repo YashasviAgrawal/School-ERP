@@ -10,6 +10,7 @@ import { RedisThrottlerStorage } from "./common/throttler.storage";
 import { REDIS, RedisModule } from "./common/redis.module";
 import { AuthGuard } from "./auth/auth.guard";
 import { AuthModule } from "./auth/auth.module";
+import { ConsoleModule } from "./console/console.controller";
 import { DbModule } from "./db/db.module";
 import { FilesModule } from "./files/files.module";
 import { HealthModule } from "./health/health.module";
@@ -53,6 +54,7 @@ import { RolesModule } from "./roles/roles.controller";
     SmsModule,
     AuthModule,
     RolesModule,
+    ConsoleModule,
     JobsModule,
     FilesModule,
     HealthModule,

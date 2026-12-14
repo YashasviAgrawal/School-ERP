@@ -88,6 +88,7 @@ model School {
   memberships    Membership[]
   refreshTokens  RefreshToken[]
   studentLogins  StudentLogin[]
+  exports        SchoolExport[]
 
   @@map("schools")
 }
@@ -103,21 +104,24 @@ enum PlatformRole {
 /// The platform team (console users). They sign in with a password and an
 /// authenticator code (Module 4).
 model PlatformUser {
-  id           String       @id @default(uuid(7)) @db.Uuid
+  id                 String       @id @default(uuid(7)) @db.Uuid
   /// stored lower-case
-  email        String       @unique
-  name         String
-  passwordHash String       @map("password_hash")
+  email              String       @unique
+  name               String
+  passwordHash       String       @map("password_hash")
   /// encrypted TOTP secret; null until set up
-  totpSecret   String?      @map("totp_secret")
-  role         PlatformRole @default(support)
-  active       Boolean      @default(true)
-  lastLoginAt  DateTime?    @map("last_login_at") @db.Timestamptz(3)
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  totpSecret         String?      @map("totp_secret")
+  /// a temporary password from a super admin: choose your own after signing in
+  mustChangePassword Boolean      @default(false) @map("must_change_password")
+  role               PlatformRole @default(support)
+  active             Boolean      @default(true)
+  lastLoginAt        DateTime?    @map("last_login_at") @db.Timestamptz(3)
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   visits   PlatformAccessLog[]
   sessions PlatformSession[]
+  exports  SchoolExport[]
 
   @@map("platform_users")
 }
@@ -148,18 +152,20 @@ model PlatformSession {
 /// across the platform: a parent with children in two schools is one user
 /// with two memberships, and picks the school after signing in.
 model User {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  name         String
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  name               String
   /// stored lower-case
-  email        String?   @unique
+  email              String?   @unique
   /// +<country><number>, e.g. +919829012345
-  phone        String?   @unique
+  phone              String?   @unique
   /// scrypt; null for people who sign in with an OTP only
-  passwordHash String?   @map("password_hash")
-  active       Boolean   @default(true)
-  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  passwordHash       String?   @map("password_hash")
+  /// a temporary password from the console or an admin: choose your own at the next sign-in
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  active             Boolean   @default(true)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   memberships   Membership[]
   refreshTokens RefreshToken[]
@@ -240,6 +246,32 @@ model PlatformAccessLog {
   @@map("platform_access_log")
 }
 
+/// One school's data packed for handing over (a school that leaves or asks):
+/// a ZIP of CSVs and the school's files, made by the worker. Asked for from
+/// the console with a reason; the school sees it in its visits log.
+model SchoolExport {
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  schoolId            String    @map("school_id") @db.Uuid
+  requestedByPlatform String?   @map("requested_by_platform") @db.Uuid
+  reason              String
+  /// queued, running, ready or failed
+  status              String    @default("queued")
+  fileId              String?   @map("file_id") @db.Uuid
+  size                Int?
+  error               String?
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt          DateTime? @map("finished_at") @db.Timestamptz(3)
+  expiresAt           DateTime? @map("expires_at") @db.Timestamptz(3)
+
+  school    School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  requester PlatformUser? @relation(fields: [requestedByPlatform], references: [id], onDelete: SetNull)
+  file      File?         @relation(fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@map("school_exports")
+}
+
 /// A stored file. Its key is always schools/<school_id>/…; downloads go
 /// through short-lived signed URLs after an access check.
 model File {
@@ -257,9 +289,10 @@ model File {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  replaces File?  @relation("FileVersions", fields: [schoolId, replacesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
-  versions File[] @relation("FileVersions")
+  school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  replaces File?          @relation("FileVersions", fields: [schoolId, replacesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  versions File[]         @relation("FileVersions")
+  exports  SchoolExport[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, key])

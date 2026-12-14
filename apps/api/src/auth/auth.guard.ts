@@ -5,7 +5,7 @@ import { MODULES, type ModuleKey, permissionInfo } from "@erp/contracts";
 import { env } from "../config/env";
 import { AppError, Errors } from "../common/errors";
 import { AccessService, blockedByPlan, type PlatformAccess, type SchoolAccess } from "./access";
-import { ACCESS_KEY, type AccessRule } from "./decorators";
+import { ACCESS_KEY, type AccessRule, TEMP_PASSWORD_OK } from "./decorators";
 import { verifyJwt } from "./jwt";
 
 export function bearer(req: Request): string | null {
@@ -41,7 +41,8 @@ export class AuthGuard implements CanActivate {
       const who = await this.access.platform(claims.sub);
       if (!who) throw Errors.unauthenticated();
       if (rule.roles && !rule.roles.includes(who.role)) throw Errors.forbidden();
-      req.auth = who;
+      req.auth = { ...who, familyId: typeof claims.fid === "string" ? claims.fid : null };
+      this.checkTemporaryPassword(ctx, who.mustChangePassword);
       return true;
     }
 
@@ -55,6 +56,7 @@ export class AuthGuard implements CanActivate {
     });
     if (!who) throw Errors.unauthenticated();
     req.auth = who;
+    this.checkTemporaryPassword(ctx, who.mustChangePassword);
 
     if (rule.kind === "member") {
       if (rule.audiences && !rule.audiences.includes(who.audience)) throw Errors.forbidden("open this");
@@ -67,6 +69,13 @@ export class AuthGuard implements CanActivate {
       throw Errors.moduleOff(MODULES[module] ?? "This feature");
     }
     throw Errors.forbidden(describe(rule.anyOf[0]!));
+  }
+
+  /** A temporary password opens only the routes marked @TemporaryPasswordOk(). */
+  private checkTemporaryPassword(ctx: ExecutionContext, mustChange: boolean) {
+    if (!mustChange) return;
+    if (this.reflector.getAllAndOverride<boolean | undefined>(TEMP_PASSWORD_OK, [ctx.getHandler(), ctx.getClass()])) return;
+    throw new AppError("PASSWORD_CHANGE_REQUIRED", "Choose your own password before going on.", HttpStatus.FORBIDDEN);
   }
 }
 

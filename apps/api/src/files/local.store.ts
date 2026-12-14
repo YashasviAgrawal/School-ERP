@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_DOWNLOAD_SECONDS, DEFAULT_UPLOAD_SECONDS, disposition, type DownloadSpec, type FileStore, type UploadSpec } from "./store";
@@ -88,5 +89,17 @@ export class LocalFileStore implements FileStore {
       () => true,
       () => false,
     );
+  }
+
+  async read(key: string) {
+    const p = this.pathFor(key);
+    await fs.access(p);
+    return createReadStream(p);
+  }
+
+  async putFile(key: string, sourcePath: string) {
+    const dest = this.pathFor(key);
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await fs.copyFile(sourcePath, dest);
   }
 }

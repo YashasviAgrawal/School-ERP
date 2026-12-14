@@ -31,7 +31,7 @@ describe("lock 3: every route is in the cross-school registry", () => {
   });
 
   it("lets a route that takes an id be a 'school' route (probed) or a signed link, never 'self' or public", () => {
-    const wrong = Object.entries(ROUTES).filter(([k, r]) => /\/:\w+/.test(k) && r.kind !== "school" && r.kind !== "signed-link" && r.kind !== "platform");
+    const wrong = Object.entries(ROUTES).filter(([k, r]) => /\/:\w+/.test(k) && !["school", "signed-link", "platform", "brand"].includes(r.kind));
     expect(wrong.map(([k]) => k)).toEqual([]);
   });
 

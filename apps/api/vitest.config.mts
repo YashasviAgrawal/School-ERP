@@ -10,6 +10,6 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 60_000,
     fileParallelism: false,
-    env: { STORAGE_DIR: "/tmp/erp-test-storage", DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://erp_app:erp_app_dev@localhost:5432/erp", LOG_LEVEL: "silent", NODE_ENV: "test" },
+    env: { STORAGE_DIR: "/tmp/erp-test-storage", DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://erp_app:erp_app_dev@localhost:5432/erp", LOG_LEVEL: "silent", QUEUE_PREFIX: "erp-test", NODE_ENV: "test" },
   },
 });
