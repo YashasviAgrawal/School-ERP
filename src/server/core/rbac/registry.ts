@@ -70,11 +70,12 @@ export const MODULES: ModuleDef[] = [
   {
     key: "timetable",
     name: "Timetable",
-    description: "Bell schedules and a clash-checked timetable.",
+    description: "Bell schedules, a clash-checked timetable, and substitute teachers for the day.",
     icon: "Clock",
     permissions: [
       { key: "timetable.manage", label: "Build the timetable & bell schedule" },
       { key: "timetable.view", label: "View timetables" },
+      { key: "timetable.substitute", label: "Arrange substitute teachers", description: "Mark a teacher away for a day and give their lessons and register to free teachers." },
     ],
   },
   {

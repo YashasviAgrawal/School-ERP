@@ -2,7 +2,7 @@ import { date, index, integer, pgTable, text, timestamp, unique, uuid } from "dr
 import { id } from "@/server/db/columns";
 import { tenantFk } from "@/server/db/tenant-fk";
 import { academicSessions, sections } from "@/server/core/academics/schema";
-import { students } from "@/server/core/people/schema";
+import { staff, students } from "@/server/core/people/schema";
 import { users } from "@/server/core/identity/schema";
 
 export const ATTENDANCE_STATUSES = ["present", "absent", "late", "leave"] as const;
@@ -68,5 +68,32 @@ export const attendanceRecords = pgTable(
     tenantFk("fk_attendance_records_session", t.schoolId, t.sessionId, academicSessions.schoolId, academicSessions.id),
     tenantFk("fk_attendance_records_section", t.schoolId, t.sectionId, sections.schoolId, sections.id),
     tenantFk("fk_attendance_records_student", t.schoolId, t.studentId, students.schoolId, students.id),
+  ],
+);
+
+/**
+ * Who takes a section's register on one day when its class teacher is away (Timetable →
+ * Substitutions). The cover marks that day's register as the class teacher would, and
+ * nothing else of the class.
+ */
+export const attendanceCovers = pgTable(
+  "attendance_covers",
+  {
+    id: id(),
+    schoolId: uuid().notNull(),
+    sessionId: uuid().notNull(),
+    sectionId: uuid().notNull(),
+    date: date().notNull(),
+    staffId: uuid().notNull(),
+    createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("attendance_covers_school_id_uq").on(t.schoolId, t.id),
+    unique("attendance_covers_section_date_uq").on(t.sectionId, t.date),
+    index("attendance_covers_staff_idx").on(t.schoolId, t.staffId, t.date),
+    tenantFk("fk_attendance_covers_session", t.schoolId, t.sessionId, academicSessions.schoolId, academicSessions.id),
+    tenantFk("fk_attendance_covers_section", t.schoolId, t.sectionId, sections.schoolId, sections.id),
+    tenantFk("fk_attendance_covers_staff", t.schoolId, t.staffId, staff.schoolId, staff.id),
   ],
 );

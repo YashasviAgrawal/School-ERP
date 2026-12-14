@@ -13,7 +13,7 @@ import { staff, students } from "@/server/core/people/schema";
 import { users } from "@/server/core/identity/schema";
 import { dayKinds, type DayInfo } from "@/server/core/calendar";
 import { addDays, eachDay, fmtDate, monthBounds, todayISO } from "@/lib/dates";
-import { attendanceDays, attendanceRecords, ATTENDANCE_STATUSES, type AttendanceStatus } from "./schema";
+import { attendanceCovers, attendanceDays, attendanceRecords, ATTENDANCE_STATUSES, type AttendanceStatus } from "./schema";
 
 export { ATTENDANCE_STATUSES, type AttendanceStatus };
 
@@ -105,8 +105,12 @@ export type WindowCode =
   | "past_edit"
   | "office_only";
 
-export function access(perms: PermissionSet, sectionId: string) {
-  const mark = perms.can("attendance.mark", { sectionId });
+/**
+ * `cover`: the person takes this class's register on this day for an absent class teacher
+ * (Timetable → Substitutions). It counts only with the attendance.mark permission itself.
+ */
+export function access(perms: PermissionSet, sectionId: string, cover = false) {
+  const mark = perms.can("attendance.mark", { sectionId }) || (cover && perms.has("attendance.mark"));
   const editPast = perms.has("attendance.edit_past");
   const view = mark || editPast || perms.can("attendance.view", { sectionId });
   return { mark, editPast, view };
@@ -156,9 +160,36 @@ export type RegisterStudent = {
   note: string | null;
 };
 
+/** Whether this person covers the section's register on that day. */
+export async function coversRegister(tx: Tx, schoolId: string, staffId: string | null, sectionId: string, date: string) {
+  if (!staffId) return false;
+  const [c] = await tx
+    .select({ id: attendanceCovers.id })
+    .from(attendanceCovers)
+    .where(and(eq(attendanceCovers.schoolId, schoolId), eq(attendanceCovers.staffId, staffId), eq(attendanceCovers.sectionId, sectionId), eq(attendanceCovers.date, date)));
+  return !!c;
+}
+
+/** Sections whose register this person covers on a day. */
+export async function coveredRegisters(tx: Tx, schoolId: string, staffId: string | null, date: string) {
+  if (!staffId) return [];
+  const rows = await tx
+    .select({ sectionId: attendanceCovers.sectionId })
+    .from(attendanceCovers)
+    .where(and(eq(attendanceCovers.schoolId, schoolId), eq(attendanceCovers.staffId, staffId), eq(attendanceCovers.date, date)));
+  return rows.map((r) => r.sectionId);
+}
+
+/** access() for one day's register, counting a register cover. */
+export async function registerAccess(tx: Tx, actor: Pick<AttendanceActor, "schoolId" | "perms">, sectionId: string, date: string) {
+  const plain = access(actor.perms, sectionId);
+  if (plain.mark || !actor.perms.has("attendance.mark")) return plain;
+  return access(actor.perms, sectionId, await coversRegister(tx, actor.schoolId, actor.perms.assignments.staffId, sectionId, date));
+}
+
 export async function getRegister(tx: Tx, actor: Pick<AttendanceActor, "schoolId" | "perms" | "timeZone" | "canEditClosed">, sectionId: string, date: string) {
   const section = await sectionInfo(tx, actor.schoolId, sectionId);
-  const acc = access(actor.perms, sectionId);
+  const acc = await registerAccess(tx, actor, sectionId, date);
   if (!acc.view) throw Errors.forbidden("see this class's attendance");
   const settings = await getSettings(tx, actor.schoolId);
   const today = todayISO(actor.timeZone);
@@ -256,7 +287,7 @@ export async function saveRegister(tx: Tx, actor: AttendanceActor, raw: SaveInpu
   const input = parseInput(saveInput, raw);
   const { sectionId, date } = input;
   const section = await sectionInfo(tx, actor.schoolId, sectionId);
-  const acc = access(actor.perms, sectionId);
+  const acc = await registerAccess(tx, actor, sectionId, date);
   if (!acc.mark && !acc.editPast) throw Errors.forbidden("mark attendance for this class");
   const settings = await getSettings(tx, actor.schoolId);
   const today = todayISO(actor.timeZone);

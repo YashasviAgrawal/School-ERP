@@ -924,6 +924,7 @@ From checking the document page by page against the build (in this order):
 - ✅ Optional student login (admission number and a password set by a parent; the school picks the classes; read-only).
 - ✅ Fees (Module 11): structures, concessions, late fines, counter collection, receipts, dues, reminders, and online payment in the parent app.
 - ✅ Alerts on the phone: web push in the installed teacher and parent apps.
+- 🟡 Substitution (doc: "Later: substitution, assigning a free teacher for a day when one is absent"): tables (migration 0015), the `timetable.substitute` permission, the service (mark a teacher away, rank free teachers per period by clock time, assign or auto-fill covers with clash checks, hand a class register to a cover, teacher alerts in English and Hindi) and the admin actions are written and type-check. Still to do: the admin Substitutions page, the teacher app's cover periods, REST fields, tests and the demo data. Paused when work moved to the tech-plan rebuild branch.
 - Native apps: send FCM tokens' pushes through Firebase once the native apps and their FCM key exist (the tokens are already kept; until then those pushes are logged).
 
 ## Decisions log

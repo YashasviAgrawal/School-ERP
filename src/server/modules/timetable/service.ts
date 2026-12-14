@@ -199,7 +199,7 @@ export type SlotRow = {
   label: string | null;
 };
 
-async function slotRows(tx: Tx, schoolId: string, where: SQL | undefined): Promise<SlotRow[]> {
+export async function slotRows(tx: Tx, schoolId: string, where: SQL | undefined): Promise<SlotRow[]> {
   const teacherUser = alias(users, "teacher_user");
   const rows = await tx
     .select({
