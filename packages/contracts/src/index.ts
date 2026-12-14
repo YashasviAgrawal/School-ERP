@@ -3,3 +3,4 @@ export * from "./modules";
 export * from "./files";
 export * from "./permissions";
 export * from "./auth";
+export * from "./roles";

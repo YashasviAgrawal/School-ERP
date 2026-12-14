@@ -10,7 +10,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 |---|---|---|---|
 | 1 | Monorepo foundation, infra & design system | ✅ | `pnpm dev` runs API, worker, admin, console and the mobile web app; typecheck, lint, tests and builds green |
 | 2 | Multi-school data core (the three locks) | ✅ | Prisma 7 schema and migrations, FORCE RLS on every school table, `db.school()`, audit and platform access logs, files service, route registry; 19 database and 19 API tests |
-| 3 | Identity, roles & permissions ★ | 🟡 | Sign-in API done (all seven roles, tokens, guard, cross-school probes); roles API and screens next |
+| 3 | Identity, roles & permissions ★ | 🟡 | Sign-in, roles, team access and audit APIs done and tested; admin and app screens next |
 | 4 | Platform console | ⬜ | |
 | 5 | Academic structure & people | ⬜ | |
 | 6 | Mobile app, notifications & notices | ⬜ | |
@@ -22,6 +22,14 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-14 · Module 3 (part 2) — Roles, team access and the audit log (API)
+- **Roles:** list (in the default order, with members), create (optionally copying another role), rename and recolour, set permissions, delete. Permissions outside the school's plan can't be given ("isn't part of your school's plan"); ones a role already holds outside the plan are kept, so they come back on an upgrade. "Own classes only" is accepted only for permissions where it means something. Student and Parent are fixed roles; default roles can't be deleted; a role in use can't be deleted.
+- **Team access:** list staff with role, status, last seen and signed-in devices; give a person a staff role by email or phone (a new person can get a first password; **someone who already has an account is added as they are**, so a school can never set the password of a person from another school); change role; suspend (signs them out at once) and restore; sign a lost phone out.
+- **Last-admin guard:** any change that would leave the school without an active person holding "Manage roles and team access" is refused, whether by editing the role, changing the person's role or suspending them.
+- **Audit log:** newest first, cursor pages, filters by action, entity, person and dates; actor names; every change above is recorded with its before and after.
+- **Lock 3:** list routes are probed with `expect: "no-leak"` (the answer must hold no School B id), others must answer 404 for School B's ids, including ids sent in the body (copying B's role, giving B's role to someone). The probe caught a real bug: Zod 4 treats a record keyed by an enum as needing every key, so a role with some permissions couldn't have been saved; fixed with `z.partialRecord`.
+- **Checked:** 16 new tests (roles, plan limits including a route outside the plan, team access, the last-admin guard, audit paging); 72 API tests in all.
 
 ### 2026-12-14 · Module 3 (part 1) — Sign-in API and the permission guard
 - **Tables:** `users` (one person across schools; email and phone unique), `memberships` (person, school, role), `roles`, `role_permissions` (with "all classes" or "own classes only"), `refresh_tokens`, `student_logins`, `otp_codes`, `platform_sessions`. School tables get row-level security from the same function as before. Two read-only policies let a person see **their own** memberships and those roles' names, and only while no school is set (`db.user()`), which the school picker needs; a schema test allows no other extra policy.
@@ -63,7 +71,7 @@ _Newest first. Each entry: date · module · what changed._
 - Started this rebuild on its own branch, `claude/erp-v2-monorepo`, from `main`. The first build (single Next.js app with Drizzle) stays on `claude/vigilant-cerf-9dkx5x`; its working domain logic is ported here module by module.
 
 ## Pending (next up)
-- Module 3, rest: roles and team access API (editable roles within the plan, the last-admin guard, audit log viewer), the admin panel's sign-in, picker, roles editor, team and audit screens, and the app's sign-in for each role.
+- Module 3, rest: the admin panel's sign-in, school picker, roles editor, team access and audit log screens, and the app's sign-in for each role.
 - The signed-in file endpoints (ask for an upload link, confirm, download link) arrive with the first screen that uploads (school logo, Module 4).
 - Module 4: the console guard that calls `logPlatformVisit()` on every visit into a school.
 - S3 is tested by checking the presigned links; a real bucket or MinIO has not been exercised here.
