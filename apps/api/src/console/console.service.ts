@@ -435,7 +435,8 @@ export class ConsoleService {
       q.code ? await tx.school.findUnique({ where: { code: q.code.trim().toUpperCase() }, select: { id: true } }) : null,
       q.slug ? await tx.school.findUnique({ where: { slug: q.slug.trim().toLowerCase() }, select: { id: true } }) : null,
     ]);
-    return { code: q.code ? !code : null, slug: q.slug ? !slug : null };
+    const slugValue = q.slug?.trim().toLowerCase();
+    return { code: q.code ? !code : null, slug: q.slug ? !slug : null, adminUrl: slugValue ? this.adminUrl(slugValue) : null };
   }
 
   async update(

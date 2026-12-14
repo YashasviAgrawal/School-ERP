@@ -220,6 +220,7 @@ export class PublicSchoolsController {
   @Get(":schoolId/logo")
   @Redirect()
   @Header("Cache-Control", "public, max-age=300")
+  @Header("Cross-Origin-Resource-Policy", "cross-origin")
   async logo(@Param("schoolId") id: string) {
     const url = await this.console.logoLink(id);
     if (!url) throw Errors.notFound("Logo");

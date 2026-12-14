@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@erp/ui"],
   poweredByHeader: false,
   devIndicators: false,
+  // each school's admin panel is <slug>.localhost:3000 in development
+  allowedDevOrigins: ["*.localhost"],
   // this repo keeps its own notes for coding agents (PLAN.md, PROGRESS.md)
   agentRules: false,
   experimental: { agentUpgrade: false },

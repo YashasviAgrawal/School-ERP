@@ -9,6 +9,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useRequireSession, useSession } from "@/lib/session";
 import { ADMIN_NAV } from "@/lib/nav";
 import { RoleBadge } from "./bits";
+import { ChooseOwnPassword } from "./account/choose-password";
 
 /**
  * The admin panel's frame. The school (name, logo, brand colour), the person
@@ -23,6 +24,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   if (s.state.status !== "signed_in") return <ShellSkeleton />;
   const me = s.state.me;
   const css = brandRootCss(me.school.color);
+  if (me.user.mustChangePassword)
+    return (
+      <>
+        {css && <style>{css}</style>}
+        <ChooseOwnPassword />
+      </>
+    );
 
   return (
     <>

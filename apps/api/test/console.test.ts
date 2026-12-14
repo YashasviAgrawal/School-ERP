@@ -114,7 +114,8 @@ describe("console: setting up a school", () => {
       .send(newSchool("n", { planId, admin: { name: "Nobody" } }));
     expect(noContact.status).toBe(422);
     const avail = await api.get(`/api/v2/platform/schools/availability?code=${w.A.code}&slug=free-${w.tag}`).set(bearer(onboarding));
-    expect(avail.body).toEqual({ code: false, slug: true });
+    expect(avail.body).toMatchObject({ code: false, slug: true });
+    expect(avail.body.adminUrl).toContain(`free-${w.tag}`);
   });
 
   it("creates the school with its roles, plan, brand and first admin, with a temporary password shown once", async () => {
@@ -411,8 +412,11 @@ describe("console: logo, admin address and data export", () => {
     const link = await api.get(pathOf(logoUrl));
     expect(link.status).toBe(302);
     expect(link.headers["cache-control"]).toContain("max-age=300");
+    // shown in <img> on the admin panel and console, which run on other origins
+    expect(link.headers["cross-origin-resource-policy"]).toBe("cross-origin");
     const img = await api.get(pathOf(link.headers.location!)).buffer(true);
     expect(img.status).toBe(200);
+    expect(img.headers["cross-origin-resource-policy"]).toBe("cross-origin");
     expect(Buffer.compare(img.body as Buffer, PNG)).toBe(0);
 
     const entry = await w.db.school(schoolId, (tx) => tx.auditLog.findFirst({ where: { schoolId, action: "school.logo" } }));

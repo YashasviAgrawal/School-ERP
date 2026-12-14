@@ -168,15 +168,16 @@ Acceptance: each of the seven roles signs in with its own method; a teacher sees
 
 ### Module 4 — Platform console (onboarding, plans, brands)
 **Goal:** "a new school can be set up in under an hour without touching code". **Plan refs:** Platform console phase; Lock 1 (console access logging); White-label apps; Domains.
-- [ ] Console sign-in (email + password + TOTP), platform roles (Super admin, Onboarding, Support)
-- [ ] Schools: create (name, code, slug, board, address, time zone), status (trial / active / suspended), plan and enabled modules, brand (logo, colours, app name), admin domain and custom domain
-- [ ] Create the school's first admin account (invite link or temporary password)
-- [ ] Plans: modules and limits; changing a plan trims permissions it no longer covers
-- [ ] Onboarding checklist per school (classes, staff, students, fees…), filled by the modules as they land
-- [ ] Support access: view a school read-only with a reason, logged in `platform_access_log`, visible to the school
-- [ ] All-schools reports through the read-only role (students, active users, fee totals)
-- [ ] Export one school's data (ZIP of CSVs + files) for a school that leaves or asks
-Acceptance: from an empty database, a new school with its admin, plan and brand is live in minutes; its admin signs in to `<slug>` admin panel.
+- [x] Console sign-in (email + password + TOTP), platform roles (Super admin, Onboarding, Support); a new team member gets a temporary password and an authenticator QR, and must choose their own password first
+- [x] Schools: create (name, code, slug, board, address, time zone), status (trial / active / suspended / archived), plan and enabled modules, brand (logo, colours, app name), admin domain and custom domain (time zone is Asia/Kolkata unless the API is given another; the wizard suggests the code and address from the name and checks both while typing)
+- [x] Create the school's first admin account (invite link or temporary password): a temporary password shown once, with a message to pass on; the admin must choose their own at first sign-in
+- [x] Plans: modules and limits; changing a plan trims permissions it no longer covers (the dialog lists what switches off and on; moving back restores the grants)
+- [x] Onboarding checklist per school (classes, staff, students, fees…), filled by the modules as they land (school details, brand, plan, first admin, first sign-in, staff, roles today; later modules add theirs)
+- [x] Support access: view a school read-only with a reason, logged in `platform_access_log`, visible to the school (Admins, Support view and Export ask for a reason once per school per tab session; the school's Audit log has a Platform visits tab; repeated looks for one reason are shown as one entry, every row still kept)
+- [x] All-schools reports through the read-only role (students, active users, fee totals) (students, staff, parents, active users in the last 7 days and schools by status and size; fee totals join when Fees lands)
+- [x] Export one school's data (ZIP of CSVs + files) for a school that leaves or asks (a worker job; one CSV per table without secrets, people.csv, files, README; kept 7 days)
+- [x] The school's admin panel at its own address: `<slug>` (or its custom domain) shows the school's name, logo and colour on sign-in
+Acceptance: from an empty database, a new school with its admin, plan and brand is live in minutes; its admin signs in to `<slug>` admin panel. ✅ (checked 2026-12-14 in the browser: console sign-in with an authenticator code; the five-step wizard creates a school with its plan, colour and first admin in about a minute; it is taken live, its plan changed and a logo uploaded; the admin signs in at `http://<slug>.localhost:3000` with the school's name and logo, is made to choose a password, and sees every console visit in the Audit log's Platform visits tab; a new console member signs in with the QR's code and chooses a password; a data export is made by the worker and downloaded)
 
 ### Module 5 — Academic structure & people
 **Goal:** a real school on the system. **Plan refs:** Move order "students, classes and staff"; Staff "admissions, certificates"; Onboard schools 2–10 "data import from Excel".

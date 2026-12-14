@@ -1,19 +1,31 @@
 "use client";
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CalendarCheck2, ChevronRight, Eye, EyeOff, KeyRound, LockKeyhole, Megaphone, MessageSquareText, Receipt, ShieldCheck, Smartphone, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarCheck2,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LockKeyhole,
+  Megaphone,
+  MessageSquareText,
+  Receipt,
+  ShieldCheck,
+  Smartphone,
+  UserRound,
+} from "lucide-react";
 import { formatPhone, normalizePhone, type MembershipChoice, type OtpSent, type SignInResult } from "@erp/contracts";
 import { Button, Field, Input, Tabs, TabsContent, TabsList, TabsTrigger, brandStyle, cn } from "@erp/ui";
 import { LogoMark, SchoolMark } from "@erp/ui/shell";
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { SchoolHintContext, useSchoolHint } from "@/lib/school-hint";
 import { Note, RoleBadge } from "./bits";
 import { OtpInput } from "./otp-input";
 
-type Step =
-  | { kind: "form" }
-  | { kind: "code"; phone: string; resendAt: number }
-  | { kind: "choose"; selectionToken: string; choices: MembershipChoice[] };
+type Step = { kind: "form" } | { kind: "code"; phone: string; resendAt: number } | { kind: "choose"; selectionToken: string; choices: MembershipChoice[] };
 
 const DEV = process.env.NODE_ENV !== "production";
 const DEMO = [
@@ -34,6 +46,7 @@ export function SignIn() {
   const session = useSession();
   const [step, setStep] = React.useState<Step>({ kind: "form" });
   const [tab, setTab] = React.useState<"password" | "code">("password");
+  const hint = useSchoolHint();
 
   // already signed in (another tab, or the back button): straight in
   React.useEffect(() => {
@@ -47,56 +60,69 @@ export function SignIn() {
   };
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <Showcase />
-      <main className="relative flex items-center justify-center px-5 py-10 sm:px-10">
-        <div className="bg-grid pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(50%_45%_at_50%_40%,black,transparent)]" />
-        <div className="relative w-full max-w-[400px] animate-fade-in">
-          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <LogoMark className="size-9" />
-            <span className="text-[15px] font-semibold tracking-tight">School ERP</span>
+    <SchoolHintContext.Provider value={hint ?? null}>
+      <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" style={brandStyle(hint?.color)}>
+        <Showcase />
+        <main className="relative flex items-center justify-center px-5 py-10 sm:px-10">
+          <div className="bg-grid pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(50%_45%_at_50%_40%,black,transparent)]" />
+          <div className="relative w-full max-w-[400px] animate-fade-in">
+            {hint ? (
+              <div className="mb-8 flex items-center gap-3">
+                <SchoolMark name={hint.name} logoUrl={hint.logoUrl} className="size-11" />
+                <div className="min-w-0 leading-tight">
+                  <div className="truncate text-[15px] font-semibold tracking-tight">{hint.name}</div>
+                  <div className="text-xs text-muted-foreground">Admin panel</div>
+                </div>
+              </div>
+            ) : (
+              <div className="mb-8 flex items-center gap-2.5 lg:hidden">
+                <LogoMark className="size-9" />
+                <span className="text-[15px] font-semibold tracking-tight">School ERP</span>
+              </div>
+            )}
+
+            {step.kind === "choose" ? (
+              <Choose step={step} onDone={finish} onBack={() => setStep({ kind: "form" })} />
+            ) : step.kind === "code" ? (
+              <EnterCode step={step} onDone={finish} onResent={(resendAt) => setStep({ ...step, resendAt })} onBack={() => setStep({ kind: "form" })} />
+            ) : (
+              <>
+                <h1 className="text-2xl font-semibold tracking-tight">{hint ? `Sign in to ${hint.name.split(",")[0]}` : "Sign in to your school"}</h1>
+                <p className="mt-1.5 text-sm text-muted-foreground">For school staff. Teachers, parents and students use the mobile app.</p>
+                <Tabs value={tab} onValueChange={(v) => setTab(v as "password" | "code")} className="mt-7">
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="password">
+                      <KeyRound /> Password
+                    </TabsTrigger>
+                    <TabsTrigger value="code">
+                      <MessageSquareText /> SMS code
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="password" className="mt-6">
+                    <PasswordForm onDone={finish} onUseCode={() => setTab("code")} />
+                  </TabsContent>
+                  <TabsContent value="code" className="mt-6">
+                    <PhoneForm onSent={(phone, resendIn) => setStep({ kind: "code", phone, resendAt: Date.now() + resendIn * 1000 })} />
+                  </TabsContent>
+                </Tabs>
+              </>
+            )}
+
+            <p className="mt-10 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+              <ShieldCheck className="mt-px size-3.5 shrink-0 text-success" />
+              Your sign-in stays on this browser for up to 14 days of use. Signing in on a shared computer? Sign out when you finish.
+            </p>
           </div>
-
-          {step.kind === "choose" ? (
-            <Choose step={step} onDone={finish} onBack={() => setStep({ kind: "form" })} />
-          ) : step.kind === "code" ? (
-            <EnterCode step={step} onDone={finish} onResent={(resendAt) => setStep({ ...step, resendAt })} onBack={() => setStep({ kind: "form" })} />
-          ) : (
-            <>
-              <h1 className="text-2xl font-semibold tracking-tight">Sign in to your school</h1>
-              <p className="mt-1.5 text-sm text-muted-foreground">For school staff. Teachers, parents and students use the mobile app.</p>
-              <Tabs value={tab} onValueChange={(v) => setTab(v as "password" | "code")} className="mt-7">
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="password">
-                    <KeyRound /> Password
-                  </TabsTrigger>
-                  <TabsTrigger value="code">
-                    <MessageSquareText /> SMS code
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="password" className="mt-6">
-                  <PasswordForm onDone={finish} onUseCode={() => setTab("code")} />
-                </TabsContent>
-                <TabsContent value="code" className="mt-6">
-                  <PhoneForm onSent={(phone, resendIn) => setStep({ kind: "code", phone, resendAt: Date.now() + resendIn * 1000 })} />
-                </TabsContent>
-              </Tabs>
-            </>
-          )}
-
-          <p className="mt-10 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-            <ShieldCheck className="mt-px size-3.5 shrink-0 text-success" />
-            Your sign-in stays on this browser for up to 14 days of use. Signing in on a shared computer? Sign out when you finish.
-          </p>
-        </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </SchoolHintContext.Provider>
   );
 }
 
 /* ---------------------------------------------------------------- password */
 
 function PasswordForm({ onDone, onUseCode }: { onDone: (r: SignInResult) => void; onUseCode: () => void }) {
+  const school = React.useContext(SchoolHintContext)?.slug;
   const [identifier, setIdentifier] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [show, setShow] = React.useState(false);
@@ -110,7 +136,7 @@ function PasswordForm({ onDone, onUseCode }: { onDone: (r: SignInResult) => void
     setBusy(true);
     setError(null);
     try {
-      onDone(await api.post<SignInResult>("/auth/password", { identifier, password, surface: "admin", client: "web" }));
+      onDone(await api.post<SignInResult>("/auth/password", { identifier, password, surface: "admin", client: "web", school }));
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -254,6 +280,7 @@ function EnterCode({
   onResent: (resendAt: number) => void;
   onBack: () => void;
 }) {
+  const school = React.useContext(SchoolHintContext)?.slug;
   const [code, setCode] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -265,7 +292,7 @@ function EnterCode({
     setBusy(true);
     setError(null);
     try {
-      onDone(await api.post<SignInResult>("/auth/otp/verify", { phone: step.phone, code: value, surface: "admin", client: "web" }));
+      onDone(await api.post<SignInResult>("/auth/otp/verify", { phone: step.phone, code: value, surface: "admin", client: "web", school }));
     } catch (err) {
       setError(errorMessage(err));
       setCode("");
@@ -316,7 +343,11 @@ function EnterCode({
           </button>
         )}
       </div>
-      {DEV && <p className="mt-6 rounded-lg bg-muted/50 px-3 py-2 text-center text-xs text-muted-foreground">Development: the code is printed in the API&apos;s log.</p>}
+      {DEV && (
+        <p className="mt-6 rounded-lg bg-muted/50 px-3 py-2 text-center text-xs text-muted-foreground">
+          Development: the code is printed in the API&apos;s log.
+        </p>
+      )}
     </div>
   );
 }
@@ -369,14 +400,22 @@ function Choose({ step, onDone, onBack }: { step: Extract<Step, { kind: "choose"
           </li>
         ))}
       </ul>
-      {error && <Note tone="danger" className="mt-4">{error}</Note>}
+      {error && (
+        <Note tone="danger" className="mt-4">
+          {error}
+        </Note>
+      )}
     </div>
   );
 }
 
 function BackLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground">
+    <button
+      type="button"
+      onClick={onClick}
+      className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
+    >
       <ArrowLeft className="size-4" /> {children}
     </button>
   );

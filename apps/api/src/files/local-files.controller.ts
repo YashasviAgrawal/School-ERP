@@ -79,6 +79,8 @@ export class LocalFilesController {
     res.setHeader("Content-Disposition", g.d ?? "attachment");
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    // the web apps run on other origins and show these (logos, photos) in <img>, like S3 links
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     await pipeline(createReadStream(file), res);
   }
 }

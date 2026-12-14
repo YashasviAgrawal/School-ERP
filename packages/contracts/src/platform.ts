@@ -267,6 +267,49 @@ export type PlatformVisitView = z.infer<typeof PlatformVisitView>;
 export const PlatformVisitPage = z.object({ items: z.array(PlatformVisitView), nextCursor: z.string().nullable() });
 export type PlatformVisitPage = z.infer<typeof PlatformVisitPage>;
 
+/** What a looked-at path was, in words a school understands. */
+export function visitPlace(path: string | null): string | null {
+  if (!path) return null;
+  const rest = path.split(/\/schools\/[0-9a-f-]{36}/)[1] ?? "";
+  if (rest.startsWith("/admins")) return "admins";
+  if (rest.startsWith("/support")) return "support view";
+  if (/^\/exports\/[^/]+\/download/.test(rest)) return "export download";
+  if (rest.startsWith("/exports")) return "data export";
+  return null;
+}
+
+/** Repeated looks shown as one entry; every visit is still kept in the log. */
+export type PlatformVisitGroup = PlatformVisitView & { count: number; firstAt: string; places: string[] };
+
+/**
+ * Folds looks by the same person, for the same reason, within 30 minutes of
+ * each other into one entry: a support call opens several screens, and the
+ * school should read that as one visit. Changes are never folded. Items come
+ * newest first, as the API returns them.
+ */
+export function groupVisits(items: PlatformVisitView[], windowMs = 30 * 60_000): PlatformVisitGroup[] {
+  const out: PlatformVisitGroup[] = [];
+  for (const v of items) {
+    const last = out.at(-1);
+    const place = visitPlace(v.path);
+    if (
+      last &&
+      v.access === "read" &&
+      last.access === "read" &&
+      last.who.id === v.who.id &&
+      last.reason === v.reason &&
+      Date.parse(last.firstAt) - Date.parse(v.at) <= windowMs
+    ) {
+      last.count += 1;
+      last.firstAt = v.at;
+      if (place && !last.places.includes(place)) last.places.push(place);
+      continue;
+    }
+    out.push({ ...v, count: 1, firstAt: v.at, places: place ? [place] : [] });
+  }
+  return out;
+}
+
 export const SupportView = z.object({
   people: z.record(Audience, z.number().int()),
   roles: z.array(z.object({ id: z.uuid(), name: z.string(), color: z.string(), audience: Audience, members: z.number().int() })),

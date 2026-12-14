@@ -1,3 +1,4 @@
+"use client";
 import * as React from "react";
 import { cn } from "../lib/utils";
 
@@ -34,9 +35,11 @@ export function Wordmark({ title, subtitle, className }: { title: string; subtit
 
 /** A school's logo, or a monogram tile in the school's brand colour. */
 export function SchoolMark({ name, logoUrl, className }: { name: string; logoUrl?: string | null; className?: string }) {
-  if (logoUrl) {
+  // a logo that can't be loaded falls back to the letters, not a broken image
+  const [failed, setFailed] = React.useState<string | null>(null);
+  if (logoUrl && failed !== logoUrl) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={logoUrl} alt={name} className={cn("size-9 rounded-xl object-cover", className)} />;
+    return <img src={logoUrl} alt={name} onError={() => setFailed(logoUrl)} className={cn("size-9 shrink-0 rounded-xl object-cover", className)} />;
   }
   const letters = name
     .split(/\s+/)

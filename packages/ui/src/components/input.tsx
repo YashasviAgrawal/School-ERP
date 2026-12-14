@@ -60,20 +60,29 @@ export function Field({
   let controlId = htmlFor;
   let content = children;
   const messageId = `${autoId}-msg`;
-  if (!htmlFor && React.isValidElement<{ id?: string; "aria-invalid"?: boolean; "aria-describedby"?: string }>(children) && LABELLABLE.has(children.type)) {
+  if (
+    !htmlFor &&
+    React.isValidElement<{ id?: string; "aria-invalid"?: boolean; "aria-describedby"?: string; "aria-required"?: boolean }>(children) &&
+    LABELLABLE.has(children.type)
+  ) {
     controlId = children.props.id ?? autoId;
     content = React.cloneElement(children, {
       id: controlId,
       "aria-invalid": error ? true : children.props["aria-invalid"],
       "aria-describedby": error || hint ? messageId : children.props["aria-describedby"],
+      "aria-required": required || children.props["aria-required"],
     });
   }
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div className={cn("grid content-start gap-1.5", className)}>
       {label && (
         <Label htmlFor={controlId}>
           {label}
-          {required && <span className="text-danger ml-0.5">*</span>}
+          {required && (
+            <span className="text-danger ml-0.5" aria-hidden>
+              *
+            </span>
+          )}
         </Label>
       )}
       {content}

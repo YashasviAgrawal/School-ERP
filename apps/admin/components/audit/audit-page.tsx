@@ -1,8 +1,9 @@
 "use client";
 import * as React from "react";
-import { ChevronDown, History, KeyRound, LogIn, Search, ShieldCheck, UserCog, X, type LucideIcon } from "lucide-react";
+import { ChevronDown, Eye, History, KeyRound, LogIn, Search, ShieldCheck, UserCog, X, type LucideIcon } from "lucide-react";
 import { AUDIT_ACTIONS, permissionInfo, type AuditEntryView, type AuditPage as Page } from "@erp/contracts";
-import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, cn, toast } from "@erp/ui";
+import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn, toast } from "@erp/ui";
+import { PlatformVisits } from "./platform-visits";
 import { api, errorMessage } from "@/lib/api";
 import { dayLabel, formatTime, indiaDay } from "@/lib/format";
 import { ErrorState, RequirePermission } from "../page-state";
@@ -23,7 +24,27 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
 export function AuditPage() {
   return (
     <RequirePermission permission="audit.view">
-      <Audit />
+      <PageHeader
+        eyebrow="Settings"
+        title="Audit log"
+        description="Every sensitive change in your school: who made it, when, and what it was before. Entries can't be edited or deleted."
+      />
+      <Tabs defaultValue="changes">
+        <TabsList className="mb-5">
+          <TabsTrigger value="changes">
+            <History /> Changes
+          </TabsTrigger>
+          <TabsTrigger value="visits">
+            <Eye /> Platform visits
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="changes">
+          <Audit />
+        </TabsContent>
+        <TabsContent value="visits">
+          <PlatformVisits />
+        </TabsContent>
+      </Tabs>
     </RequirePermission>
   );
 }
@@ -85,12 +106,6 @@ function Audit() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Settings"
-        title="Audit log"
-        description="Every sensitive change in your school: who made it, when, and what it was before. Entries can't be edited or deleted."
-      />
-
       <Card className="mb-6 flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
