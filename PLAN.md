@@ -184,9 +184,9 @@ Acceptance: from an empty database, a new school with its admin, plan and brand 
 - [x] Sessions (academic years), classes, sections, subjects per class, teacher assignments (class teacher / subject teacher) — drives the teacher class scope (API, seed and the console checklist; a teacher's own sections come from `assignedSectionIds()`; the screens come with the admin screens item)
 - [x] Students: admission (front office), profile, guardians (parents linked by phone), documents, photo, status (active / left / TC) (API; TC status comes with certificates)
 - [x] Staff: profile, designation, login, roles (API; a role beyond the adder's own permissions needs "Manage roles")
-- [ ] Excel import with a template, row-level validation preview and an error report (students, staff, guardians)
-- [ ] Certificates: bonafide, transfer (TC), character — numbered, PDF from the worker, audited
-- [ ] Year rollover: promote, detain, leave; copy classes, subjects, assignments
+- [x] Excel import with a template, row-level validation preview and an error report (students, staff, guardians) (API: the template with drop-down lists and the year's classes, the school's own column names and CSV, every row checked against the school and the file, fixes in place, an import in one transaction, the rows to fix as a workbook; the screen comes with the admin screens item)
+- [x] Certificates: bonafide, transfer (TC), character — numbered, PDF from the worker, audited (API and the PDF on the school's letterhead; a TC marks the student as gone; a cancelled certificate is stamped CANCELLED)
+- [x] Year rollover: promote, detain, leave; copy classes, subjects, assignments (API: set up next year, decide per student with defaults per section, change or take back a decision, close the year)
 - [ ] Admin screens: lists with search, filters, bulk actions, Excel export; student and staff profiles
 Acceptance: import 40 students from the template, assign a class teacher, issue a bonafide certificate as PDF.
 

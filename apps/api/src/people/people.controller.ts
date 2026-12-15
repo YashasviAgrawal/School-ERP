@@ -1,17 +1,21 @@
-import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query, Req, StreamableFile } from "@nestjs/common";
 import type { Request } from "express";
 import {
   AddDocument,
   AddStaff,
   AdmitStudent,
   AttachFile,
+  CommitImport,
+  EditImport,
   GuardianInput,
+  ImportKind,
   MoveStudent,
   type Permission as Perm,
   Phone,
   SetStudentStatus,
   StaffProfileInput,
   StaffQuery,
+  StartImport,
   StudentQuery,
   UpdateGuardian,
   UpdateStudent,
@@ -24,6 +28,11 @@ import { Errors } from "../common/errors";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
 import { FilesService } from "../files/files.service";
+import { disposition } from "../files/store";
+import { CertificatesController } from "./certificates.controller";
+import { CertificatesService } from "./certificates.service";
+import { XLSX } from "./excel";
+import { ImportService } from "./import.service";
 import { StaffService } from "./staff.service";
 import { StudentsService } from "./students.service";
 
@@ -204,5 +213,69 @@ export class UploadsController {
   }
 }
 
-@Module({ controllers: [StudentsController, StaffController, UploadsController], providers: [StudentsService, StaffService] })
+const workbook = (f: { data: Buffer; fileName: string }) =>
+  new StreamableFile(f.data, { type: XLSX, disposition: disposition(f.fileName), length: f.data.length });
+
+/**
+ * Excel import of students (Import students) and staff (Add and edit staff):
+ * template, checked preview, fixes, import, and a report of the rows to fix.
+ * Each kind needs its own permission; the service checks which.
+ */
+@Controller("imports")
+export class ImportsController {
+  constructor(private readonly imports: ImportService) {}
+
+  @Permission("students.import", "staff.manage")
+  @Get("template/:kind")
+  async template(@Member() who: SchoolAccess, @Req() req: Request, @Param("kind", new ZodPipe(ImportKind)) kind: ImportKind) {
+    return workbook(await this.imports.template(schoolCtx(who, req), kind));
+  }
+
+  @Permission("students.import", "staff.manage")
+  @Get()
+  list(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.imports.list(schoolCtx(who, req));
+  }
+
+  @Permission("students.import", "staff.manage")
+  @Post()
+  start(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(StartImport)) body: StartImport) {
+    return this.imports.start(schoolCtx(who, req), body);
+  }
+
+  @Permission("students.import", "staff.manage")
+  @Get(":id")
+  get(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.imports.get(schoolCtx(who, req), id);
+  }
+
+  @Permission("students.import", "staff.manage")
+  @Patch(":id")
+  edit(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Body(new ZodPipe(EditImport)) body: EditImport) {
+    return this.imports.edit(schoolCtx(who, req), id, body);
+  }
+
+  @Permission("students.import", "staff.manage")
+  @Post(":id/commit")
+  commit(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Body(new ZodPipe(CommitImport)) body: z.output<typeof CommitImport>) {
+    return this.imports.commit(schoolCtx(who, req), id, body);
+  }
+
+  @Permission("students.import", "staff.manage")
+  @Post(":id/discard")
+  discard(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.imports.discard(schoolCtx(who, req), id);
+  }
+
+  @Permission("students.import", "staff.manage")
+  @Get(":id/problems")
+  async problems(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return workbook(await this.imports.errorReport(schoolCtx(who, req), id));
+  }
+}
+
+@Module({
+  controllers: [StudentsController, StaffController, UploadsController, ImportsController, CertificatesController],
+  providers: [StudentsService, StaffService, ImportService, CertificatesService],
+})
 export class PeopleModule {}

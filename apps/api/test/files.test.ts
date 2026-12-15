@@ -4,6 +4,7 @@ import { S3Client } from "@aws-sdk/client-s3";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DB, type Db } from "../src/db/db.module";
+import { storageRoot } from "../src/files/files.module";
 import { FilesService } from "../src/files/files.service";
 import { keyBelongsTo, newKey, parseKey } from "../src/files/keys";
 import { LocalFileStore } from "../src/files/local.store";
@@ -115,5 +116,12 @@ describe("S3 driver", () => {
     const url = new URL(await s3.signDownload(newKey(randomUUID(), "report-card", "pdf"), { fileName: "Report card.pdf" }));
     expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
     expect(url.searchParams.get("response-content-disposition")).toContain('filename="Report card.pdf"');
+  });
+});
+
+describe("local storage folder", () => {
+  it("puts a relative folder inside apps/api, so the worker and the API share it whatever folder each runs in", () => {
+    expect(storageRoot("storage")).toMatch(/[/\\]apps[/\\]api[/\\]storage$/);
+    expect(storageRoot("/var/erp/files")).toBe("/var/erp/files");
   });
 });

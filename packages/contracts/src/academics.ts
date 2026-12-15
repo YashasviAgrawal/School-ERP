@@ -214,3 +214,89 @@ export type MyClass = z.infer<typeof MyClass>;
 export function sectionLabel(className: string, sectionName: string) {
   return `${className.replace(/^Class\s+/i, "")} ${sectionName}`;
 }
+
+/* ------------------------------------------------------------ rollover */
+
+/*
+ * Year rollover, in three steps the school takes at its own pace:
+ *   1. set up next year: its classes, sections and subjects copied from this
+ *      year (and the teachers, if wanted); anything already there is kept
+ *   2. decide for every student: promote to the next class, keep in the same
+ *      class (detain), or leave (the last class leaves by default)
+ *   3. close the year: next year becomes current, leavers are marked as left
+ * Until the year is closed, any decision can be changed.
+ */
+
+export const RolloverAction = z.enum(["promote", "detain", "leave"]);
+export type RolloverAction = z.infer<typeof RolloverAction>;
+export const ROLLOVER_ACTION_LABEL: Record<RolloverAction, string> = { promote: "Promote", detain: "Keep in the same class", leave: "Leaves the school" };
+
+const SectionRef = z.object({ sectionId: z.uuid(), label: z.string() });
+
+export const RolloverStudent = z.object({
+  studentId: z.uuid(),
+  name: z.string(),
+  admissionNo: z.string(),
+  rollNo: z.number().int().nullable(),
+  /** what has been decided; null while still to decide */
+  decision: RolloverAction.nullable(),
+  /** where they go next year (promote and detain) */
+  to: SectionRef.nullable(),
+});
+export type RolloverStudent = z.infer<typeof RolloverStudent>;
+
+export const RolloverSection = z.object({
+  sectionId: z.uuid(),
+  label: z.string(),
+  className: z.string(),
+  /** where "promote" and "keep" send this section's students by default; null for promote from the last class (they leave) */
+  promoteTo: SectionRef.nullable(),
+  detainTo: SectionRef.nullable(),
+  students: z.array(RolloverStudent),
+});
+export type RolloverSection = z.infer<typeof RolloverSection>;
+
+export const RolloverPlan = z.object({
+  from: SessionView,
+  /** next year; null until it is set up */
+  to: SessionView.nullable(),
+  /** next year's sections, to send a student somewhere other than the default */
+  nextSections: z.array(SectionRef.extend({ className: z.string() })),
+  sections: z.array(RolloverSection),
+  counts: z.object({ students: z.number().int(), promote: z.number().int(), detain: z.number().int(), leave: z.number().int(), pending: z.number().int() }),
+});
+export type RolloverPlan = z.infer<typeof RolloverPlan>;
+
+export const PrepareRollover = z.object({
+  /** also give next year's sections the same class and subject teachers */
+  copyTeachers: z.boolean().default(true),
+});
+export type PrepareRollover = z.input<typeof PrepareRollover>;
+
+export const RolloverMoves = z.object({
+  moves: z
+    .array(
+      z.object({
+        studentId: z.uuid(),
+        action: RolloverAction,
+        /** a section of next year; left out, the default for the action */
+        sectionId: z.uuid().optional(),
+      }),
+    )
+    .min(1, "Pick at least one student.")
+    .max(3000),
+});
+export type RolloverMoves = z.infer<typeof RolloverMoves>;
+
+/** Take a decision back (the student is "to decide" again). */
+export const UndoRolloverMoves = z.object({ studentIds: z.array(z.uuid()).min(1).max(3000) });
+export type UndoRolloverMoves = z.infer<typeof UndoRolloverMoves>;
+
+export const RolloverResult = z.object({
+  closed: SessionView,
+  current: SessionView,
+  promoted: z.number().int(),
+  detained: z.number().int(),
+  left: z.number().int(),
+});
+export type RolloverResult = z.infer<typeof RolloverResult>;

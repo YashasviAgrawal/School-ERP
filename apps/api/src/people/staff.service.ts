@@ -11,7 +11,7 @@ import { FILE_STORE, type FileStore } from "../files/store";
 import { currentSession } from "../academics/academics.service";
 
 type Profile = { [K in keyof StaffProfileInput]?: StaffProfileInput[K] | null };
-type NewStaff = Profile & { name: string; phone?: string; email?: string; roleId: string };
+export type NewStaff = Profile & { name: string; phone?: string; email?: string; roleId: string };
 
 const PROFILE_KEYS = ["employeeNo", "designation", "department", "joinedOn", "gender", "dateOfBirth", "qualification", "address"] as const;
 const DATE_KEYS = new Set(["joinedOn", "dateOfBirth"]);
@@ -157,44 +157,56 @@ export class StaffService {
 
   add(c: SchoolCtx, input: NewStaff): Promise<AddStaffResult> {
     return this.run(c, async (tx) => {
-      const schoolId = c.who.schoolId;
-      const role = await this.assertMayGive(tx, c, input.roleId);
-      await this.checkEmployeeNo(tx, schoolId, input.employeeNo);
-      const byEmail = input.email ? await tx.user.findUnique({ where: { email: input.email } }) : null;
-      const byPhone = input.phone ? await tx.user.findUnique({ where: { phone: input.phone } }) : null;
-      if (byEmail && byPhone && byEmail.id !== byPhone.id)
-        throw Errors.conflict("PERSON_MISMATCH", "That email and that mobile number belong to two different people.");
-      const existing = byEmail ?? byPhone;
-      if (existing && !existing.active) throw Errors.conflict("PERSON_INACTIVE", `${existing.name}'s account is switched off. Ask support to switch it on.`);
-      let temporary: string | null = null;
-      let userId: string;
-      if (existing) userId = existing.id;
-      else {
-        // a mobile number signs in by SMS code; an email alone needs a first password
-        if (!input.phone) temporary = temporaryPassword();
-        const u = await tx.user.create({
-          data: {
-            name: input.name,
-            email: input.email ?? null,
-            phone: input.phone ?? null,
-            passwordHash: temporary ? await hashPassword(temporary) : null,
-            mustChangePassword: Boolean(temporary),
-          },
-        });
-        userId = u.id;
-      }
-      const staffAlready = await tx.membership.findFirst({
-        where: { schoolId, userId, role: { audience: "staff" } },
-        include: { role: { select: { name: true } } },
+      const r = await this.addIn(tx, c, input);
+      return {
+        staff: await this.view(await this.findMember(tx, c.who.schoolId, r.membershipId)),
+        existingPerson: r.existingPerson,
+        temporaryPassword: r.temporaryPassword,
+      };
+    });
+  }
+
+  /** Add one member of staff inside the caller's school transaction (the form, and each row of an Excel import). */
+  async addIn(tx: Tx, c: SchoolCtx, input: NewStaff, opts: { audit?: boolean } = {}) {
+    const schoolId = c.who.schoolId;
+    const role = await this.assertMayGive(tx, c, input.roleId);
+    await this.checkEmployeeNo(tx, schoolId, input.employeeNo);
+    const byEmail = input.email ? await tx.user.findUnique({ where: { email: input.email } }) : null;
+    const byPhone = input.phone ? await tx.user.findUnique({ where: { phone: input.phone } }) : null;
+    if (byEmail && byPhone && byEmail.id !== byPhone.id)
+      throw Errors.conflict("PERSON_MISMATCH", "That email and that mobile number belong to two different people.");
+    const existing = byEmail ?? byPhone;
+    if (existing && !existing.active) throw Errors.conflict("PERSON_INACTIVE", `${existing.name}'s account is switched off. Ask support to switch it on.`);
+    let temporary: string | null = null;
+    let userId: string;
+    if (existing) userId = existing.id;
+    else {
+      // a mobile number signs in by SMS code; an email alone needs a first password
+      if (!input.phone) temporary = temporaryPassword();
+      const u = await tx.user.create({
+        data: {
+          name: input.name,
+          email: input.email ?? null,
+          phone: input.phone ?? null,
+          passwordHash: temporary ? await hashPassword(temporary) : null,
+          mustChangePassword: Boolean(temporary),
+        },
       });
-      if (staffAlready)
-        throw Errors.conflict(
-          "ALREADY_STAFF",
-          `${existing?.name ?? input.name} is already on the staff as ${staffAlready.role.name}. Change their role from their profile.`,
-        );
-      const m = await tx.membership.create({ data: { schoolId, userId, roleId: role.id } });
-      const profile = this.profileData(input);
-      await tx.staffProfile.create({ data: { schoolId, membershipId: m.id, ...profile } });
+      userId = u.id;
+    }
+    const staffAlready = await tx.membership.findFirst({
+      where: { schoolId, userId, role: { audience: "staff" } },
+      include: { role: { select: { name: true } } },
+    });
+    if (staffAlready)
+      throw Errors.conflict(
+        "ALREADY_STAFF",
+        `${existing?.name ?? input.name} is already on the staff as ${staffAlready.role.name}. Change their role from their profile.`,
+      );
+    const m = await tx.membership.create({ data: { schoolId, userId, roleId: role.id } });
+    const profile = this.profileData(input);
+    await tx.staffProfile.create({ data: { schoolId, membershipId: m.id, ...profile } });
+    if (opts.audit !== false) {
       await auditBy(tx, c, {
         action: "staff.add",
         entity: "membership",
@@ -208,8 +220,8 @@ export class StaffService {
           temporaryPassword: Boolean(temporary),
         },
       });
-      return { staff: await this.view(await this.findMember(tx, schoolId, m.id)), existingPerson: Boolean(existing), temporaryPassword: temporary };
-    });
+    }
+    return { membershipId: m.id, existingPerson: Boolean(existing), temporaryPassword: temporary };
   }
 
   updateProfile(c: SchoolCtx, id: string, input: Profile): Promise<StaffDetail> {

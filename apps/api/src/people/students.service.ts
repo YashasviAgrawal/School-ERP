@@ -30,7 +30,7 @@ import { assignedSectionIds, currentSession } from "../academics/academics.servi
 import { currentClassLabels, linkGuardian, lookupGuardian, nextAdmissionNo, syncParentAccess } from "./guardians";
 
 type Query = Omit<StudentQuery, "status" | "limit"> & { status: "active" | "left" | "tc_issued" | "all"; limit: number };
-type Admission = Omit<AdmitStudent, "guardians"> & { guardians: (Omit<GuardianInput, "phone"> & { phone: string })[] };
+export type Admission = Omit<AdmitStudent, "guardians"> & { guardians: (Omit<GuardianInput, "phone"> & { phone: string })[] };
 
 const PROFILE_KEYS = [
   "name",
@@ -289,43 +289,52 @@ export class StudentsService {
   /* ----------------------------------------------------------- admission */
 
   admit(c: SchoolCtx, input: Admission): Promise<StudentDetail> {
-    return this.run(c, async (tx) => {
-      const schoolId = c.who.schoolId;
-      const { section, year, label } = await this.openSection(tx, schoolId, input.sectionId);
-      if (year.status === "closed") throw Errors.conflict("YEAR_CLOSED", `${year.name} is closed.`);
-      await this.checkRoom(tx, schoolId, section, label);
-      const phones = input.guardians.map((g) => g.phone);
-      if (new Set(phones).size !== phones.length) throw Errors.validation("Two guardians have the same mobile number.");
-      let admissionNo = input.admissionNo;
-      if (admissionNo) {
-        const clash = await tx.student.findFirst({ where: { schoolId, admissionNo }, select: { name: true } });
-        if (clash) throw Errors.conflict("ADMISSION_NO_TAKEN", `Admission number ${admissionNo} is ${clash.name}'s.`);
-      } else admissionNo = await nextAdmissionNo(tx, schoolId, year.startsOn.toISOString().slice(0, 4));
-      const rollNo = await this.rollNoFor(tx, schoolId, section.id, input.rollNo);
-      const s = await tx.student.create({
-        data: {
-          schoolId,
-          admissionNo,
-          name: input.name,
-          gender: input.gender ?? null,
-          dateOfBirth: dayDate(input.dateOfBirth),
-          admissionDate: dayDate(
-            input.admissionDate ?? todayIn((await tx.school.findUnique({ where: { id: schoolId }, select: { timezone: true } }))?.timezone),
-          ),
-          bloodGroup: input.bloodGroup ?? null,
-          category: input.category ?? null,
-          religion: input.religion ?? null,
-          motherTongue: input.motherTongue ?? null,
-          address: input.address ?? null,
-          previousSchool: input.previousSchool ?? null,
-        },
-      });
-      await tx.enrolment.create({ data: { schoolId, studentId: s.id, sessionId: year.id, sectionId: section.id, rollNo } });
-      const added: string[] = [];
-      for (const [i, g] of input.guardians.entries()) {
-        const r = await linkGuardian(tx, c, s, { ...g, primary: g.primary ?? (i === 0 && !input.guardians.some((x) => x.primary)) }, { audit: false });
-        added.push(`${r.user.name} (${g.relation})`);
-      }
+    return this.run(c, async (tx) => this.detail(tx, c, (await this.admitIn(tx, c, input)).id));
+  }
+
+  /**
+   * Admit one student inside the caller's school transaction (the form, and
+   * each row of an Excel import). Returns the new student and how many
+   * guardian accounts were made for them.
+   */
+  async admitIn(tx: Tx, c: SchoolCtx, input: Admission, opts: { audit?: boolean } = {}) {
+    const schoolId = c.who.schoolId;
+    const { section, year, label } = await this.openSection(tx, schoolId, input.sectionId);
+    if (year.status === "closed") throw Errors.conflict("YEAR_CLOSED", `${year.name} is closed.`);
+    await this.checkRoom(tx, schoolId, section, label);
+    const phones = input.guardians.map((g) => g.phone);
+    if (new Set(phones).size !== phones.length) throw Errors.validation("Two guardians have the same mobile number.");
+    let admissionNo = input.admissionNo;
+    if (admissionNo) {
+      const clash = await tx.student.findFirst({ where: { schoolId, admissionNo }, select: { name: true } });
+      if (clash) throw Errors.conflict("ADMISSION_NO_TAKEN", `Admission number ${admissionNo} is ${clash.name}'s.`);
+    } else admissionNo = await nextAdmissionNo(tx, schoolId, year.startsOn.toISOString().slice(0, 4));
+    const rollNo = await this.rollNoFor(tx, schoolId, section.id, input.rollNo);
+    const s = await tx.student.create({
+      data: {
+        schoolId,
+        admissionNo,
+        name: input.name,
+        gender: input.gender ?? null,
+        dateOfBirth: dayDate(input.dateOfBirth),
+        admissionDate: dayDate(input.admissionDate ?? todayIn((await tx.school.findUnique({ where: { id: schoolId }, select: { timezone: true } }))?.timezone)),
+        bloodGroup: input.bloodGroup ?? null,
+        category: input.category ?? null,
+        religion: input.religion ?? null,
+        motherTongue: input.motherTongue ?? null,
+        address: input.address ?? null,
+        previousSchool: input.previousSchool ?? null,
+      },
+    });
+    await tx.enrolment.create({ data: { schoolId, studentId: s.id, sessionId: year.id, sectionId: section.id, rollNo } });
+    const added: string[] = [];
+    let newAccounts = 0;
+    for (const [i, g] of input.guardians.entries()) {
+      const r = await linkGuardian(tx, c, s, { ...g, primary: g.primary ?? (i === 0 && !input.guardians.some((x) => x.primary)) }, { audit: false });
+      added.push(`${r.user.name} (${g.relation})`);
+      if (!r.existingPerson) newAccounts++;
+    }
+    if (opts.audit !== false) {
       await auditBy(tx, c, {
         action: "student.admit",
         entity: "student",
@@ -333,8 +342,8 @@ export class StudentsService {
         subject: s.name,
         after: { admissionNo, class: label, rollNo, guardians: added },
       });
-      return this.detail(tx, c, s.id);
-    });
+    }
+    return { id: s.id, name: s.name, admissionNo, sectionId: section.id, newAccounts };
   }
 
   update(c: SchoolCtx, id: string, input: UpdateStudent & { admissionNo?: string }): Promise<StudentDetail> {
@@ -407,6 +416,8 @@ export class StudentsService {
         if (s.status !== "active") throw Errors.validation(`${s.name} has already left.`);
         await tx.student.update({ where: { id: s.id }, data: { status: "left", leftOn: dayDate(input.leftOn), leftReason: input.reason } });
         if (e) await tx.enrolment.update({ where: { id: e.id }, data: { status: "left" } });
+        // a place already made for next year (year rollover) goes too
+        await tx.enrolment.deleteMany({ where: { schoolId, studentId: s.id, session: { status: "upcoming" } } });
       } else {
         if (s.status === "active") return this.detail(tx, c, s.id);
         if (e) await this.checkRoom(tx, schoolId, e.section, sectionLabel(e.section.class.name, e.section.name));

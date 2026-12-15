@@ -824,7 +824,7 @@ model ImportBatch {
   status      String     @default("previewed")
   totalRows   Int        @map("total_rows")
   validRows   Int        @map("valid_rows")
-  /// every row as read, with its problems: [{ row, values, errors }]
+  /// the file as read and checked: { fields, unknownColumns, rows: [{ line, values, errors, warnings, notes }] }
   rows        Json
   /// what was added when committed
   result      Json?

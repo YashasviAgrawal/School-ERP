@@ -21,6 +21,8 @@ export const PURPOSES = {
   "notice-attachment": { types: DOCS, maxBytes: 10 * MB },
   "homework-attachment": { types: DOCS, maxBytes: 10 * MB },
   "report-card": { types: PDF, maxBytes: 10 * MB },
+  /** made by the worker, never uploaded */
+  certificate: { types: PDF, maxBytes: 10 * MB },
   "exam-paper": { types: PDF, maxBytes: 20 * MB },
   import: { types: SHEETS, maxBytes: 10 * MB },
   export: { types: { "application/zip": "zip", ...SHEETS }, maxBytes: 500 * MB },

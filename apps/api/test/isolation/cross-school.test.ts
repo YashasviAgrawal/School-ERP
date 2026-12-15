@@ -40,7 +40,34 @@ beforeAll(async () => {
       data: { schoolId: w.B.id, key: `schools/${w.B.id}/student-document/b-only.pdf`, purpose: "student-document", contentType: "application/pdf", size: 10, name: "b-only.pdf" },
     });
     const doc = await tx.studentDocument.create({ data: { schoolId: w.B.id, studentId: student.id, fileId: file.id, kind: "other" } });
-    return { session: session.id, class: k.id, section: section.id, subject: subject.id, student: student.id, guardianLink: link.id, document: doc.id, documentKey: file.key };
+    // an Excel import of B's, waiting to be imported
+    const batch = await tx.importBatch.create({
+      data: {
+        schoolId: w.B.id,
+        kind: "students",
+        fileName: "b-students.xlsx",
+        totalRows: 1,
+        validRows: 1,
+        rows: { fields: ["name"], unknownColumns: [], rows: [{ line: 2, values: { name: "B's import" }, errors: [], warnings: [], notes: [] }] },
+      },
+    });
+    // a certificate of B's whose PDF failed (so "make it again" would act on it)
+    const certificate = await tx.certificate.create({
+      data: { schoolId: w.B.id, studentId: student.id, sessionId: session.id, kind: "bonafide", number: "BC/B/0001", status: "failed", error: "B's" },
+    });
+    return {
+      session: session.id,
+      class: k.id,
+      section: section.id,
+      subject: subject.id,
+      student: student.id,
+      guardianLink: link.id,
+      document: doc.id,
+      documentKey: file.key,
+      importBatch: batch.id,
+      importKey: `schools/${w.B.id}/import/b-only.csv`,
+      certificate: certificate.id,
+    };
   });
   ids = {
     device: deviceB,
@@ -111,9 +138,13 @@ describe("lock 3: School A asks for School B's records", () => {
     );
     expect(student).toMatchObject({ name: "B's Child", status: "active", photoFileId: null });
     expect(student?.guardians.map((g) => g.relation)).toEqual(["father"]);
-    expect(student?.enrolments.map((e) => e.sectionId)).toEqual([ids.section]);
+    expect(student?.enrolments.map((e) => [e.sectionId, e.status])).toEqual([[ids.section, "studying"]]);
     expect(student?.documents[0]?.file.deletedAt).toBeNull();
     const profile = await w.db.school(w.B.id, (tx) => tx.staffProfile.count({ where: { membershipId: ids.member } }));
     expect(profile).toBe(0);
+    const batch = await w.db.school(w.B.id, (tx) => tx.importBatch.findFirst({ where: { id: ids.importBatch } }));
+    expect(batch).toMatchObject({ status: "previewed", totalRows: 1 });
+    const cert = await w.db.school(w.B.id, (tx) => tx.certificate.findFirst({ where: { id: ids.certificate } }));
+    expect(cert).toMatchObject({ status: "failed", cancelledAt: null });
   });
 });

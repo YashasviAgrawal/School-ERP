@@ -5,13 +5,16 @@ import {
   CreateSection,
   CreateSession,
   CreateSubject,
+  PrepareRollover,
   QuickSetup,
   ReorderClasses,
+  RolloverMoves,
   SetClassSubjects,
   SetTeacher,
   UpdateClass,
   UpdateSection,
   UpdateSubject,
+  UndoRolloverMoves,
 } from "@erp/contracts";
 import { z } from "zod";
 import type { SchoolAccess } from "../auth/access";
@@ -19,6 +22,7 @@ import { Member, Permission, SignedIn } from "../auth/decorators";
 import { ZodPipe } from "../common/zod.pipe";
 import { schoolCtx } from "../common/school-ctx";
 import { AcademicsService } from "./academics.service";
+import { RolloverService } from "./rollover.service";
 
 const SessionQuery = z.object({ sessionId: z.uuid().optional() });
 
@@ -167,5 +171,41 @@ export class AcademicsController {
   }
 }
 
-@Module({ controllers: [AcademicsController], providers: [AcademicsService], exports: [AcademicsService] })
+/** The end of the year (Close the year and promote students): set up next year, decide for every student, close. */
+@Controller("academics/rollover")
+export class RolloverController {
+  constructor(private readonly rollover: RolloverService) {}
+
+  @Permission("session.rollover")
+  @Get()
+  plan(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.rollover.plan(schoolCtx(who, req));
+  }
+
+  @Permission("session.rollover")
+  @Post("prepare")
+  prepare(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(PrepareRollover)) body: z.output<typeof PrepareRollover>) {
+    return this.rollover.prepare(schoolCtx(who, req), body);
+  }
+
+  @Permission("session.rollover")
+  @Post("decisions")
+  decide(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(RolloverMoves)) body: RolloverMoves) {
+    return this.rollover.decide(schoolCtx(who, req), body);
+  }
+
+  @Permission("session.rollover")
+  @Post("decisions/undo")
+  undo(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(UndoRolloverMoves)) body: UndoRolloverMoves) {
+    return this.rollover.undo(schoolCtx(who, req), body.studentIds);
+  }
+
+  @Permission("session.rollover")
+  @Post("close")
+  close(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.rollover.close(schoolCtx(who, req));
+  }
+}
+
+@Module({ controllers: [AcademicsController, RolloverController], providers: [AcademicsService, RolloverService], exports: [AcademicsService] })
 export class AcademicsModule {}
