@@ -34,11 +34,12 @@ export function NoAccess() {
   );
 }
 
-/** Shows the page only to roles that hold the permission (the API checks again on every call). */
-export function RequirePermission({ permission, children }: { permission: Permission; children: React.ReactNode }) {
+/** Shows the page only to roles that hold the permission, or any one of several (the API checks again on every call). */
+export function RequirePermission({ permission, children }: { permission: Permission | Permission[]; children: React.ReactNode }) {
   const { can, me } = useSession();
   if (!me) return null;
-  return can(permission) ? <>{children}</> : <NoAccess />;
+  const any = Array.isArray(permission) ? permission.some(can) : can(permission);
+  return any ? <>{children}</> : <NoAccess />;
 }
 
 export function ListSkeleton({ rows = 5, className }: { rows?: number; className?: string }) {

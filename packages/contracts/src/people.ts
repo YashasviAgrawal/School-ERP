@@ -147,6 +147,17 @@ export const StudentQuery = z.object({
 });
 export type StudentQuery = z.input<typeof StudentQuery>;
 
+/** The list as Excel: the same filters, or only the students picked (ids, comma-separated). */
+export const StudentExportQuery = StudentQuery.omit({ cursor: true, limit: true }).extend({
+  ids: z
+    .string()
+    .max(40_000)
+    .optional()
+    .transform((v) => (v ? v.split(",").filter(Boolean) : undefined))
+    .pipe(z.array(z.uuid("Pick students from the list.")).max(1000, "Pick up to 1,000 students.").optional()),
+});
+export type StudentExportQuery = z.input<typeof StudentExportQuery>;
+
 export const StudentListItem = z.object({
   id: z.uuid(),
   admissionNo: z.string(),

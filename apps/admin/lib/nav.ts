@@ -3,6 +3,7 @@ import {
   CalendarCheck2,
   CalendarClock,
   ClipboardList,
+  FileBadge,
   FileBarChart2,
   FileQuestion,
   GraduationCap,
@@ -31,11 +32,12 @@ import type { NavGroup, RoadmapItem } from "@erp/ui/shell";
 export type PanelPage = RoadmapItem & { href: string; group: string; permission: Permission; planModule?: ModuleKey; ready?: boolean };
 
 export const ROADMAP: PanelPage[] = [
-  { group: "People", title: "Students", href: "/students", icon: GraduationCap, module: 5, permission: "students.view", planModule: "people", description: "Admissions, profiles, guardians, sibling links, bulk import from Excel and class moves." },
+  { group: "People", title: "Students", href: "/students", icon: GraduationCap, module: 5, permission: "students.view", planModule: "people", ready: true, description: "Admissions, profiles, guardians, sibling links, bulk import from Excel and class moves." },
   { group: "People", title: "Staff", href: "/staff", icon: UserRound, module: 5, permission: "staff.view", planModule: "people", description: "Teachers and office staff, their roles, the classes and subjects each one teaches." },
+  { group: "People", title: "Certificates", href: "/certificates", icon: FileBadge, module: 5, permission: "certificates.issue", planModule: "people", ready: true, description: "Bonafide, transfer and character certificates, numbered, as PDFs on the school's letterhead." },
   { group: "People", title: "Parents", href: "/parents", icon: Users, module: 5, permission: "guardians.view", planModule: "people", description: "Guardians and their app access, one phone number across all their children." },
-  { group: "Academics", title: "Classes & sections", href: "/classes", icon: Shapes, module: 5, permission: "academics.manage", planModule: "academics", description: "Academic years, classes, sections, class teachers and the year-end promotion." },
-  { group: "Academics", title: "Subjects", href: "/subjects", icon: BookOpenCheck, module: 5, permission: "academics.manage", planModule: "academics", description: "Subjects per class and who teaches them in each section." },
+  { group: "Academics", title: "Classes & sections", href: "/classes", icon: Shapes, module: 5, permission: "academics.manage", planModule: "academics", ready: true, description: "Academic years, classes, sections, class teachers and the year-end promotion." },
+  { group: "Academics", title: "Subjects", href: "/subjects", icon: BookOpenCheck, module: 5, permission: "academics.manage", planModule: "academics", ready: true, description: "Subjects per class and who teaches them in each section." },
   { group: "Academics", title: "Timetable", href: "/timetable", icon: CalendarClock, module: 7, permission: "timetable.view", planModule: "timetable", description: "Periods and the weekly timetable per section, with clash checks and substitutions." },
   { group: "Academics", title: "Syllabus & pacing", href: "/syllabus", icon: ClipboardList, module: 8, permission: "syllabus.view", planModule: "syllabus", description: "Chapters by month, and whether each class is ahead of or behind the plan." },
   { group: "Daily", title: "Attendance", href: "/attendance", icon: CalendarCheck2, module: 7, permission: "attendance.view", planModule: "attendance", description: "Daily registers marked from the teacher's phone, with absent alerts to parents." },

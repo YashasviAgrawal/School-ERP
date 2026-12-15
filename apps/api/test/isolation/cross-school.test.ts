@@ -1,4 +1,5 @@
 import type { INestApplication } from "@nestjs/common";
+import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp } from "../app";
 import { client, signIn, world, type World } from "../world";
@@ -96,6 +97,21 @@ function fill(text: string) {
   });
 }
 
+const binary = (res: NodeJS.ReadableStream, cb: (err: Error | null, body: Buffer) => void) => {
+  const chunks: Buffer[] = [];
+  res.on("data", (c: Buffer) => chunks.push(c));
+  res.on("end", () => cb(null, Buffer.concat(chunks)));
+};
+
+/** Every cell of every sheet, as one string. */
+async function sheetText(data: Buffer) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(data as never);
+  const out: string[] = [];
+  wb.eachSheet((ws) => ws.eachRow((row) => row.eachCell((cell) => out.push(String(cell.text)))));
+  return out.join("\n");
+}
+
 describe("lock 3: School A asks for School B's records", () => {
   it("has school routes to probe", () => {
     expect(schoolRoutes.length).toBeGreaterThan(0);
@@ -106,6 +122,15 @@ describe("lock 3: School A asks for School B's records", () => {
     const body = rule.probe.body === undefined ? {} : JSON.parse(fill(JSON.stringify(rule.probe.body)));
     const api = client(app);
     const method = rule.probe.method.toLowerCase() as "get" | "post" | "put" | "patch" | "delete";
+    if (rule.probe.expect === "no-leak-sheet") {
+      // an Excel answer: read every cell, and look for B's ids and B's people by name
+      const res = await api[method](path).set("authorization", `Bearer ${tokenA}`).buffer(true).parse(binary as never);
+      expect(res.status, `${path} → ${res.status}`).toBe(200);
+      const text = await sheetText(res.body as Buffer);
+      const bOnly = [...Object.values(ids), "B's Child", "B-001", w.people.accountantB.name];
+      expect(bOnly.filter((v) => text.includes(v)), path).toEqual([]);
+      return;
+    }
     const res = await api[method](path).set("authorization", `Bearer ${tokenA}`).send(body);
     const seen = `${rule.probe.method} ${path} → ${res.status} ${JSON.stringify(res.body).slice(0, 300)}`;
     if (rule.probe.expect === "no-leak") {

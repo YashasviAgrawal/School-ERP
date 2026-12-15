@@ -29,7 +29,8 @@ export type RouteRule =
   | { kind: "school"; probe: Probe }
   | { kind: "platform"; why: string; visit?: "read" | "write" };
 
-export type Probe = { method: string; path: string; body?: unknown; expect?: 404 | "no-leak" };
+/** 404, or an answer without School B's records: "no-leak" for JSON, "no-leak-sheet" for an Excel file (its cells are read). */
+export type Probe = { method: string; path: string; body?: unknown; expect?: 404 | "no-leak" | "no-leak-sheet" };
 
 const signIn = (why: string): RouteRule => ({ kind: "public", why });
 
@@ -139,6 +140,7 @@ export const ROUTES: Record<string, RouteRule> = {
 
   // students, guardians and staff (Module 5)
   "GET /api/v2/students": { kind: "school", probe: { method: "GET", path: "/api/v2/students?sectionId={section}&status=all", expect: "no-leak" } },
+  "GET /api/v2/students/export": { kind: "school", probe: { method: "GET", path: "/api/v2/students/export?ids={student}&sectionId={section}&status=all", expect: "no-leak-sheet" } },
   "GET /api/v2/students/guardian-lookup": { kind: "school", probe: { method: "GET", path: "/api/v2/students/guardian-lookup?phone={guardianPhone}", expect: "no-leak" } },
   "POST /api/v2/students": {
     kind: "school",
@@ -163,6 +165,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "DELETE /api/v2/students/:id/documents/:docId": { kind: "school", probe: { method: "DELETE", path: "/api/v2/students/{student}/documents/{document}" } },
   "GET /api/v2/students/:id/documents/:docId/url": { kind: "school", probe: { method: "GET", path: "/api/v2/students/{student}/documents/{document}/url" } },
   "GET /api/v2/staff": { kind: "school", probe: { method: "GET", path: "/api/v2/staff?roleId={role}&status=all", expect: "no-leak" } },
+  "GET /api/v2/staff/export": { kind: "school", probe: { method: "GET", path: "/api/v2/staff/export?roleId={role}&status=all", expect: "no-leak-sheet" } },
   "POST /api/v2/staff": { kind: "school", probe: { method: "POST", path: "/api/v2/staff", body: { name: "Intruder Teacher", phone: "9876500003", roleId: "{role}" } } },
   "GET /api/v2/staff/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/staff/{member}" } },
   "PATCH /api/v2/staff/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/staff/{member}", body: { designation: "Taken over" } } },

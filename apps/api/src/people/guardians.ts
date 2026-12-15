@@ -122,17 +122,48 @@ export async function linkGuardian(
   return { link, user, existingPerson: Boolean(existing) };
 }
 
-/** The next admission number for the year, e.g. 2026/0042 (skipping any already used). */
+/**
+ * The next admission number for the year: the school's own style when it has
+ * one (SA-2026-046), else 2026/0042; never one already used.
+ */
 export async function nextAdmissionNo(tx: Tx, schoolId: string, yearStart: string) {
   const key = `admission:${yearStart}`;
-  for (;;) {
-    const series = await tx.numberSeries.upsert({
-      where: { schoolId_key: { schoolId, key } },
-      create: { schoolId, key, next: 2 },
-      update: { next: { increment: 1 } },
-    });
-    const n = series.next - 1;
+  // the series row is the lock: admissions at the same moment take turns
+  const series = await tx.numberSeries.upsert({
+    where: { schoolId_key: { schoolId, key } },
+    create: { schoolId, key, next: 2 },
+    update: { next: { increment: 1 } },
+  });
+  const own = await schoolPattern(tx, schoolId, yearStart);
+  if (own) return own;
+  for (let n = series.next - 1; ; n++) {
     const candidate = `${yearStart}/${String(n).padStart(4, "0")}`;
+    if (!(await tx.student.findFirst({ where: { schoolId, admissionNo: candidate }, select: { id: true } }))) return candidate;
+  }
+}
+
+/**
+ * The next number in the school's own style for the year, when it has one:
+ * the commonest "prefix with the year, then a number" among this year's
+ * admission numbers (SA-2026-045 → SA-2026-046), keeping its zero padding.
+ */
+async function schoolPattern(tx: Tx, schoolId: string, yearStart: string) {
+  const rows = await tx.student.findMany({ where: { schoolId, admissionNo: { contains: yearStart } }, select: { admissionNo: true } });
+  const groups = new Map<string, { prefix: string; width: number; count: number; max: number }>();
+  for (const { admissionNo } of rows) {
+    const m = /^(.*\D)(\d+)$/.exec(admissionNo);
+    if (!m || !m[1]!.includes(yearStart)) continue;
+    const [, prefix, digits] = m as unknown as [string, string, string];
+    const k = `${prefix}|${digits.length}`;
+    const g = groups.get(k) ?? { prefix, width: digits.length, count: 0, max: 0 };
+    g.count++;
+    g.max = Math.max(g.max, Number(digits));
+    groups.set(k, g);
+  }
+  const best = [...groups.values()].sort((a, b) => b.count - a.count || b.max - a.max)[0];
+  if (!best) return null;
+  for (let n = best.max + 1; ; n++) {
+    const candidate = `${best.prefix}${String(n).padStart(best.width, "0")}`;
     if (!(await tx.student.findFirst({ where: { schoolId, admissionNo: candidate }, select: { id: true } }))) return candidate;
   }
 }

@@ -16,6 +16,7 @@ import {
   StaffProfileInput,
   StaffQuery,
   StartImport,
+  StudentExportQuery,
   StudentQuery,
   UpdateGuardian,
   UpdateStudent,
@@ -46,6 +47,14 @@ export class StudentsController {
   @Get()
   list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(StudentQuery)) q: z.output<typeof StudentQuery>) {
     return this.students.list(schoolCtx(who, req), q);
+  }
+
+  /** The list (or the students picked) as an Excel sheet. */
+  @Permission("students.view")
+  @Get("export")
+  async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(StudentExportQuery)) q: z.output<typeof StudentExportQuery>) {
+    const { ids, ...filters } = q;
+    return workbook(await this.students.export(schoolCtx(who, req), filters, ids));
   }
 
   /** "Is this number already a parent here?", for linking a sibling at admission. */
@@ -153,6 +162,12 @@ export class StaffController {
   @Get()
   list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(StaffQuery)) q: z.output<typeof StaffQuery>) {
     return this.staff.list(schoolCtx(who, req), q);
+  }
+
+  @Permission("staff.view")
+  @Get("export")
+  async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(StaffQuery)) q: z.output<typeof StaffQuery>) {
+    return workbook(await this.staff.export(schoolCtx(who, req), q));
   }
 
   @Permission("staff.manage")

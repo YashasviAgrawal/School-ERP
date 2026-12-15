@@ -1,4 +1,5 @@
 import type { INestApplication } from "@nestjs/common";
+import ExcelJS from "exceljs";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { academicYearOf, todayIn } from "@erp/contracts";
@@ -354,6 +355,61 @@ describe("a teacher sees their own classes' students", () => {
   });
 });
 
+const binary = (res: NodeJS.ReadableStream, cb: (err: Error | null, body: Buffer) => void) => {
+  const chunks: Buffer[] = [];
+  res.on("data", (c: Buffer) => chunks.push(c));
+  res.on("end", () => cb(null, Buffer.concat(chunks)));
+};
+/** The first sheet's rows as text, header first. */
+async function sheetRows(path: string, token: string) {
+  const res = await api
+    .get(path)
+    .set(auth(token))
+    .buffer(true)
+    .parse(binary as never);
+  expect(res.status, path).toBe(200);
+  expect(res.headers["content-type"]).toContain("spreadsheetml");
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(res.body as never);
+  const rows: string[][] = [];
+  wb.worksheets[0]!.eachRow((row) =>
+    rows.push((row.values as unknown[]).slice(1).map((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "")))),
+  );
+  return { rows, fileName: String(res.headers["content-disposition"]) };
+}
+
+describe("Excel export", () => {
+  it("exports the student list with each parent, the students picked, and a teacher's own sections only", async () => {
+    const all = await sheetRows("/api/v2/students/export", admin);
+    const header = all.rows[0]!;
+    expect(header.slice(0, 4)).toEqual(["Admission no.", "Name", "Class", "Roll no."]);
+    const named = (r: string[]) => `${r[2]} ${r[1]}`;
+    // "Leaving Soon" left and was admitted again in an earlier test
+    expect(all.rows.slice(1).map(named)).toEqual(["6 A Aarav Sharma", "6 B First In", "7 A Diya Sharma", "7 B Leaving Soon"]);
+    const first = all.rows[1]!;
+    expect(first[header.indexOf("Father")]).toBe("Rakesh Sharma");
+    expect(first[header.indexOf("Father's mobile")]).toBe(father);
+    expect(all.fileName).toContain(".xlsx");
+
+    const diya = (await api.get("/api/v2/students?q=diya").set(auth(admin))).body.items[0];
+    const picked = await sheetRows(`/api/v2/students/export?ids=${aarav.id},${diya.id}`, admin);
+    expect(picked.rows.slice(1).map(named)).toEqual(["6 A Aarav Sharma", "7 A Diya Sharma"]);
+    expect((await api.get("/api/v2/students/export?ids=not-an-id").set(auth(admin))).status).toBe(422);
+
+    const own = await sheetRows("/api/v2/students/export", teacher);
+    expect(own.rows.slice(1).map(named)).toEqual(["6 A Aarav Sharma"]);
+  });
+
+  it("exports the staff list with what each one teaches", async () => {
+    const { rows } = await sheetRows("/api/v2/staff/export", admin);
+    const header = rows[0]!;
+    const teacherRow = rows.find((r) => r[0] === "Teacher A")!;
+    expect(teacherRow[header.indexOf("Class teacher of")]).toBe("6 A");
+    expect(teacherRow[header.indexOf("Status")]).toBe("Active");
+    expect((await api.get("/api/v2/staff/export").set(auth(teacher))).status).toBe(403);
+  });
+});
+
 describe("staff", () => {
   it("adds a teacher with a profile; a mobile number signs in by SMS code, an email alone gets a temporary password", async () => {
     const res = await api
@@ -439,5 +495,25 @@ describe("staff", () => {
       .send({ key: t.body.key, contentType: "image/png", size: PNG.length });
     expect(res.status).toBe(200);
     expect(res.body.photoUrl).toMatch(/^http/);
+  });
+});
+
+describe("the next admission number", () => {
+  it("follows the school's own numbering for the year once it has one", async () => {
+    const section = sections["7 A"]!;
+    for (const no of [`SA-${YEAR}-044`, `SA-${YEAR}-045`, `SA-${YEAR}-043`])
+      expect(
+        (
+          await admit({
+            admissionNo: no,
+            name: `Numbered ${no.slice(-3)}`,
+            sectionId: section,
+            guardians: [{ name: "Some Parent", phone: mobile(), relation: "father" }],
+          })
+        ).body.admissionNo,
+      ).toBe(no);
+    // SA-<year>-NNN is now the commonest style this year (three against two of <year>/NNNN): the next follows the highest
+    const next = await admit({ name: "Numbered Next", sectionId: section, guardians: [{ name: "Some Parent", phone: mobile(), relation: "mother" }] });
+    expect(next.body.admissionNo).toBe(`SA-${YEAR}-046`);
   });
 });

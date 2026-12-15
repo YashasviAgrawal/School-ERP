@@ -75,6 +75,30 @@ export const api = createApiClient({
   },
 });
 
+/**
+ * A signed-in fetch for answers that aren't JSON (an Excel file, say): the
+ * same token and one renewal on 401 as the client. Errors come back as an
+ * ApiError in the API's words.
+ */
+export async function fetchFile(path: string): Promise<{ blob: Blob; fileName: string | null }> {
+  const go = () =>
+    fetch(`/api/v2${path}`, { headers: { ...HEADERS, ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) }, credentials: "include" }).catch(
+      () => {
+        throw new ApiError(0, "NETWORK", "Can't reach the server. Check the internet connection and try again.");
+      },
+    );
+  let res = await go();
+  if (res.status === 401 && (await renew().catch(() => null))) res = await go();
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
+    throw new ApiError(res.status, body?.error?.code ?? `HTTP_${res.status}`, body?.error?.message ?? "Something went wrong. Please try again.");
+  }
+  const cd = res.headers.get("content-disposition") ?? "";
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
+  const plain = /filename="?([^";]+)"?/i.exec(cd)?.[1];
+  return { blob: await res.blob(), fileName: star ? decodeURIComponent(star) : (plain ?? null) };
+}
+
 /** A sentence for any error, for toasts and inline messages. */
 export function errorMessage(e: unknown) {
   if (e instanceof ApiError) return e.message;

@@ -9,7 +9,9 @@ import { DB, type Db, type Tx } from "../db/db.module";
 import { FilesService } from "../files/files.service";
 import { FILE_STORE, type FileStore } from "../files/store";
 import { currentSession } from "../academics/academics.service";
+import { listWorkbook } from "./excel";
 
+type StaffFilter = { q?: string; roleId?: string; status: "active" | "suspended" | "all" };
 type Profile = { [K in keyof StaffProfileInput]?: StaffProfileInput[K] | null };
 export type NewStaff = Profile & { name: string; phone?: string; email?: string; roleId: string };
 
@@ -87,33 +89,85 @@ export class StaffService {
     return m;
   }
 
-  list(c: SchoolCtx, q: { q?: string; roleId?: string; status: "active" | "suspended" | "all" }): Promise<StaffListItem[]> {
+  /** Staff matching the list's filters, in name order, with their full profiles. */
+  private async find(tx: Tx, schoolId: string, q: StaffFilter) {
+    const year = await currentSession(tx, schoolId);
+    const text = q.q?.trim();
+    const rows = await tx.membership.findMany({
+      where: {
+        schoolId,
+        role: { audience: "staff" },
+        roleId: q.roleId,
+        status: q.status === "all" ? undefined : q.status,
+        OR: text
+          ? [
+              { user: { name: { contains: text, mode: "insensitive" } } },
+              { user: { email: { contains: text, mode: "insensitive" } } },
+              { user: { phone: { contains: text.replace(/\D/g, "") || text } } },
+              { staffProfile: { employeeNo: { contains: text, mode: "insensitive" } } },
+              { staffProfile: { designation: { contains: text, mode: "insensitive" } } },
+            ]
+          : undefined,
+      },
+      include: memberInclude(year.id),
+    });
+    const views = await Promise.all(rows.map((m) => this.view(m)));
+    return views.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  list(c: SchoolCtx, q: StaffFilter): Promise<StaffListItem[]> {
+    return this.run(c, async (tx) =>
+      (await this.find(tx, c.who.schoolId, q)).map(
+        ({ joinedOn: _j, gender: _g, dateOfBirth: _d, qualification: _q, address: _a, classes: _c, ...item }) => item,
+      ),
+    );
+  }
+
+  /** The staff list as an Excel sheet, with what each one teaches this year. */
+  export(c: SchoolCtx, q: StaffFilter) {
     return this.run(c, async (tx) => {
-      const schoolId = c.who.schoolId;
-      const year = await currentSession(tx, schoolId);
-      const text = q.q?.trim();
-      const rows = await tx.membership.findMany({
-        where: {
-          schoolId,
-          role: { audience: "staff" },
-          roleId: q.roleId,
-          status: q.status === "all" ? undefined : q.status,
-          OR: text
-            ? [
-                { user: { name: { contains: text, mode: "insensitive" } } },
-                { user: { email: { contains: text, mode: "insensitive" } } },
-                { user: { phone: { contains: text.replace(/\D/g, "") || text } } },
-                { staffProfile: { employeeNo: { contains: text, mode: "insensitive" } } },
-                { staffProfile: { designation: { contains: text, mode: "insensitive" } } },
-              ]
-            : undefined,
-        },
-        include: memberInclude(year.id),
+      const [school, staff] = await Promise.all([
+        tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true } }),
+        this.find(tx, c.who.schoolId, q),
+      ]);
+      const data = await listWorkbook({
+        sheet: "Staff",
+        school: school.name,
+        columns: [
+          { header: "Name", width: 26 },
+          { header: "Employee no.", width: 14 },
+          { header: "Role", width: 18 },
+          { header: "Designation", width: 20 },
+          { header: "Department", width: 16 },
+          { header: "Mobile", width: 14 },
+          { header: "Email", width: 28 },
+          { header: "Status", width: 11 },
+          { header: "Class teacher of", width: 18 },
+          { header: "Subjects taught", width: 40 },
+          { header: "Joined on", width: 13, type: "date" },
+          { header: "Qualification", width: 22 },
+          { header: "Last signed in", width: 17, type: "datetime" },
+        ],
+        rows: staff.map((m) => [
+          m.name,
+          m.employeeNo,
+          m.role.name,
+          m.designation,
+          m.department,
+          m.phone?.replace(/^\+91/, "") ?? null,
+          m.email,
+          m.status === "active" ? "Active" : "Suspended",
+          m.classTeacherOf.join(", ") || null,
+          m.classes
+            .filter((x) => x.kind === "subject_teacher")
+            .map((x) => `${x.subject} (${x.label})`)
+            .join(", ") || null,
+          m.joinedOn,
+          m.qualification,
+          m.lastSignInAt,
+        ]),
       });
-      const views = await Promise.all(rows.map((m) => this.view(m)));
-      return views
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(({ joinedOn: _j, gender: _g, dateOfBirth: _d, qualification: _q, address: _a, classes: _c, ...item }) => item);
+      return { data, fileName: "Staff.xlsx", count: staff.length };
     });
   }
 

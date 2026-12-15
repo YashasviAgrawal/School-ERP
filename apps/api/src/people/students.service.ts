@@ -15,6 +15,8 @@ import {
   type StudentQuery,
   type UpdateGuardian,
   type UpdateStudent,
+  GENDER_LABEL,
+  STUDENT_STATUS_LABEL,
   maskPhone,
   sectionLabel,
   todayIn,
@@ -27,6 +29,7 @@ import { DB, type Db, type Tx } from "../db/db.module";
 import { FilesService } from "../files/files.service";
 import { FILE_STORE, type FileStore } from "../files/store";
 import { assignedSectionIds, currentSession } from "../academics/academics.service";
+import { listWorkbook } from "./excel";
 import { currentClassLabels, linkGuardian, lookupGuardian, nextAdmissionNo, syncParentAccess } from "./guardians";
 
 type Query = Omit<StudentQuery, "status" | "limit"> & { status: "active" | "left" | "tc_issued" | "all"; limit: number };
@@ -118,31 +121,38 @@ export class StudentsService {
 
   /* --------------------------------------------------------------- list */
 
+  /** The year's enrolments a list or an export shows: the filters, and a teacher's own sections only. */
+  private async listWhere(tx: Tx, c: SchoolCtx, q: Omit<Query, "cursor" | "limit">, ids?: string[]) {
+    const schoolId = c.who.schoolId;
+    const year = q.sessionId ? await tx.academicSession.findFirst({ where: { id: q.sessionId, schoolId } }) : await currentSession(tx, schoolId);
+    if (!year) throw Errors.notFound("Academic year");
+    const visible = await this.visibleSections(tx, c);
+    const phones = can(c.who, "guardians.view");
+    const text = q.q?.trim();
+    const digits = text?.replace(/\D/g, "") ?? "";
+    const where: Prisma.EnrolmentWhereInput = {
+      schoolId,
+      sessionId: year.id,
+      sectionId: visible ? { in: visible.filter((s) => !q.sectionId || s === q.sectionId) } : q.sectionId,
+      section: q.classId ? { classId: q.classId } : undefined,
+      studentId: ids ? { in: ids } : undefined,
+      student: {
+        status: q.status === "all" ? undefined : q.status,
+        OR: text
+          ? [
+              { name: { contains: text, mode: "insensitive" } },
+              { admissionNo: { contains: text, mode: "insensitive" } },
+              ...(phones && digits.length >= 4 ? [{ guardians: { some: { user: { phone: { contains: digits } } } } }] : []),
+            ]
+          : undefined,
+      },
+    };
+    return { year, where, phones };
+  }
+
   list(c: SchoolCtx, q: Query): Promise<StudentPage> {
     return this.run(c, async (tx) => {
-      const schoolId = c.who.schoolId;
-      const year = q.sessionId ? await tx.academicSession.findFirst({ where: { id: q.sessionId, schoolId } }) : await currentSession(tx, schoolId);
-      if (!year) throw Errors.notFound("Academic year");
-      const visible = await this.visibleSections(tx, c);
-      const phones = can(c.who, "guardians.view");
-      const text = q.q?.trim();
-      const digits = text?.replace(/\D/g, "") ?? "";
-      const where: Prisma.EnrolmentWhereInput = {
-        schoolId,
-        sessionId: year.id,
-        sectionId: visible ? { in: visible.filter((s) => !q.sectionId || s === q.sectionId) } : q.sectionId,
-        section: q.classId ? { classId: q.classId } : undefined,
-        student: {
-          status: q.status === "all" ? undefined : q.status,
-          OR: text
-            ? [
-                { name: { contains: text, mode: "insensitive" } },
-                { admissionNo: { contains: text, mode: "insensitive" } },
-                ...(phones && digits.length >= 4 ? [{ guardians: { some: { user: { phone: { contains: digits } } } } }] : []),
-              ]
-            : undefined,
-        },
-      };
+      const { where, phones } = await this.listWhere(tx, c, q);
       const offset = q.cursor ? Number(q.cursor) : 0;
       const [total, rows] = await Promise.all([
         tx.enrolment.count({ where }),
@@ -182,6 +192,81 @@ export class StudentsService {
         }),
       );
       return { items, total, nextCursor: offset + rows.length < total ? String(offset + rows.length) : null };
+    });
+  }
+
+  /**
+   * The list as an Excel sheet: the same filters (or the students picked),
+   * every page, with each parent's name and number. Numbers stay masked
+   * without "See parents' phone numbers".
+   */
+  export(c: SchoolCtx, q: Omit<Query, "cursor" | "limit">, ids?: string[]) {
+    return this.run(c, async (tx) => {
+      const { year, where, phones } = await this.listWhere(tx, c, q, ids);
+      const [school, rows] = await Promise.all([
+        tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true } }),
+        tx.enrolment.findMany({
+          where,
+          include: {
+            section: { select: { name: true, class: { select: { name: true } } } },
+            student: {
+              include: { guardians: { include: { user: { select: { name: true, phone: true } } }, orderBy: [{ primary: "desc" }, { createdAt: "asc" }] } },
+            },
+          },
+          orderBy: [{ section: { class: { position: "asc" } } }, { section: { name: "asc" } }, { rollNo: "asc" }, { student: { name: "asc" } }],
+          take: 5000,
+        }),
+      ]);
+      const phone = (p: string | null | undefined) => (p ? (phones ? p.replace(/^\+91/, "") : maskPhone(p)) : null);
+      const parent = (gs: (typeof rows)[number]["student"]["guardians"], relation: string) => gs.find((g) => g.relation === relation);
+      const data = await listWorkbook({
+        sheet: `Students ${year.name}`,
+        school: school.name,
+        columns: [
+          { header: "Admission no.", width: 15 },
+          { header: "Name", width: 26 },
+          { header: "Class", width: 10 },
+          { header: "Roll no.", width: 9 },
+          { header: "Gender", width: 9 },
+          { header: "Date of birth", width: 14, type: "date" },
+          { header: "Status", width: 11 },
+          { header: "Father", width: 22 },
+          { header: "Father's mobile", width: 16 },
+          { header: "Mother", width: 22 },
+          { header: "Mother's mobile", width: 16 },
+          { header: "Guardian", width: 22 },
+          { header: "Guardian's mobile", width: 17 },
+          { header: "Blood group", width: 12 },
+          { header: "Category", width: 11 },
+          { header: "Address", width: 40 },
+          { header: "Admission date", width: 15, type: "date" },
+        ],
+        rows: rows.map((e) => {
+          const st = e.student;
+          const [f, m, g] = ["father", "mother", "guardian"].map((r) => parent(st.guardians, r));
+          return [
+            st.admissionNo,
+            st.name,
+            sectionLabel(e.section.class.name, e.section.name),
+            e.rollNo,
+            st.gender ? GENDER_LABEL[st.gender] : null,
+            isoDay(st.dateOfBirth),
+            STUDENT_STATUS_LABEL[st.status],
+            f?.user.name ?? null,
+            phone(f?.user.phone),
+            m?.user.name ?? null,
+            phone(m?.user.phone),
+            g?.user.name ?? null,
+            phone(g?.user.phone),
+            st.bloodGroup,
+            st.category,
+            st.address,
+            isoDay(st.admissionDate),
+          ];
+        }),
+        note: rows.length === 5000 ? "The first 5,000 students; narrow the filters for the rest." : undefined,
+      });
+      return { data, fileName: `Students ${year.name}${ids ? " (picked)" : ""}.xlsx`, count: rows.length };
     });
   }
 
