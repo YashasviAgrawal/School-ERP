@@ -166,6 +166,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/students/:id/documents/:docId/url": { kind: "school", probe: { method: "GET", path: "/api/v2/students/{student}/documents/{document}/url" } },
   "GET /api/v2/staff": { kind: "school", probe: { method: "GET", path: "/api/v2/staff?roleId={role}&status=all", expect: "no-leak" } },
   "GET /api/v2/staff/export": { kind: "school", probe: { method: "GET", path: "/api/v2/staff/export?roleId={role}&status=all", expect: "no-leak-sheet" } },
+  "GET /api/v2/staff/roles": { kind: "school", probe: { method: "GET", path: "/api/v2/staff/roles", expect: "no-leak" } },
   "POST /api/v2/staff": { kind: "school", probe: { method: "POST", path: "/api/v2/staff", body: { name: "Intruder Teacher", phone: "9876500003", roleId: "{role}" } } },
   "GET /api/v2/staff/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/staff/{member}" } },
   "PATCH /api/v2/staff/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/staff/{member}", body: { designation: "Taken over" } } },

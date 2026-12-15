@@ -1,5 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type AddStaffResult, type AttachFile, type StaffDetail, type StaffListItem, type StaffProfileInput, sectionLabel } from "@erp/contracts";
+import {
+  type AddStaffResult,
+  type AttachFile,
+  type StaffDetail,
+  type StaffListItem,
+  type StaffProfileInput,
+  type StaffRoleOption,
+  sectionLabel,
+} from "@erp/contracts";
 import { Prisma, hashPassword } from "@erp/db";
 import { can } from "../auth/access";
 import { Errors } from "../common/errors";
@@ -71,6 +79,7 @@ export class StaffService {
       photoUrl: p?.photo ? await this.store.signDownload(p.photo.key, { inline: true, expiresInSec: 15 * 60 }) : null,
       classTeacherOf: classes.filter((x) => x.kind === "class_teacher").map((x) => x.label),
       subjects: classes.filter((x) => x.kind === "subject_teacher").length,
+      teaches: [...new Set(classes.flatMap((x) => (x.subject ? [x.subject] : [])))],
       lastSignInAt: m.user.lastLoginAt?.toISOString() ?? null,
       joinedOn: isoDay(p?.joinedOn),
       gender: p?.gender ?? null,
@@ -175,6 +184,35 @@ export class StaffService {
     return this.run(c, async (tx) => this.view(await this.findMember(tx, c.who.schoolId, id)));
   }
 
+  /** The school's staff roles, with how many active staff hold each and whether the caller may give it. */
+  roles(c: SchoolCtx): Promise<StaffRoleOption[]> {
+    return this.run(c, async (tx) => {
+      const roles = await tx.role.findMany({
+        where: { schoolId: c.who.schoolId, audience: "staff" },
+        include: { permissions: true, _count: { select: { memberships: { where: { status: "active" } } } } },
+        orderBy: { name: "asc" },
+      });
+      const manager = can(c.who, "staff.manage");
+      return roles.map((r) => ({
+        id: r.id,
+        name: r.name,
+        color: r.color,
+        key: r.key,
+        description: r.description,
+        count: r._count.memberships,
+        mayGive: manager && (can(c.who, "roles.manage") || !this.beyond(c, r.permissions).length),
+      }));
+    });
+  }
+
+  /** What a role grants that the caller doesn't hold (or holds only for their own classes). */
+  private beyond(c: SchoolCtx, grants: { permission: string; scope: string }[]) {
+    return grants.filter((g) => {
+      const mine = c.who.permissions[g.permission as keyof typeof c.who.permissions];
+      return !mine || (g.scope === "all" && mine === "assigned");
+    });
+  }
+
   /** Lock-out of privilege: a role may be given only by someone who holds everything it grants. */
   private async assertMayGive(tx: Tx, c: SchoolCtx, roleId: string) {
     if (!UUID.test(roleId)) throw Errors.notFound("Role");
@@ -182,11 +220,8 @@ export class StaffService {
     if (!role) throw Errors.notFound("Role");
     if (role.audience !== "staff") throw Errors.validation("Pick a staff role. Students and parents get access from their admission record.");
     if (can(c.who, "roles.manage")) return role;
-    const beyond = role.permissions.filter((g) => {
-      const mine = c.who.permissions[g.permission as keyof typeof c.who.permissions];
-      return !mine || (g.scope === "all" && mine === "assigned");
-    });
-    if (beyond.length) throw Errors.forbidden(`give the ${role.name} role: it can do things you can't. Ask someone who manages roles`);
+    if (this.beyond(c, role.permissions).length)
+      throw Errors.forbidden(`give the ${role.name} role: it can do things you can't. Ask someone who manages roles`);
     return role;
   }
 

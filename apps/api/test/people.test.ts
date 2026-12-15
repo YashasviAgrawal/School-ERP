@@ -483,6 +483,16 @@ describe("staff", () => {
     expect(tooMuch.body.error.message).toMatch(/give the School admin role/);
     const fine = await api.post("/api/v2/staff").set(auth(token)).send({ name: "New Helper", phone: mobile(), roleId: helper.body.id });
     expect(fine.status).toBe(201);
+
+    // the add-staff screen shows which roles this person may give, and the admin may give any
+    const options = await api.get("/api/v2/staff/roles").set(auth(token));
+    expect(options.status).toBe(200);
+    const byName = Object.fromEntries((options.body as { name: string; mayGive: boolean; count: number }[]).map((r) => [r.name, r]));
+    expect(byName["School admin"]?.mayGive).toBe(false);
+    expect(byName.Helper).toMatchObject({ mayGive: true, count: 1 });
+    expect(byName.Parent).toBeUndefined();
+    const all = await api.get("/api/v2/staff/roles").set(auth(admin));
+    expect((all.body as { mayGive: boolean }[]).every((r) => r.mayGive)).toBe(true);
   });
 
   it("adds a staff photo", async () => {

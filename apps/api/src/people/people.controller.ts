@@ -170,6 +170,12 @@ export class StaffController {
     return workbook(await this.staff.export(schoolCtx(who, req), q));
   }
 
+  @Permission("staff.view")
+  @Get("roles")
+  roles(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.staff.roles(schoolCtx(who, req));
+  }
+
   @Permission("staff.manage")
   @Post()
   add(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(AddStaff)) body: z.output<typeof AddStaff>) {

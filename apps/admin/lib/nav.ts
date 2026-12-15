@@ -33,7 +33,7 @@ export type PanelPage = RoadmapItem & { href: string; group: string; permission:
 
 export const ROADMAP: PanelPage[] = [
   { group: "People", title: "Students", href: "/students", icon: GraduationCap, module: 5, permission: "students.view", planModule: "people", ready: true, description: "Admissions, profiles, guardians, sibling links, bulk import from Excel and class moves." },
-  { group: "People", title: "Staff", href: "/staff", icon: UserRound, module: 5, permission: "staff.view", planModule: "people", description: "Teachers and office staff, their roles, the classes and subjects each one teaches." },
+  { group: "People", title: "Staff", href: "/staff", icon: UserRound, module: 5, permission: "staff.view", planModule: "people", ready: true, description: "Teachers and office staff, their roles, the classes and subjects each one teaches." },
   { group: "People", title: "Certificates", href: "/certificates", icon: FileBadge, module: 5, permission: "certificates.issue", planModule: "people", ready: true, description: "Bonafide, transfer and character certificates, numbered, as PDFs on the school's letterhead." },
   { group: "People", title: "Parents", href: "/parents", icon: Users, module: 5, permission: "guardians.view", planModule: "people", description: "Guardians and their app access, one phone number across all their children." },
   { group: "Academics", title: "Classes & sections", href: "/classes", icon: Shapes, module: 5, permission: "academics.manage", planModule: "academics", ready: true, description: "Academic years, classes, sections, class teachers and the year-end promotion." },

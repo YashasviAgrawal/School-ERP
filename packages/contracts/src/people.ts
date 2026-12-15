@@ -292,7 +292,10 @@ export const StaffListItem = z.object({
   photoUrl: z.string().nullable(),
   /** "Class teacher of 6 A" */
   classTeacherOf: z.array(z.string()),
+  /** subject-teacher assignments this year (one per subject per section) */
   subjects: z.number().int(),
+  /** the subjects they teach this year, each once, in class order */
+  teaches: z.array(z.string()),
   lastSignInAt: z.string().nullable(),
 });
 export type StaffListItem = z.infer<typeof StaffListItem>;
@@ -307,6 +310,20 @@ export const StaffDetail = StaffListItem.extend({
   classes: z.array(z.object({ sectionId: z.uuid(), label: z.string(), kind: z.enum(["class_teacher", "subject_teacher"]), subject: z.string().nullable() })),
 });
 export type StaffDetail = z.infer<typeof StaffDetail>;
+
+/** A staff role as the staff screens show it: how many people have it, and whether the caller may give it. */
+export const StaffRoleOption = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  color: z.string(),
+  key: z.string().nullable(),
+  description: z.string().nullable(),
+  /** active staff with this role */
+  count: z.number().int(),
+  /** false when the role can do things the caller can't (only someone who manages roles may give it) */
+  mayGive: z.boolean(),
+});
+export type StaffRoleOption = z.infer<typeof StaffRoleOption>;
 
 export const AddStaffResult = z.object({
   staff: StaffDetail,
