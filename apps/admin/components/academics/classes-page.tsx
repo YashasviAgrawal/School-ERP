@@ -43,6 +43,7 @@ import { ErrorState, RequirePermission } from "../page-state";
 import { ClassDialog, SectionDialog } from "./class-dialogs";
 import { ClassSubjectsSheet } from "./class-subjects-sheet";
 import { QuickSetupCard } from "./quick-setup";
+import { byRole } from "./by-role";
 
 export function ClassesPage() {
   return (
@@ -358,13 +359,17 @@ function ClassCard({
                     className={cn("h-9", !section.classTeacher && "text-muted-foreground")}
                   >
                     <option value="">No class teacher yet</option>
-                    {teachers.map((t) => (
-                      <option key={t.membershipId} value={t.membershipId}>
-                        {t.name}
-                        {t.classTeacherOf.length && t.membershipId !== section.classTeacher?.membershipId
-                          ? ` (class teacher of ${t.classTeacherOf.join(", ")})`
-                          : ""}
-                      </option>
+                    {byRole(teachers).map((g) => (
+                      <optgroup key={g.role} label={g.role}>
+                        {g.list.map((t) => (
+                          <option key={t.membershipId} value={t.membershipId}>
+                            {t.name}
+                            {t.classTeacherOf.length && t.membershipId !== section.classTeacher?.membershipId
+                              ? ` (class teacher of ${t.classTeacherOf.join(", ")})`
+                              : ""}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </Select>
                 ) : section.classTeacher ? (

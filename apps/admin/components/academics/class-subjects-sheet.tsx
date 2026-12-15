@@ -23,6 +23,7 @@ import {
 } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
 import { Note } from "../bits";
+import { byRole } from "./by-role";
 
 /**
  * One class's subjects (which ones, how many periods a week) and who teaches
@@ -142,10 +143,14 @@ function TeacherGrid({ cls, teachers, onChanged }: { cls: ClassView; teachers?: 
                         className={cn("h-9", !current && "text-muted-foreground")}
                       >
                         <option value="">Not assigned</option>
-                        {teachers.map((t) => (
-                          <option key={t.membershipId} value={t.membershipId}>
-                            {t.name}
-                          </option>
+                        {byRole(teachers).map((g) => (
+                          <optgroup key={g.role} label={g.role}>
+                            {g.list.map((t) => (
+                              <option key={t.membershipId} value={t.membershipId}>
+                                {t.name}
+                              </option>
+                            ))}
+                          </optgroup>
                         ))}
                       </Select>
                     ) : (

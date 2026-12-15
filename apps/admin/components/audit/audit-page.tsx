@@ -1,7 +1,35 @@
 "use client";
 import * as React from "react";
-import { ChevronDown, Eye, History, KeyRound, LogIn, Search, ShieldCheck, UserCog, X, type LucideIcon } from "lucide-react";
-import { AUDIT_ACTIONS, permissionInfo, type AuditEntryView, type AuditPage as Page } from "@erp/contracts";
+import {
+  BookOpenCheck,
+  CalendarRange,
+  ChevronDown,
+  Eye,
+  FileBadge,
+  GraduationCap,
+  History,
+  KeyRound,
+  LogIn,
+  Presentation,
+  Search,
+  Shapes,
+  ShieldCheck,
+  UserCog,
+  UserRound,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  AUDIT_ACTIONS,
+  CERTIFICATE_LABEL,
+  DOCUMENT_KINDS,
+  RELATION_LABEL,
+  permissionInfo,
+  type AuditEntryView,
+  type CertificateKind,
+  type AuditPage as Page,
+} from "@erp/contracts";
 import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn, toast } from "@erp/ui";
 import { PlatformVisits } from "./platform-visits";
 import { api, errorMessage } from "@/lib/api";
@@ -10,6 +38,15 @@ import { ErrorState, RequirePermission } from "../page-state";
 
 const KINDS = [
   { v: "", label: "All changes" },
+  { v: "student.", label: "Students" },
+  { v: "guardian.", label: "Parents" },
+  { v: "staff.", label: "Staff" },
+  { v: "certificate.", label: "Certificates" },
+  { v: "class.", label: "Classes" },
+  { v: "section.", label: "Sections" },
+  { v: "subject.", label: "Subjects" },
+  { v: "assignment.", label: "Class and subject teachers" },
+  { v: "session.", label: "Academic years and promotion" },
   { v: "role.", label: "Roles and permissions" },
   { v: "member.", label: "Team access" },
   { v: "auth.", label: "Sign-ins and passwords" },
@@ -19,6 +56,15 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   auth: { icon: LogIn, tone: "bg-info-soft text-info" },
   role: { icon: ShieldCheck, tone: "bg-primary/10 text-primary" },
   member: { icon: UserCog, tone: "bg-success-soft text-success" },
+  student: { icon: GraduationCap, tone: "bg-primary/10 text-primary" },
+  guardian: { icon: Users, tone: "bg-info-soft text-info" },
+  staff: { icon: UserRound, tone: "bg-success-soft text-success" },
+  certificate: { icon: FileBadge, tone: "bg-warning-soft text-warning" },
+  class: { icon: Shapes, tone: "bg-muted text-foreground" },
+  section: { icon: Shapes, tone: "bg-muted text-foreground" },
+  subject: { icon: BookOpenCheck, tone: "bg-muted text-foreground" },
+  assignment: { icon: Presentation, tone: "bg-info-soft text-info" },
+  session: { icon: CalendarRange, tone: "bg-primary/10 text-primary" },
 };
 
 export function AuditPage() {
@@ -53,6 +99,11 @@ function Audit() {
   const [typed, setTyped] = React.useState("");
   const [filters, setFilters] = React.useState({ q: "", action: "", from: "", to: "" });
   const fkey = JSON.stringify(filters);
+  // the search box filters a moment after typing stops, not on every key
+  React.useEffect(() => {
+    const t = setTimeout(() => setFilters((f) => (f.q === typed.trim() ? f : { ...f, q: typed.trim() })), 300);
+    return () => clearTimeout(t);
+  }, [typed]);
   const [retry, setRetry] = React.useState(0);
   // the entries shown belong to one set of filters; new filters load afresh
   const [page, setPage] = React.useState<{ key: string | null; items: AuditEntryView[]; cursor: string | null; error?: unknown }>({
@@ -170,7 +221,9 @@ function Audit() {
           <EmptyState
             icon={History}
             title={filtered ? "Nothing matches" : "Nothing logged yet"}
-            description={filtered ? "Try a wider date range or another search." : "Sign-ins, role changes and team access changes appear here as they happen."}
+            description={
+              filtered ? "Try a wider date range or another search." : "Sign-ins, admissions, certificates, role changes and more appear here as they happen."
+            }
           />
         </Card>
       ) : (
@@ -238,6 +291,8 @@ function sentence(it: AuditEntryView): React.ReactNode {
     case "member.sign_out":
       return <>signed {who} out on every device</>;
     default: {
+      const people = schoolSentence(it, who, a, asObj(it.before));
+      if (people) return people;
       const what = AUDIT_ACTIONS[it.action] ?? it.action;
       return (
         <>
@@ -245,6 +300,154 @@ function sentence(it: AuditEntryView): React.ReactNode {
         </>
       );
     }
+  }
+}
+
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+const num = (v: unknown) => (typeof v === "number" ? v : 0);
+
+/** Sentences for the school's own records: classes, students, parents, staff, certificates and years. */
+function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj): React.ReactNode {
+  const cls = str(a.class);
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  switch (it.action) {
+    case "student.admit":
+      return (
+        <>
+          admitted {who}
+          {cls && <> into {cls}</>}
+          {str(a.admissionNo) && <> as {str(a.admissionNo)}</>}
+        </>
+      );
+    case "student.update":
+      return <>edited {who}&apos;s details</>;
+    case "student.move":
+      return (
+        <>
+          moved {who}
+          {cls && <> to {cls}</>}
+        </>
+      );
+    case "student.status":
+      return a.status === "active" ? <>admitted {who} again</> : <>marked {who} as having left</>;
+    case "student.photo":
+      return a.photo === false ? <>removed {who}&apos;s photo</> : <>changed {who}&apos;s photo</>;
+    case "student.document_add": {
+      const kind = DOCUMENT_KINDS[a.kind as keyof typeof DOCUMENT_KINDS];
+      return (
+        <>
+          added {kind ? kind.toLowerCase() : "a document"} to {who}&apos;s papers
+        </>
+      );
+    }
+    case "student.document_remove":
+      return <>removed a document from {who}&apos;s papers</>;
+    case "student.import":
+    case "staff.import":
+      return (
+        <>
+          imported {plural(num(a.imported), it.action === "student.import" ? "student" : "person", it.action === "student.import" ? "students" : "people")} from{" "}
+          {who}
+        </>
+      );
+    case "guardian.add":
+    case "guardian.update":
+    case "guardian.remove": {
+      const g = str(a.guardian) ?? str(b.guardian) ?? "a parent";
+      const rel = RELATION_LABEL[(a.relation ?? b.relation) as keyof typeof RELATION_LABEL]?.toLowerCase();
+      if (it.action === "guardian.add")
+        return (
+          <>
+            added {g} as {who}&apos;s {rel ?? "parent"}
+          </>
+        );
+      if (it.action === "guardian.remove")
+        return (
+          <>
+            removed {g} from {who}&apos;s parents
+          </>
+        );
+      return (
+        <>
+          changed {g}&apos;s details as {who}&apos;s {rel ?? "parent"}
+        </>
+      );
+    }
+    case "staff.add":
+      return (
+        <>
+          added {who} to the staff{str(a.role) && <> as {str(a.role)}</>}
+        </>
+      );
+    case "staff.update":
+      return <>edited {who}&apos;s staff profile</>;
+    case "staff.photo":
+      return <>changed {who}&apos;s photo</>;
+    case "certificate.issue":
+    case "certificate.cancel": {
+      const kind = CERTIFICATE_LABEL[a.kind as CertificateKind]?.toLowerCase() ?? "certificate";
+      return (
+        <>
+          {it.action === "certificate.issue" ? "issued" : "cancelled"} a {kind}
+          {str(a.number) && <> ({str(a.number)})</>} for {who}
+        </>
+      );
+    }
+    case "class.quick_setup":
+      return <>set up the classes for {who} in one go</>;
+    case "class.create":
+      return <>added the class {who}</>;
+    case "class.update":
+      return <>edited the class {who}</>;
+    case "class.reorder":
+      return <>changed the order of {who}</>;
+    case "class.delete":
+      return <>deleted the class {who}</>;
+    case "class.subjects":
+      return <>changed the subjects {who} studies</>;
+    case "section.create":
+      return <>added the section {who}</>;
+    case "section.update":
+      return <>edited the section {who}</>;
+    case "section.delete":
+      return <>deleted the section {who}</>;
+    case "subject.create":
+      return <>added the subject {who}</>;
+    case "subject.update":
+      return <>edited the subject {who}</>;
+    case "subject.delete":
+      return <>deleted the subject {who}</>;
+    case "assignment.class_teacher":
+      return str(a.classTeacher) ? (
+        <>
+          made {str(a.classTeacher)} class teacher of {who}
+        </>
+      ) : (
+        <>removed the class teacher of {who}</>
+      );
+    case "assignment.subject_teacher":
+      return str(a.teacher) ? (
+        <>
+          gave {who} to {str(a.teacher)}
+        </>
+      ) : (
+        <>removed the teacher of {who}</>
+      );
+    case "session.create":
+      return <>created the academic year {who}</>;
+    case "session.prepare":
+      return (
+        <>
+          set up {who}
+          {str(a.from) && <> from {str(a.from)}</>}
+        </>
+      );
+    case "session.rollover_decide":
+      return <>made year-end decisions in {who}</>;
+    case "session.rollover":
+      return <>closed the year; {who} is now the current year</>;
+    default:
+      return null;
   }
 }
 
@@ -310,11 +513,34 @@ const KEY_LABEL: Record<string, string> = {
   existingPerson: "Already had an account",
   passwordSet: "First password set",
   devices: "Devices signed out",
+  admissionNo: "Admission no.",
+  class: "Class",
+  rollNo: "Roll no.",
+  guardians: "Parents",
+  guardian: "Parent",
+  relation: "Relation",
+  primary: "Called first",
+  classTeacher: "Class teacher",
+  teacher: "Teacher",
+  employeeNo: "Employee no.",
+  leftOn: "Last day",
+  newAccounts: "New sign-ins",
+  parentLogins: "Parent sign-ins",
+  skipped: "Left out",
+  detained: "Kept in the same class",
 };
 const VALUE_LABEL: Record<string, string> = { active: "Active", suspended: "Suspended", true: "Yes", false: "No" };
 
-const show = (v: unknown) =>
-  v === null || v === undefined || v === "" ? "None" : typeof v === "object" ? JSON.stringify(v) : (VALUE_LABEL[String(v)] ?? String(v));
+/** A value as words: lists joined, people by name, anything else as it was stored. */
+const show = (v: unknown): string => {
+  if (v === null || v === undefined || v === "") return "None";
+  if (Array.isArray(v)) {
+    if (!v.length) return "None";
+    return v.map((x) => (typeof x === "object" && x ? (str(asObj(x).name) ?? JSON.stringify(x)) : show(x))).join(", ");
+  }
+  if (typeof v === "object") return JSON.stringify(v);
+  return VALUE_LABEL[String(v)] ?? String(v);
+};
 
 /** Before and after, as lines a person can read. */
 function diff(it: AuditEntryView): { label: string; before?: string; after?: string }[] {
