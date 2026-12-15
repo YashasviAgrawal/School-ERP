@@ -471,10 +471,11 @@ export class AcademicsService {
 
   /* --------------------------------------------------------- assignments */
 
-  teachers(c: SchoolCtx): Promise<TeacherOption[]> {
+  /** Staff to pick from, with what they already teach in that year (this year unless another is named). */
+  teachers(c: SchoolCtx, sessionId?: string): Promise<TeacherOption[]> {
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
-      const session = await currentSession(tx, schoolId);
+      const session = await this.session(tx, schoolId, sessionId);
       const members = await tx.membership.findMany({
         where: { schoolId, status: "active", user: { active: true }, role: { audience: "staff" } },
         include: {

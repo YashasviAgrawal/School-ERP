@@ -16,7 +16,18 @@ const PRESETS: { label: string; classes: readonly string[] }[] = [
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 /** A new school's first step: pick the classes, how many sections each has and the subjects, then make them all at once. */
-export function QuickSetupCard({ subjects: existing, onDone, onAddOne }: { subjects: SubjectView[]; onDone: () => void; onAddOne: () => void }) {
+export function QuickSetupCard({
+  subjects: existing,
+  sessionId,
+  onDone,
+  onAddOne,
+}: {
+  subjects: SubjectView[];
+  /** The year the classes go into (this year when left out). */
+  sessionId?: string;
+  onDone: () => void;
+  onAddOne: () => void;
+}) {
   const [classes, setClasses] = React.useState<string[]>([...STANDARD_CLASSES.slice(0, 13)]);
   const [sections, setSections] = React.useState(2);
   const [subjects, setSubjects] = React.useState<string[]>(() =>
@@ -45,7 +56,7 @@ export function QuickSetupCard({ subjects: existing, onDone, onAddOne }: { subje
     if (!ordered.length) return setError("Pick at least one class.");
     setBusy(true);
     try {
-      const r = await api.post<QuickSetupResult>("/academics/quick-setup", { classes: ordered, sections: LETTERS.slice(0, sections), subjects });
+      const r = await api.post<QuickSetupResult>("/academics/quick-setup", { sessionId, classes: ordered, sections: LETTERS.slice(0, sections), subjects });
       toast.success(`Added ${pluralize(r.classes, "class", "classes")}, ${pluralize(r.sections, "section")} and ${pluralize(r.subjects, "subject")}`);
       onDone();
     } catch (e) {

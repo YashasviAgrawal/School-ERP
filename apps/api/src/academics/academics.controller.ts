@@ -141,8 +141,8 @@ export class AcademicsController {
 
   @Permission("assignments.manage")
   @Get("teachers")
-  teachers(@Member() who: SchoolAccess, @Req() req: Request) {
-    return this.academics.teachers(schoolCtx(who, req));
+  teachers(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(SessionQuery)) q: z.infer<typeof SessionQuery>) {
+    return this.academics.teachers(schoolCtx(who, req), q.sessionId);
   }
 
   @Permission("assignments.manage")

@@ -122,7 +122,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/academics/subjects": { kind: "school", probe: { method: "POST", path: "/api/v2/academics/subjects", body: { name: "Probe subject" }, expect: "no-leak" } },
   "PATCH /api/v2/academics/subjects/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/academics/subjects/{subject}", body: { active: false } } },
   "DELETE /api/v2/academics/subjects/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/academics/subjects/{subject}" } },
-  "GET /api/v2/academics/teachers": { kind: "school", probe: { method: "GET", path: "/api/v2/academics/teachers", expect: "no-leak" } },
+  "GET /api/v2/academics/teachers": { kind: "school", probe: { method: "GET", path: "/api/v2/academics/teachers?sessionId={session}" } },
   "PUT /api/v2/academics/sections/:id/class-teacher": { kind: "school", probe: { method: "PUT", path: "/api/v2/academics/sections/{section}/class-teacher", body: { membershipId: null } } },
   "PUT /api/v2/academics/sections/:id/subjects/:subjectId/teacher": {
     kind: "school",

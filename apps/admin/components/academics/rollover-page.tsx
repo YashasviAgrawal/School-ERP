@@ -71,7 +71,20 @@ function Rollover() {
 
       <ol className="mb-6 grid gap-3 md:grid-cols-3" aria-label="Steps">
         {[
-          { n: 1, title: `Set up ${next}`, sub: p.to ? `${pluralize(p.to.classes, "class", "classes")} ready` : "Classes, sections and subjects" },
+          {
+            n: 1,
+            title: `Set up ${next}`,
+            sub: p.to ? (
+              <>
+                {pluralize(p.to.classes, "class", "classes")} ready ·{" "}
+                <Link href={`/classes?year=${p.to.id}`} className="font-medium text-primary hover:underline">
+                  Change them
+                </Link>
+              </>
+            ) : (
+              "Classes, sections and subjects"
+            ),
+          },
           { n: 2, title: "Decide for each student", sub: c.students ? `${decided} of ${c.students} decided` : "No students this year" },
           { n: 3, title: `Close ${p.from.name}`, sub: step === 3 ? "Ready when you are" : "After every decision" },
         ].map((s) => {

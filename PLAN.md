@@ -187,8 +187,8 @@ Acceptance: from an empty database, a new school with its admin, plan and brand 
 - [x] Excel import with a template, row-level validation preview and an error report (students, staff, guardians) (API: the template with drop-down lists and the year's classes, the school's own column names and CSV, every row checked against the school and the file, fixes in place, an import in one transaction, the rows to fix as a workbook; the screen comes with the admin screens item)
 - [x] Certificates: bonafide, transfer (TC), character — numbered, PDF from the worker, audited (API and the PDF on the school's letterhead; a TC marks the student as gone; a cancelled certificate is stamped CANCELLED)
 - [x] Year rollover: promote, detain, leave; copy classes, subjects, assignments (API: set up next year, decide per student with defaults per section, change or take back a decision, close the year)
-- [ ] Admin screens: lists with search, filters, bulk actions, Excel export; student and staff profiles
-Acceptance: import 40 students from the template, assign a class teacher, issue a bonafide certificate as PDF.
+- [x] Admin screens: lists with search, filters, bulk actions, Excel export; student and staff profiles (classes and subjects, students with admission and profile, staff with add and profile, certificates, Excel import with a row-by-row preview, year-end promotion, and the audit log's sentences)
+Acceptance: import 40 students from the template, assign a class teacher, issue a bonafide certificate as PDF. ✅ Checked in a browser on 2026-12-15 (see PROGRESS.md).
 
 ### Module 6 — Mobile app (common + branded), notifications & notices
 **Goal:** one app for teachers, students and parents, and one way to tell people things. **Plan refs:** White-label mobile apps; Notifications.

@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -12,11 +13,12 @@ import {
   Plus,
   Shapes,
   Trash2,
+  TrendingUp,
   UserRoundCheck,
   UserRoundX,
   Users,
 } from "lucide-react";
-import { sectionLabel, type ClassView, type SectionView, type Structure, type TeacherOption } from "@erp/contracts";
+import { sectionLabel, type ClassView, type SectionView, type SessionView, type Structure, type TeacherOption } from "@erp/contracts";
 import {
   Badge,
   Button,
@@ -31,6 +33,9 @@ import {
   Select,
   Skeleton,
   StatCard,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   cn,
   pluralize,
   toast,
@@ -40,6 +45,7 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { ConfirmDialog } from "../confirm";
 import { ErrorState, RequirePermission } from "../page-state";
+import { Note } from "../bits";
 import { ClassDialog, SectionDialog } from "./class-dialogs";
 import { ClassSubjectsSheet } from "./class-subjects-sheet";
 import { QuickSetupCard } from "./quick-setup";
@@ -64,16 +70,28 @@ function Classes() {
   const { can } = useSession();
   const canEdit = can("academics.manage");
   const canAssign = can("assignments.manage");
-  const structure = useApi<Structure>("/academics/structure");
-  const teachers = useApi<TeacherOption[]>(canAssign ? "/academics/teachers" : null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  // ?year= shows another open year (next year, set up ahead of the year-end); none means this year
+  const picked = params.get("year");
+  const yearQuery = picked ? { sessionId: picked } : undefined;
+  const structure = useApi<Structure>("/academics/structure", yearQuery);
+  const teachers = useApi<TeacherOption[]>(canAssign ? "/academics/teachers" : null, yearQuery);
+  const years = useApi<SessionView[]>("/academics/sessions");
+  const open = (years.data ?? []).filter((y) => y.status !== "closed").sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const current = open.find((y) => y.status === "current");
   const [dialog, setDialog] = React.useState<Dialogs>(null);
   const [subjectsFor, setSubjectsFor] = React.useState<string | null>(null);
 
   const s = structure.data;
+  const upcoming = s?.session.status === "upcoming";
   const reload = () => {
     structure.reload();
     teachers.reload();
+    years.reload();
   };
+  const showYear = (id: string) => router.replace(id === current?.id ? pathname : `${pathname}?year=${id}`, { scroll: false });
 
   const sections = s?.classes.flatMap((c) => c.sections) ?? [];
   const students = sections.reduce((n, x) => n + x.students, 0);
@@ -137,6 +155,30 @@ function Classes() {
         }
       />
 
+      {open.length > 1 && (
+        <Tabs value={s?.session.id ?? picked ?? current?.id ?? ""} onValueChange={showYear} className="mb-6">
+          <TabsList>
+            {open.map((y) => (
+              <TabsTrigger key={y.id} value={y.id}>
+                {y.name}
+                <span className="font-normal text-muted-foreground">{y.status === "current" ? "this year" : "next year"}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      )}
+
+      {s && upcoming && (
+        <Note title={`You are setting up ${s.session.name}`} className="mb-6">
+          Changes here don&apos;t touch {current?.name ?? "this year"}. Students move into these sections when the year is closed.{" "}
+          {can("session.rollover") && (
+            <Link href="/rollover" className="inline-flex items-center gap-1 font-medium underline underline-offset-2">
+              <TrendingUp className="size-3.5" /> Year-end promotion
+            </Link>
+          )}
+        </Note>
+      )}
+
       {structure.error ? (
         <ErrorState error={structure.error} onRetry={structure.reload} />
       ) : !s ? (
@@ -150,7 +192,7 @@ function Classes() {
         </div>
       ) : s.classes.length === 0 ? (
         canEdit ? (
-          <QuickSetupCard subjects={s.subjects} onDone={reload} onAddOne={() => setDialog({ kind: "class" })} />
+          <QuickSetupCard subjects={s.subjects} sessionId={upcoming ? s.session.id : undefined} onDone={reload} onAddOne={() => setDialog({ kind: "class" })} />
         ) : (
           <Card className="p-10 text-center text-sm text-muted-foreground">No classes are set up for {s.session.name} yet. Your school admin adds them.</Card>
         )
@@ -159,7 +201,13 @@ function Classes() {
           <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Classes" value={s.classes.length} icon={Shapes} />
             <StatCard label="Sections" value={sections.length} icon={DoorOpen} tone="info" />
-            <StatCard label="Students" value={students} icon={GraduationCap} tone="success" hint={`Studying in ${s.session.name}`} />
+            <StatCard
+              label="Students"
+              value={students}
+              icon={GraduationCap}
+              tone="success"
+              hint={upcoming ? "They move in at the year-end" : `Studying in ${s.session.name}`}
+            />
             <StatCard
               label="Without a class teacher"
               value={noTeacher}
@@ -200,6 +248,7 @@ function Classes() {
             onOpenChange={(v) => !v && setDialog(null)}
             cls={dialog?.kind === "class" ? dialog.cls : undefined}
             subjects={s.subjects}
+            sessionId={upcoming ? s.session.id : undefined}
             onSaved={reload}
           />
           <SectionDialog
@@ -213,7 +262,7 @@ function Classes() {
             open={dialog?.kind === "delete-class"}
             onOpenChange={(v) => !v && setDialog(null)}
             title={dialog?.kind === "delete-class" ? `Delete ${dialog.cls.name}?` : ""}
-            description="Its sections, subjects and teacher assignments for this year go too. A class with students can't be deleted: move them first."
+            description={`Its sections, subjects and teacher assignments for ${s.session.name} go too. A class with students can't be deleted: move them first.`}
             confirmLabel="Delete class"
             onConfirm={async () => {
               if (dialog?.kind !== "delete-class") return;

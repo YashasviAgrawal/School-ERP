@@ -221,6 +221,12 @@ describe("teachers", () => {
 
     const teachers = await api.get("/api/v2/academics/teachers").set(auth(admin));
     expect(teachers.body[0]).toMatchObject({ name: "Teacher A", classTeacherOf: ["1 A"] });
+
+    // for another year, the list shows what they teach in that year
+    const later = (await api.get("/api/v2/academics/sessions").set(auth(admin))).body.find((y: { name: string }) => y.name === "2030-31");
+    const next = await api.get(`/api/v2/academics/teachers?sessionId=${later.id}`).set(auth(admin));
+    expect(next.status).toBe(200);
+    expect(next.body[0]).toMatchObject({ name: "Teacher A", classTeacherOf: [] });
   });
 
   it("assigns a subject teacher only for a subject the class has", async () => {

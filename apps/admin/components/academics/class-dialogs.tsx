@@ -11,24 +11,39 @@ export function ClassDialog({
   onOpenChange,
   cls,
   subjects,
+  sessionId,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   cls?: ClassView;
   subjects: SubjectView[];
+  /** The year a new class goes into (this year when left out). */
+  sessionId?: string;
   onSaved: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
-        <ClassForm cls={cls} subjects={subjects.filter((s) => s.active)} onSaved={onSaved} onClose={() => onOpenChange(false)} />
+        <ClassForm cls={cls} subjects={subjects.filter((s) => s.active)} sessionId={sessionId} onSaved={onSaved} onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function ClassForm({ cls, subjects, onSaved, onClose }: { cls?: ClassView; subjects: SubjectView[]; onSaved: () => void; onClose: () => void }) {
+function ClassForm({
+  cls,
+  subjects,
+  sessionId,
+  onSaved,
+  onClose,
+}: {
+  cls?: ClassView;
+  subjects: SubjectView[];
+  sessionId?: string;
+  onSaved: () => void;
+  onClose: () => void;
+}) {
   const [name, setName] = React.useState(cls?.name ?? "");
   const [sections, setSections] = React.useState("A");
   const [picked, setPicked] = React.useState<string[]>(() => subjects.filter((s) => s.kind === "scholastic").map((s) => s.id));
@@ -48,7 +63,7 @@ function ClassForm({ cls, subjects, onSaved, onClose }: { cls?: ClassView; subje
     setBusy(true);
     try {
       if (cls) await api.patch(`/academics/classes/${cls.id}`, { name });
-      else await api.post("/academics/classes", { name, sections: sectionNames, subjectIds: picked });
+      else await api.post("/academics/classes", { sessionId, name, sections: sectionNames, subjectIds: picked });
       toast.success(cls ? "Class renamed" : `${name.trim()} added`);
       onSaved();
       onClose();
