@@ -119,6 +119,22 @@ afterAll(async () => {
 
 let noticeId: string;
 
+describe("the app's child switcher", () => {
+  it("lists a parent's children here with this year's class, the student themselves, and no one for staff", async () => {
+    const mine = await api.get("/api/v2/my/children").set(auth(parent));
+    expect(mine.status).toBe(200);
+    expect(mine.body.map((k: { name: string; classLabel: string; relation: string }) => [k.name, k.classLabel, k.relation])).toEqual([
+      ["Aarav Gupta", "6 A", "Father"],
+      ["Riya Gupta", "6 B", "Father"],
+    ]);
+    const self = await api.get("/api/v2/my/children").set(auth(student));
+    expect(self.body).toHaveLength(1);
+    expect(self.body[0]).toMatchObject({ name: "Aarav Gupta", relation: null, classLabel: "6 A" });
+    const staff = await api.get("/api/v2/my/children").set(auth(admin));
+    expect(staff.body).toEqual([]);
+  });
+});
+
 describe("writing a notice", () => {
   it("offers the whole school to the office and only their own sections to a teacher", async () => {
     const office = await api.get("/api/v2/notices/options").set(auth(admin));

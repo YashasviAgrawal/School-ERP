@@ -1,0 +1,8 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "preview": { "distribution": "internal", "env": { "EXPO_PUBLIC_API_URL": "https://api.staging.yourerp.in" } },
+    "production": { "autoIncrement": true, "env": { "EXPO_PUBLIC_API_URL": "https://api.yourerp.in" } }
+  },
+  "submit": { "production": {} }
+}

@@ -8,6 +8,7 @@ import {
   type GuardianLookup,
   type GuardianView,
   type MoveStudent,
+  type MyChild,
   type SetStudentStatus,
   type StudentDetail,
   type StudentListItem,
@@ -16,6 +17,7 @@ import {
   type UpdateGuardian,
   type UpdateStudent,
   GENDER_LABEL,
+  RELATION_LABEL,
   STUDENT_STATUS_LABEL,
   maskPhone,
   sectionLabel,
@@ -75,6 +77,50 @@ export class StudentsService {
 
   private photoUrl(photo: { key: string } | null | undefined) {
     return photo ? this.store.signDownload(photo.key, { inline: true, expiresInSec: 15 * 60 }) : Promise.resolve(null);
+  }
+
+  /**
+   * The signed-in parent's children in this school (a student: themselves),
+   * with this year's class, for the app's child switcher. Anyone else: none.
+   */
+  myChildren(c: SchoolCtx): Promise<MyChild[]> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      if (c.who.audience === "staff") return [];
+      const year = await currentSession(tx, schoolId);
+      const include = {
+        photo: { select: { key: true } },
+        enrolments: { where: { sessionId: year.id }, include: { section: { include: { class: { select: { name: true } } } } } },
+      } as const;
+      type Row = Prisma.StudentGetPayload<{ include: typeof include }>;
+      let rows: { s: Row; relation: string | null }[];
+      if (c.who.audience === "parent") {
+        const links = await tx.studentGuardian.findMany({
+          where: { schoolId, userId: c.who.userId, student: { status: "active" } },
+          include: { student: { include } },
+          orderBy: [{ student: { name: "asc" } }],
+        });
+        rows = links.map((l) => ({ s: l.student, relation: RELATION_LABEL[l.relation as keyof typeof RELATION_LABEL] ?? null }));
+      } else {
+        const login = await tx.studentLogin.findFirst({ where: { schoolId, userId: c.who.userId }, select: { admissionNo: true } });
+        const s = login ? await tx.student.findFirst({ where: { schoolId, admissionNo: login.admissionNo }, include }) : null;
+        rows = s ? [{ s, relation: null }] : [];
+      }
+      return Promise.all(
+        rows.map(async ({ s, relation }) => {
+          const e = s.enrolments.find((x) => x.status !== "left") ?? null;
+          return {
+            id: s.id,
+            name: s.name,
+            admissionNo: s.admissionNo,
+            classLabel: e ? sectionLabel(e.section.class.name, e.section.name) : null,
+            rollNo: e?.rollNo ?? null,
+            photoUrl: await this.photoUrl(s.photo),
+            relation,
+          };
+        }),
+      );
+    });
   }
 
   private async findStudent(tx: Tx, c: SchoolCtx, id: string) {

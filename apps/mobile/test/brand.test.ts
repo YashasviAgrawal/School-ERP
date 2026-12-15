@@ -35,6 +35,20 @@ describe("brands", () => {
     for (const s of slugs) expect(() => loadBrand(s, dir)).not.toThrow();
   });
 
+  it("adds push notifications in the school's colour, and the EAS project when the brand has one", () => {
+    process.env.APP_BRAND = "vps";
+    const c = appConfig({ config: {} } as never);
+    expect(c.plugins).toContainEqual(["expo-notifications", { color: "#4338ca" }]);
+    expect((c.extra as { eas?: unknown }).eas).toBeUndefined();
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brand-"));
+    const base = JSON.parse(fs.readFileSync(path.join(__dirname, "../brands/vps.json"), "utf8")) as Record<string, unknown>;
+    fs.writeFileSync(path.join(dir, "vps.json"), JSON.stringify({ ...base, easProjectId: "6f1d6f8a-1c2b-4f3e-9a7b-2d4c5e6f7a8b" }));
+    expect(loadBrand("vps", dir).easProjectId).toBe("6f1d6f8a-1c2b-4f3e-9a7b-2d4c5e6f7a8b");
+    fs.writeFileSync(path.join(dir, "vps.json"), JSON.stringify({ ...base, easProjectId: "vps-project" }));
+    expect(() => loadBrand("vps", dir)).toThrow(/easProjectId must be the EAS project's id/);
+  });
+
   it("refuses an unknown brand or a broken brand file with a clear message", () => {
     expect(() => loadBrand("nope")).toThrow(/No brand file/);
     expect(() => loadBrand("../etc")).toThrow(/not a brand slug/);

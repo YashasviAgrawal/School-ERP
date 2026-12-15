@@ -59,6 +59,7 @@ jobs:
           for f in brands/*.json; do
             APP_BRAND="$(basename "$f" .json)" npx expo config --type public > /dev/null
           done
+          node scripts/build-brands.mjs --dry-run
 
   docker:
     name: Docker images and Nginx config

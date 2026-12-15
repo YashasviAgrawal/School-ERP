@@ -208,6 +208,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/notices/:id/cancel": { kind: "school", probe: { method: "POST", path: "/api/v2/notices/{notice}/cancel" } },
   "POST /api/v2/notices/:id/duplicate": { kind: "school", probe: { method: "POST", path: "/api/v2/notices/{notice}/duplicate" } },
   "GET /api/v2/notices/:id/receipts": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/{notice}/receipts" } },
+  "GET /api/v2/my/children": { kind: "self", why: "The signed-in parent's own children (or the student themselves) in the token's school." },
   "GET /api/v2/my/notices": { kind: "self", why: "The signed-in person's own notice receipts in the token's school." },
   "GET /api/v2/my/notices/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/my/notices/{notice}" } },
   "POST /api/v2/my/notices/:id/acknowledge": { kind: "school", probe: { method: "POST", path: "/api/v2/my/notices/{notice}/acknowledge" } },

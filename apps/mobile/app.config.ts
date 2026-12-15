@@ -17,10 +17,13 @@ export type Brand = {
   androidPackage: string;
   colors: { brand: string };
   updateChannel: string;
+  /** the brand's EAS project (each branded app has its own push credentials); without it the app can't get a push token */
+  easProjectId?: string;
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function loadBrand(slug = process.env.APP_BRAND || "common", dir = path.join(__dirname, "brands")): Brand {
   if (!/^[a-z0-9-]+$/.test(slug)) throw new Error(`APP_BRAND "${slug}" is not a brand slug`);
@@ -36,6 +39,7 @@ export function loadBrand(slug = process.env.APP_BRAND || "common", dir = path.j
     !ID.test(b.androidPackage ?? "") && "androidPackage must look like in.example.app",
     !HEX.test(b.colors?.brand ?? "") && "colors.brand must be a #rrggbb colour",
     !b.updateChannel && "updateChannel is required",
+    b.easProjectId !== undefined && !UUID.test(b.easProjectId) && "easProjectId must be the EAS project's id (a UUID)",
   ].filter(Boolean);
   if (problems.length) throw new Error(`brands/${slug}.json: ${problems.join("; ")}`);
   return b;
@@ -60,10 +64,20 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ios: { bundleIdentifier: brand.bundleId, supportsTablet: false },
     android: { package: brand.androidPackage, adaptiveIcon: { backgroundColor: brand.colors.brand } },
     web: { bundler: "metro", output: "single", name: brand.appName, themeColor: brand.colors.brand },
-    plugins: ["expo-router", "expo-secure-store"],
+    plugins: [
+      "expo-router",
+      "expo-secure-store",
+      "expo-localization",
+      // pushes: Android's small icon is tinted in the school's colour
+      ["expo-notifications", { color: brand.colors.brand, ...(asset("notification-icon.png") ? { icon: asset("notification-icon.png") } : {}) }],
+    ],
     experiments: { typedRoutes: true },
     // each brand gets its own over-the-air update channel
     updates: { requestHeaders: { "expo-channel-name": brand.updateChannel } },
-    extra: { brand, apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000" },
+    extra: {
+      brand,
+      apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000",
+      ...(brand.easProjectId ? { eas: { projectId: brand.easProjectId } } : {}),
+    },
   };
 };

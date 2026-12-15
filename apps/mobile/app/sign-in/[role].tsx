@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { OtpInput } from "../../src/components/otp-input";
 import { Avatar, BackButton, Button, Field, Note, PasswordField, RolePill, Screen, Segmented, type TextInputHandle } from "../../src/components/ui";
 import { api, errorMessage, session } from "../../src/lib/api";
+import { useT } from "../../src/i18n";
 import { brand } from "../../src/lib/brand";
 import { ROLES, type RoleKey } from "../../src/lib/roles";
 import { useSession } from "../../src/lib/session";
@@ -28,6 +29,7 @@ const common = { surface: "app" as const, client: session.client, device: sessio
 export default function SignIn() {
   const { role } = useLocalSearchParams<{ role: string }>();
   const { c, radius } = useTheme();
+  const t = useT();
   const { state, signedIn } = useSession();
   const r = ROLES.find((x) => x.key === role) ?? ROLES[0];
   const [method, setMethod] = useState<Method>(r.key === "parent" || r.key === "teacher" ? "otp" : "password");
@@ -116,11 +118,11 @@ export default function SignIn() {
             <View style={[styles.icon, { backgroundColor: c.brand, borderRadius: radius.xl }]}>
               <Ionicons name={r.icon} size={26} color={c.brandForeground} />
             </View>
-            <Text style={[font.tiny, { color: c.brand }]}>Sign in as</Text>
+            <Text style={[font.tiny, { color: c.brand }]}>{t("signin.as")}</Text>
             <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-              {r.title}
+              {t(`role.${r.key}.title`)}
             </Text>
-            <Text style={[font.body, { color: c.mutedForeground }]}>{r.method}</Text>
+            <Text style={[font.body, { color: c.mutedForeground }]}>{t(`role.${r.key}.method`)}</Text>
           </View>
 
           {r.key === "teacher" ? (
@@ -131,8 +133,8 @@ export default function SignIn() {
                 setError(null);
               }}
               options={[
-                { value: "otp", label: "SMS code" },
-                { value: "password", label: "Password" },
+                { value: "otp", label: t("signin.smsCode") },
+                { value: "password", label: t("signin.password") },
               ]}
             />
           ) : null}
@@ -160,18 +162,19 @@ export default function SignIn() {
 }
 
 function PhoneForm({ role, busy, error, onSubmit }: { role: RoleKey; busy: boolean; error: string | null; onSubmit: (phone: string) => void }) {
+  const t = useT();
   const [phone, setPhone] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
   const submit = () => {
     const p = normalizePhone(phone);
-    if (!p) return setInvalid("Enter the 10-digit mobile number the school has for you.");
+    if (!p) return setInvalid(t("signin.mobileInvalid"));
     setInvalid(null);
     onSubmit(p);
   };
   return (
     <View style={{ gap: 16 }}>
       <Field
-        label="Mobile number"
+        label={t("signin.mobile")}
         prefix="+91"
         value={phone}
         onChangeText={setPhone}
@@ -183,11 +186,11 @@ function PhoneForm({ role, busy, error, onSubmit }: { role: RoleKey; busy: boole
         returnKeyType="send"
         onSubmitEditing={submit}
         error={invalid}
-        hint={role === "parent" ? "The number you gave the school at admission." : "The number the school has for you."}
+        hint={role === "parent" ? t("signin.mobileHintParent") : t("signin.mobileHintOther")}
         autoFocus
       />
       {error ? <Note tone="danger">{error}</Note> : null}
-      <Button label="Send code" icon="chatbubble-ellipses-outline" busy={busy} onPress={submit} />
+      <Button label={t("signin.sendCode")} icon="chatbubble-ellipses-outline" busy={busy} onPress={submit} />
     </View>
   );
 }
@@ -203,6 +206,7 @@ function PasswordForm({
   error: string | null;
   onSubmit: (v: { identifier: string; password: string }) => void;
 }) {
+  const t = useT();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [invalid, setInvalid] = useState<{ identifier?: string; password?: string }>({});
@@ -210,8 +214,8 @@ function PasswordForm({
   const submit = () => {
     const id = identifier.trim();
     const problems = {
-      identifier: id.length < 3 ? (role === "teacher" ? "Enter your mobile number or email." : "Enter your work email or mobile number.") : undefined,
-      password: password ? undefined : "Enter your password.",
+      identifier: id.length < 3 ? (role === "teacher" ? t("signin.idTeacherMissing") : t("signin.idStaffMissing")) : undefined,
+      password: password ? undefined : t("signin.passwordMissing"),
     };
     setInvalid(problems);
     if (problems.identifier || problems.password) return;
@@ -221,7 +225,7 @@ function PasswordForm({
   return (
     <View style={{ gap: 16 }}>
       <Field
-        label={role === "teacher" ? "Mobile number or email" : "Work email or mobile number"}
+        label={role === "teacher" ? t("signin.idTeacher") : t("signin.idStaff")}
         value={identifier}
         onChangeText={setIdentifier}
         placeholder={role === "teacher" ? "98100 00000" : "name@school.in"}
@@ -237,16 +241,16 @@ function PasswordForm({
       />
       <PasswordField
         ref={passwordRef}
-        label="Password"
+        label={t("signin.password")}
         value={password}
         onChangeText={setPassword}
         returnKeyType="go"
         onSubmitEditing={submit}
         error={invalid.password}
-        hint={role === "teacher" ? "Forgot it? Sign in with an SMS code instead." : "Forgot it? The school admin can set a new one for you."}
+        hint={role === "teacher" ? t("signin.forgotTeacher") : t("signin.forgotStaff")}
       />
       {error ? <Note tone="danger">{error}</Note> : null}
-      <Button label="Sign in" icon="log-in-outline" busy={busy} onPress={submit} />
+      <Button label={t("signin.signIn")} icon="log-in-outline" busy={busy} onPress={submit} />
     </View>
   );
 }
@@ -261,6 +265,7 @@ function StudentForm({
   onSubmit: (v: { school: string; admissionNo: string; password: string }) => void;
 }) {
   const { c, radius } = useTheme();
+  const t = useT();
   const [school, setSchool] = useState(brand.schoolCode ?? "");
   const [admissionNo, setAdmissionNo] = useState("");
   const [password, setPassword] = useState("");
@@ -269,9 +274,9 @@ function StudentForm({
   const passwordRef = useRef<TextInputHandle>(null);
   const submit = () => {
     const problems = {
-      school: school.trim().length < 2 ? "Enter your school code. It's on your ID card." : undefined,
-      admissionNo: admissionNo.trim() ? undefined : "Enter your admission number.",
-      password: password ? undefined : "Enter your password.",
+      school: school.trim().length < 2 ? t("signin.schoolCodeMissing") : undefined,
+      admissionNo: admissionNo.trim() ? undefined : t("signin.admissionNoMissing"),
+      password: password ? undefined : t("signin.passwordMissing"),
     };
     setInvalid(problems);
     if (problems.school || problems.admissionNo || problems.password) return;
@@ -283,30 +288,30 @@ function StudentForm({
         <View style={[styles.schoolChip, { backgroundColor: c.accent, borderRadius: radius.lg }]}>
           <Ionicons name="business-outline" size={18} color={c.brand} />
           <Text style={[font.small, { color: c.foreground, flex: 1 }]}>
-            Signing in to <Text style={{ fontWeight: "700" }}>{brand.appName}</Text>
+            {t("signin.signingInTo")} <Text style={{ fontWeight: "700" }}>{brand.appName}</Text>
           </Text>
         </View>
       ) : (
         <Field
-          label="School code"
+          label={t("signin.schoolCode")}
           value={school}
           onChangeText={setSchool}
-          placeholder="e.g. STANTHONY"
+          placeholder={t("signin.schoolCodePlaceholder")}
           autoCapitalize="characters"
           autoCorrect={false}
           returnKeyType="next"
           onSubmitEditing={() => admissionRef.current?.focus()}
           error={invalid.school}
-          hint="It's on your ID card or the slip the school gave you."
+          hint={t("signin.schoolCodeHint")}
           autoFocus
         />
       )}
       <Field
         ref={admissionRef}
-        label="Admission number"
+        label={t("signin.admissionNo")}
         value={admissionNo}
         onChangeText={setAdmissionNo}
-        placeholder="e.g. SA-2026-001"
+        placeholder={t("signin.admissionNoPlaceholder")}
         autoCapitalize="characters"
         autoCorrect={false}
         autoComplete="username"
@@ -318,16 +323,16 @@ function StudentForm({
       />
       <PasswordField
         ref={passwordRef}
-        label="Password"
+        label={t("signin.password")}
         value={password}
         onChangeText={setPassword}
         returnKeyType="go"
         onSubmitEditing={submit}
         error={invalid.password}
-        hint="Forgot it? Your parent or class teacher can ask the school for a new one."
+        hint={t("signin.forgotStudent")}
       />
       {error ? <Note tone="danger">{error}</Note> : null}
-      <Button label="Sign in" icon="log-in-outline" busy={busy} onPress={submit} />
+      <Button label={t("signin.signIn")} icon="log-in-outline" busy={busy} onPress={submit} />
     </View>
   );
 }
@@ -360,7 +365,10 @@ function EnterCode({
   onChangeNumber: () => void;
 }) {
   const { c, radius } = useTheme();
+  const t = useT();
   const [code, setCode] = useState("");
+  // the number sits in the middle of the sentence, in bold, in either language
+  const [sentBefore, sentAfter = ""] = t("signin.codeSent", { phone: "{phone}" }).split("{phone}");
   const now = useNow();
   const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const submit = (v = code) => {
@@ -373,23 +381,25 @@ function EnterCode({
           <Ionicons name="chatbubble-ellipses" size={26} color={c.brand} />
         </View>
         <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-          Enter the code
+          {t("signin.enterCode")}
         </Text>
         <Text style={[font.body, { color: c.mutedForeground }]}>
-          We sent a 6-digit code by SMS to <Text style={{ color: c.foreground, fontWeight: "600" }}>+91 {formatPhone(phone)}</Text>. It works for 10 minutes.
+          {sentBefore}
+          <Text style={{ color: c.foreground, fontWeight: "600" }}>+91 {formatPhone(phone)}</Text>
+          {sentAfter}
         </Text>
       </View>
 
       <OtpInput value={code} onChange={setCode} onComplete={(v) => !busy && submit(v)} error={Boolean(error)} autoFocus />
       {error ? <Note tone="danger">{error}</Note> : null}
-      <Button label="Sign in" icon="log-in-outline" busy={busy} disabled={code.length !== 6} onPress={() => submit()} />
+      <Button label={t("signin.signIn")} icon="log-in-outline" busy={busy} disabled={code.length !== 6} onPress={() => submit()} />
 
       <View style={styles.codeLinks}>
         <Pressable accessibilityRole="button" onPress={onChangeNumber} hitSlop={8}>
-          <Text style={[font.small, { color: c.brand, fontWeight: "600" }]}>Change number</Text>
+          <Text style={[font.small, { color: c.brand, fontWeight: "600" }]}>{t("signin.changeNumber")}</Text>
         </Pressable>
         {wait > 0 ? (
-          <Text style={[font.small, { color: c.mutedForeground }]}>Send again in {wait}s</Text>
+          <Text style={[font.small, { color: c.mutedForeground }]}>{t("signin.sendAgainIn", { n: wait })}</Text>
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -400,7 +410,7 @@ function EnterCode({
             }}
             hitSlop={8}
           >
-            <Text style={[font.small, { color: c.brand, fontWeight: "600" }]}>Send a new code</Text>
+            <Text style={[font.small, { color: c.brand, fontWeight: "600" }]}>{t("signin.sendNewCode")}</Text>
           </Pressable>
         )}
       </View>
@@ -411,13 +421,14 @@ function EnterCode({
 /** More than one school or role on this number: which one now? */
 function Choose({ choices, busy, error, onPick }: { choices: MembershipChoice[]; busy: boolean; error: string | null; onPick: (m: MembershipChoice) => void }) {
   const { c, radius } = useTheme();
+  const t = useT();
   return (
     <View style={{ gap: 18, marginTop: 4 }}>
       <View style={{ gap: 8 }}>
         <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-          Choose a school
+          {t("signin.chooseSchool")}
         </Text>
-        <Text style={[font.body, { color: c.mutedForeground }]}>You have access to more than one. You can switch later from the home screen.</Text>
+        <Text style={[font.body, { color: c.mutedForeground }]}>{t("signin.chooseSchoolHint")}</Text>
       </View>
       {error ? <Note tone="danger">{error}</Note> : null}
       <View style={{ gap: 10 }}>

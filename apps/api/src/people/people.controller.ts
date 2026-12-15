@@ -24,7 +24,7 @@ import {
 } from "@erp/contracts";
 import { z } from "zod";
 import { type SchoolAccess, can } from "../auth/access";
-import { Member, Permission } from "../auth/decorators";
+import { Member, Permission, SignedIn } from "../auth/decorators";
 import { Errors } from "../common/errors";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
@@ -206,6 +206,18 @@ export class StaffController {
   }
 }
 
+/** The app's own view: a parent's children (or the signed-in student), for the child switcher. */
+@Controller("my/children")
+export class MyChildrenController {
+  constructor(private readonly students: StudentsService) {}
+
+  @SignedIn()
+  @Get()
+  list(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.students.myChildren(schoolCtx(who, req));
+  }
+}
+
 /** Who may ask to upload each kind of school file. */
 const UPLOAD_PERMISSION: Record<string, Perm[]> = {
   "student-photo": ["students.manage"],
@@ -298,7 +310,7 @@ export class ImportsController {
 }
 
 @Module({
-  controllers: [StudentsController, StaffController, UploadsController, ImportsController, CertificatesController],
+  controllers: [StudentsController, StaffController, MyChildrenController, UploadsController, ImportsController, CertificatesController],
   providers: [StudentsService, StaffService, ImportService, CertificatesService],
 })
 export class PeopleModule {}

@@ -338,3 +338,17 @@ export function maskPhone(phone: string) {
   const local = phone.replace(/^\+91/, "");
   return local.length < 6 ? "•••" : `${local.slice(0, 2)}${"•".repeat(local.length - 5)}${local.slice(-3)}`;
 }
+
+/** A parent's child in the app (a student sees themselves): who, and their class this year. */
+export const MyChild = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  admissionNo: z.string(),
+  /** "6 A" this year; null when not in a class this year */
+  classLabel: z.string().nullable(),
+  rollNo: z.number().int().nullable(),
+  photoUrl: z.string().nullable(),
+  /** how this parent is related ("Father"); null for the student themselves */
+  relation: z.string().nullable(),
+});
+export type MyChild = z.infer<typeof MyChild>;
