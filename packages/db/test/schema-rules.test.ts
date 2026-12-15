@@ -82,6 +82,19 @@ describe("schema rules (fail when a new table breaks them)", () => {
     expect(rows.map((r) => r.fk)).toEqual([]);
   });
 
+  it("a foreign key between two school tables cascades or waits for the commit, so a whole school can be deleted", async () => {
+    // deleting a school cascades table by table; a link checked at once fails or not depending on Postgres's order
+    const KNOWN = new Set(["memberships_school_id_role_id_fkey"]); // RESTRICT; the cascade from schools reaches memberships first
+    const { rows } = await c.query(
+      `select con.conname as fk from pg_constraint con
+       join pg_class src on src.oid = con.conrelid join pg_class dst on dst.oid = con.confrelid
+       where con.contype = 'f' and src.relname = any($1) and dst.relname = any($1)
+         and con.confdeltype not in ('c', 'n', 'd') and not con.condeferred`,
+      [schoolTables],
+    );
+    expect(rows.map((r) => r.fk).filter((fk) => !KNOWN.has(fk))).toEqual([]);
+  });
+
   it("the app and report roles can't bypass row-level security or own tables", async () => {
     const { rows } = await c.query(
       `select r.rolname, r.rolsuper, r.rolbypassrls,

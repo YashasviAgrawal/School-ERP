@@ -12,7 +12,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | 2 | Multi-school data core (the three locks) | ✅ | Prisma 7 schema and migrations, FORCE RLS on every school table, `db.school()`, audit and platform access logs, files service, route registry; 19 database and 19 API tests |
 | 3 | Identity, roles & permissions ★ | ✅ | Every role signs in its own way (admin panel and app), roles and permissions editor, team access, audit log, switching school; 74 API, 17 app tests; checked in a browser |
 | 4 | Platform console | ✅ | Console sign-in with an authenticator, overview, schools, a five-step new-school wizard, school page (status, plan, brand and logo, admins, support view, visits, export), plans, team; the admin panel at the school's own address, forced password change and Platform visits tab; 22 console tests; checked in a browser |
-| 5 | Academic structure & people | 🟡 | Part 1: years, classes, sections, subjects and teacher assignments (API, seed, console checklist); students, import, certificates, rollover and the screens next |
+| 5 | Academic structure & people | 🟡 | Parts 1–2: years, classes, sections, subjects, teacher assignments; students with guardians, photo and documents; staff profiles (API, seed); import, certificates, rollover and the screens next |
 | 6 | Mobile app, notifications & notices | ⬜ | |
 | 7 | Attendance & timetable | ⬜ | |
 | 8 | Syllabus, pacing, teacher daily log & homework | ⬜ | |
@@ -22,6 +22,18 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-15 · Module 5 (part 2) — Students, parents and staff (API)
+- **Admission (`POST /students`):** name and profile (gender, date of birth, blood group, category, religion, mother tongue, address, previous school), the section in the current year, and one to four parents or guardians by mobile number. The admission number is the next of the year (`2026/0042`) unless typed, and the roll number the next in the section unless given; a taken number names whose it is; a full section says so and how to fix it.
+- **Parents are people, found by their number:** the same number for a second child links the same account, so a parent signs in once and sees every child; an existing person keeps their own name. **Guardian lookup** shows, while typing a number, "already the father of Aarav (6 A)" with the address, but only for this school's children. A parent's access to the school follows their children: it opens with the first child and closes (signed out) when none of their children here is studying any more.
+- **Student record:** profile edits audited field by field with before and after (a new admission number follows to the student's own sign-in); move to another section with the next roll number there; mark as left with the date and reason, or re-admit; guardians added, made primary, removed (never the last one); a photo; admission documents (birth certificate, Aadhaar, previous TC…) uploaded, opened by a short-lived link and removed (the file is kept, marked removed); every year's class shown with the record.
+- **The list:** in class, section and roll order, filtered by class, section, status and year, searched by name, admission number or a parent's number, with the primary parent and their number; 50 at a time with the total.
+- **Own classes only:** a teacher sees the students of the sections they teach this year and nobody else's (another student is "not found"), and their parents' numbers when they may see them; admission papers are for the office.
+- **Staff (`/staff`):** the school's staff with role, employee number, designation, department, photo, last sign-in and what they teach; add a person with their role and profile together (a mobile number signs in by SMS code; an email alone gets a temporary password shown once); a person is on the staff once. **No back door to a bigger role:** without *Manage roles and team access*, someone who adds staff can give only a role that grants nothing beyond their own permissions.
+- **Uploads (`POST /uploads`):** a signed upload link for a student photo or document, a staff photo or an Excel import, each needing the permission that uses it.
+- **Deleting a school, part two:** the remaining links inside a school that don't cascade (a photo's or document's file, a certificate's year, a file's earlier version) are now checked at commit too, in a migration of their own, and a schema test fails if a new one is added that isn't.
+- **Seed:** 45 students at St. Anthony's and 15 at Green Valley with their parents; Aarav Gupta (SA-2026-001) in 6 A with Ramesh Gupta as his father, and Ramesh's daughter at Green Valley; staff profiles with employee numbers and designations.
+- **Checked:** 16 new API tests (admission, sibling linking, numbers, capacity, the list, profile, move, left and re-admitted with parents' access, guardians, photo and documents with a forged key refused, a teacher's view, staff, the role guard, staff photo); every new route probed with School B's student, guardian, document and staff ids (all 404, B's rows untouched, and the guardian lookup shows only School A's children of a parent both schools share); the migrations on an empty database with no drift; the running API's lists. API 171, db 31 tests; the monorepo's typecheck and lint.
 
 ### 2026-12-15 · Module 5 (part 1) — Academic structure: years, classes, sections, subjects and who teaches where
 - **Database:** one migration for all of Module 5: academic years, classes (in the school's order), sections, subjects, a class's subjects (with periods a week), teacher assignments, and the people tables the next parts fill (students, enrolments, guardians, documents, staff details, number series, certificates, import batches). Every table carries the school and composite keys to its parents, and gets FORCE row-level security from `erp_secure_school_tables()` (now 23 school tables). The database itself allows one current year per school, one class teacher per section, one teacher per subject in a section, and one primary guardian. Schools already on the platform get the current year, and their School admin, Principal and Front office roles get the new **Issue certificates** permission.
@@ -125,11 +137,11 @@ _Newest first. Each entry: date · module · what changed._
 - Started this rebuild on its own branch, `claude/erp-v2-monorepo`, from `main`. The first build (single Next.js app with Drizzle) stays on `claude/vigilant-cerf-9dkx5x`; its working domain logic is ported here module by module.
 
 ## Pending (next up)
-- Module 5 next: students (admission, profile, guardians linked by phone, documents and photo, status), staff details, then Excel import, certificates and the year rollover, then the admin screens (Classes, Students, Staff).
+- Module 5 next: Excel import (students and staff, with a preview and an error report), certificates (bonafide, TC, character as PDFs from the worker) and the year rollover; then the admin screens (Classes, Students, Staff) and the browser check.
+- Parents of a student who has left lose access at once; a grace period (as the first build had) can be added if schools ask.
 - The console's time zone stays Asia/Kolkata in the wizard; the API takes another when a school outside India comes. The current year is worked out in the school's own time zone.
 - Fee totals in the all-schools overview join when Fees (Module 10) lands.
 - The app's quick unlock (PIN or fingerprint) and role-based tabs arrive with Module 6, with the first screens that have data.
-- The school's own upload endpoints (photos, attachments) arrive with the first school screen that uploads (Module 5); the console's logo upload is the first user of the files service.
 - Exports are written to a temporary file and copied to the store; a school with many gigabytes of files would want a streamed multipart upload to S3.
 - S3 is tested by checking the presigned links; a real bucket or MinIO has not been exercised here.
 - Docker images are built in CI only: this environment has no Docker daemon. Their bundles were checked by running the same `pnpm deploy` output and the Next standalone server directly.
@@ -168,3 +180,6 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-15 | One migration for all of Module 5, applied before its screens | The people tables depend on the structure's; one migration keeps a half-built module from needing a second schema change |
 | 2026-12-15 | "In use" links (enrolment to year and section, class subject to subject) are checked at commit (`DEFERRABLE INITIALLY DEFERRED`) | Postgres checks each cascaded delete on its own, so deleting a school failed depending on cascade order; the check at commit still stops a year, section or subject in use being removed |
 | 2026-12-15 | The current academic year comes from today's date in the school's time zone, and is made on first use if missing | Every school, old or new, always has one; April 1 turns over at the school's midnight, not UTC's |
+| 2026-12-15 | Parents are found by mobile number and their school access follows their children | One login per family across children and schools; no one keeps access to a school where none of their children studies |
+| 2026-12-15 | Adding staff without "Manage roles" can only give roles within the adder's own permissions | The front office can add a teacher, but can't make someone a School admin by the side door |
+| 2026-12-15 | The student list pages by offset with a total, not a cursor | It is sorted by class, section and roll number, which a cursor can't follow cheaply; a school's list is a few thousand rows |

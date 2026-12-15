@@ -128,4 +128,36 @@ export const ROUTES: Record<string, RouteRule> = {
     probe: { method: "PUT", path: "/api/v2/academics/sections/{section}/subjects/{subject}/teacher", body: { membershipId: null } },
   },
   "GET /api/v2/academics/my-classes": { kind: "self", why: "The signed-in staff member's own assignments in the token's school; the route takes no id." },
+
+  // students, guardians and staff (Module 5)
+  "GET /api/v2/students": { kind: "school", probe: { method: "GET", path: "/api/v2/students?sectionId={section}&status=all", expect: "no-leak" } },
+  "GET /api/v2/students/guardian-lookup": { kind: "school", probe: { method: "GET", path: "/api/v2/students/guardian-lookup?phone={guardianPhone}", expect: "no-leak" } },
+  "POST /api/v2/students": {
+    kind: "school",
+    probe: { method: "POST", path: "/api/v2/students", body: { name: "Intruder Child", sectionId: "{section}", guardians: [{ name: "Some Parent", phone: "9876500001", relation: "father" }] } },
+  },
+  "GET /api/v2/students/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/students/{student}" } },
+  "PATCH /api/v2/students/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/students/{student}", body: { name: "Taken Over" } } },
+  "PUT /api/v2/students/:id/section": { kind: "school", probe: { method: "PUT", path: "/api/v2/students/{student}/section", body: { sectionId: "{section}" } } },
+  "PUT /api/v2/students/:id/status": { kind: "school", probe: { method: "PUT", path: "/api/v2/students/{student}/status", body: { status: "left", leftOn: "2026-12-01", reason: "Taken over" } } },
+  "POST /api/v2/students/:id/guardians": {
+    kind: "school",
+    probe: { method: "POST", path: "/api/v2/students/{student}/guardians", body: { name: "Intruder Parent", phone: "9876500002", relation: "guardian" } },
+  },
+  "PATCH /api/v2/students/:id/guardians/:guardianId": { kind: "school", probe: { method: "PATCH", path: "/api/v2/students/{student}/guardians/{guardianLink}", body: { relation: "guardian" } } },
+  "DELETE /api/v2/students/:id/guardians/:guardianId": { kind: "school", probe: { method: "DELETE", path: "/api/v2/students/{student}/guardians/{guardianLink}" } },
+  "PUT /api/v2/students/:id/photo": { kind: "school", probe: { method: "PUT", path: "/api/v2/students/{student}/photo", body: { key: "{documentKey}", contentType: "image/png", size: 10 } } },
+  "DELETE /api/v2/students/:id/photo": { kind: "school", probe: { method: "DELETE", path: "/api/v2/students/{student}/photo" } },
+  "POST /api/v2/students/:id/documents": {
+    kind: "school",
+    probe: { method: "POST", path: "/api/v2/students/{student}/documents", body: { key: "{documentKey}", contentType: "application/pdf", size: 10, kind: "other" } },
+  },
+  "DELETE /api/v2/students/:id/documents/:docId": { kind: "school", probe: { method: "DELETE", path: "/api/v2/students/{student}/documents/{document}" } },
+  "GET /api/v2/students/:id/documents/:docId/url": { kind: "school", probe: { method: "GET", path: "/api/v2/students/{student}/documents/{document}/url" } },
+  "GET /api/v2/staff": { kind: "school", probe: { method: "GET", path: "/api/v2/staff?roleId={role}&status=all", expect: "no-leak" } },
+  "POST /api/v2/staff": { kind: "school", probe: { method: "POST", path: "/api/v2/staff", body: { name: "Intruder Teacher", phone: "9876500003", roleId: "{role}" } } },
+  "GET /api/v2/staff/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/staff/{member}" } },
+  "PATCH /api/v2/staff/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/staff/{member}", body: { designation: "Taken over" } } },
+  "PUT /api/v2/staff/:id/photo": { kind: "school", probe: { method: "PUT", path: "/api/v2/staff/{member}/photo", body: { key: "{documentKey}", contentType: "image/png", size: 10 } } },
+  "POST /api/v2/uploads": { kind: "school", probe: { method: "POST", path: "/api/v2/uploads", body: { purpose: "student-photo", contentType: "image/png", size: 1000 }, expect: "no-leak" } },
 };

@@ -1,0 +1,269 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { type AddStaffResult, type AttachFile, type StaffDetail, type StaffListItem, type StaffProfileInput, sectionLabel } from "@erp/contracts";
+import { Prisma, hashPassword } from "@erp/db";
+import { can } from "../auth/access";
+import { Errors } from "../common/errors";
+import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school-ctx";
+import { temporaryPassword } from "../console/temp-password";
+import { DB, type Db, type Tx } from "../db/db.module";
+import { FilesService } from "../files/files.service";
+import { FILE_STORE, type FileStore } from "../files/store";
+import { currentSession } from "../academics/academics.service";
+
+type Profile = { [K in keyof StaffProfileInput]?: StaffProfileInput[K] | null };
+type NewStaff = Profile & { name: string; phone?: string; email?: string; roleId: string };
+
+const PROFILE_KEYS = ["employeeNo", "designation", "department", "joinedOn", "gender", "dateOfBirth", "qualification", "address"] as const;
+const DATE_KEYS = new Set(["joinedOn", "dateOfBirth"]);
+
+const memberInclude = (sessionId: string) =>
+  ({
+    user: { select: { id: true, name: true, phone: true, email: true, lastLoginAt: true } },
+    role: { select: { id: true, name: true, color: true, key: true, audience: true } },
+    staffProfile: { include: { photo: { select: { key: true } } } },
+    assignments: {
+      where: { section: { class: { sessionId } } },
+      include: { section: { include: { class: { select: { name: true, position: true } } } }, subject: { select: { name: true } } },
+    },
+  }) satisfies Prisma.MembershipInclude;
+
+type MemberRow = Prisma.MembershipGetPayload<{ include: ReturnType<typeof memberInclude> }>;
+
+/**
+ * Staff: everyone with a staff role, with the profile a school keeps
+ * (employee number, designation, department, joining date…) and what they
+ * teach this year. Adding a person here gives them their role; without
+ * "Manage roles and team access", only a role that grants nothing beyond the
+ * adder's own permissions can be given.
+ */
+@Injectable()
+export class StaffService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(FILE_STORE) private readonly store: FileStore,
+    private readonly files: FilesService,
+  ) {}
+
+  private run<T>(c: SchoolCtx, fn: (tx: Tx) => Promise<T>) {
+    return this.db.school(c.who.schoolId, fn, { userId: c.who.userId });
+  }
+
+  private async view(m: MemberRow): Promise<StaffDetail> {
+    const p = m.staffProfile;
+    const classes = m.assignments
+      .sort(
+        (a, b) => a.section.class.position - b.section.class.position || a.section.name.localeCompare(b.section.name) || (a.kind === "class_teacher" ? -1 : 1),
+      )
+      .map((a) => ({ sectionId: a.sectionId, label: sectionLabel(a.section.class.name, a.section.name), kind: a.kind, subject: a.subject?.name ?? null }));
+    return {
+      membershipId: m.id,
+      userId: m.userId,
+      name: m.user.name,
+      phone: m.user.phone,
+      email: m.user.email,
+      role: { id: m.role.id, name: m.role.name, color: m.role.color, key: m.role.key },
+      status: m.status,
+      employeeNo: p?.employeeNo ?? null,
+      designation: p?.designation ?? null,
+      department: p?.department ?? null,
+      photoUrl: p?.photo ? await this.store.signDownload(p.photo.key, { inline: true, expiresInSec: 15 * 60 }) : null,
+      classTeacherOf: classes.filter((x) => x.kind === "class_teacher").map((x) => x.label),
+      subjects: classes.filter((x) => x.kind === "subject_teacher").length,
+      lastSignInAt: m.user.lastLoginAt?.toISOString() ?? null,
+      joinedOn: isoDay(p?.joinedOn),
+      gender: p?.gender ?? null,
+      dateOfBirth: isoDay(p?.dateOfBirth),
+      qualification: p?.qualification ?? null,
+      address: p?.address ?? null,
+      classes,
+    };
+  }
+
+  private async findMember(tx: Tx, schoolId: string, id: string) {
+    if (!UUID.test(id)) throw Errors.notFound("Staff member");
+    const year = await currentSession(tx, schoolId);
+    const m = await tx.membership.findFirst({ where: { id, schoolId }, include: memberInclude(year.id) });
+    if (!m || m.role.audience !== "staff") throw Errors.notFound("Staff member");
+    return m;
+  }
+
+  list(c: SchoolCtx, q: { q?: string; roleId?: string; status: "active" | "suspended" | "all" }): Promise<StaffListItem[]> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const year = await currentSession(tx, schoolId);
+      const text = q.q?.trim();
+      const rows = await tx.membership.findMany({
+        where: {
+          schoolId,
+          role: { audience: "staff" },
+          roleId: q.roleId,
+          status: q.status === "all" ? undefined : q.status,
+          OR: text
+            ? [
+                { user: { name: { contains: text, mode: "insensitive" } } },
+                { user: { email: { contains: text, mode: "insensitive" } } },
+                { user: { phone: { contains: text.replace(/\D/g, "") || text } } },
+                { staffProfile: { employeeNo: { contains: text, mode: "insensitive" } } },
+                { staffProfile: { designation: { contains: text, mode: "insensitive" } } },
+              ]
+            : undefined,
+        },
+        include: memberInclude(year.id),
+      });
+      const views = await Promise.all(rows.map((m) => this.view(m)));
+      return views
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(({ joinedOn: _j, gender: _g, dateOfBirth: _d, qualification: _q, address: _a, classes: _c, ...item }) => item);
+    });
+  }
+
+  get(c: SchoolCtx, id: string): Promise<StaffDetail> {
+    return this.run(c, async (tx) => this.view(await this.findMember(tx, c.who.schoolId, id)));
+  }
+
+  /** Lock-out of privilege: a role may be given only by someone who holds everything it grants. */
+  private async assertMayGive(tx: Tx, c: SchoolCtx, roleId: string) {
+    if (!UUID.test(roleId)) throw Errors.notFound("Role");
+    const role = await tx.role.findFirst({ where: { id: roleId, schoolId: c.who.schoolId }, include: { permissions: true } });
+    if (!role) throw Errors.notFound("Role");
+    if (role.audience !== "staff") throw Errors.validation("Pick a staff role. Students and parents get access from their admission record.");
+    if (can(c.who, "roles.manage")) return role;
+    const beyond = role.permissions.filter((g) => {
+      const mine = c.who.permissions[g.permission as keyof typeof c.who.permissions];
+      return !mine || (g.scope === "all" && mine === "assigned");
+    });
+    if (beyond.length) throw Errors.forbidden(`give the ${role.name} role: it can do things you can't. Ask someone who manages roles`);
+    return role;
+  }
+
+  private profileData(input: Profile) {
+    const data: Record<string, unknown> = {};
+    for (const k of PROFILE_KEYS) {
+      const v = input[k];
+      if (v === undefined) continue;
+      data[k] = DATE_KEYS.has(k) ? dayDate(v as string | null) : v;
+    }
+    return data;
+  }
+
+  private async checkEmployeeNo(tx: Tx, schoolId: string, employeeNo: string | null | undefined, exceptMembershipId?: string) {
+    if (!employeeNo) return;
+    const clash = await tx.staffProfile.findFirst({
+      where: { schoolId, employeeNo, membershipId: exceptMembershipId ? { not: exceptMembershipId } : undefined },
+      include: { membership: { include: { user: { select: { name: true } } } } },
+    });
+    if (clash) throw Errors.conflict("EMPLOYEE_NO_TAKEN", `Employee number ${employeeNo} is ${clash.membership.user.name}'s.`);
+  }
+
+  add(c: SchoolCtx, input: NewStaff): Promise<AddStaffResult> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const role = await this.assertMayGive(tx, c, input.roleId);
+      await this.checkEmployeeNo(tx, schoolId, input.employeeNo);
+      const byEmail = input.email ? await tx.user.findUnique({ where: { email: input.email } }) : null;
+      const byPhone = input.phone ? await tx.user.findUnique({ where: { phone: input.phone } }) : null;
+      if (byEmail && byPhone && byEmail.id !== byPhone.id)
+        throw Errors.conflict("PERSON_MISMATCH", "That email and that mobile number belong to two different people.");
+      const existing = byEmail ?? byPhone;
+      if (existing && !existing.active) throw Errors.conflict("PERSON_INACTIVE", `${existing.name}'s account is switched off. Ask support to switch it on.`);
+      let temporary: string | null = null;
+      let userId: string;
+      if (existing) userId = existing.id;
+      else {
+        // a mobile number signs in by SMS code; an email alone needs a first password
+        if (!input.phone) temporary = temporaryPassword();
+        const u = await tx.user.create({
+          data: {
+            name: input.name,
+            email: input.email ?? null,
+            phone: input.phone ?? null,
+            passwordHash: temporary ? await hashPassword(temporary) : null,
+            mustChangePassword: Boolean(temporary),
+          },
+        });
+        userId = u.id;
+      }
+      const staffAlready = await tx.membership.findFirst({
+        where: { schoolId, userId, role: { audience: "staff" } },
+        include: { role: { select: { name: true } } },
+      });
+      if (staffAlready)
+        throw Errors.conflict(
+          "ALREADY_STAFF",
+          `${existing?.name ?? input.name} is already on the staff as ${staffAlready.role.name}. Change their role from their profile.`,
+        );
+      const m = await tx.membership.create({ data: { schoolId, userId, roleId: role.id } });
+      const profile = this.profileData(input);
+      await tx.staffProfile.create({ data: { schoolId, membershipId: m.id, ...profile } });
+      await auditBy(tx, c, {
+        action: "staff.add",
+        entity: "membership",
+        entityId: m.id,
+        subject: existing?.name ?? input.name,
+        after: {
+          role: role.name,
+          employeeNo: input.employeeNo ?? null,
+          designation: input.designation ?? null,
+          existingPerson: Boolean(existing),
+          temporaryPassword: Boolean(temporary),
+        },
+      });
+      return { staff: await this.view(await this.findMember(tx, schoolId, m.id)), existingPerson: Boolean(existing), temporaryPassword: temporary };
+    });
+  }
+
+  updateProfile(c: SchoolCtx, id: string, input: Profile): Promise<StaffDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const m = await this.findMember(tx, schoolId, id);
+      await this.checkEmployeeNo(tx, schoolId, input.employeeNo, m.id);
+      const p = m.staffProfile;
+      const data = this.profileData(input);
+      const before: Record<string, unknown> = {};
+      const after: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(data)) {
+        const old = p ? (p as Record<string, unknown>)[k] : null;
+        const oldV = DATE_KEYS.has(k) ? isoDay(old as Date | null) : (old ?? null);
+        const newV = DATE_KEYS.has(k) ? isoDay(v as Date | null) : v;
+        if (oldV === newV) delete data[k];
+        else {
+          before[k] = oldV;
+          after[k] = newV;
+        }
+      }
+      if (Object.keys(data).length) {
+        await tx.staffProfile.upsert({
+          where: { schoolId_membershipId: { schoolId, membershipId: m.id } },
+          create: { schoolId, membershipId: m.id, ...data },
+          update: data,
+        });
+        await auditBy(tx, c, { action: "staff.update", entity: "membership", entityId: m.id, subject: m.user.name, before, after });
+      }
+      return this.view(await this.findMember(tx, schoolId, m.id));
+    });
+  }
+
+  setPhoto(c: SchoolCtx, id: string, input: AttachFile): Promise<StaffDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const m = await this.findMember(tx, schoolId, id);
+      const old = m.staffProfile?.photoFileId ?? null;
+      const file = await this.files.confirmUpload(tx, schoolId, { purpose: "staff-photo", ...input, uploadedBy: c.who.userId, replacesId: old });
+      if (old) await tx.file.update({ where: { id: old }, data: { deletedAt: new Date() } });
+      await tx.staffProfile.upsert({
+        where: { schoolId_membershipId: { schoolId, membershipId: m.id } },
+        create: { schoolId, membershipId: m.id, photoFileId: file.id },
+        update: { photoFileId: file.id },
+      });
+      await auditBy(tx, c, {
+        action: "staff.photo",
+        entity: "membership",
+        entityId: m.id,
+        subject: m.user.name,
+        before: { photo: Boolean(old) },
+        after: { photo: true },
+      });
+      return this.view(await this.findMember(tx, schoolId, m.id));
+    });
+  }
+}

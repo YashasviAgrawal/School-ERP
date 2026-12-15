@@ -17,6 +17,7 @@ export const PURPOSES = {
   "school-logo": { types: IMAGES, maxBytes: 2 * MB },
   "student-photo": { types: IMAGES, maxBytes: 5 * MB },
   "staff-photo": { types: IMAGES, maxBytes: 5 * MB },
+  "student-document": { types: DOCS, maxBytes: 10 * MB },
   "notice-attachment": { types: DOCS, maxBytes: 10 * MB },
   "homework-attachment": { types: DOCS, maxBytes: 10 * MB },
   "report-card": { types: PDF, maxBytes: 10 * MB },

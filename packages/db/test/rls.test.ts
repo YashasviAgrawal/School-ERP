@@ -60,8 +60,8 @@ describe("lock 2: row-level security (app role, no BYPASSRLS)", () => {
   });
 
   it("a composite foreign key can't point at another school's row", async () => {
-    // file A "replacing" school B's file: (school A, fileB) does not exist
-    await expect(db.school(s.a, (tx) => tx.file.create({ data: { ...fileRow(s.a), replacesId: fileB } }))).rejects.toThrow(/foreign key|violates/i);
+    // file A "replacing" school B's file: (school A, fileB) does not exist (checked at commit, so a school can be deleted in one go)
+    await expect(db.school(s.a, (tx) => tx.file.create({ data: { ...fileRow(s.a), replacesId: fileB } }))).rejects.toThrow(/foreign ?key|violat/i);
     const ok = await db.school(s.a, (tx) => tx.file.create({ data: { ...fileRow(s.a), replacesId: fileA } }));
     expect(ok.replacesId).toBe(fileA);
   });

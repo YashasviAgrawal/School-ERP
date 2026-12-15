@@ -1,0 +1,574 @@
+import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import {
+  type AddDocument,
+  type AdmitStudent,
+  type AttachFile,
+  type EnrolmentView,
+  type GuardianInput,
+  type GuardianLookup,
+  type GuardianView,
+  type MoveStudent,
+  type SetStudentStatus,
+  type StudentDetail,
+  type StudentListItem,
+  type StudentPage,
+  type StudentQuery,
+  type UpdateGuardian,
+  type UpdateStudent,
+  maskPhone,
+  sectionLabel,
+  todayIn,
+} from "@erp/contracts";
+import { Prisma } from "@erp/db";
+import { can, scopeOf } from "../auth/access";
+import { AppError, Errors } from "../common/errors";
+import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school-ctx";
+import { DB, type Db, type Tx } from "../db/db.module";
+import { FilesService } from "../files/files.service";
+import { FILE_STORE, type FileStore } from "../files/store";
+import { assignedSectionIds, currentSession } from "../academics/academics.service";
+import { currentClassLabels, linkGuardian, lookupGuardian, nextAdmissionNo, syncParentAccess } from "./guardians";
+
+type Query = Omit<StudentQuery, "status" | "limit"> & { status: "active" | "left" | "tc_issued" | "all"; limit: number };
+type Admission = Omit<AdmitStudent, "guardians"> & { guardians: (Omit<GuardianInput, "phone"> & { phone: string })[] };
+
+const PROFILE_KEYS = [
+  "name",
+  "gender",
+  "dateOfBirth",
+  "admissionDate",
+  "bloodGroup",
+  "category",
+  "religion",
+  "motherTongue",
+  "address",
+  "previousSchool",
+] as const;
+
+const sectionFull = (label: string, capacity: number) =>
+  new AppError("SECTION_FULL", `${label} is full (${capacity} students). Raise its capacity in Classes, or pick another section.`, HttpStatus.CONFLICT);
+
+/**
+ * Students: admission, profile, the section each year, status, guardians,
+ * photo and documents. Teachers with "own classes only" see the students of
+ * the sections they teach this year, and nobody else's (not found).
+ */
+@Injectable()
+export class StudentsService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(FILE_STORE) private readonly store: FileStore,
+    private readonly files: FilesService,
+  ) {}
+
+  private run<T>(c: SchoolCtx, fn: (tx: Tx) => Promise<T>) {
+    return this.db.school(c.who.schoolId, fn, { userId: c.who.userId });
+  }
+
+  /** null: every section; otherwise the sections this member may see students of. */
+  private async visibleSections(tx: Tx, c: SchoolCtx): Promise<string[] | null> {
+    return scopeOf(c.who, "students.view") === "assigned" && !can(c.who, "students.manage") ? assignedSectionIds(tx, c.who.schoolId, c.who.membershipId) : null;
+  }
+
+  private photoUrl(photo: { key: string } | null | undefined) {
+    return photo ? this.store.signDownload(photo.key, { inline: true, expiresInSec: 15 * 60 }) : Promise.resolve(null);
+  }
+
+  private async findStudent(tx: Tx, c: SchoolCtx, id: string) {
+    if (!UUID.test(id)) throw Errors.notFound("Student");
+    const s = await tx.student.findFirst({ where: { id, schoolId: c.who.schoolId }, include: { photo: { select: { key: true } } } });
+    if (!s) throw Errors.notFound("Student");
+    const visible = await this.visibleSections(tx, c);
+    if (visible) {
+      const year = await currentSession(tx, c.who.schoolId);
+      const e = await tx.enrolment.findFirst({ where: { schoolId: c.who.schoolId, studentId: s.id, sessionId: year.id } });
+      if (!e || !visible.includes(e.sectionId)) throw Errors.notFound("Student");
+    }
+    return s;
+  }
+
+  /** A section of the current year that can take students. */
+  private async openSection(tx: Tx, schoolId: string, sectionId: string) {
+    if (!UUID.test(sectionId)) throw Errors.notFound("Section");
+    const year = await currentSession(tx, schoolId);
+    const s = await tx.section.findFirst({ where: { id: sectionId, schoolId }, include: { class: true } });
+    if (!s) throw Errors.notFound("Section");
+    if (s.class.sessionId !== year.id) throw Errors.validation(`Pick a section of ${year.name}.`);
+    return { section: s, year, label: sectionLabel(s.class.name, s.name) };
+  }
+
+  private async rollNoFor(tx: Tx, schoolId: string, sectionId: string, wanted: number | null | undefined, exceptStudentId?: string) {
+    if (wanted) {
+      const taken = await tx.enrolment.findFirst({
+        where: { schoolId, sectionId, rollNo: wanted, studentId: exceptStudentId ? { not: exceptStudentId } : undefined },
+        include: { student: { select: { name: true } } },
+      });
+      if (taken) throw Errors.conflict("ROLL_TAKEN", `Roll number ${wanted} is ${taken.student.name}'s. Pick another, or leave it blank for the next one.`);
+      return wanted;
+    }
+    const max = await tx.enrolment.aggregate({ where: { schoolId, sectionId }, _max: { rollNo: true } });
+    return (max._max.rollNo ?? 0) + 1;
+  }
+
+  private async checkRoom(tx: Tx, schoolId: string, section: { id: string; capacity: number | null }, label: string) {
+    if (!section.capacity) return;
+    const n = await tx.enrolment.count({ where: { schoolId, sectionId: section.id, status: "studying" } });
+    if (n >= section.capacity) throw sectionFull(label, section.capacity);
+  }
+
+  /* --------------------------------------------------------------- list */
+
+  list(c: SchoolCtx, q: Query): Promise<StudentPage> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const year = q.sessionId ? await tx.academicSession.findFirst({ where: { id: q.sessionId, schoolId } }) : await currentSession(tx, schoolId);
+      if (!year) throw Errors.notFound("Academic year");
+      const visible = await this.visibleSections(tx, c);
+      const phones = can(c.who, "guardians.view");
+      const text = q.q?.trim();
+      const digits = text?.replace(/\D/g, "") ?? "";
+      const where: Prisma.EnrolmentWhereInput = {
+        schoolId,
+        sessionId: year.id,
+        sectionId: visible ? { in: visible.filter((s) => !q.sectionId || s === q.sectionId) } : q.sectionId,
+        section: q.classId ? { classId: q.classId } : undefined,
+        student: {
+          status: q.status === "all" ? undefined : q.status,
+          OR: text
+            ? [
+                { name: { contains: text, mode: "insensitive" } },
+                { admissionNo: { contains: text, mode: "insensitive" } },
+                ...(phones && digits.length >= 4 ? [{ guardians: { some: { user: { phone: { contains: digits } } } } }] : []),
+              ]
+            : undefined,
+        },
+      };
+      const offset = q.cursor ? Number(q.cursor) : 0;
+      const [total, rows] = await Promise.all([
+        tx.enrolment.count({ where }),
+        tx.enrolment.findMany({
+          where,
+          include: {
+            section: { select: { id: true, name: true, classId: true, class: { select: { name: true } } } },
+            student: {
+              include: {
+                photo: { select: { key: true } },
+                guardians: { where: { primary: true }, include: { user: { select: { name: true, phone: true } } } },
+              },
+            },
+          },
+          orderBy: [{ section: { class: { position: "asc" } } }, { section: { name: "asc" } }, { rollNo: "asc" }, { student: { name: "asc" } }],
+          skip: offset,
+          take: q.limit,
+        }),
+      ]);
+      const items: StudentListItem[] = await Promise.all(
+        rows.map(async (e) => {
+          const g = e.student.guardians[0];
+          return {
+            id: e.student.id,
+            admissionNo: e.student.admissionNo,
+            name: e.student.name,
+            gender: e.student.gender,
+            dateOfBirth: isoDay(e.student.dateOfBirth),
+            status: e.student.status,
+            classId: e.section.classId,
+            sectionId: e.section.id,
+            classLabel: sectionLabel(e.section.class.name, e.section.name),
+            rollNo: e.rollNo,
+            photoUrl: await this.photoUrl(e.student.photo),
+            guardian: g ? { name: g.user.name, relation: g.relation, phone: g.user.phone ? (phones ? g.user.phone : maskPhone(g.user.phone)) : null } : null,
+          };
+        }),
+      );
+      return { items, total, nextCursor: offset + rows.length < total ? String(offset + rows.length) : null };
+    });
+  }
+
+  /* ------------------------------------------------------------- detail */
+
+  get(c: SchoolCtx, id: string): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const s = await this.findStudent(tx, c, id);
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  private async detail(tx: Tx, c: SchoolCtx, id: string): Promise<StudentDetail> {
+    const schoolId = c.who.schoolId;
+    const s = await tx.student.findFirstOrThrow({
+      where: { id, schoolId },
+      include: {
+        photo: { select: { key: true } },
+        enrolments: { include: { session: true, section: { include: { class: { select: { name: true } } } } } },
+        guardians: {
+          include: { user: { select: { id: true, name: true, phone: true, lastLoginAt: true } } },
+          orderBy: [{ primary: "desc" }, { createdAt: "asc" }],
+        },
+        documents: { include: { file: true }, where: { file: { deletedAt: null } }, orderBy: { createdAt: "desc" } },
+      },
+    });
+    const year = await currentSession(tx, schoolId);
+    const enrolments: EnrolmentView[] = s.enrolments
+      .sort((a, b) => b.session.startsOn.getTime() - a.session.startsOn.getTime())
+      .map((e) => ({
+        sessionId: e.sessionId,
+        year: e.session.name,
+        classId: e.section.classId,
+        sectionId: e.sectionId,
+        classLabel: sectionLabel(e.section.class.name, e.section.name),
+        rollNo: e.rollNo,
+        status: e.status,
+      }));
+    const now = enrolments.find((e) => e.sessionId === year.id) ?? null;
+    const phones = can(c.who, "guardians.view");
+    // each guardian's other children here, for "also parent of…"
+    const siblings = await tx.studentGuardian.findMany({
+      where: { schoolId, userId: { in: s.guardians.map((g) => g.userId) }, studentId: { not: s.id } },
+      include: { student: { select: { id: true, name: true } } },
+    });
+    const labels = await currentClassLabels(
+      tx,
+      schoolId,
+      siblings.map((x) => x.studentId),
+    );
+    const guardians: GuardianView[] = s.guardians.map((g) => ({
+      id: g.id,
+      userId: g.userId,
+      name: g.user.name,
+      relation: g.relation,
+      primary: g.primary,
+      phone: g.user.phone ? (phones ? g.user.phone : maskPhone(g.user.phone)) : null,
+      phoneMasked: !phones,
+      signedIn: Boolean(g.user.lastLoginAt),
+      otherChildren: siblings
+        .filter((x) => x.userId === g.userId)
+        .map((x) => ({ studentId: x.student.id, name: x.student.name, classLabel: labels.get(x.studentId) ?? null })),
+    }));
+    const login = await tx.studentLogin.findFirst({ where: { schoolId, admissionNo: s.admissionNo }, select: { id: true } });
+    const primary = guardians.find((g) => g.primary) ?? null;
+    return {
+      id: s.id,
+      admissionNo: s.admissionNo,
+      name: s.name,
+      gender: s.gender,
+      dateOfBirth: isoDay(s.dateOfBirth),
+      status: s.status,
+      classId: now?.classId ?? null,
+      sectionId: now?.sectionId ?? null,
+      classLabel: now?.classLabel ?? null,
+      rollNo: now?.rollNo ?? null,
+      photoUrl: await this.photoUrl(s.photo),
+      guardian: primary ? { name: primary.name, relation: primary.relation, phone: primary.phone } : null,
+      admissionDate: isoDay(s.admissionDate),
+      bloodGroup: s.bloodGroup,
+      category: s.category,
+      religion: s.religion,
+      motherTongue: s.motherTongue,
+      address: s.address,
+      previousSchool: s.previousSchool,
+      leftOn: isoDay(s.leftOn),
+      leftReason: s.leftReason,
+      enrolments,
+      guardians,
+      // admission papers (birth certificate, Aadhaar…) are for the office, not every teacher
+      documents: (can(c.who, "students.manage") ? s.documents : []).map((d) => ({
+        id: d.id,
+        kind: d.kind,
+        label: d.label,
+        fileName: d.file.name,
+        contentType: d.file.contentType,
+        size: d.file.size,
+        createdAt: d.createdAt.toISOString(),
+      })),
+      hasLogin: Boolean(login),
+      createdAt: s.createdAt.toISOString(),
+    };
+  }
+
+  /* ----------------------------------------------------------- admission */
+
+  admit(c: SchoolCtx, input: Admission): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const { section, year, label } = await this.openSection(tx, schoolId, input.sectionId);
+      if (year.status === "closed") throw Errors.conflict("YEAR_CLOSED", `${year.name} is closed.`);
+      await this.checkRoom(tx, schoolId, section, label);
+      const phones = input.guardians.map((g) => g.phone);
+      if (new Set(phones).size !== phones.length) throw Errors.validation("Two guardians have the same mobile number.");
+      let admissionNo = input.admissionNo;
+      if (admissionNo) {
+        const clash = await tx.student.findFirst({ where: { schoolId, admissionNo }, select: { name: true } });
+        if (clash) throw Errors.conflict("ADMISSION_NO_TAKEN", `Admission number ${admissionNo} is ${clash.name}'s.`);
+      } else admissionNo = await nextAdmissionNo(tx, schoolId, year.startsOn.toISOString().slice(0, 4));
+      const rollNo = await this.rollNoFor(tx, schoolId, section.id, input.rollNo);
+      const s = await tx.student.create({
+        data: {
+          schoolId,
+          admissionNo,
+          name: input.name,
+          gender: input.gender ?? null,
+          dateOfBirth: dayDate(input.dateOfBirth),
+          admissionDate: dayDate(
+            input.admissionDate ?? todayIn((await tx.school.findUnique({ where: { id: schoolId }, select: { timezone: true } }))?.timezone),
+          ),
+          bloodGroup: input.bloodGroup ?? null,
+          category: input.category ?? null,
+          religion: input.religion ?? null,
+          motherTongue: input.motherTongue ?? null,
+          address: input.address ?? null,
+          previousSchool: input.previousSchool ?? null,
+        },
+      });
+      await tx.enrolment.create({ data: { schoolId, studentId: s.id, sessionId: year.id, sectionId: section.id, rollNo } });
+      const added: string[] = [];
+      for (const [i, g] of input.guardians.entries()) {
+        const r = await linkGuardian(tx, c, s, { ...g, primary: g.primary ?? (i === 0 && !input.guardians.some((x) => x.primary)) }, { audit: false });
+        added.push(`${r.user.name} (${g.relation})`);
+      }
+      await auditBy(tx, c, {
+        action: "student.admit",
+        entity: "student",
+        entityId: s.id,
+        subject: s.name,
+        after: { admissionNo, class: label, rollNo, guardians: added },
+      });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  update(c: SchoolCtx, id: string, input: UpdateStudent & { admissionNo?: string }): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const s = await this.findStudent(tx, c, id);
+      const data: Record<string, unknown> = {};
+      const before: Record<string, unknown> = {};
+      const after: Record<string, unknown> = {};
+      if (input.admissionNo && input.admissionNo !== s.admissionNo) {
+        const clash = await tx.student.findFirst({ where: { schoolId, admissionNo: input.admissionNo, id: { not: s.id } }, select: { name: true } });
+        if (clash) throw Errors.conflict("ADMISSION_NO_TAKEN", `Admission number ${input.admissionNo} is ${clash.name}'s.`);
+        data.admissionNo = input.admissionNo;
+        before.admissionNo = s.admissionNo;
+        after.admissionNo = input.admissionNo;
+        // the student's own sign-in uses the admission number
+        await tx.studentLogin.updateMany({ where: { schoolId, admissionNo: s.admissionNo }, data: { admissionNo: input.admissionNo } });
+      }
+      for (const k of PROFILE_KEYS) {
+        const v = (input as Record<string, unknown>)[k];
+        if (v === undefined) continue;
+        const isDate = k === "dateOfBirth" || k === "admissionDate";
+        const old = isDate ? isoDay(s[k] as Date | null) : s[k];
+        if (v === old) continue;
+        data[k] = isDate ? dayDate(v as string | null) : v;
+        before[k] = old;
+        after[k] = v;
+      }
+      if (Object.keys(data).length) {
+        await tx.student.update({ where: { id: s.id }, data });
+        await auditBy(tx, c, { action: "student.update", entity: "student", entityId: s.id, subject: (data.name as string) ?? s.name, before, after });
+      }
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  /** Into another section of the current year (a new roll number there unless one is given). */
+  move(c: SchoolCtx, id: string, input: MoveStudent): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const s = await this.findStudent(tx, c, id);
+      if (s.status !== "active") throw Errors.validation(`${s.name} has left. Re-admit them first.`);
+      const { section, year, label } = await this.openSection(tx, schoolId, input.sectionId);
+      const e = await tx.enrolment.findFirst({ where: { schoolId, studentId: s.id, sessionId: year.id }, include: { section: { include: { class: true } } } });
+      if (e && e.sectionId === section.id && (!input.rollNo || input.rollNo === e.rollNo)) return this.detail(tx, c, s.id);
+      if (!e || e.sectionId !== section.id) await this.checkRoom(tx, schoolId, section, label);
+      const rollNo = e?.sectionId === section.id && !input.rollNo ? e.rollNo : await this.rollNoFor(tx, schoolId, section.id, input.rollNo, s.id);
+      if (e) await tx.enrolment.update({ where: { id: e.id }, data: { sectionId: section.id, rollNo } });
+      else await tx.enrolment.create({ data: { schoolId, studentId: s.id, sessionId: year.id, sectionId: section.id, rollNo } });
+      await auditBy(tx, c, {
+        action: "student.move",
+        entity: "student",
+        entityId: s.id,
+        subject: s.name,
+        before: e ? { class: sectionLabel(e.section.class.name, e.section.name), rollNo: e.rollNo } : null,
+        after: { class: label, rollNo },
+      });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  /** Left the school (with the date and why), or back again. A TC is issued from Certificates. */
+  setStatus(c: SchoolCtx, id: string, input: SetStudentStatus): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const s = await this.findStudent(tx, c, id);
+      const year = await currentSession(tx, schoolId);
+      const e = await tx.enrolment.findFirst({ where: { schoolId, studentId: s.id, sessionId: year.id }, include: { section: { include: { class: true } } } });
+      if (input.status === "left") {
+        if (s.status !== "active") throw Errors.validation(`${s.name} has already left.`);
+        await tx.student.update({ where: { id: s.id }, data: { status: "left", leftOn: dayDate(input.leftOn), leftReason: input.reason } });
+        if (e) await tx.enrolment.update({ where: { id: e.id }, data: { status: "left" } });
+      } else {
+        if (s.status === "active") return this.detail(tx, c, s.id);
+        if (e) await this.checkRoom(tx, schoolId, e.section, sectionLabel(e.section.class.name, e.section.name));
+        await tx.student.update({ where: { id: s.id }, data: { status: "active", leftOn: null, leftReason: null } });
+        if (e) await tx.enrolment.update({ where: { id: e.id }, data: { status: "studying" } });
+      }
+      const guardians = await tx.studentGuardian.findMany({ where: { schoolId, studentId: s.id }, select: { userId: true } });
+      for (const g of guardians) await syncParentAccess(tx, schoolId, g.userId);
+      await auditBy(tx, c, {
+        action: "student.status",
+        entity: "student",
+        entityId: s.id,
+        subject: s.name,
+        before: { status: s.status },
+        after: input.status === "left" ? { status: "left", leftOn: input.leftOn, reason: input.reason } : { status: "active" },
+      });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  /* ----------------------------------------------------------- guardians */
+
+  lookup(c: SchoolCtx, phone: string): Promise<GuardianLookup> {
+    return this.run(c, (tx) => lookupGuardian(tx, c.who.schoolId, phone));
+  }
+
+  addGuardian(c: SchoolCtx, id: string, input: Omit<GuardianInput, "phone"> & { phone: string }): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const s = await this.findStudent(tx, c, id);
+      await linkGuardian(tx, c, s, input);
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  private async findLink(tx: Tx, schoolId: string, studentId: string, linkId: string) {
+    if (!UUID.test(linkId)) throw Errors.notFound("Guardian");
+    const g = await tx.studentGuardian.findFirst({ where: { id: linkId, schoolId, studentId }, include: { user: { select: { name: true } } } });
+    if (!g) throw Errors.notFound("Guardian");
+    return g;
+  }
+
+  updateGuardian(c: SchoolCtx, id: string, linkId: string, input: UpdateGuardian): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const s = await this.findStudent(tx, c, id);
+      const g = await this.findLink(tx, schoolId, s.id, linkId);
+      if (input.primary && !g.primary) await tx.studentGuardian.updateMany({ where: { schoolId, studentId: s.id, primary: true }, data: { primary: false } });
+      await tx.studentGuardian.update({ where: { id: g.id }, data: { relation: input.relation, primary: input.primary ? true : undefined } });
+      await auditBy(tx, c, {
+        action: "guardian.update",
+        entity: "student",
+        entityId: s.id,
+        subject: s.name,
+        before: { guardian: g.user.name, relation: g.relation, primary: g.primary },
+        after: { guardian: g.user.name, relation: input.relation ?? g.relation, primary: input.primary ?? g.primary },
+      });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  removeGuardian(c: SchoolCtx, id: string, linkId: string): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const s = await this.findStudent(tx, c, id);
+      const g = await this.findLink(tx, schoolId, s.id, linkId);
+      const others = await tx.studentGuardian.findMany({ where: { schoolId, studentId: s.id, id: { not: g.id } }, orderBy: { createdAt: "asc" } });
+      if (!others.length) throw Errors.validation(`${g.user.name} is ${s.name}'s only guardian. Add another before removing them.`);
+      await tx.studentGuardian.delete({ where: { id: g.id } });
+      if (g.primary) await tx.studentGuardian.update({ where: { id: others[0]!.id }, data: { primary: true } });
+      await syncParentAccess(tx, schoolId, g.userId);
+      await auditBy(tx, c, {
+        action: "guardian.remove",
+        entity: "student",
+        entityId: s.id,
+        subject: s.name,
+        before: { guardian: g.user.name, relation: g.relation },
+      });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  /* ------------------------------------------------- photo and documents */
+
+  setPhoto(c: SchoolCtx, id: string, input: AttachFile): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const s = await this.findStudent(tx, c, id);
+      const file = await this.files.confirmUpload(tx, schoolId, { purpose: "student-photo", ...input, uploadedBy: c.who.userId, replacesId: s.photoFileId });
+      if (s.photoFileId) await tx.file.update({ where: { id: s.photoFileId }, data: { deletedAt: new Date() } });
+      await tx.student.update({ where: { id: s.id }, data: { photoFileId: file.id } });
+      await auditBy(tx, c, {
+        action: "student.photo",
+        entity: "student",
+        entityId: s.id,
+        subject: s.name,
+        before: { photo: Boolean(s.photoFileId) },
+        after: { photo: true },
+      });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  removePhoto(c: SchoolCtx, id: string): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const s = await this.findStudent(tx, c, id);
+      if (!s.photoFileId) return this.detail(tx, c, s.id);
+      await tx.student.update({ where: { id: s.id }, data: { photoFileId: null } });
+      await tx.file.update({ where: { id: s.photoFileId }, data: { deletedAt: new Date() } });
+      await auditBy(tx, c, { action: "student.photo", entity: "student", entityId: s.id, subject: s.name, before: { photo: true }, after: { photo: false } });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  addDocument(c: SchoolCtx, id: string, input: AddDocument & { label?: string | null }): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const s = await this.findStudent(tx, c, id);
+      const { kind, label, ...f } = input;
+      const file = await this.files.confirmUpload(tx, schoolId, { purpose: "student-document", ...f, uploadedBy: c.who.userId });
+      const d = await tx.studentDocument.create({ data: { schoolId, studentId: s.id, fileId: file.id, kind, label: label ?? null } });
+      await auditBy(tx, c, {
+        action: "student.document_add",
+        entity: "student",
+        entityId: s.id,
+        subject: s.name,
+        after: { document: d.id, kind, file: file.name },
+      });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  private async findDocument(tx: Tx, schoolId: string, studentId: string, docId: string) {
+    if (!UUID.test(docId)) throw Errors.notFound("Document");
+    const d = await tx.studentDocument.findFirst({ where: { id: docId, schoolId, studentId, file: { deletedAt: null } }, include: { file: true } });
+    if (!d) throw Errors.notFound("Document");
+    return d;
+  }
+
+  removeDocument(c: SchoolCtx, id: string, docId: string): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const s = await this.findStudent(tx, c, id);
+      const d = await this.findDocument(tx, schoolId, s.id, docId);
+      // the file is kept (marked removed) so the audit trail still points at something
+      await tx.file.update({ where: { id: d.fileId }, data: { deletedAt: new Date() } });
+      await auditBy(tx, c, {
+        action: "student.document_remove",
+        entity: "student",
+        entityId: s.id,
+        subject: s.name,
+        before: { document: d.id, kind: d.kind, file: d.file.name },
+      });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  /** A short-lived link to open one of the student's documents. */
+  documentUrl(c: SchoolCtx, id: string, docId: string): Promise<{ url: string }> {
+    return this.run(c, async (tx) => {
+      const s = await this.findStudent(tx, c, id);
+      const d = await this.findDocument(tx, c.who.schoolId, s.id, docId);
+      return { url: await this.files.downloadUrl(tx, c.who.schoolId, d.fileId, { inline: true }) };
+    });
+  }
+}

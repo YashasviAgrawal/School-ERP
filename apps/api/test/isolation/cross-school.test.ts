@@ -32,7 +32,15 @@ beforeAll(async () => {
     const subject = await tx.subject.create({ data: { schoolId: w.B.id, name: "B's subject" } });
     await tx.classSubject.create({ data: { schoolId: w.B.id, classId: k.id, subjectId: subject.id } });
     await tx.teacherAssignment.create({ data: { schoolId: w.B.id, sectionId: section.id, membershipId: w.m.adminB.id, kind: "class_teacher" } });
-    return { session: session.id, class: k.id, section: section.id, subject: subject.id };
+    // a student of B's, whose guardian is the parent both schools share, with a document
+    const student = await tx.student.create({ data: { schoolId: w.B.id, admissionNo: "B-001", name: "B's Child" } });
+    await tx.enrolment.create({ data: { schoolId: w.B.id, studentId: student.id, sessionId: session.id, sectionId: section.id, rollNo: 1 } });
+    const link = await tx.studentGuardian.create({ data: { schoolId: w.B.id, studentId: student.id, userId: w.people.parent.id, relation: "father", primary: true } });
+    const file = await tx.file.create({
+      data: { schoolId: w.B.id, key: `schools/${w.B.id}/student-document/b-only.pdf`, purpose: "student-document", contentType: "application/pdf", size: 10, name: "b-only.pdf" },
+    });
+    const doc = await tx.studentDocument.create({ data: { schoolId: w.B.id, studentId: student.id, fileId: file.id, kind: "other" } });
+    return { session: session.id, class: k.id, section: section.id, subject: subject.id, student: student.id, guardianLink: link.id, document: doc.id, documentKey: file.key };
   });
   ids = {
     device: deviceB,
@@ -50,10 +58,14 @@ afterAll(async () => {
 
 const schoolRoutes = Object.entries(ROUTES).filter(([, r]) => r.kind === "school") as [string, { kind: "school"; probe: Probe }][];
 
+/** Values a probe may send that aren't School B ids (so they may come back in an answer). */
+const fillOnly = (): Record<string, string> => ({ guardianPhone: w.people.parent.phone! });
+
 function fill(text: string) {
+  const values = { ...fillOnly(), ...ids };
   return text.replace(/\{(\w+)\}/g, (_, k: string) => {
-    if (!ids[k]) throw new Error(`no School B fixture for {${k}}: add it in cross-school.test.ts`);
-    return ids[k];
+    if (!values[k]) throw new Error(`no School B fixture for {${k}}: add it in cross-school.test.ts`);
+    return values[k];
   });
 }
 
@@ -94,5 +106,14 @@ describe("lock 3: School A asks for School B's records", () => {
     expect(section?.assignments).toHaveLength(1);
     const subject = await w.db.school(w.B.id, (tx) => tx.subject.findFirst({ where: { id: ids.subject } }));
     expect(subject?.active).toBe(true);
+    const student = await w.db.school(w.B.id, (tx) =>
+      tx.student.findFirst({ where: { id: ids.student }, include: { guardians: true, enrolments: true, documents: { include: { file: true } } } }),
+    );
+    expect(student).toMatchObject({ name: "B's Child", status: "active", photoFileId: null });
+    expect(student?.guardians.map((g) => g.relation)).toEqual(["father"]);
+    expect(student?.enrolments.map((e) => e.sectionId)).toEqual([ids.section]);
+    expect(student?.documents[0]?.file.deletedAt).toBeNull();
+    const profile = await w.db.school(w.B.id, (tx) => tx.staffProfile.count({ where: { membershipId: ids.member } }));
+    expect(profile).toBe(0);
   });
 });

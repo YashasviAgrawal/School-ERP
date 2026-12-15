@@ -6,3 +6,4 @@ export * from "./auth";
 export * from "./roles";
 export * from "./platform";
 export * from "./academics";
+export * from "./people";
