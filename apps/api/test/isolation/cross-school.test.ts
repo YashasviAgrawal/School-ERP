@@ -56,7 +56,21 @@ beforeAll(async () => {
     const certificate = await tx.certificate.create({
       data: { schoolId: w.B.id, studentId: student.id, sessionId: session.id, kind: "bonafide", number: "BC/B/0001", status: "failed", error: "B's" },
     });
+    // a notice of B's (a draft, so every action would act on it) and a message in a B parent's inbox
+    const notice = await tx.notice.create({
+      data: {
+        schoolId: w.B.id,
+        title: "B's notice",
+        body: "B only",
+        audience: { to: ["parents"], classIds: [], sectionIds: [], roleIds: [] },
+        audienceLabel: "Parents of the whole school",
+        createdBy: w.people.accountantB.id,
+      },
+    });
+    const notification = await tx.notification.create({ data: { schoolId: w.B.id, userId: w.people.parent.id, category: "notice", title: "B's message", body: "B only" } });
     return {
+      notice: notice.id,
+      notification: notification.id,
       session: session.id,
       class: k.id,
       section: section.id,

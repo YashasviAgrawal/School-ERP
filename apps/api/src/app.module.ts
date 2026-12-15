@@ -19,6 +19,7 @@ import { SmsModule } from "./notify/sms";
 import { RolesModule } from "./roles/roles.controller";
 import { AcademicsModule } from "./academics/academics.controller";
 import { PeopleModule } from "./people/people.controller";
+import { NoticesModule } from "./notices/notices.controller";
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { PeopleModule } from "./people/people.controller";
     ConsoleModule,
     AcademicsModule,
     PeopleModule,
+    NoticesModule,
     JobsModule,
     FilesModule,
     HealthModule,

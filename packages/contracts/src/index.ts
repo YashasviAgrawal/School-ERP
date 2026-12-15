@@ -9,3 +9,4 @@ export * from "./academics";
 export * from "./people";
 export * from "./imports";
 export * from "./certificates";
+export * from "./notices";

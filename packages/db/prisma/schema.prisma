@@ -76,6 +76,8 @@ model School {
   customDomain String?      @unique @map("custom_domain")
   /// logo, colours and app name: { "color": "#4338ca", "logoKey": "...", "appName": "..." }
   brand        Json         @default("{}")
+  /// which channels carry each kind of message besides the app: { "notice": { "sms": "no_app", "whatsapp": "never" }, … }
+  notify       Json         @default("{}")
   address      Json?
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -94,6 +96,9 @@ model School {
   students       Student[]
   numberSeries   NumberSeries[]
   imports        ImportBatch[]
+  notices        Notice[]
+  notifications  Notification[]
+  notifyPrefs    NotificationPref[]
 
   @@map("schools")
 }
@@ -172,10 +177,14 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships   Membership[]
-  refreshTokens RefreshToken[]
-  studentLogins StudentLogin[]
-  guardianOf    StudentGuardian[]
+  memberships    Membership[]
+  refreshTokens  RefreshToken[]
+  studentLogins  StudentLogin[]
+  guardianOf     StudentGuardian[]
+  pushDevices    PushDevice[]
+  notifications  Notification[]
+  notifyPrefs    NotificationPref[]
+  noticeReceipts NoticeReceipt[]
 
   @@map("users")
 }
@@ -295,14 +304,15 @@ model File {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  school        School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  replaces      File?             @relation("FileVersions", fields: [schoolId, replacesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
-  versions      File[]            @relation("FileVersions")
+  school        School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  replaces      File?              @relation("FileVersions", fields: [schoolId, replacesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  versions      File[]             @relation("FileVersions")
   exports       SchoolExport[]
-  studentPhotos Student[]         @relation("StudentPhoto")
-  staffPhotos   StaffProfile[]    @relation("StaffPhoto")
-  documents     StudentDocument[] @relation("StudentDocuments")
-  certificates  Certificate[]     @relation("CertificateFile")
+  studentPhotos Student[]          @relation("StudentPhoto")
+  staffPhotos   StaffProfile[]     @relation("StaffPhoto")
+  documents     StudentDocument[]  @relation("StudentDocuments")
+  certificates  Certificate[]      @relation("CertificateFile")
+  notices       NoticeAttachment[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, key])
@@ -837,4 +847,182 @@ model ImportBatch {
   @@unique([schoolId, id])
   @@index([schoolId, createdAt(sort: Desc)])
   @@map("import_batches")
+}
+
+// ---------------------------------------------------------------------------
+// Module 6: notifications and notices
+// ---------------------------------------------------------------------------
+
+/// A phone or browser that can get push messages. Global, like users: one
+/// person's phone hears from every school they belong to, except that a
+/// school's own branded app only hears from that school.
+model PushDevice {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  /// "ExponentPushToken[…]"
+  token         String    @unique
+  /// ios, android or web
+  platform      String
+  /// the school of a branded app; pushes from other schools don't go to it
+  brandSchoolId String?   @map("brand_school_id") @db.Uuid
+  /// the app's language, for the push text
+  locale        String    @default("en")
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  /// the push service said the app was removed; no more pushes until it registers again
+  disabledAt    DateTime? @map("disabled_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_devices")
+}
+
+/// What one person has muted in one school. Urgent messages always come through,
+/// and the app's inbox keeps everything either way.
+model NotificationPref {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// categories with push turned off: "notice", "homework", "attendance"…
+  muted     String[] @default([])
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, userId])
+  @@map("notification_prefs")
+}
+
+/// The app's inbox: every message a person gets, so nothing is lost when a push fails.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// notice, homework, attendance, fees, exams…
+  category  String
+  title     String
+  body      String
+  urgent    Boolean   @default(false)
+  /// what it opens in the app: { "noticeId": "…" }
+  data      Json      @default("{}")
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school     School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+/// One channel's try at delivering one message (push, SMS, WhatsApp).
+model NotificationDelivery {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  notificationId String   @map("notification_id") @db.Uuid
+  channel        String
+  /// sent, failed or skipped (muted, no app, no number)
+  status         String
+  /// the device count or a masked number, never the full one
+  target         String?
+  /// console, expo, msg91, whatsapp-cloud
+  provider       String?
+  providerId     String?  @map("provider_id")
+  error          String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  notification Notification @relation(fields: [schoolId, notificationId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, notificationId])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@map("notification_deliveries")
+}
+
+enum NoticeStatus {
+  draft
+  scheduled
+  sent
+  cancelled
+
+  @@map("notice_status")
+}
+
+/// A notice to the school, some classes or sections, or the staff.
+model Notice {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  schoolId      String       @map("school_id") @db.Uuid
+  title         String
+  body          String
+  /// general, event, holiday, exam, fees, meeting
+  tag           String       @default("general")
+  urgent        Boolean      @default(false)
+  /// who it goes to: { "to": ["parents", "staff"], "classIds": [], "sectionIds": [], "roleIds": [] }
+  audience      Json
+  /// the audience in words, as lists show it ("Parents of 6 A and 6 B")
+  audienceLabel String       @map("audience_label")
+  needsAck      Boolean      @default(false) @map("needs_ack")
+  status        NoticeStatus @default(draft)
+  sendAt        DateTime?    @map("send_at") @db.Timestamptz(3)
+  sentAt        DateTime?    @map("sent_at") @db.Timestamptz(3)
+  recipients    Int          @default(0)
+  createdBy     String?      @map("created_by") @db.Uuid
+  createdByName String?      @map("created_by_name")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cancelledAt   DateTime?    @map("cancelled_at") @db.Timestamptz(3)
+
+  school      School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  attachments NoticeAttachment[]
+  receipts    NoticeReceipt[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@index([schoolId, status, sendAt])
+  @@map("notices")
+}
+
+model NoticeAttachment {
+  id       String @id @default(uuid(7)) @db.Uuid
+  schoolId String @map("school_id") @db.Uuid
+  noticeId String @map("notice_id") @db.Uuid
+  fileId   String @map("file_id") @db.Uuid
+  position Int    @default(0)
+
+  notice Notice @relation(fields: [schoolId, noticeId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  file   File   @relation(fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, noticeId, fileId])
+  @@map("notice_attachments")
+}
+
+/// One person's copy of a sent notice: when they read and acknowledged it.
+model NoticeReceipt {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  noticeId       String    @map("notice_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  /// staff, parent or student
+  as             String
+  /// for parents and students: whose notice it is ("Aarav Gupta, 6 A")
+  about          String?
+  /// the section it reached them through, for read counts per section
+  sectionId      String?   @map("section_id") @db.Uuid
+  readAt         DateTime? @map("read_at") @db.Timestamptz(3)
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  notice Notice @relation(fields: [schoolId, noticeId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, noticeId, userId])
+  @@index([schoolId, userId, createdAt(sort: Desc)])
+  @@map("notice_receipts")
 }

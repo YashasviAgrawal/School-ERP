@@ -179,4 +179,11 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "staff.import": "Imported staff from Excel",
   "certificate.issue": "Issued a certificate",
   "certificate.cancel": "Cancelled a certificate",
+  "notice.create": "Wrote a notice",
+  "notice.update": "Edited a notice",
+  "notice.send": "Sent a notice",
+  "notice.schedule": "Scheduled a notice",
+  "notice.cancel": "Cancelled a scheduled notice",
+  "notice.delete": "Deleted a draft notice",
+  "school.notify": "Changed how messages are sent",
 };

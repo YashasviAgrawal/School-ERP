@@ -56,11 +56,24 @@ const Env = z.object({
   PLATFORM_SESSION_HOURS: z.coerce.number().int().min(1).max(72).default(12),
   /** Secure cookies (HTTPS only); on by default in production */
   COOKIE_SECURE: bool.optional(),
-  /** SMS: "console" logs the message (development); real providers arrive with notifications (Module 6) */
-  SMS_DRIVER: z.enum(["console"]).default("console"),
+  /** SMS: "console" logs the message (development); "msg91" sends through MSG91 with DLT template ids */
+  SMS_DRIVER: z.enum(["console", "msg91"]).default("console"),
+  MSG91_AUTH_KEY: z.string().optional(),
   /** the DLT template id registered for the sign-in code SMS */
   SMS_DLT_OTP_TEMPLATE_ID: z.string().default("1107000000000000000"),
+  /** the DLT template for "a notice from <school>: <title>. Open the app to read it." */
+  SMS_DLT_NOTICE_TEMPLATE_ID: z.string().default("1107000000000000001"),
   SMS_SENDER_ID: z.string().default("SCHERP"),
+  /** push: "console" logs the message (development); "expo" sends through Expo's push service */
+  PUSH_DRIVER: z.enum(["console", "expo"]).default("console"),
+  /** Expo access token, when push security is turned on for the project */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
+  /** WhatsApp: "off" until the platform has a WhatsApp Business number; "console" logs; "cloud" sends through Meta's Cloud API */
+  WHATSAPP_DRIVER: z.enum(["off", "console", "cloud"]).default("off"),
+  WHATSAPP_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  /** the approved template for notices: {{1}} school, {{2}} title */
+  WHATSAPP_NOTICE_TEMPLATE: z.string().default("school_notice"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
@@ -103,6 +116,12 @@ export function env(): Env {
   }
   if (parsed.data.NODE_ENV === "production" && parsed.data.SECRETS_KEY.toLowerCase() === DEV_SECRETS_KEY) {
     throw new Error("Invalid environment:\n  SECRETS_KEY: set your own value in production (openssl rand -hex 32)");
+  }
+  if (parsed.data.SMS_DRIVER === "msg91" && !parsed.data.MSG91_AUTH_KEY) {
+    throw new Error("Invalid environment:\n  MSG91_AUTH_KEY: required when SMS_DRIVER is msg91");
+  }
+  if (parsed.data.WHATSAPP_DRIVER === "cloud" && (!parsed.data.WHATSAPP_TOKEN || !parsed.data.WHATSAPP_PHONE_NUMBER_ID)) {
+    throw new Error("Invalid environment:\n  WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID: required when WHATSAPP_DRIVER is cloud");
   }
   if (parsed.data.STORAGE_DRIVER === "s3" && !parsed.data.S3_BUCKET) {
     throw new Error("Invalid environment:\n  S3_BUCKET: required when STORAGE_DRIVER is s3");

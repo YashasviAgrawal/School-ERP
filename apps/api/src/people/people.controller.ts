@@ -207,28 +207,30 @@ export class StaffController {
 }
 
 /** Who may ask to upload each kind of school file. */
-const UPLOAD_PERMISSION: Record<string, Perm> = {
-  "student-photo": "students.manage",
-  "student-document": "students.manage",
-  "staff-photo": "staff.manage",
-  import: "students.import",
+const UPLOAD_PERMISSION: Record<string, Perm[]> = {
+  "student-photo": ["students.manage"],
+  "student-document": ["students.manage"],
+  "staff-photo": ["staff.manage"],
+  import: ["students.import"],
+  "notice-attachment": ["notices.send_school", "notices.send_own"],
 };
 
 /**
  * A signed link to upload one of the school's files straight to the store;
- * the screen that uses it then attaches the file (photo, document, import).
+ * the screen that uses it then attaches the file (photo, document, import,
+ * notice attachment).
  */
 @Controller("uploads")
 export class UploadsController {
   constructor(private readonly files: FilesService) {}
 
-  @Permission("students.manage", "staff.manage", "students.import")
+  @Permission("students.manage", "staff.manage", "students.import", "notices.send_school", "notices.send_own")
   @Post()
   create(@Member() who: SchoolAccess, @Body(new ZodPipe(UploadRequest)) body: UploadRequest) {
     const needs = UPLOAD_PERMISSION[body.purpose];
     if (!needs) throw Errors.validation(`Uploads for "${body.purpose}" aren't made here.`);
     // an Excel import of staff needs "Add and edit staff" instead
-    const ok = can(who, needs) || (body.purpose === "import" && can(who, "staff.manage"));
+    const ok = needs.some((p) => can(who, p)) || (body.purpose === "import" && can(who, "staff.manage"));
     if (!ok) throw Errors.forbidden("upload this kind of file");
     return this.files.createUpload(who.schoolId, body);
   }
