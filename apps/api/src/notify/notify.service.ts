@@ -7,6 +7,9 @@ import { processor } from "../jobs/processors";
 import { PUSH_SENDER, type PushMessage, type PushResult, type PushSender, WHATSAPP_SENDER, type WhatsAppSender } from "./channels";
 import { SMS_SENDER, type SmsSender } from "./sms";
 
+/** Why a push was skipped for someone with no phone signed in: the notice detail counts these. */
+export const NO_APP = "No app on a phone";
+
 export const DELIVER_JOB = "deliver";
 
 /** A message for one person's inbox. */
@@ -141,7 +144,7 @@ export class NotifyService implements OnModuleInit {
     for (const n of plan.rows) {
       const tokens = devicesOf.get(n.userId) ?? [];
       const hasApp = tokens.length > 0;
-      if (!hasApp) out.push({ notificationId: n.id, channel: "push", status: "skipped", error: "No app on a phone" });
+      if (!hasApp) out.push({ notificationId: n.id, channel: "push", status: "skipped", error: NO_APP });
       else if (!n.urgent && muted.get(n.userId)?.has(n.category))
         out.push({ notificationId: n.id, channel: "push", status: "skipped", error: "Muted by them" });
       else

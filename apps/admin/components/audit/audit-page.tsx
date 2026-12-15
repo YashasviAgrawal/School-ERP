@@ -10,6 +10,8 @@ import {
   History,
   KeyRound,
   LogIn,
+  Megaphone,
+  MessageSquareText,
   Presentation,
   Search,
   Shapes,
@@ -33,7 +35,7 @@ import {
 import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn, toast } from "@erp/ui";
 import { PlatformVisits } from "./platform-visits";
 import { api, errorMessage } from "@/lib/api";
-import { dayLabel, formatTime, indiaDay } from "@/lib/format";
+import { dayLabel, formatDateTime, formatTime, indiaDay } from "@/lib/format";
 import { ErrorState, RequirePermission } from "../page-state";
 
 const KINDS = [
@@ -47,6 +49,8 @@ const KINDS = [
   { v: "subject.", label: "Subjects" },
   { v: "assignment.", label: "Class and subject teachers" },
   { v: "session.", label: "Academic years and promotion" },
+  { v: "notice.", label: "Notices" },
+  { v: "school.", label: "School settings" },
   { v: "role.", label: "Roles and permissions" },
   { v: "member.", label: "Team access" },
   { v: "auth.", label: "Sign-ins and passwords" },
@@ -65,6 +69,8 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   subject: { icon: BookOpenCheck, tone: "bg-muted text-foreground" },
   assignment: { icon: Presentation, tone: "bg-info-soft text-info" },
   session: { icon: CalendarRange, tone: "bg-primary/10 text-primary" },
+  notice: { icon: Megaphone, tone: "bg-warning-soft text-warning" },
+  school: { icon: MessageSquareText, tone: "bg-info-soft text-info" },
 };
 
 export function AuditPage() {
@@ -446,6 +452,37 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
       return <>made year-end decisions in {who}</>;
     case "session.rollover":
       return <>closed the year; {who} is now the current year</>;
+    case "notice.create":
+      return <>wrote the notice {who}</>;
+    case "notice.update":
+      return <>edited the notice {who}</>;
+    case "notice.send":
+      return (
+        <>
+          sent {a.scheduled ? "the scheduled notice" : "the notice"} {who}
+          {str(a.audience) && <> to {str(a.audience)}</>}
+          {typeof a.recipients === "number" && <> ({plural(a.recipients, "person", "people")})</>}
+        </>
+      );
+    case "notice.schedule":
+      return (
+        <>
+          scheduled the notice {who}
+          {str(a.sendAt) && <> for {formatDateTime(str(a.sendAt)!)}</>}
+        </>
+      );
+    case "notice.cancel":
+      return str(a.reason) ? (
+        <>
+          couldn&apos;t send {who} at its time ({str(a.reason)}); it is a draft again
+        </>
+      ) : (
+        <>cancelled the scheduled notice {who}</>
+      );
+    case "notice.delete":
+      return <>deleted the draft notice {who}</>;
+    case "school.notify":
+      return <>changed when notices also go by SMS and WhatsApp</>;
     default:
       return null;
   }

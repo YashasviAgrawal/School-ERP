@@ -40,7 +40,7 @@ import { DB, type Db, type Tx } from "../db/db.module";
 import { FilesService } from "../files/files.service";
 import { JobsService } from "../jobs/jobs.service";
 import { processor } from "../jobs/processors";
-import { NotifyService, monthStart, notifySettings } from "../notify/notify.service";
+import { NO_APP, NotifyService, monthStart, notifySettings } from "../notify/notify.service";
 
 export const SCHEDULED_NOTICE_JOB = "send-scheduled";
 
@@ -651,7 +651,7 @@ export class NoticesService implements OnModuleInit {
       }),
       n.status === "sent"
         ? tx.notificationDelivery.groupBy({
-            by: ["channel", "status"],
+            by: ["channel", "status", "error"],
             where: { schoolId, notification: { category: "notice", data: { path: ["noticeId"], equals: id } } },
             _count: { _all: true },
           })
@@ -677,9 +677,10 @@ export class NoticesService implements OnModuleInit {
     const bySection: NoticeGroupStats[] = sections
       .sort((a, b) => order(a) - order(b))
       .map((s) => ({ key: s.id, label: sectionLabel(s.class.name, s.name), ...stats(bySec.find((x) => x.sectionId === s.id)!) }));
-    const d = { push: 0, sms: 0, whatsapp: 0, failed: 0 };
+    const d = { push: 0, sms: 0, whatsapp: 0, failed: 0, noApp: 0 };
     for (const g of deliveries) {
       if (g.status === "failed") d.failed += g._count._all;
+      else if (g.status === "skipped" && g.channel === "push" && g.error === NO_APP) d.noApp += g._count._all;
       else if (g.status === "sent" && (g.channel === "push" || g.channel === "sms" || g.channel === "whatsapp")) d[g.channel] += g._count._all;
     }
     return {

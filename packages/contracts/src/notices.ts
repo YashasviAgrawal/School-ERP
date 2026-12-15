@@ -236,8 +236,8 @@ export const NoticeDetail = NoticeListItem.extend({
   byGroup: z.array(NoticeGroupStats),
   /** and per section, for parents and students */
   bySection: z.array(NoticeGroupStats),
-  /** how the message went out: pushes, texts and WhatsApp messages */
-  deliveries: z.object({ push: z.number().int(), sms: z.number().int(), whatsapp: z.number().int(), failed: z.number().int() }),
+  /** how the message went out: pushes, texts and WhatsApp messages; noApp: people with no phone signed in to get the push */
+  deliveries: z.object({ push: z.number().int(), sms: z.number().int(), whatsapp: z.number().int(), failed: z.number().int(), noApp: z.number().int() }),
   /** this person may still change it (a draft or a scheduled notice they may send) */
   canEdit: z.boolean(),
 });

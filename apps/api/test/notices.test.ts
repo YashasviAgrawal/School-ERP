@@ -240,7 +240,8 @@ describe("sending and reading", () => {
     expect(sms.lastTo(`+91${motherPhone}`)?.text ?? "").not.toContain("Notice from");
 
     const detail = await api.get(`/api/v2/notices/${noticeId}`).set(auth(admin));
-    expect(detail.body.deliveries).toEqual({ push: 1, sms: 0, whatsapp: 0, failed: 0 });
+    // the mother has no phone signed in yet
+    expect(detail.body.deliveries).toEqual({ push: 1, sms: 0, whatsapp: 0, failed: 0, noApp: 1 });
 
     // running it again sends nothing twice
     const before = push.outbox.length;
