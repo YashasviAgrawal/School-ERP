@@ -13,8 +13,8 @@
  *                School A's admin and sends School B's ids ({role},
  *                {member}, {device}…, see cross-school.test.ts) in the path,
  *                query or body. By default the answer must be 404; with
- *                expect "no-leak" (lists) it must succeed without a single
- *                School B id in it
+ *                expect "no-leak" (lists, and adds that take no id) it
+ *                must succeed without a single School B id in it
  *   platform     the console only (a platform token; a school's token is
  *                refused). Routes into one school's own data name it in the
  *                path (:schoolId) and carry visit: "read" | "write": they
@@ -104,4 +104,28 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/team/:id/sign-out": { kind: "school", probe: { method: "POST", path: "/api/v2/team/{member}/sign-out" } },
   "GET /api/v2/audit": { kind: "school", probe: { method: "GET", path: "/api/v2/audit?actorId={user}", expect: "no-leak" } },
   "GET /api/v2/audit/platform-visits": { kind: "school", probe: { method: "GET", path: "/api/v2/audit/platform-visits", expect: "no-leak" } },
+
+  // the academic structure (Module 5)
+  "GET /api/v2/academics/sessions": { kind: "school", probe: { method: "GET", path: "/api/v2/academics/sessions", expect: "no-leak" } },
+  "POST /api/v2/academics/sessions": { kind: "school", probe: { method: "POST", path: "/api/v2/academics/sessions", body: { name: "2040-41", startsOn: "2040-04-01", endsOn: "2041-03-31" }, expect: "no-leak" } },
+  "GET /api/v2/academics/structure": { kind: "school", probe: { method: "GET", path: "/api/v2/academics/structure?sessionId={session}" } },
+  "POST /api/v2/academics/quick-setup": { kind: "school", probe: { method: "POST", path: "/api/v2/academics/quick-setup", body: { sessionId: "{session}", classes: ["Class 1"], sections: ["A"] } } },
+  "POST /api/v2/academics/classes": { kind: "school", probe: { method: "POST", path: "/api/v2/academics/classes", body: { sessionId: "{session}", name: "Class 99" } } },
+  "PUT /api/v2/academics/classes/order": { kind: "school", probe: { method: "PUT", path: "/api/v2/academics/classes/order", body: { classIds: ["{class}"] } } },
+  "PATCH /api/v2/academics/classes/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/academics/classes/{class}", body: { name: "Taken over" } } },
+  "DELETE /api/v2/academics/classes/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/academics/classes/{class}" } },
+  "PUT /api/v2/academics/classes/:id/subjects": { kind: "school", probe: { method: "PUT", path: "/api/v2/academics/classes/{class}/subjects", body: { subjects: [] } } },
+  "POST /api/v2/academics/classes/:id/sections": { kind: "school", probe: { method: "POST", path: "/api/v2/academics/classes/{class}/sections", body: { name: "Z" } } },
+  "PATCH /api/v2/academics/sections/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/academics/sections/{section}", body: { room: "Taken over" } } },
+  "DELETE /api/v2/academics/sections/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/academics/sections/{section}" } },
+  "POST /api/v2/academics/subjects": { kind: "school", probe: { method: "POST", path: "/api/v2/academics/subjects", body: { name: "Probe subject" }, expect: "no-leak" } },
+  "PATCH /api/v2/academics/subjects/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/academics/subjects/{subject}", body: { active: false } } },
+  "DELETE /api/v2/academics/subjects/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/academics/subjects/{subject}" } },
+  "GET /api/v2/academics/teachers": { kind: "school", probe: { method: "GET", path: "/api/v2/academics/teachers", expect: "no-leak" } },
+  "PUT /api/v2/academics/sections/:id/class-teacher": { kind: "school", probe: { method: "PUT", path: "/api/v2/academics/sections/{section}/class-teacher", body: { membershipId: null } } },
+  "PUT /api/v2/academics/sections/:id/subjects/:subjectId/teacher": {
+    kind: "school",
+    probe: { method: "PUT", path: "/api/v2/academics/sections/{section}/subjects/{subject}/teacher", body: { membershipId: null } },
+  },
+  "GET /api/v2/academics/my-classes": { kind: "self", why: "The signed-in staff member's own assignments in the token's school; the route takes no id." },
 };

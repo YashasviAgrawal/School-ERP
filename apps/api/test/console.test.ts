@@ -133,7 +133,9 @@ describe("console: setting up a school", () => {
     const items = Object.fromEntries(res.body.school.checklist.map((c: { key: string; done: boolean; upcoming: string | null }) => [c.key, c]));
     expect(items.details.done && items.brand.done && items.plan.done && items.admin.done).toBe(true);
     expect(items["admin-signed-in"].done).toBe(false);
-    expect(items.classes.upcoming).toBe("Module 5");
+    expect(items.classes).toMatchObject({ done: false, upcoming: null });
+    const year = await w.db.school(schoolId, (tx) => tx.academicSession.findMany({ where: { schoolId } }));
+    expect(year.map((y) => y.status)).toEqual(["current"]);
     const user = await w.db.platform((tx) => tx.user.findUniqueOrThrow({ where: { email: adminEmail } }));
     made.users.push(user.id);
     expect(user.mustChangePassword).toBe(true);
@@ -304,6 +306,15 @@ describe("console: plans, reports and support", () => {
   });
 
   it("counts people across schools with the read-only report role", async () => {
+    // students on the rolls: one studying, one who has left (not counted)
+    await w.db.school(w.A.id, (tx) =>
+      tx.student.createMany({
+        data: [
+          { schoolId: w.A.id, admissionNo: `C-${w.tag}-1`, name: "On the rolls" },
+          { schoolId: w.A.id, admissionNo: `C-${w.tag}-2`, name: "Has left", status: "left" },
+        ],
+      }),
+    );
     const o = await api.get("/api/v2/platform/overview").set(bearer(support));
     expect(o.status).toBe(200);
     const a = o.body.schools.find((s: { id: string }) => s.id === w.A.id);

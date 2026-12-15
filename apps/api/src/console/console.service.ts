@@ -24,7 +24,7 @@ import {
   inPlan,
   permissionInfo,
 } from "@erp/contracts";
-import { Prisma, audit, ensureDefaultRoles, hashPassword } from "@erp/db";
+import { Prisma, audit, ensureCurrentSession, ensureDefaultRoles, hashPassword } from "@erp/db";
 import { AppError, Errors } from "../common/errors";
 import { env } from "../config/env";
 import type { PlatformAccess } from "../auth/access";
@@ -35,6 +35,9 @@ import type { Visit } from "./visit.guard";
 import { brandJson, logoUrl, readBrand } from "../platform/brand";
 import { FilesService } from "../files/files.service";
 import { FILE_STORE, type FileStore } from "../files/store";
+
+/** The current year's classes and sections, for the set-up checklist. */
+type YearCounts = { year: string; classes: number; sections: number };
 
 /** The console user acting, and where the request came from (for the logs). */
 export type Actor = { who: PlatformAccess; ip: string | null; requestId: string | null };
@@ -91,10 +94,9 @@ export class ConsoleService {
   async counts(schoolIds?: string[]): Promise<Map<string, SchoolCounts>> {
     const filter = schoolIds ? "where m.school_id = any($1::uuid[])" : "";
     const params = schoolIds ? [schoolIds] : [];
-    const people = await this.report.query<{ school_id: string; staff: number; students: number; parents: number }>(
+    const people = await this.report.query<{ school_id: string; staff: number; parents: number }>(
       `select m.school_id,
               count(*) filter (where r.audience = 'staff')::int as staff,
-              count(*) filter (where r.audience = 'student')::int as students,
               count(*) filter (where r.audience = 'parent')::int as parents
          from memberships m
          join roles r on r.school_id = m.school_id and r.id = m.role_id
@@ -110,8 +112,17 @@ export class ConsoleService {
         group by t.school_id`,
       params,
     );
+    // students on the rolls (Module 5), not student sign-ins
+    const students = await this.report.query<{ school_id: string; n: number }>(
+      `select st.school_id, count(*)::int as n
+         from students st
+        where st.status = 'active' ${schoolIds ? "and st.school_id = any($1::uuid[])" : ""}
+        group by st.school_id`,
+      params,
+    );
     const out = new Map<string, SchoolCounts>();
-    for (const p of people) out.set(p.school_id, { staff: p.staff, students: p.students, parents: p.parents, activeLast7Days: 0 });
+    for (const p of people) out.set(p.school_id, { staff: p.staff, students: 0, parents: p.parents, activeLast7Days: 0 });
+    for (const st of students) out.set(st.school_id, { ...(out.get(st.school_id) ?? EMPTY_COUNTS), students: st.n });
     for (const a of active) out.set(a.school_id, { ...(out.get(a.school_id) ?? EMPTY_COUNTS), activeLast7Days: a.n });
     return out;
   }
@@ -192,16 +203,25 @@ export class ConsoleService {
       [s.id],
     );
     const a = admins[0] ?? { n: 0, first_login: null };
+    const [year] = await this.report.query<YearCounts>(
+      `select y.name as year,
+              (select count(*)::int from classes c where c.school_id = y.school_id and c.session_id = y.id) as classes,
+              (select count(*)::int from sections x join classes c on c.school_id = x.school_id and c.id = x.class_id
+                where x.school_id = y.school_id and c.session_id = y.id) as sections
+         from academic_sessions y
+        where y.school_id = $1 and y.status = 'current'`,
+      [s.id],
+    );
     return {
       ...this.view(s, counts),
       modules: s.plan?.modules.map((m) => m.module) ?? [],
       limits: limitsOf(s.plan?.limits),
-      checklist: this.checklist(s, counts, a.n, a.first_login),
+      checklist: this.checklist(s, counts, a.n, a.first_login, year ?? null),
     };
   }
 
   /** What is left before the school runs on its own; later modules fill in their items. */
-  private checklist(s: SchoolRow, counts: SchoolCounts, admins: number, firstLogin: Date | null): ChecklistItem[] {
+  private checklist(s: SchoolRow, counts: SchoolCounts, admins: number, firstLogin: Date | null, year: YearCounts | null): ChecklistItem[] {
     const brand = brandOf(s);
     const address = (s.address ?? {}) as SchoolAddress;
     const item = (key: string, label: string, done: boolean, detail: string, upcoming: string | null = null): ChecklistItem => ({
@@ -247,8 +267,22 @@ export class ConsoleService {
         counts.staff >= 3,
         `${counts.staff} staff so far. The admin adds the principal, accounts and front office from Team access.`,
       ),
-      item("classes", "Classes, sections and subjects", false, "Set up from the admin panel.", "Module 5"),
-      item("students", "Students and parents", false, "Imported from the Excel template.", "Module 5"),
+      item(
+        "classes",
+        "Classes, sections and subjects",
+        Boolean(year?.classes),
+        year?.classes
+          ? `${year.classes} ${year.classes === 1 ? "class" : "classes"}, ${year.sections} ${year.sections === 1 ? "section" : "sections"} in ${year.year}`
+          : "The admin sets them up in Classes, in one step for a usual school.",
+      ),
+      item(
+        "students",
+        "Students and parents",
+        counts.students > 0,
+        counts.students > 0
+          ? `${counts.students} ${counts.students === 1 ? "student" : "students"}, ${counts.parents} ${counts.parents === 1 ? "parent" : "parents"}`
+          : "Added in Students, or imported from the Excel template.",
+      ),
       item("fees", "Fee structure", false, "Fee heads and instalments for the year.", "Module 10"),
       item("live", "Live", s.status === "active", s.status === "active" ? "The school is live." : "Switch from trial to live when they are ready."),
     ];
@@ -410,6 +444,8 @@ export class ConsoleService {
               brand: { color: input.brand.color, ...(input.brand.appName ? { appName: input.brand.appName } : {}) },
             },
           });
+          // its first academic year, so the school can set up classes straight away
+          await ensureCurrentSession(tx, id);
           await this.visitRow(tx, a, id, "Set up the school", "POST", "/api/v2/platform/schools");
           await this.auditAs(tx, a, id, {
             action: "school.create",

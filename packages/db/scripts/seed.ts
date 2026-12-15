@@ -3,6 +3,7 @@ import { MODULE_KEYS, type ModuleKey, type SystemRoleKey } from "@erp/contracts"
 import { Client } from "pg";
 import { createDb } from "../src/client";
 import { DEV_SECRETS_KEY, encryptSecret, hashPassword } from "../src/crypto";
+import { ensureCurrentSession } from "../src/academics";
 import { ensureDefaultRoles } from "../src/roles";
 import { ownerUrl } from "./urls";
 
@@ -153,6 +154,68 @@ async function seedPeople() {
   }
 }
 
+/**
+ * Demo classes, sections and subjects for the current year, and the demo
+ * teachers' classes. A school that already has classes this year is left as
+ * it is, so a re-run never undoes changes made in the admin panel.
+ */
+const EARLY = ["English", "Hindi", "Mathematics", "Art", "Music"];
+const PRIMARY = ["English", "Hindi", "Mathematics", "Environmental Studies", "Computer Science", "General Knowledge", "Art", "Physical Education"];
+const MIDDLE = ["English", "Hindi", "Mathematics", "Science", "Social Science", "Sanskrit", "Computer Science", "Art", "Physical Education"];
+const ACADEMICS: Record<string, { classes: { name: string; sections: string[]; subjects: string[] }[]; teachers: { phone: string; classTeacherOf?: string; subjects?: [string, string][] }[] }> = {
+  STANTHONY: {
+    classes: [
+      ...["Nursery", "LKG", "UKG"].map((name) => ({ name, sections: ["A", "B"], subjects: EARLY })),
+      ...[1, 2, 3, 4, 5].map((n) => ({ name: `Class ${n}`, sections: ["A", "B"], subjects: PRIMARY })),
+      ...[6, 7, 8, 9, 10].map((n) => ({ name: `Class ${n}`, sections: n <= 8 ? ["A", "B", "C"] : ["A", "B"], subjects: MIDDLE })),
+    ],
+    // Sunita Verma: class teacher of 6 A, and teaches mathematics in three sections
+    teachers: [{ phone: "+919810000005", classTeacherOf: "Class 6/A", subjects: [["Class 6/A", "Mathematics"], ["Class 6/B", "Mathematics"], ["Class 7/A", "Mathematics"]] }],
+  },
+  GREENVALLEY: {
+    classes: [1, 2, 3, 4, 5].map((n) => ({ name: `Class ${n}`, sections: ["A"], subjects: PRIMARY })),
+    teachers: [{ phone: "+919810000012", classTeacherOf: "Class 3/A", subjects: [["Class 3/A", "English"], ["Class 4/A", "English"]] }],
+  },
+};
+
+async function seedAcademics() {
+  const db = createDb(ownerUrl(), { max: 2 });
+  try {
+    const schools = await db.platform((tx) => tx.school.findMany({ where: { code: { in: Object.keys(ACADEMICS) } }, select: { id: true, code: true } }));
+    for (const school of schools) {
+      const plan = ACADEMICS[school.code]!;
+      const schoolId = school.id;
+      const made = await db.school(schoolId, async (tx) => {
+        const year = await ensureCurrentSession(tx, schoolId);
+        if (await tx.schoolClass.count({ where: { schoolId, sessionId: year.id } })) return null;
+        const subjectId = new Map<string, string>();
+        for (const name of new Set(plan.classes.flatMap((k) => k.subjects))) {
+          const found = await tx.subject.findFirst({ where: { schoolId, name } });
+          const kind = /^(Art|Music|Physical Education|General Knowledge)$/.test(name) ? "co_scholastic" : "scholastic";
+          subjectId.set(name, (found ?? (await tx.subject.create({ data: { schoolId, name, kind } }))).id);
+        }
+        const sectionId = new Map<string, string>();
+        for (const [i, k] of plan.classes.entries()) {
+          const c = await tx.schoolClass.create({ data: { schoolId, sessionId: year.id, name: k.name, position: i + 1 } });
+          for (const name of k.sections) sectionId.set(`${k.name}/${name}`, (await tx.section.create({ data: { schoolId, classId: c.id, name } })).id);
+          await tx.classSubject.createMany({ data: k.subjects.map((s) => ({ schoolId, classId: c.id, subjectId: subjectId.get(s)! })) });
+        }
+        for (const t of plan.teachers) {
+          const m = await tx.membership.findFirst({ where: { schoolId, user: { phone: t.phone }, role: { key: "teacher" } } });
+          if (!m) continue;
+          if (t.classTeacherOf) await tx.teacherAssignment.create({ data: { schoolId, sectionId: sectionId.get(t.classTeacherOf)!, membershipId: m.id, kind: "class_teacher" } });
+          for (const [section, subject] of t.subjects ?? [])
+            await tx.teacherAssignment.create({ data: { schoolId, sectionId: sectionId.get(section)!, membershipId: m.id, kind: "subject_teacher", subjectId: subjectId.get(subject)! } });
+        }
+        return { year: year.name, classes: plan.classes.length, sections: sectionId.size };
+      });
+      console.log(made ? `${school.code}: ${made.classes} classes, ${made.sections} sections in ${made.year}` : `${school.code}: classes already set up, left as they are`);
+    }
+  } finally {
+    await db.disconnect();
+  }
+}
+
 async function main() {
   if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
     throw new Error("The seed adds demo schools and people with known passwords. It does not run with NODE_ENV=production.");
@@ -196,6 +259,7 @@ async function main() {
     await db.end();
   }
   await seedPeople();
+  await seedAcademics();
 }
 
 main().catch((e: unknown) => {

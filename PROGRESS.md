@@ -12,7 +12,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | 2 | Multi-school data core (the three locks) | ✅ | Prisma 7 schema and migrations, FORCE RLS on every school table, `db.school()`, audit and platform access logs, files service, route registry; 19 database and 19 API tests |
 | 3 | Identity, roles & permissions ★ | ✅ | Every role signs in its own way (admin panel and app), roles and permissions editor, team access, audit log, switching school; 74 API, 17 app tests; checked in a browser |
 | 4 | Platform console | ✅ | Console sign-in with an authenticator, overview, schools, a five-step new-school wizard, school page (status, plan, brand and logo, admins, support view, visits, export), plans, team; the admin panel at the school's own address, forced password change and Platform visits tab; 22 console tests; checked in a browser |
-| 5 | Academic structure & people | ⬜ | |
+| 5 | Academic structure & people | 🟡 | Part 1: years, classes, sections, subjects and teacher assignments (API, seed, console checklist); students, import, certificates, rollover and the screens next |
 | 6 | Mobile app, notifications & notices | ⬜ | |
 | 7 | Attendance & timetable | ⬜ | |
 | 8 | Syllabus, pacing, teacher daily log & homework | ⬜ | |
@@ -22,6 +22,16 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-15 · Module 5 (part 1) — Academic structure: years, classes, sections, subjects and who teaches where
+- **Database:** one migration for all of Module 5: academic years, classes (in the school's order), sections, subjects, a class's subjects (with periods a week), teacher assignments, and the people tables the next parts fill (students, enrolments, guardians, documents, staff details, number series, certificates, import batches). Every table carries the school and composite keys to its parents, and gets FORCE row-level security from `erp_secure_school_tables()` (now 23 school tables). The database itself allows one current year per school, one class teacher per section, one teacher per subject in a section, and one primary guardian. Schools already on the platform get the current year, and their School admin, Principal and Front office roles get the new **Issue certificates** permission.
+- **Every school has a current year:** April to March, named like 2026-27, worked out from today's date where the school is (its time zone). It is made when the console creates a school, and on first use for any school that has none.
+- **API (`/api/v2/academics`):** years (and adding next year ahead of the rollover); the whole structure of a year in one answer (classes with sections, students per section, class teacher and subject teachers, the class's subjects, and every subject with how many classes teach it); **quick set-up** of classes, sections and subjects in one step (names already there are skipped); add, rename, reorder and remove classes; add, edit and remove sections (room, capacity); subjects with a code and "marks subject" or "grade-only activity"; set a class's subjects; pick a class teacher or a subject teacher from the school's staff; and **my classes** for the signed-in teacher. Reading is open to anyone who works with classes; changes need *Set up classes, sections and subjects* or *Assign class and subject teachers*. Every change is audited with names before and after.
+- **Guards:** a class or section with students can't be removed; a capacity below the students already in a section is refused; a subject a class teaches can't be deleted (switch it off to keep its history); a subject teacher only for a subject the class has; removing a subject from a class removes its teachers there; only staff of this school can be given a class; a closed year can't be changed.
+- **Deleting a whole school still works:** the links that stop a year, section or subject being removed while in use are checked at the end of the transaction, so removing a school (which removes them all together) isn't blocked by the order Postgres happens to cascade in.
+- **Console:** the school checklist's *Classes, sections and subjects* step is now real ("13 classes, 29 sections in 2026-27"), and *Students and parents* counts students on the rolls rather than student sign-ins (as do the overview and school list).
+- **Seed:** St. Anthony's has Nursery to Class 10 (29 sections) with their subjects, Sunita Verma as class teacher of 6 A and teaching mathematics in 6 A, 6 B and 7 A; Green Valley has Classes 1 to 5 with Kavita Rao as class teacher of 3 A. A school that already has classes is left as it is.
+- **Checked:** 19 new API tests (years, quick set-up, classes, sections, subjects, teachers, my classes, permissions, guards, a closed year); every new route in the cross-school registry, probed with School B's year, class, section and subject (all 404, B's rows untouched); the migrations applied to an empty database with no drift from the schema; Sunita's classes from the running API. API 134, db 30 tests; the whole monorepo's typecheck and lint.
 
 ### 2026-12-14 · Module 4 (part 2) — The console screens, and the school's side in the admin panel
 - **Console sign-in:** work email, password and the six-digit authenticator code (it signs in on the sixth digit; a code can't be used twice). Someone with a temporary password sees only **Choose your own password** until they do. In development, "Fill in the demo account" works out the current code in the browser.
@@ -115,8 +125,8 @@ _Newest first. Each entry: date · module · what changed._
 - Started this rebuild on its own branch, `claude/erp-v2-monorepo`, from `main`. The first build (single Next.js app with Drizzle) stays on `claude/vigilant-cerf-9dkx5x`; its working domain logic is ported here module by module.
 
 ## Pending (next up)
-- Module 5 next: academic structure (sessions, classes, sections, subjects) and people (students with guardians, staff, admissions, Excel import), with the onboarding checklist's "classes" and "students" steps.
-- The console's time zone stays Asia/Kolkata in the wizard; the API takes another when a school outside India comes.
+- Module 5 next: students (admission, profile, guardians linked by phone, documents and photo, status), staff details, then Excel import, certificates and the year rollover, then the admin screens (Classes, Students, Staff).
+- The console's time zone stays Asia/Kolkata in the wizard; the API takes another when a school outside India comes. The current year is worked out in the school's own time zone.
 - Fee totals in the all-schools overview join when Fees (Module 10) lands.
 - The app's quick unlock (PIN or fingerprint) and role-based tabs arrive with Module 6, with the first screens that have data.
 - The school's own upload endpoints (photos, attachments) arrive with the first school screen that uploads (Module 5); the console's logo upload is the first user of the files service.
@@ -155,3 +165,6 @@ _Newest first. Each entry: date · module · what changed._
 | 2026-12-14 | Repeated looks are grouped in the visits views, never skipped when written | A support call opens several screens and the school should read it as one visit, but Lock 1 keeps a row for every request |
 | 2026-12-14 | The console asks for a visit reason once per school per tab and keeps it in `sessionStorage` | A reason for every click would be ignored; one reason per sitting is what the school needs, and closing the tab forgets it |
 | 2026-12-14 | File and logo links are marked `Cross-Origin-Resource-Policy: cross-origin`; everything else keeps Helmet's `same-origin` | The web apps show logos and photos from the API's origin, as they will from S3; JSON answers stay closed to other origins |
+| 2026-12-15 | One migration for all of Module 5, applied before its screens | The people tables depend on the structure's; one migration keeps a half-built module from needing a second schema change |
+| 2026-12-15 | "In use" links (enrolment to year and section, class subject to subject) are checked at commit (`DEFERRABLE INITIALLY DEFERRED`) | Postgres checks each cascaded delete on its own, so deleting a school failed depending on cascade order; the check at commit still stops a year, section or subject in use being removed |
+| 2026-12-15 | The current academic year comes from today's date in the school's time zone, and is made on first use if missing | Every school, old or new, always has one; April 1 turns over at the school's midnight, not UTC's |

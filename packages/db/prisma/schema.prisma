@@ -89,6 +89,11 @@ model School {
   refreshTokens  RefreshToken[]
   studentLogins  StudentLogin[]
   exports        SchoolExport[]
+  sessions       AcademicSession[]
+  subjects       Subject[]
+  students       Student[]
+  numberSeries   NumberSeries[]
+  imports        ImportBatch[]
 
   @@map("schools")
 }
@@ -170,6 +175,7 @@ model User {
   memberships   Membership[]
   refreshTokens RefreshToken[]
   studentLogins StudentLogin[]
+  guardianOf    StudentGuardian[]
 
   @@map("users")
 }
@@ -289,10 +295,14 @@ model File {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  replaces File?          @relation("FileVersions", fields: [schoolId, replacesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
-  versions File[]         @relation("FileVersions")
-  exports  SchoolExport[]
+  school        School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  replaces      File?             @relation("FileVersions", fields: [schoolId, replacesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  versions      File[]            @relation("FileVersions")
+  exports       SchoolExport[]
+  studentPhotos Student[]         @relation("StudentPhoto")
+  staffPhotos   StaffProfile[]    @relation("StaffPhoto")
+  documents     StudentDocument[] @relation("StudentDocuments")
+  certificates  Certificate[]     @relation("CertificateFile")
 
   @@unique([schoolId, id])
   @@unique([schoolId, key])
@@ -377,10 +387,12 @@ model Membership {
   createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  school        School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role          Role           @relation(fields: [schoolId, roleId], references: [schoolId, id], onDelete: Restrict, onUpdate: NoAction)
+  school        School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role          Role                @relation(fields: [schoolId, roleId], references: [schoolId, id], onDelete: Restrict, onUpdate: NoAction)
   refreshTokens RefreshToken[]
+  assignments   TeacherAssignment[]
+  staffProfile  StaffProfile?
 
   @@unique([schoolId, id])
   @@unique([schoolId, userId, roleId])
@@ -434,4 +446,395 @@ model StudentLogin {
   @@unique([schoolId, admissionNo])
   @@unique([schoolId, userId])
   @@map("student_logins")
+}
+
+// ---------------------------------------------------------------------------
+// Module 5: academic structure and people
+// ---------------------------------------------------------------------------
+
+enum SessionStatus {
+  upcoming
+  current
+  closed
+
+  @@map("session_status")
+}
+
+/// An academic year ("2026-27"). One is current at a time; classes and
+/// enrolments belong to a year, so last year's register stays as it was.
+model AcademicSession {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  schoolId  String        @map("school_id") @db.Uuid
+  name      String
+  startsOn  DateTime      @map("starts_on") @db.Date
+  endsOn    DateTime      @map("ends_on") @db.Date
+  status    SessionStatus @default(upcoming)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classes      SchoolClass[]
+  enrolments   Enrolment[]
+  certificates Certificate[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@map("academic_sessions")
+}
+
+/// A class in one year ("Class 6", "UKG"), in the school's order.
+model SchoolClass {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  name      String
+  /// the school's order: Nursery first, Class 12 last
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session  AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  sections Section[]
+  subjects ClassSubject[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sessionId, name])
+  @@map("classes")
+}
+
+/// A section of a class ("6 A"): the group a register, a timetable and a class teacher belong to.
+model Section {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  classId   String   @map("class_id") @db.Uuid
+  name      String
+  room      String?
+  capacity  Int?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  class       SchoolClass         @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  assignments TeacherAssignment[]
+  enrolments  Enrolment[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, classId, name])
+  @@map("sections")
+}
+
+enum SubjectKind {
+  scholastic
+  co_scholastic
+
+  @@map("subject_kind")
+}
+
+/// A subject the school teaches ("Mathematics"), the same from year to year.
+model Subject {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  schoolId  String      @map("school_id") @db.Uuid
+  name      String
+  code      String?
+  kind      SubjectKind @default(scholastic)
+  active    Boolean     @default(true)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classes     ClassSubject[]
+  assignments TeacherAssignment[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@map("subjects")
+}
+
+/// A subject taught in a class this year.
+model ClassSubject {
+  id             String @id @default(uuid(7)) @db.Uuid
+  schoolId       String @map("school_id") @db.Uuid
+  classId        String @map("class_id") @db.Uuid
+  subjectId      String @map("subject_id") @db.Uuid
+  periodsPerWeek Int?   @map("periods_per_week")
+
+  class   SchoolClass @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject Subject     @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, classId, subjectId])
+  @@map("class_subjects")
+}
+
+enum AssignmentKind {
+  class_teacher
+  subject_teacher
+
+  @@map("assignment_kind")
+}
+
+/// Who teaches where: a section's class teacher, or a subject's teacher in a
+/// section. "Own classes only" permissions follow these rows.
+model TeacherAssignment {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  schoolId     String         @map("school_id") @db.Uuid
+  sectionId    String         @map("section_id") @db.Uuid
+  membershipId String         @map("membership_id") @db.Uuid
+  kind         AssignmentKind
+  subjectId    String?        @map("subject_id") @db.Uuid
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  section    Section    @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  membership Membership @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject    Subject?   @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, membershipId])
+  @@index([schoolId, sectionId])
+  @@map("teacher_assignments")
+}
+
+enum Gender {
+  male
+  female
+  other
+
+  @@map("gender")
+}
+
+enum StudentStatus {
+  active
+  left
+  tc_issued
+
+  @@map("student_status")
+}
+
+/// A student of the school, across the years they study there.
+model Student {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  schoolId       String        @map("school_id") @db.Uuid
+  admissionNo    String        @map("admission_no")
+  name           String
+  gender         Gender?
+  dateOfBirth    DateTime?     @map("date_of_birth") @db.Date
+  admissionDate  DateTime?     @map("admission_date") @db.Date
+  bloodGroup     String?       @map("blood_group")
+  category       String?
+  religion       String?
+  motherTongue   String?       @map("mother_tongue")
+  address        String?
+  previousSchool String?       @map("previous_school")
+  status         StudentStatus @default(active)
+  leftOn         DateTime?     @map("left_on") @db.Date
+  leftReason     String?       @map("left_reason")
+  photoFileId    String?       @map("photo_file_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school       School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  photo        File?             @relation("StudentPhoto", fields: [schoolId, photoFileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  enrolments   Enrolment[]
+  guardians    StudentGuardian[]
+  documents    StudentDocument[]
+  certificates Certificate[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, admissionNo])
+  @@index([schoolId, name])
+  @@map("students")
+}
+
+enum EnrolmentStatus {
+  studying
+  promoted
+  detained
+  left
+
+  @@map("enrolment_status")
+}
+
+/// A student's place in one year: the section and roll number. Rollover
+/// closes this year's row and opens next year's.
+model Enrolment {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  schoolId  String          @map("school_id") @db.Uuid
+  studentId String          @map("student_id") @db.Uuid
+  sessionId String          @map("session_id") @db.Uuid
+  sectionId String          @map("section_id") @db.Uuid
+  rollNo    Int?            @map("roll_no")
+  status    EnrolmentStatus @default(studying)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student Student         @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  session AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  section Section         @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, studentId, sessionId])
+  @@unique([schoolId, sectionId, rollNo])
+  @@index([schoolId, sectionId])
+  @@map("enrolments")
+}
+
+enum GuardianRelation {
+  father
+  mother
+  guardian
+
+  @@map("guardian_relation")
+}
+
+/// A parent or guardian of a student: a person (found by mobile number) with
+/// the school's Parent role, who sees this child in the app.
+model StudentGuardian {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  schoolId  String           @map("school_id") @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  relation  GuardianRelation
+  /// the first person the school calls
+  primary   Boolean          @default(false)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  student Student @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, studentId, userId])
+  @@index([schoolId, userId])
+  @@map("student_guardians")
+}
+
+/// A document kept with a student (birth certificate, previous TC…).
+model StudentDocument {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  fileId    String   @map("file_id") @db.Uuid
+  /// birth_certificate, previous_tc, id_proof, address_proof, other
+  kind      String
+  label     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  student Student @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  file    File    @relation("StudentDocuments", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId])
+  @@map("student_documents")
+}
+
+/// A staff member's details beside their sign-in (the membership).
+model StaffProfile {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  schoolId      String    @map("school_id") @db.Uuid
+  membershipId  String    @map("membership_id") @db.Uuid
+  employeeNo    String?   @map("employee_no")
+  designation   String?
+  department    String?
+  joinedOn      DateTime? @map("joined_on") @db.Date
+  gender        Gender?
+  dateOfBirth   DateTime? @map("date_of_birth") @db.Date
+  qualification String?
+  address       String?
+  photoFileId   String?   @map("photo_file_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  membership Membership @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  photo      File?      @relation("StaffPhoto", fields: [schoolId, photoFileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, membershipId])
+  @@unique([schoolId, employeeNo])
+  @@map("staff_profiles")
+}
+
+/// Running numbers (certificates now, receipts later): one row per series,
+/// taken under a row lock so two clerks never get the same number.
+model NumberSeries {
+  id       String @id @default(uuid(7)) @db.Uuid
+  schoolId String @map("school_id") @db.Uuid
+  /// e.g. "certificate:bonafide:2026-27"
+  key      String
+  next     Int    @default(1)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, key])
+  @@map("number_series")
+}
+
+enum CertificateKind {
+  bonafide
+  transfer
+  character
+
+  @@map("certificate_kind")
+}
+
+/// An issued certificate: its number, what it said (kept as issued) and its PDF.
+model Certificate {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  schoolId     String          @map("school_id") @db.Uuid
+  studentId    String          @map("student_id") @db.Uuid
+  sessionId    String?         @map("session_id") @db.Uuid
+  kind         CertificateKind
+  number       String
+  purpose      String?
+  /// what the certificate says, as it was on the day (name, class, dates, conduct…)
+  details      Json            @default("{}")
+  /// queued, ready or failed (the PDF is made by the worker)
+  status       String          @default("queued")
+  fileId       String?         @map("file_id") @db.Uuid
+  error        String?
+  issuedBy     String?         @map("issued_by") @db.Uuid
+  issuedByName String?         @map("issued_by_name")
+  issuedAt     DateTime        @default(now()) @map("issued_at") @db.Timestamptz(3)
+  cancelledAt  DateTime?       @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason String?         @map("cancel_reason")
+
+  student Student          @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  session AcademicSession? @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  file    File?            @relation("CertificateFile", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, number])
+  @@index([schoolId, studentId])
+  @@index([schoolId, issuedAt(sort: Desc)])
+  @@map("certificates")
+}
+
+enum ImportKind {
+  students
+  staff
+
+  @@map("import_kind")
+}
+
+/// An Excel upload checked row by row: previewed first, then added in one go.
+model ImportBatch {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  schoolId    String     @map("school_id") @db.Uuid
+  kind        ImportKind
+  fileName    String     @map("file_name")
+  /// previewed, committed or discarded
+  status      String     @default("previewed")
+  totalRows   Int        @map("total_rows")
+  validRows   Int        @map("valid_rows")
+  /// every row as read, with its problems: [{ row, values, errors }]
+  rows        Json
+  /// what was added when committed
+  result      Json?
+  createdBy   String?    @map("created_by") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  committedAt DateTime?  @map("committed_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@map("import_batches")
 }

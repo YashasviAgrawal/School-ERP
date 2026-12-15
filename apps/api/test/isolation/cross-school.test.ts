@@ -24,12 +24,23 @@ beforeAll(async () => {
   await w.db.school(w.B.id, (tx) =>
     tx.auditLog.create({ data: { schoolId: w.B.id, actorId: w.people.accountantB.id, actorType: "user", action: "role.update", entity: "role", entityId: customRole.id } }),
   );
+  // School B's year, class, section and subject, with a teacher assigned
+  const academics = await w.db.school(w.B.id, async (tx) => {
+    const session = await tx.academicSession.create({ data: { schoolId: w.B.id, name: "2026-27", startsOn: new Date("2026-04-01"), endsOn: new Date("2027-03-31"), status: "current" } });
+    const k = await tx.schoolClass.create({ data: { schoolId: w.B.id, sessionId: session.id, name: "Class 6", position: 1 } });
+    const section = await tx.section.create({ data: { schoolId: w.B.id, classId: k.id, name: "A", room: "B's room" } });
+    const subject = await tx.subject.create({ data: { schoolId: w.B.id, name: "B's subject" } });
+    await tx.classSubject.create({ data: { schoolId: w.B.id, classId: k.id, subjectId: subject.id } });
+    await tx.teacherAssignment.create({ data: { schoolId: w.B.id, sectionId: section.id, membershipId: w.m.adminB.id, kind: "class_teacher" } });
+    return { session: session.id, class: k.id, section: section.id, subject: subject.id };
+  });
   ids = {
     device: deviceB,
     role: w.B.roles.teacher,
     customRole: customRole.id,
     member: w.m.accountantB.id,
     user: w.people.accountantB.id,
+    ...academics,
   };
 });
 afterAll(async () => {
@@ -59,7 +70,7 @@ describe("lock 3: School A asks for School B's records", () => {
     const res = await api[method](path).set("authorization", `Bearer ${tokenA}`).send(body);
     const seen = `${rule.probe.method} ${path} → ${res.status} ${JSON.stringify(res.body).slice(0, 300)}`;
     if (rule.probe.expect === "no-leak") {
-      expect(res.status, seen).toBe(200);
+      expect([200, 201], seen).toContain(res.status);
       const text = JSON.stringify(res.body);
       const leaked = Object.entries(ids).filter(([, id]) => text.includes(id)).map(([k]) => k);
       expect(leaked, seen).toEqual([]);
@@ -77,5 +88,11 @@ describe("lock 3: School A asks for School B's records", () => {
     expect(role?.name).toBe("B's own role");
     const teacher = await w.db.school(w.B.id, (tx) => tx.rolePermission.count({ where: { roleId: ids.role } }));
     expect(teacher).toBeGreaterThan(0);
+    const section = await w.db.school(w.B.id, (tx) => tx.section.findFirst({ where: { id: ids.section }, include: { class: true, assignments: true } }));
+    expect(section?.room).toBe("B's room");
+    expect(section?.class.name).toBe("Class 6");
+    expect(section?.assignments).toHaveLength(1);
+    const subject = await w.db.school(w.B.id, (tx) => tx.subject.findFirst({ where: { id: ids.subject } }));
+    expect(subject?.active).toBe(true);
   });
 });

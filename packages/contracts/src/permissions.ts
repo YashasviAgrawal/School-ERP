@@ -44,6 +44,7 @@ export const PERMISSION_GROUPS = [
       { key: "guardians.view", label: "See parents' phone numbers", assignable: true },
       { key: "staff.view", label: "See staff" },
       { key: "staff.manage", label: "Add and edit staff" },
+      { key: "certificates.issue", label: "Issue certificates", description: "Bonafide, transfer and character certificates, numbered and kept as issued." },
     ],
   },
   {
@@ -239,6 +240,7 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
       "students.view",
       "guardians.view",
       "staff.view",
+      "certificates.issue",
       "attendance.view",
       "attendance.edit_past",
       "timetable.view",
@@ -271,7 +273,7 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
     audience: "staff",
     color: "#d97706",
     editable: true,
-    grants: all(["students.view", "students.manage", "students.import", "guardians.view", "staff.view", "timetable.view", "fees.view", "fees.collect"]),
+    grants: all(["students.view", "students.manage", "students.import", "guardians.view", "staff.view", "certificates.issue", "timetable.view", "fees.view", "fees.collect"]),
   },
   {
     key: "teacher",

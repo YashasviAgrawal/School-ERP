@@ -17,6 +17,7 @@ import { HealthModule } from "./health/health.module";
 import { JobsModule } from "./jobs/jobs.module";
 import { SmsModule } from "./notify/sms";
 import { RolesModule } from "./roles/roles.controller";
+import { AcademicsModule } from "./academics/academics.controller";
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { RolesModule } from "./roles/roles.controller";
     AuthModule,
     RolesModule,
     ConsoleModule,
+    AcademicsModule,
     JobsModule,
     FilesModule,
     HealthModule,

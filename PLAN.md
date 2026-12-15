@@ -181,7 +181,7 @@ Acceptance: from an empty database, a new school with its admin, plan and brand 
 
 ### Module 5 — Academic structure & people
 **Goal:** a real school on the system. **Plan refs:** Move order "students, classes and staff"; Staff "admissions, certificates"; Onboard schools 2–10 "data import from Excel".
-- [ ] Sessions (academic years), classes, sections, subjects per class, teacher assignments (class teacher / subject teacher) — drives the teacher class scope
+- [x] Sessions (academic years), classes, sections, subjects per class, teacher assignments (class teacher / subject teacher) — drives the teacher class scope (API, seed and the console checklist; a teacher's own sections come from `assignedSectionIds()`; the screens come with the admin screens item)
 - [ ] Students: admission (front office), profile, guardians (parents linked by phone), documents, photo, status (active / left / TC)
 - [ ] Staff: profile, designation, login, roles
 - [ ] Excel import with a template, row-level validation preview and an error report (students, staff, guardians)
