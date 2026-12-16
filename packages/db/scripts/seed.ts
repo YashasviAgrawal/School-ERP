@@ -20,6 +20,7 @@ import { createDb } from "../src/client";
 import { DEV_SECRETS_KEY, encryptSecret, hashPassword } from "../src/crypto";
 import { ensureCurrentSession } from "../src/academics";
 import { ensureDefaultRoles } from "../src/roles";
+import { seedExams } from "./seed-exams";
 import { ownerUrl } from "./urls";
 
 /**
@@ -1236,6 +1237,7 @@ async function main() {
   await seedNotices();
   await seedTimetable();
   await seedSyllabus();
+  await seedExams();
 }
 
 main().catch((e: unknown) => {
