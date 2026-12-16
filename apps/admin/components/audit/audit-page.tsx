@@ -13,8 +13,11 @@ import {
   GraduationCap,
   History,
   KeyRound,
+  ListChecks,
   LogIn,
   Megaphone,
+  NotebookPen,
+  NotebookText,
   MessageSquareText,
   Presentation,
   Search,
@@ -58,6 +61,9 @@ const KINDS = [
   { v: "timetable.", label: "Timetable" },
   { v: "bells.", label: "Bell timings" },
   { v: "holiday.", label: "Holidays" },
+  { v: "syllabus.", label: "Syllabus" },
+  { v: "lesson.", label: "Daily log" },
+  { v: "homework.", label: "Homework" },
   { v: "school.", label: "School settings" },
   { v: "role.", label: "Roles and permissions" },
   { v: "member.", label: "Team access" },
@@ -83,6 +89,9 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   timetable: { icon: CalendarClock, tone: "bg-primary/10 text-primary" },
   bells: { icon: Clock, tone: "bg-muted text-foreground" },
   holiday: { icon: CalendarHeart, tone: "bg-warning-soft text-warning" },
+  syllabus: { icon: ListChecks, tone: "bg-primary/10 text-primary" },
+  lesson: { icon: NotebookText, tone: "bg-muted text-foreground" },
+  homework: { icon: NotebookPen, tone: "bg-info-soft text-info" },
 };
 
 export function AuditPage() {
@@ -547,6 +556,35 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
       );
     case "attendance.correct":
       return b.register === "Not marked" ? <>marked the register for {who} afterwards</> : <>corrected the register for {who}</>;
+    case "syllabus.create":
+      return (
+        <>
+          wrote the syllabus for {who}
+          {typeof a.chapters === "number" && <> ({plural(a.chapters, "chapter")})</>}
+        </>
+      );
+    case "syllabus.update":
+      return <>changed the syllabus for {who}</>;
+    case "syllabus.adopt":
+      return (
+        <>
+          {it.before ? "replaced" : "set"} the syllabus for {who} from {str(a.template) ? <b className="font-semibold">{str(a.template)}</b> : "a template"}
+        </>
+      );
+    case "syllabus.delete":
+      return <>removed the syllabus for {who}</>;
+    case "lesson.delete":
+      return (
+        <>
+          removed {str(b.teacher) ? <>{str(b.teacher)}&apos;s</> : "a"} lesson in {who}
+          {str(b.date) && <> on {shortDate.format(new Date(`${str(b.date)}T00:00:00Z`))}</>}
+          {typeof b.period === "number" && <>, period {b.period}</>}
+        </>
+      );
+    case "homework.create":
+      return <>set homework for {who}</>;
+    case "homework.delete":
+      return <>removed homework for {who}</>;
     default:
       return null;
   }
@@ -635,6 +673,10 @@ const KEY_LABEL: Record<string, string> = {
   parentLogins: "Parent sign-ins",
   skipped: "Left out",
   detained: "Kept in the same class",
+  starts: "Starts on",
+  set: "Set on",
+  due: "Due on",
+  by: "Set by",
 };
 const VALUE_LABEL: Record<string, string> = { active: "Active", suspended: "Suspended", true: "Yes", false: "No" };
 

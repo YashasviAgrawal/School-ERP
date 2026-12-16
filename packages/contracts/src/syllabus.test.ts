@@ -23,6 +23,12 @@ describe("paceOf", () => {
     expect(p.expected?.title).toBe(p.current?.title);
   });
 
+  it("hasn't started while no lesson has been logged, however long the plan has run", () => {
+    expect(paceOf([ch(2, 4), ch(3, 3)], 4, { logged: false }).status).toBe("not_started");
+    expect(paceOf([ch(2, 4), ch(3, 3)], 4, { logged: true }).status).toBe("behind");
+    expect(paceOf([ch(2, 4), ch(3, 3)], 4).status).toBe("behind");
+  });
+
   it("counts each finished topic as its share of the chapter's weeks", () => {
     // 2 of 4 topics of a 2-week chapter = 1 week done; 2 weeks have passed
     const a = ch(2, 4, 2);

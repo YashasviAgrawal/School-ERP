@@ -104,7 +104,7 @@ export class SyllabusService {
       topics: ch.topics.length,
       finished: ch.topics.filter((t) => done?.has(t.id)).length,
     }));
-    return { section, pace: paceOf(chapters, clock.elapsedWeeks), lastTaught: last };
+    return { section, pace: paceOf(chapters, clock.elapsedWeeks, { logged: last !== null }), lastTaught: last };
   }
 
   // -------------------------------------------------------------------------

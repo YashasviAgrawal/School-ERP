@@ -212,8 +212,8 @@ Acceptance: a teacher marks 7-B in the app; the absent child's parent gets the a
 
 ### Module 8 — Syllabus, pacing, teacher daily log & homework
 **Plan refs:** "syllabus and pacing"; "teacher daily log"; shared syllabus templates are global tables.
-- [ ] Global syllabus templates (board/class/subject → units → chapters → topics), no `school_id`; a school adopts a template and adjusts its own copy
-- [ ] Pacing plan per class and subject: planned weeks per chapter; progress from the daily log; "ahead / on track / behind" per section
+- [x] Global syllabus templates (board/class/subject → units → chapters → topics), no `school_id`; a school adopts a template and adjusts its own copy
+- [x] Pacing plan per class and subject: planned weeks per chapter; progress from the daily log; "ahead / on track / behind" per section
 - [ ] Teacher daily log in the app: per period taught — chapter/topic covered, notes, homework given; principal's view of logs and missing logs
 - [ ] Homework for students and parents (from the log or on its own), with attachments
 - [ ] Sold as an add-on: behind the `syllabus` and `homework` plan modules (the plan's "teacher log": "Teacher daily log and homework")

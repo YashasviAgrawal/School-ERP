@@ -189,7 +189,11 @@ describe("templates", () => {
     const r = await api.get("/api/v2/syllabus/templates").query({ classId: classes["Class 6"], subjectId: subjects.Mathematics }).set(auth(admin));
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const mine = r.body.filter((t: { title: string }) => t.title.endsWith(w.tag));
-    expect(r.body[0]).toMatchObject({ id: templates.maths, match: true });
+    // the matching ones (others may be in the shared table too) come before the rest
+    const firstOther = r.body.findIndex((t: { match: boolean }) => !t.match);
+    const matching = firstOther === -1 ? r.body : r.body.slice(0, firstOther);
+    expect(matching.map((t: { id: string }) => t.id)).toContain(templates.maths);
+    expect(r.body.slice(matching.length).every((t: { match: boolean }) => !t.match)).toBe(true);
     expect(mine.find((t: { id: string }) => t.id === templates.maths)).toEqual({
       id: templates.maths,
       board: "CBSE",
@@ -273,8 +277,8 @@ describe("a class's syllabus", () => {
     expect(r.body.chapters[1].topics[1]).toMatchObject({ id: topic["The number line"], title: "Whole numbers on the number line" });
     expect(r.body.chapters[2].topics.map((t: { title: string }) => t.title)).toEqual(["Factors and multiples", "Prime numbers"]);
     for (const ch of r.body.chapters as Chapter[]) for (const t of ch.topics) topic[t.title] = t.id;
-    // two weeks in and nothing taught
-    if (twoWeeks()) expect(paceIn(r.body, "6 A").pace).toMatchObject({ status: "behind", expectedWeeks: 2, doneWeeks: 0 });
+    // two weeks in and nothing logged yet: not started (rather than behind)
+    if (twoWeeks()) expect(paceIn(r.body, "6 A").pace).toMatchObject({ status: "not_started", expectedWeeks: 2, doneWeeks: 0 });
 
     const bad = async (b: object) => (await api.put(maths()).set(auth(admin)).send(b)).body.error?.message;
     expect(await bad({ ...body, startsOn: addDays(year().to, 1) })).toBe(

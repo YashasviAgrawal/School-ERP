@@ -55,9 +55,11 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 /**
  * How a section stands against its syllabus. `elapsedWeeks` is the teaching
  * time since the syllabus started: school days already past (holidays and
- * days off left out) ÷ the class's school days a week.
+ * days off left out) ÷ the class's school days a week. A section where no
+ * lesson has been logged yet (`logged: false`) is "not started" rather than
+ * behind: nothing has been recorded to measure.
  */
-export function paceOf(chapters: PaceChapter[], elapsedWeeks: number): Pace {
+export function paceOf(chapters: PaceChapter[], elapsedWeeks: number, opts: { logged?: boolean } = {}): Pace {
   const totalWeeks = chapters.reduce((s, c) => s + c.weeks, 0);
   const topicsTotal = chapters.reduce((s, c) => s + c.topics, 0);
   const topicsDone = chapters.reduce((s, c) => s + Math.min(c.finished, c.topics), 0);
@@ -79,7 +81,7 @@ export function paceOf(chapters: PaceChapter[], elapsedWeeks: number): Pace {
   let status: PaceStatus;
   if (!chapters.length || topicsTotal === 0) status = "no_plan";
   else if (topicsDone >= topicsTotal) status = "done";
-  else if (elapsedWeeks <= 0) status = doneWeeks > 0 ? "ahead" : "not_started";
+  else if (elapsedWeeks <= 0 || (opts.logged === false && topicsDone === 0)) status = doneWeeks > 0 ? "ahead" : "not_started";
   else if (weeksOff >= PACE_TOLERANCE_WEEKS) status = "ahead";
   else if (weeksOff <= -PACE_TOLERANCE_WEEKS) status = "behind";
   else status = "on_track";

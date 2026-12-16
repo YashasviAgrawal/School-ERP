@@ -196,4 +196,11 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "holiday.update": "Changed a holiday",
   "holiday.delete": "Removed a holiday",
   "attendance.correct": "Corrected a past register",
+  "syllabus.create": "Wrote a class's syllabus",
+  "syllabus.update": "Changed a class's syllabus",
+  "syllabus.adopt": "Took a syllabus from a template",
+  "syllabus.delete": "Removed a class's syllabus",
+  "lesson.delete": "Removed a lesson from the daily log",
+  "homework.create": "Set homework",
+  "homework.delete": "Removed homework",
 };

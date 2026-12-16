@@ -5,12 +5,14 @@ import {
   audienceLabel,
   dayOfWeek,
   excerpt,
+  paceOf,
   sectionLabel,
   toMinutes,
   type BellRowInput,
   type ModuleKey,
   type NoticeAudience,
   type NoticeTag,
+  type PaceStatus,
   type SystemRoleKey,
 } from "@erp/contracts";
 import { Client } from "pg";
@@ -589,6 +591,7 @@ const JUNIOR_BELLS: BellRowInput[] = [
 const JUNIOR = ["Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5"];
 /** The 2026-27 holidays, moved to the year the seed runs in. */
 const HOLIDAYS: { title: string; from: string; to?: string; classes?: string[] }[] = [
+  { title: "Summer vacation", from: "2026-05-16", to: "2026-06-30" },
   { title: "Gandhi Jayanti", from: "2026-10-02" },
   { title: "Diwali break", from: "2026-11-07", to: "2026-11-11" },
   { title: "Guru Nanak Jayanti", from: "2026-11-24" },
@@ -807,6 +810,384 @@ async function seedTimetable() {
   }
 }
 
+/* ------------------------------------------------------------ syllabus, daily log and homework */
+
+type DemoChapter = [title: string, weeks: number, topics: string[], unit?: string];
+/** Shared CBSE templates (global): the NCERT books, chapters with planned weeks and their topics. */
+const TEMPLATES: { className: string; subject: string; title: string; notes: string; chapters: DemoChapter[] }[] = [
+  {
+    className: "Class 6",
+    subject: "Mathematics",
+    title: "Ganita Prakash (NCERT)",
+    notes: "The NCERT textbook from 2024-25: ten chapters over about 35 weeks, leaving time to revise before each term's exams.",
+    chapters: [
+      ["Patterns in Mathematics", 3, ["What is mathematics?", "Patterns in numbers", "Visualising number sequences", "Patterns in shapes"]],
+      ["Lines and Angles", 3.5, ["Points, lines, line segments and rays", "Angles and their names", "Comparing and measuring angles", "Types of angles"]],
+      ["Number Play", 3.5, ["Numbers tell us things", "Supercells", "Palindromic patterns", "Kaprekar's magic number"]],
+      ["Data Handling and Presentation", 3, ["Collecting and organising data", "Pictographs", "Bar graphs"]],
+      ["Prime Time", 4, ["Common multiples and common factors", "Prime numbers", "Co-prime numbers", "Prime factorisation", "Divisibility tests"]],
+      ["Perimeter and Area", 3.5, ["Perimeter", "Area of rectangles and squares", "Area of a triangle"]],
+      ["Fractions", 4.5, ["Fractional units and equal shares", "Fractions on the number line", "Equivalent fractions", "Comparing fractions", "Adding and subtracting fractions"]],
+      ["Playing with Constructions", 3.5, ["Artwork with curves", "Constructing squares and rectangles", "Constructions with a compass"]],
+      ["Symmetry", 3, ["Lines of symmetry", "Rotational symmetry", "Making symmetric figures"]],
+      ["The Other Side of Zero", 3.5, ["Negative numbers in daily life", "The token model", "Adding and subtracting integers"]],
+    ],
+  },
+  {
+    className: "Class 6",
+    subject: "Science",
+    title: "Curiosity (NCERT)",
+    notes: "The NCERT textbook from 2024-25: twelve chapters with an activity in most lessons.",
+    chapters: [
+      ["The Wonderful World of Science", 1.5, ["What is science?", "Asking questions and finding answers"]],
+      ["Diversity in the Living World", 3.5, ["Plants around us", "Roots and leaves", "Animals and their habitats", "Adaptations"]],
+      ["Mindful Eating: A Path to a Healthy Body", 3.5, ["Food across India", "Components of food", "Testing food for nutrients", "A balanced diet"]],
+      ["Exploring Magnets", 3, ["Magnetic and non-magnetic materials", "Poles of a magnet", "Finding directions", "Attraction and repulsion"]],
+      ["Measurement of Length and Motion", 3.5, ["Standard units of length", "Measuring correctly", "Types of motion"]],
+      ["Materials Around Us", 3, ["Properties of materials", "Grouping materials", "Soluble and insoluble substances"]],
+      ["Temperature and its Measurement", 2.5, ["Hot and cold", "Clinical and laboratory thermometers"]],
+      ["A Journey through States of Water", 3, ["Three states of water", "Evaporation and condensation", "The water cycle"]],
+      ["Methods of Separation in Everyday Life", 3.5, ["Handpicking, threshing and winnowing", "Sieving, sedimentation and decantation", "Filtration and evaporation"]],
+      ["Living Creatures: Exploring their Characteristics", 3, ["What makes something alive", "Life cycles", "Seed germination"]],
+      ["Nature's Treasures", 2.5, ["Air, water and soil", "Renewable and non-renewable resources"]],
+      ["Beyond Earth", 2.5, ["Stars and constellations", "The Solar System"]],
+    ],
+  },
+  {
+    className: "Class 6",
+    subject: "English",
+    title: "Poorvi (NCERT)",
+    notes: "The NCERT textbook from 2024-25, in five units; each chapter is read, then worked on for words, grammar, speaking and writing.",
+    chapters: (
+      [
+        ["Fables and Folk Tales", ["A Bottle of Dew", "The Raven and the Fox", "Rama to the Rescue"]],
+        ["Friendship", ["The Unlikely Best Friends", "A Friend's Prayer", "The Chair"]],
+        ["Nurturing Nature", ["Neem Baba", "What a Bird Thought", "Spices that Heal Us"]],
+        ["Sports and Wellness", ["Change of Heart", "The Winner", "Yoga: A Way of Life"]],
+        ["Culture and Tradition", ["Hamara Bharat: Incredible India!", "The Kites", "Ila Sachani: Embroidering Dreams with her Feet", "National War Memorial"]],
+      ] as [string, string[]][]
+    ).flatMap(([unit, titles]) =>
+      titles.map((t, i): DemoChapter => [t, i === titles.length - 1 ? 2.5 : 2, ["Reading and understanding", "Words and grammar", "Speaking and writing"], unit]),
+    ),
+  },
+  {
+    className: "Class 7",
+    subject: "Mathematics",
+    title: "Mathematics (NCERT)",
+    notes: "The NCERT textbook as rationalised in 2023: thirteen chapters.",
+    chapters: [
+      ["Integers", 3, ["Properties of addition and subtraction", "Multiplication of integers", "Division of integers"]],
+      ["Fractions and Decimals", 3, ["Multiplying fractions", "Dividing fractions", "Multiplying and dividing decimals"]],
+      ["Data Handling", 2.5, ["Collecting and organising data", "Mean, median and mode", "Bar graphs", "Chance and probability"]],
+      ["Simple Equations", 2.5, ["Setting up an equation", "Solving an equation", "Equations in practical situations"]],
+      ["Lines and Angles", 2.5, ["Related angles", "Pairs of lines", "Checking for parallel lines"]],
+      ["The Triangle and its Properties", 3, ["Medians and altitudes", "Angle sum property", "Exterior angles", "Pythagoras property"]],
+      ["Comparing Quantities", 3, ["Percentages", "Profit and loss", "Simple interest"]],
+      ["Rational Numbers", 2.5, ["What rational numbers are", "Rational numbers on the number line", "Operations on rational numbers"]],
+      ["Perimeter and Area", 3, ["Squares and rectangles", "Area of a parallelogram", "Area of a triangle", "Circles"]],
+      ["Algebraic Expressions", 3, ["Terms and coefficients", "Like and unlike terms", "Adding and subtracting expressions"]],
+      ["Exponents and Powers", 2.5, ["Exponents", "Laws of exponents", "Standard form"]],
+      ["Symmetry", 2, ["Lines of symmetry", "Rotational symmetry"]],
+      ["Visualising Solid Shapes", 2, ["Faces, edges and vertices", "Nets of 3-D shapes", "Viewing different sections"]],
+    ],
+  },
+];
+
+/**
+ * Where each demo section stands today: the pace it should show. 6 A's
+ * mathematics is just behind, so finishing the topic in progress puts it on
+ * track (the Module 8 acceptance); 7 A has no science or English syllabus yet.
+ */
+const DEMO_PACE: { section: string; subject: string; status: PaceStatus; weeksOff: number; flips?: boolean }[] = [
+  { section: "Class 6/A", subject: "Mathematics", status: "behind", weeksOff: -1, flips: true },
+  { section: "Class 6/A", subject: "Science", status: "on_track", weeksOff: 0.3 },
+  { section: "Class 6/A", subject: "English", status: "behind", weeksOff: -1.8 },
+  { section: "Class 6/B", subject: "Mathematics", status: "behind", weeksOff: -2.4 },
+  { section: "Class 6/B", subject: "Science", status: "ahead", weeksOff: 1.8 },
+  { section: "Class 6/B", subject: "English", status: "on_track", weeksOff: 0 },
+  { section: "Class 7/A", subject: "Mathematics", status: "ahead", weeksOff: 1.6 },
+];
+const LESSON_NOTES = [
+  "Most of the class followed; a few need more practice.",
+  "Did the activity in groups; the class enjoyed it.",
+  "Revised the last topic first.",
+  "Short of time: the exercise is carried over to next class.",
+  "Class test on this topic next week.",
+];
+const HOMEWORK: Record<string, (topic: string, chapter: string) => string> = {
+  Mathematics: (t) => `Practice questions on ${t.toLowerCase()} in the notebook`,
+  Science: (t) => `Write five lines on ${t.toLowerCase()} and draw a labelled diagram`,
+  English: (t, ch) => (t === "Reading and understanding" ? `Read "${ch}" again and answer the questions at the end` : `Finish the ${t.toLowerCase()} exercises of "${ch}"`),
+};
+/** What a period of a subject with no syllabus did, and the homework it sometimes left. */
+const PERIOD_NOTES: Record<string, string[]> = {
+  Hindi: ["पाठ 7 पढ़ा और प्रश्न-उत्तर किए", "कविता का सस्वर पाठ और भावार्थ", "व्याकरण: संज्ञा और सर्वनाम का अभ्यास", "श्रुतलेख और कठिन शब्दों के अर्थ"],
+  Sanskrit: ["शब्द रूप अभ्यास", "धातु रूप: पठ् धातु, लट् लकार", "श्लोक का पाठ और अर्थ"],
+  "Social Science": ["Map work: rivers of India", "Local government: how a panchayat works", "Early cities: read the chapter and answered questions", "Chapter review and a short quiz"],
+  "Physical Education": ["Football drills on the ground", "Warm-up, stretching and relay races", "Yoga: surya namaskar and breathing", "Kho-kho in house teams"],
+  Art: ["Still life with pencil shading", "Colour wheel and mixing poster colours", "Paper collage on the seasons"],
+  "Computer Science": ["Typing practice and a quiz on file names", "Made folders and saved files in the lab", "Block coding: moving a sprite"],
+  Science: ["Experiment: separating a mixture by filtration", "Heat: read the chapter and answered questions", "Lab: testing food for starch"],
+  English: ["Read the lesson aloud and talked about the new words", "Grammar: tenses, with exercises", "Wrote a paragraph on a festival"],
+  Mathematics: ["Practice sheet on integers", "Mental maths and a quick quiz"],
+};
+const PERIOD_HOMEWORK: Record<string, string[]> = {
+  Hindi: ["पाठ के प्रश्न-उत्तर कॉपी में लिखें", "कविता की चार पंक्तियाँ याद करें"],
+  Sanskrit: ["शब्द रूप पाँच बार लिखें"],
+  "Social Science": ["Mark the rivers on the outline map of India", "Answer the questions at the end of the chapter"],
+  Art: ["Finish the shading at home"],
+};
+
+/**
+ * The shared templates (once), then for St. Anthony's: 6 A, 6 B and 7 A
+ * take the templates for their subjects, and every period of those subjects
+ * since the year began has been logged (a few in the last three weeks were
+ * missed), moving through the topics so each section shows its pace in
+ * DEMO_PACE. Homework was set in about half the lessons of the last two
+ * weeks, never twice a day in a subject, due two school days later. The
+ * other subjects of those sections have no syllabus, so their last three
+ * weeks were logged with a note of what each period did. Today is left for
+ * the teachers. A school that already has a syllabus is left as it is.
+ */
+async function seedSyllabus() {
+  const db = createDb(ownerUrl(), { max: 2 });
+  try {
+    const tpl = new Map<string, string>();
+    await db.platform(async (tx) => {
+      for (const t of TEMPLATES) {
+        const key = { board: "CBSE", className: t.className, subject: t.subject, title: t.title };
+        const found = await tx.syllabusTemplate.findFirst({ where: key, select: { id: true } });
+        const id =
+          found?.id ??
+          (
+            await tx.syllabusTemplate.create({
+              data: {
+                ...key,
+                notes: t.notes,
+                chapters: {
+                  create: t.chapters.map(([title, weeks, topics, unit], position) => ({
+                    position,
+                    title,
+                    weeks,
+                    unit: unit ?? null,
+                    topics: { create: topics.map((title, i) => ({ position: i, title })) },
+                  })),
+                },
+              },
+              select: { id: true },
+            })
+          ).id;
+        tpl.set(`${t.className}/${t.subject}`, id);
+      }
+    });
+
+    const school = await db.platform((tx) => tx.school.findFirst({ where: { code: "STANTHONY" }, select: { id: true } }));
+    if (!school) return;
+    const schoolId = school.id;
+    const made = await db.school(
+      schoolId,
+      async (tx) => {
+        const year = await ensureCurrentSession(tx, schoolId);
+        if (await tx.syllabus.count({ where: { schoolId, class: { sessionId: year.id } } })) return null;
+        const today = new Date(Date.now() + IST_MS).toISOString().slice(0, 10);
+        const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+        const startsOn = year.startsOn.toISOString().slice(0, 10);
+        const holidays = (await tx.holiday.findMany({ where: { schoolId, sessionId: year.id } })).map((h) => ({
+          from: h.startsOn.toISOString().slice(0, 10),
+          to: h.endsOn.toISOString().slice(0, 10),
+          classIds: h.classIds,
+        }));
+        const next = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+        const open = (classId: string, week: number[], d: string) =>
+          week.includes(dayOfWeek(d)) && !holidays.some((h) => h.from <= d && d <= h.to && (!h.classIds.length || h.classIds.includes(classId)));
+        // homework is due on the second school day after it is set
+        const dueAfter = (classId: string, week: number[], d: string) => {
+          let x = d;
+          for (let n = 0; n < 2; ) if (open(classId, week, (x = next(x)))) n++;
+          return x;
+        };
+        const recent = new Date(Date.parse(`${today}T00:00:00Z`) - 21 * 86_400_000).toISOString().slice(0, 10);
+        const twoWeeks = new Date(Date.parse(`${today}T00:00:00Z`) - 14 * 86_400_000).toISOString().slice(0, 10);
+        let syllabi = 0;
+        let lessons = 0;
+        let homework = 0;
+        for (const p of DEMO_PACE) {
+          const [className, sectionName] = p.section.split("/") as [string, string];
+          const k = await tx.schoolClass.findFirst({
+            where: { schoolId, sessionId: year.id, name: className },
+            include: { bellSchedule: { select: { days: true } }, sections: { where: { name: sectionName }, select: { id: true } }, subjects: { include: { subject: true } } },
+          });
+          const section = k?.sections[0];
+          const subject = k?.subjects.find((cs) => cs.subject.name === p.subject)?.subject;
+          const templateId = tpl.get(`${className}/${p.subject}`);
+          if (!k || !section || !subject || !templateId || !k.bellSchedule) continue;
+
+          // the class's syllabus for the subject, copied from the template (once for both sections)
+          let syl = await tx.syllabus.findFirst({ where: { schoolId, classId: k.id, subjectId: subject.id }, select: { id: true } });
+          if (!syl) {
+            syl = await tx.syllabus.create({ data: { schoolId, classId: k.id, subjectId: subject.id, templateId }, select: { id: true } });
+            const t = TEMPLATES.find((x) => `${x.className}/${x.subject}` === `${className}/${p.subject}`)!;
+            for (const [position, [title, weeks, topics, unit]] of t.chapters.entries()) {
+              const ch = await tx.syllabusChapter.create({ data: { schoolId, syllabusId: syl.id, position, title, weeks, unit: unit ?? null } });
+              await tx.syllabusTopic.createMany({ data: topics.map((title, i) => ({ schoolId, chapterId: ch.id, position: i, title })) });
+            }
+            syllabi++;
+          }
+          const chapters = await tx.syllabusChapter.findMany({
+            where: { schoolId, syllabusId: syl.id },
+            orderBy: { position: "asc" },
+            include: { topics: { orderBy: { position: "asc" } } },
+          });
+          // each topic in order, with the planned weeks done when it is finished
+          const topics: { id: string; title: string; chapter: string; end: number; c: number; t: number }[] = [];
+          let upTo = 0;
+          for (const [c, ch] of chapters.entries())
+            for (const [t, x] of ch.topics.entries()) {
+              upTo += ch.weeks / ch.topics.length;
+              topics.push({ id: x.id, title: x.title, chapter: ch.title, end: upTo, c, t });
+            }
+
+          // the section's periods of the subject on each past school day
+          const week = k.bellSchedule.days;
+          const days: string[] = [];
+          for (let d = startsOn; d <= yesterday; d = next(d)) if (open(k.id, week, d)) days.push(d);
+          const elapsed = days.length / k.bellSchedule.days.length;
+          const slots = await tx.timetableSlot.findMany({
+            where: { schoolId, sectionId: section.id, subjectId: subject.id, membershipId: { not: null } },
+            select: { day: true, periodNo: true, membershipId: true, membership: { select: { user: { select: { name: true } } } } },
+          });
+          const periods = days
+            .flatMap((date) => slots.filter((s) => s.day === dayOfWeek(date)).map((s) => ({ date, ...s })))
+            .sort((a, b) => a.date.localeCompare(b.date) || a.periodNo - b.periodNo)
+            // a few periods in the last three weeks weren't logged
+            .filter((x) => x.date < recent || steady(`${section.id}${x.date}${x.periodNo}`) >= 0.07);
+          if (!periods.length) continue;
+
+          // how far the lessons have gone: the topic whose end gives the pace wanted, and part of the next
+          const status = (n: number) =>
+            paceOf(
+              chapters.map((ch, c) => ({ id: ch.id, title: ch.title, weeks: ch.weeks, topics: ch.topics.length, finished: topics.filter((x, i) => i < n && x.c === c).length })),
+              elapsed,
+            ).status;
+          const want = elapsed + p.weeksOff;
+          const order = topics.map((_, i) => i + 1).sort((a, b) => Math.abs(topics[a - 1]!.end - want) - Math.abs(topics[b - 1]!.end - want));
+          // 6 A maths: behind now, on track once the topic in progress is finished
+          const done =
+            order.find((n) => status(n) === p.status && (!p.flips || (n < topics.length && status(n + 1) === "on_track"))) ?? order[0]!;
+          const reach = done < topics.length ? topics[done - 1]!.end + 0.35 * (topics[done]!.end - topics[done - 1]!.end) : topics[done - 1]!.end;
+
+          let before = 0;
+          const logs: { id: string; date: string; periodNo: number; membershipId: string; teacherName: string; notes: string | null }[] = [];
+          const marks: { logId: string; topicId: string; finished: boolean }[] = [];
+          const sets: { logId: string; date: string; title: string; membershipId: string; name: string }[] = [];
+          const setDays = new Set<string>();
+          for (const [i, x] of periods.entries()) {
+            const at = (reach * (i + 1)) / periods.length;
+            // the lesson covers the planned weeks from the last one's point to its own
+            const touched = topics.filter((t, j) => (j === 0 ? 0 : topics[j - 1]!.end) < at - 1e-9 && t.end > before + 1e-9);
+            before = at;
+            if (!touched.length) continue;
+            const id = randomUUID();
+            const name = x.membership!.user.name;
+            const r = steady(`${section.id}${x.date}${x.periodNo}note`);
+            const notes = x.date >= recent && r < 0.18 ? LESSON_NOTES[Math.floor((r / 0.18) * LESSON_NOTES.length)]! : null;
+            logs.push({ id, date: x.date, periodNo: x.periodNo, membershipId: x.membershipId!, teacherName: name, notes });
+            for (const t of touched) marks.push({ logId: id, topicId: t.id, finished: t.end <= at + 1e-9 });
+            const last = touched[touched.length - 1]!;
+            if (x.date >= twoWeeks && !setDays.has(x.date) && steady(`${section.id}${x.date}${x.periodNo}hw`) < 0.5) {
+              setDays.add(x.date);
+              sets.push({ logId: id, date: x.date, title: HOMEWORK[p.subject]!(last.title, last.chapter), membershipId: x.membershipId!, name });
+            }
+          }
+          await tx.lessonLog.createMany({
+            data: logs.map((l) => ({ id: l.id, schoolId, sectionId: section.id, subjectId: subject.id, date: new Date(`${l.date}T00:00:00Z`), periodNo: l.periodNo, membershipId: l.membershipId, teacherName: l.teacherName, notes: l.notes })),
+          });
+          await tx.lessonTopic.createMany({ data: marks.map((m) => ({ schoolId, sectionId: section.id, ...m })) });
+          await tx.homework.createMany({
+            data: sets.map((h) => ({
+              schoolId,
+              sectionId: section.id,
+              subjectId: subject.id,
+              logId: h.logId,
+              title: h.title,
+              setOn: new Date(`${h.date}T00:00:00Z`),
+              dueOn: new Date(`${dueAfter(k.id, week, h.date)}T00:00:00Z`),
+              membershipId: h.membershipId,
+              setByName: h.name,
+            })),
+          });
+          lessons += logs.length;
+          homework += sets.length;
+        }
+
+        // the timetabled periods of subjects with no syllabus: the last three weeks, with notes
+        const planned = new Set(
+          (await tx.syllabus.findMany({ where: { schoolId, class: { sessionId: year.id } }, select: { classId: true, subjectId: true } })).map((x) => `${x.classId}/${x.subjectId}`),
+        );
+        const timetable = await tx.timetableSlot.findMany({
+          where: { schoolId, subjectId: { not: null }, membershipId: { not: null }, section: { class: { sessionId: year.id } } },
+          select: {
+            day: true,
+            periodNo: true,
+            sectionId: true,
+            subjectId: true,
+            membershipId: true,
+            subject: { select: { name: true } },
+            membership: { select: { user: { select: { name: true } } } },
+            section: { select: { classId: true, class: { select: { bellSchedule: { select: { days: true } } } } } },
+          },
+        });
+        const rest = timetable.filter((x) => x.section.class.bellSchedule && !planned.has(`${x.section.classId}/${x.subjectId}`));
+        const notes: { id: string; sectionId: string; subjectId: string; date: string; periodNo: number; membershipId: string; teacherName: string; notes: string }[] = [];
+        const extra: { sectionId: string; subjectId: string; logId: string; title: string; setOn: Date; dueOn: Date; membershipId: string; setByName: string }[] = [];
+        const setOnce = new Set<string>();
+        for (let d = recent; d <= yesterday; d = next(d)) {
+          for (const x of rest) {
+            const week = x.section.class.bellSchedule!.days;
+            if (x.day !== dayOfWeek(d) || !open(x.section.classId, week, d)) continue;
+            if (steady(`${x.sectionId}${d}${x.periodNo}`) < 0.07) continue;
+            const subject = x.subject!.name;
+            const list = PERIOD_NOTES[subject] ?? ["Covered the planned work for the period."];
+            const id = randomUUID();
+            const teacherName = x.membership!.user.name;
+            notes.push({ id, sectionId: x.sectionId, subjectId: x.subjectId!, date: d, periodNo: x.periodNo, membershipId: x.membershipId!, teacherName, notes: list[Math.floor(steady(`${x.sectionId}${d}${x.periodNo}note`) * list.length)]! });
+            const titles = PERIOD_HOMEWORK[subject];
+            const once = `${x.sectionId}/${x.subjectId}/${d}`;
+            if (titles && d >= twoWeeks && !setOnce.has(once) && steady(`${x.sectionId}${d}${x.periodNo}hw`) < 0.35) {
+              setOnce.add(once);
+              extra.push({
+                sectionId: x.sectionId,
+                subjectId: x.subjectId!,
+                logId: id,
+                title: titles[Math.floor(steady(`${once}title`) * titles.length)]!,
+                setOn: new Date(`${d}T00:00:00Z`),
+                dueOn: new Date(`${dueAfter(x.section.classId, week, d)}T00:00:00Z`),
+                membershipId: x.membershipId!,
+                setByName: teacherName,
+              });
+            }
+          }
+        }
+        await tx.lessonLog.createMany({
+          data: notes.map((l) => ({ id: l.id, schoolId, sectionId: l.sectionId, subjectId: l.subjectId, date: new Date(`${l.date}T00:00:00Z`), periodNo: l.periodNo, membershipId: l.membershipId, teacherName: l.teacherName, notes: l.notes })),
+        });
+        await tx.homework.createMany({ data: extra.map((h) => ({ schoolId, ...h })) });
+        lessons += notes.length;
+        homework += extra.length;
+        return { syllabi, lessons, homework };
+      },
+      { timeoutMs: 120_000 },
+    );
+    console.log(
+      made === null
+        ? "STANTHONY: syllabi already set up, daily log left as it is"
+        : `${TEMPLATES.length} CBSE syllabus templates; STANTHONY: ${made.syllabi} syllabi adopted, ${made.lessons} lessons logged, ${made.homework} homework set`,
+    );
+  } finally {
+    await db.disconnect();
+  }
+}
+
 async function main() {
   if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
     throw new Error("The seed adds demo schools and people with known passwords. It does not run with NODE_ENV=production.");
@@ -854,6 +1235,7 @@ async function main() {
   await seedStudents();
   await seedNotices();
   await seedTimetable();
+  await seedSyllabus();
 }
 
 main().catch((e: unknown) => {
