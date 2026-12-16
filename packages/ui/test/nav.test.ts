@@ -38,4 +38,11 @@ describe("shell navigation", () => {
     // before sign-in exists, no grants given: everything shows
     expect(visibleNav(nav).flatMap((g) => g.items)).toHaveLength(4);
   });
+
+  it("shows an item that names several permissions to anyone holding one of them", () => {
+    const exams: NavGroup[] = [{ label: "Exams", items: [{ label: "Exams", href: "/exams", icon: Users, permission: ["exams.manage", "marks.enter"] }] }];
+    expect(visibleNav(exams, ["marks.enter"]).flatMap((g) => g.items)).toHaveLength(1);
+    expect(visibleNav(exams, ["exams.manage", "students.view"]).flatMap((g) => g.items)).toHaveLength(1);
+    expect(visibleNav(exams, ["students.view"])).toEqual([]);
+  });
 });

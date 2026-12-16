@@ -6,8 +6,8 @@ export type NavItem = {
   icon: LucideIcon;
   /** only light up on this exact path (for the home item) */
   exact?: boolean;
-  /** shown only when the person holds this permission (the API still checks every call) */
-  permission?: string;
+  /** shown only when the person holds this permission, or any one of several (the API still checks every call) */
+  permission?: string | string[];
   /** shown only when the school's plan includes this module */
   module?: string;
   /** a short note under the label in search, e.g. "Module 5" */
@@ -18,7 +18,8 @@ export type NavGroup = { label: string; items: NavItem[] };
 
 /** Hide what the person can't use. With no grants given (Module 1, before sign-in exists) everything shows. */
 export function visibleNav(nav: NavGroup[], grants?: string[], modules?: string[]): NavGroup[] {
-  const can = (i: NavItem) => (!i.permission || !grants || grants.includes(i.permission)) && (!i.module || !modules || modules.includes(i.module));
+  const holds = (p: string | string[]) => (Array.isArray(p) ? p : [p]).some((x) => grants!.includes(x));
+  const can = (i: NavItem) => (!i.permission || !grants || holds(i.permission)) && (!i.module || !modules || modules.includes(i.module));
   return nav.map((g) => ({ ...g, items: g.items.filter(can) })).filter((g) => g.items.length > 0);
 }
 

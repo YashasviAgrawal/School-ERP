@@ -34,6 +34,7 @@ import { Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school-ctx";
 import { DB, type Db, type Tx } from "../db/db.module";
 import { NotifyService } from "../notify/notify.service";
+import { listWorkbook } from "../people/excel";
 import { myStudent } from "../timetable/family";
 import { type Teaching, teachingOf } from "../syllabus/teaching";
 import { familiesOf, listNames } from "./families";
@@ -834,6 +835,58 @@ export class ExamsService {
       if (sectionIds && !r.students.length && !r.papers.length) throw Errors.notFound("Class");
       return r;
     });
+  }
+
+  /** A class's results as an Excel sheet: one row a student, marks by subject, total, percentage, grade and result. */
+  async exportResults(c: SchoolCtx, examId: string, classId: string) {
+    const r = await this.results(c, examId, classId);
+    const school = await this.run(c, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true } }));
+    const cell = (s: ClassResults["students"][number]["subjects"][number]) =>
+      s.flag === "absent" ? "AB" : s.flag === "exempt" ? "EX" : s.value == null ? "" : s.value;
+    const data = await listWorkbook({
+      sheet: `${r.class.name} ${r.exam.name}`.slice(0, 31),
+      school: school.name,
+      columns: [
+        { header: "Roll no.", width: 8, type: "number" },
+        { header: "Admission no.", width: 14 },
+        { header: "Name", width: 26 },
+        { header: "Section", width: 9 },
+        ...r.papers.map((p) => ({
+          header: `${p.subject.name} (${fmtMarks(p.maxMarks)})`,
+          width: Math.max(10, p.subject.name.length + 6),
+          type: "number" as const,
+        })),
+        { header: "Total", width: 9, type: "number" },
+        { header: "Out of", width: 8, type: "number" },
+        { header: "%", width: 7, type: "number" },
+        { header: "Grade", width: 8 },
+        { header: "Result", width: 22 },
+      ],
+      rows: r.students.map((st) => [
+        st.student.rollNo,
+        st.student.admissionNo,
+        st.student.name,
+        st.student.section,
+        ...r.papers.map((p) => {
+          const s = st.subjects.find((x) => x.subject.id === p.subject.id);
+          return s ? cell(s) : "";
+        }),
+        st.total,
+        st.max,
+        st.percent,
+        st.grade,
+        st.passed
+          ? "Passed"
+          : `Needs to improve: ${st.subjects
+              .filter((x) => !x.passed)
+              .map((x) => x.subject.name)
+              .join(", ")}`,
+      ]),
+      note: `${r.exam.name}, ${r.class.name}. AB absent (counts as 0), EX exempt (left out of the total). Grades on the ${r.scale}. ${
+        r.released ? "Results are out." : `Not published yet${r.waiting.length ? `: ${r.waiting.length} mark sheets still to be checked` : ""}.`
+      }`,
+    });
+    return { data, fileName: `${r.exam.name} results ${r.class.name}.xlsx` };
   }
 
   /** Release a class's results to families once every sheet is checked. */

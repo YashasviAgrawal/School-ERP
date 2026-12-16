@@ -1,5 +1,6 @@
 import type { INestApplication } from "@nestjs/common";
 import type { Redis } from "ioredis";
+import ExcelJS from "exceljs";
 import { PDFDocument } from "pdf-lib";
 import request from "supertest";
 import { academicYearOf, todayIn } from "@erp/contracts";
@@ -419,6 +420,39 @@ describe("results", () => {
       ["English", 38, 56],
       ["Mathematics", 57.8, 72.5],
     ]);
+
+    // the same results as an Excel sheet
+    const x = await api
+      .get(`/api/v2/exams/${exams.hy}/classes/${classes["Class 6"]}/results/export`)
+      .set(auth(admin))
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(x.status).toBe(200);
+    expect(x.headers["content-disposition"]).toContain("Half-yearly results Class 6");
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(x.body as never);
+    const ws = wb.worksheets[0]!;
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => ws.getRow(1).getCell(n).text)).toEqual([
+      "Roll no.",
+      "Admission no.",
+      "Name",
+      "Section",
+      "English (80)",
+      "Mathematics (80)",
+      "Total",
+      "Out of",
+      "%",
+      "Grade",
+      "Result",
+    ]);
+    const aaravRow = [2, 3, 4].map((n) => ws.getRow(n)).find((r) => r.getCell(3).text === "Aarav Gupta")!;
+    expect([5, 6, 7, 9, 10, 11].map((n) => aaravRow.getCell(n).text)).toEqual(["56", "72.5", "128.5", "80.3", "A", "Passed"]);
+    const ishaanRow = [2, 3, 4].map((n) => ws.getRow(n)).find((r) => r.getCell(3).text === "Ishaan Rao")!;
+    expect(ishaanRow.getCell(5).text).toBe("EX");
 
     expect((await inbox(w.people.parent.id)).at(-1)).toMatchObject({ title: "Half-yearly results are out", body: "Aarav's marks are in the app." });
     expect((await inbox(w.people.student.id)).at(-1)!.title).toBe("Half-yearly results are out");

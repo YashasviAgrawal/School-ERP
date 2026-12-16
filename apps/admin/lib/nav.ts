@@ -31,7 +31,7 @@ import type { NavGroup, RoadmapItem } from "@erp/ui/shell";
  * `module` hide an entry from people who can't use it (the API checks every
  * call regardless); `ready` marks the pages that exist.
  */
-export type PanelPage = RoadmapItem & { href: string; group: string; permission: Permission; planModule?: ModuleKey; ready?: boolean };
+export type PanelPage = RoadmapItem & { href: string; group: string; permission: Permission | Permission[]; planModule?: ModuleKey; ready?: boolean };
 
 export const ROADMAP: PanelPage[] = [
   { group: "People", title: "Students", href: "/students", icon: GraduationCap, module: 5, permission: "students.view", planModule: "people", ready: true, description: "Admissions, profiles, guardians, sibling links, bulk import from Excel and class moves." },
@@ -47,8 +47,8 @@ export const ROADMAP: PanelPage[] = [
   { group: "Daily", title: "Attendance", href: "/attendance", icon: CalendarCheck2, module: 7, permission: "attendance.view", planModule: "attendance", ready: true, description: "Daily registers marked from the teacher's phone, with absent alerts to parents." },
   { group: "Daily", title: "Homework & daily log", href: "/homework", icon: NotebookPen, module: 8, permission: "homework.monitor", planModule: "homework", ready: true, description: "What each period covered, the periods not logged yet, and the homework set, which parents see in the app." },
   { group: "Daily", title: "Notices", href: "/notices", icon: Megaphone, module: 6, permission: "notices.send_school", planModule: "notices", ready: true, description: "Notices to the whole school, a class or a person, by app, SMS or WhatsApp." },
-  { group: "Exams", title: "Exams & marks", href: "/exams", icon: FileBarChart2, module: 9, permission: "exams.manage", planModule: "exams", description: "Exam terms, schedules, marks entry by teachers, and grade scales." },
-  { group: "Exams", title: "Report cards", href: "/report-cards", icon: ClipboardList, module: 9, permission: "reportcards.view", planModule: "report_cards", description: "Report cards as PDFs, published to parents in one go." },
+  { group: "Exams", title: "Exams & marks", href: "/exams", icon: FileBarChart2, module: 9, permission: ["exams.manage", "marks.publish", "marks.verify", "marks.enter"], planModule: "exams", ready: true, description: "Exam terms, schedules, marks entry by teachers, and grade scales." },
+  { group: "Exams", title: "Report cards", href: "/report-cards", icon: ClipboardList, module: 9, permission: ["reportcards.view", "reportcards.publish"], planModule: "report_cards", ready: true, description: "Report cards as PDFs, published to parents in one go." },
   { group: "Exams", title: "Question papers", href: "/papers", icon: FileQuestion, module: 9, permission: "papers.manage", planModule: "papers", description: "A question bank and the exam paper engine that builds papers to a blueprint." },
   { group: "Fees", title: "Fees", href: "/fees", icon: Receipt, module: 10, permission: "fees.view", planModule: "fees", description: "Fee heads and plans, collection at the counter or online, receipts and concessions." },
   { group: "Fees", title: "Fee recovery", href: "/fee-recovery", icon: HandCoins, module: 10, permission: "recovery.view", planModule: "fee_recovery", description: "Who owes what, reminders by app, SMS and WhatsApp, and follow-up notes." },
@@ -82,5 +82,6 @@ export function roadmapFor(pathname: string) {
 
 /** Pages still to come that this person will be able to use. */
 export function upcomingFor(can: (p: Permission) => boolean, modules: readonly string[]) {
-  return ROADMAP.filter((r) => !r.ready && can(r.permission) && (!r.planModule || modules.includes(r.planModule))).sort((a, b) => a.module - b.module);
+  const holds = (p: Permission | Permission[]) => (Array.isArray(p) ? p.some(can) : can(p));
+  return ROADMAP.filter((r) => !r.ready && holds(r.permission) && (!r.planModule || modules.includes(r.planModule))).sort((a, b) => a.module - b.module);
 }

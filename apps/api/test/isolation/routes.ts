@@ -307,6 +307,7 @@ export const ROUTES: Record<string, RouteRule> = {
   },
   "POST /api/v2/exams/:id/datesheet/send": { kind: "school", probe: { method: "POST", path: "/api/v2/exams/{exam}/datesheet/send" } },
   "GET /api/v2/exams/:id/classes/:classId/results": { kind: "school", probe: { method: "GET", path: "/api/v2/exams/{exam}/classes/{class}/results" } },
+  "GET /api/v2/exams/:id/classes/:classId/results/export": { kind: "school", probe: { method: "GET", path: "/api/v2/exams/{exam}/classes/{class}/results/export" } },
   "POST /api/v2/exams/:id/classes/:classId/publish": { kind: "school", probe: { method: "POST", path: "/api/v2/exams/{exam}/classes/{class}/publish" } },
   "GET /api/v2/grading": { kind: "school", probe: { method: "GET", path: "/api/v2/grading", expect: "no-leak" } },
   "PUT /api/v2/grading": { kind: "school", probe: { method: "PUT", path: "/api/v2/grading", body: { name: "Probe scale", bands: [{ min: 0, grade: "P" }] }, expect: "no-leak" } },
