@@ -799,7 +799,7 @@ export class NoticesService implements OnModuleInit {
 
   async saveSettings(c: SchoolCtx, input: NotifySettings): Promise<NotifySettingsView> {
     const available = this.notify.available();
-    if (!available.whatsapp && (input.notice.whatsapp !== "never" || input.urgent.whatsapp !== "never"))
+    if (!available.whatsapp && Object.values(input).some((k) => k.whatsapp !== "never"))
       throw Errors.validation("WhatsApp isn't set up on the platform yet, so it can't be turned on.");
     await this.run(c, async (tx) => {
       const before = await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { notify: true } });
@@ -810,6 +810,8 @@ export class NoticesService implements OnModuleInit {
         noticeWhatsapp: s.notice.whatsapp,
         urgentSms: s.urgent.sms,
         urgentWhatsapp: s.urgent.whatsapp,
+        attendanceSms: s.attendance.sms,
+        attendanceWhatsapp: s.attendance.whatsapp,
       });
       await auditBy(tx, c, { action: "school.notify", entity: "school", entityId: c.who.schoolId, before: flat(was), after: flat(input) });
     });

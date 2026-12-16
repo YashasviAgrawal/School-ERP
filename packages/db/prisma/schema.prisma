@@ -402,6 +402,7 @@ model Membership {
   role          Role                @relation(fields: [schoolId, roleId], references: [schoolId, id], onDelete: Restrict, onUpdate: NoAction)
   refreshTokens RefreshToken[]
   assignments   TeacherAssignment[]
+  timetable     TimetableSlot[]
   staffProfile  StaffProfile?
 
   @@unique([schoolId, id])
@@ -482,10 +483,12 @@ model AcademicSession {
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classes      SchoolClass[]
-  enrolments   Enrolment[]
-  certificates Certificate[]
+  school        School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classes       SchoolClass[]
+  enrolments    Enrolment[]
+  certificates  Certificate[]
+  bellSchedules BellSchedule[]
+  holidays      Holiday[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -494,18 +497,21 @@ model AcademicSession {
 
 /// A class in one year ("Class 6", "UKG"), in the school's order.
 model SchoolClass {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  schoolId  String   @map("school_id") @db.Uuid
-  sessionId String   @map("session_id") @db.Uuid
-  name      String
+  id             String   @id @default(uuid(7)) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  sessionId      String   @map("session_id") @db.Uuid
+  name           String
   /// the school's order: Nursery first, Class 12 last
-  position  Int      @default(0)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  position       Int      @default(0)
+  /// the wing whose bell timings it follows (none: the school's first wing)
+  bellScheduleId String?  @map("bell_schedule_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  session  AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
-  sections Section[]
-  subjects ClassSubject[]
+  session      AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  sections     Section[]
+  subjects     ClassSubject[]
+  bellSchedule BellSchedule?   @relation(fields: [schoolId, bellScheduleId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([schoolId, id])
   @@unique([schoolId, sessionId, name])
@@ -526,6 +532,8 @@ model Section {
   class       SchoolClass         @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
   assignments TeacherAssignment[]
   enrolments  Enrolment[]
+  timetable   TimetableSlot[]
+  attendance  AttendanceDay[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, classId, name])
@@ -553,6 +561,7 @@ model Subject {
   school      School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   classes     ClassSubject[]
   assignments TeacherAssignment[]
+  timetable   TimetableSlot[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -641,12 +650,13 @@ model Student {
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  school       School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  photo        File?             @relation("StudentPhoto", fields: [schoolId, photoFileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  school       School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  photo        File?              @relation("StudentPhoto", fields: [schoolId, photoFileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
   enrolments   Enrolment[]
   guardians    StudentGuardian[]
   documents    StudentDocument[]
   certificates Certificate[]
+  attendance   AttendanceRecord[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, admissionNo])
@@ -1025,4 +1035,154 @@ model NoticeReceipt {
   @@unique([schoolId, noticeId, userId])
   @@index([schoolId, userId, createdAt(sort: Desc)])
   @@map("notice_receipts")
+}
+
+// ---------------------------------------------------------------- Module 7: timetable, calendar and attendance
+
+/// A wing's bell timings: the days it works and its periods and breaks. Each class follows one wing.
+model BellSchedule {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  name      String
+  /// school days, 1 = Monday … 7 = Sunday
+  days      Int[]    @default([1, 2, 3, 4, 5, 6])
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  periods BellPeriod[]
+  classes SchoolClass[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sessionId, name])
+  @@map("bell_schedules")
+}
+
+/// One row of a wing's day: a numbered period, or a break or assembly between them.
+model BellPeriod {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  schoolId   String  @map("school_id") @db.Uuid
+  scheduleId String  @map("schedule_id") @db.Uuid
+  position   Int
+  /// period, break or assembly
+  kind       String
+  /// periods only: 1, 2, 3…
+  periodNo   Int?    @map("period_no")
+  label      String?
+  /// minutes after midnight in the school's time zone (08:00 is 480)
+  startMin   Int     @map("start_min")
+  endMin     Int     @map("end_min")
+
+  schedule BellSchedule @relation(fields: [schoolId, scheduleId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, scheduleId, position])
+  @@unique([schoolId, scheduleId, periodNo])
+  @@map("bell_periods")
+}
+
+/// A cell of a section's week: what is taught in a period on a day, and by whom.
+model TimetableSlot {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  sectionId    String   @map("section_id") @db.Uuid
+  /// 1 = Monday … 7 = Sunday
+  day          Int
+  periodNo     Int      @map("period_no")
+  subjectId    String?  @map("subject_id") @db.Uuid
+  /// the teacher (a staff membership)
+  membershipId String?  @map("membership_id") @db.Uuid
+  /// for a period without a subject: "Library", "Games"
+  label        String?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  section    Section     @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject    Subject?    @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  membership Membership? @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sectionId, day, periodNo])
+  @@index([schoolId, membershipId])
+  @@map("timetable_slots")
+}
+
+/// A day or run of days the school (or some classes) is closed: no register is marked.
+model Holiday {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  title     String
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  /// the classes it applies to; empty means the whole school
+  classIds  String[] @default([]) @map("class_ids") @db.Uuid
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, startsOn])
+  @@map("holidays")
+}
+
+enum AttendanceStatus {
+  present
+  absent
+  late
+  leave
+
+  @@map("attendance_status")
+}
+
+/// A section's register for one day: who marked it, when, and the counts.
+model AttendanceDay {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  sectionId    String    @map("section_id") @db.Uuid
+  date         DateTime  @db.Date
+  present      Int       @default(0)
+  absent       Int       @default(0)
+  late         Int       @default(0)
+  leave        Int       @default(0)
+  markedBy     String?   @map("marked_by") @db.Uuid
+  markedByName String?   @map("marked_by_name")
+  markedAt     DateTime  @default(now()) @map("marked_at") @db.Timestamptz(3)
+  changedBy    String?   @map("changed_by") @db.Uuid
+  changedAt    DateTime? @map("changed_at") @db.Timestamptz(3)
+
+  section Section            @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  records AttendanceRecord[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sectionId, date])
+  @@index([schoolId, date])
+  @@map("attendance_days")
+}
+
+/// One student's mark on one day. Absences are told to the parents once the register settles.
+model AttendanceRecord {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  schoolId  String           @map("school_id") @db.Uuid
+  dayId     String           @map("day_id") @db.Uuid
+  sectionId String           @map("section_id") @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  date      DateTime         @db.Date
+  status    AttendanceStatus
+  note      String?
+  markedAt  DateTime         @default(now()) @map("marked_at") @db.Timestamptz(3)
+  /// when the parents were told of the absence (once)
+  alertedAt DateTime?        @map("alerted_at") @db.Timestamptz(3)
+
+  day     AttendanceDay @relation(fields: [schoolId, dayId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  student Student       @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, studentId, date])
+  @@index([schoolId, sectionId, date])
+  @@index([schoolId, dayId])
+  @@map("attendance_records")
 }

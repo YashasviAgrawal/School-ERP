@@ -192,7 +192,12 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/notices/settings": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/settings", expect: "no-leak" } },
   "PUT /api/v2/notices/settings": {
     kind: "school",
-    probe: { method: "PUT", path: "/api/v2/notices/settings", body: { notice: { sms: "never", whatsapp: "never" }, urgent: { sms: "no_app", whatsapp: "never" } }, expect: "no-leak" },
+    probe: {
+      method: "PUT",
+      path: "/api/v2/notices/settings",
+      body: { notice: { sms: "never", whatsapp: "never" }, urgent: { sms: "no_app", whatsapp: "never" }, attendance: { sms: "no_app", whatsapp: "never" } },
+      expect: "no-leak",
+    },
   },
   "POST /api/v2/notices": {
     kind: "school",
@@ -220,4 +225,29 @@ export const ROUTES: Record<string, RouteRule> = {
   "PUT /api/v2/notifications/devices": { kind: "self", why: "The signed-in person's own phone (its push token); a branded app's school is looked up by its code." },
   "POST /api/v2/notifications/devices/forget": { kind: "self", why: "Removes a push token only when it belongs to the signed-in person." },
   "POST /api/v2/uploads": { kind: "school", probe: { method: "POST", path: "/api/v2/uploads", body: { purpose: "student-photo", contentType: "image/png", size: 1000 }, expect: "no-leak" } },
+  // timetable and holidays (Module 7)
+  "GET /api/v2/timetable/bells": { kind: "school", probe: { method: "GET", path: "/api/v2/timetable/bells?sessionId={session}" } },
+  "POST /api/v2/timetable/bells": { kind: "school", probe: { method: "POST", path: "/api/v2/timetable/bells", body: { name: "Taken over", days: [1], rows: [{ kind: "period", starts: "08:00", ends: "08:40" }], classIds: ["{class}"] } } },
+  "PUT /api/v2/timetable/bells/:id": { kind: "school", probe: { method: "PUT", path: "/api/v2/timetable/bells/{wing}", body: { name: "Taken over", days: [1], rows: [{ kind: "period", starts: "08:00", ends: "08:40" }] } } },
+  "DELETE /api/v2/timetable/bells/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/timetable/bells/{wing}" } },
+  "GET /api/v2/timetable/sections/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/timetable/sections/{section}" } },
+  "PUT /api/v2/timetable/sections/:id/slots": {
+    kind: "school",
+    probe: { method: "PUT", path: "/api/v2/timetable/sections/{section}/slots", body: { day: 1, periodNo: 1, subjectId: "{subject}", membershipId: "{member}" } },
+  },
+  "POST /api/v2/timetable/sections/:id/copy-day": { kind: "school", probe: { method: "POST", path: "/api/v2/timetable/sections/{section}/copy-day", body: { from: 1, to: [2] } } },
+  "GET /api/v2/timetable/teachers": { kind: "school", probe: { method: "GET", path: "/api/v2/timetable/teachers", expect: "no-leak" } },
+  "GET /api/v2/timetable/teachers/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/timetable/teachers/{member}" } },
+  "GET /api/v2/timetable/clashes": { kind: "school", probe: { method: "GET", path: "/api/v2/timetable/clashes", expect: "no-leak" } },
+  "GET /api/v2/my/timetable": { kind: "school", probe: { method: "GET", path: "/api/v2/my/timetable?studentId={student}", expect: "no-leak" } },
+  "GET /api/v2/calendar/holidays": { kind: "school", probe: { method: "GET", path: "/api/v2/calendar/holidays?sessionId={session}" } },
+  "POST /api/v2/calendar/holidays": {
+    kind: "school",
+    probe: { method: "POST", path: "/api/v2/calendar/holidays", body: { title: "Taken over", startsOn: "2026-12-25", endsOn: "2026-12-25", classIds: ["{class}"] } },
+  },
+  "PATCH /api/v2/calendar/holidays/:id": {
+    kind: "school",
+    probe: { method: "PATCH", path: "/api/v2/calendar/holidays/{holiday}", body: { title: "Taken over", startsOn: "2026-12-25", endsOn: "2026-12-25" } },
+  },
+  "DELETE /api/v2/calendar/holidays/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/calendar/holidays/{holiday}" } },
 };

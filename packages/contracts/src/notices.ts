@@ -18,7 +18,7 @@ import { AttachFile } from "./people";
 export const NOTIFY_CATEGORIES = {
   notice: { label: "Notices", hint: "Circulars, events and holidays from the school" },
   homework: { label: "Homework", hint: "Homework and what was taught in class" },
-  attendance: { label: "Attendance", hint: "Absences and late arrivals" },
+  attendance: { label: "Attendance", hint: "When your child is marked absent" },
   fees: { label: "Fees", hint: "Dues, reminders and receipts" },
   exams: { label: "Exams and results", hint: "Date sheets, marks and report cards" },
 } as const;
@@ -91,19 +91,21 @@ export const CHANNEL_RULE_LABEL: Record<ChannelRule, string> = {
   always: "Everyone",
 };
 
-/** The kinds of message a school sets channels for (more arrive with attendance and fees). */
+/** The kinds of message a school sets channels for (more arrive with fees). */
 export const NOTIFY_KINDS = {
   notice: { label: "Notices", hint: "Everyday notices: events, holidays, circulars" },
   urgent: { label: "Urgent notices", hint: "Notices marked urgent: closures, emergencies" },
+  attendance: { label: "Absence alerts", hint: "The same day a child is marked absent" },
 } as const;
 export type NotifyKind = keyof typeof NOTIFY_KINDS;
 
 const Channels = z.object({ sms: ChannelRule, whatsapp: ChannelRule });
-export const NotifySettings = z.object({ notice: Channels, urgent: Channels });
+export const NotifySettings = z.object({ notice: Channels, urgent: Channels, attendance: Channels });
 export type NotifySettings = z.infer<typeof NotifySettings>;
 export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = {
   notice: { sms: "never", whatsapp: "never" },
   urgent: { sms: "no_app", whatsapp: "never" },
+  attendance: { sms: "no_app", whatsapp: "never" },
 };
 
 /** The school's settings with what the platform can send and this month's SMS use. */

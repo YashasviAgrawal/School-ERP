@@ -68,7 +68,17 @@ beforeAll(async () => {
       },
     });
     const notification = await tx.notification.create({ data: { schoolId: w.B.id, userId: w.people.parent.id, category: "notice", title: "B's message", body: "B only" } });
+    // B's wing with its class, a timetable cell and a holiday
+    const wing = await tx.bellSchedule.create({ data: { schoolId: w.B.id, sessionId: session.id, name: "B's wing", days: [1, 2, 3, 4, 5] } });
+    await tx.bellPeriod.create({ data: { schoolId: w.B.id, scheduleId: wing.id, position: 1, kind: "period", periodNo: 1, startMin: 480, endMin: 520 } });
+    await tx.schoolClass.update({ where: { id: k.id }, data: { bellScheduleId: wing.id } });
+    await tx.timetableSlot.create({ data: { schoolId: w.B.id, sectionId: section.id, day: 1, periodNo: 1, subjectId: subject.id, membershipId: w.m.adminB.id } });
+    const holiday = await tx.holiday.create({
+      data: { schoolId: w.B.id, sessionId: session.id, title: "B's holiday", startsOn: new Date("2026-12-24"), endsOn: new Date("2026-12-24") },
+    });
     return {
+      wing: wing.id,
+      holiday: holiday.id,
       notice: notice.id,
       notification: notification.id,
       session: session.id,
@@ -185,5 +195,13 @@ describe("lock 3: School A asks for School B's records", () => {
     expect(batch).toMatchObject({ status: "previewed", totalRows: 1 });
     const cert = await w.db.school(w.B.id, (tx) => tx.certificate.findFirst({ where: { id: ids.certificate } }));
     expect(cert).toMatchObject({ status: "failed", cancelledAt: null });
+    const wing = await w.db.school(w.B.id, (tx) => tx.bellSchedule.findFirst({ where: { id: ids.wing }, include: { periods: true, classes: true } }));
+    expect(wing).toMatchObject({ name: "B's wing", days: [1, 2, 3, 4, 5] });
+    expect(wing?.periods).toHaveLength(1);
+    expect(wing?.classes.map((k) => k.id)).toEqual([ids.class]);
+    const slots = await w.db.school(w.B.id, (tx) => tx.timetableSlot.findMany({ where: { sectionId: ids.section } }));
+    expect(slots.map((x) => [x.day, x.periodNo, x.subjectId])).toEqual([[1, 1, ids.subject]]);
+    const holiday = await w.db.school(w.B.id, (tx) => tx.holiday.findFirst({ where: { id: ids.holiday } }));
+    expect(holiday).toMatchObject({ title: "B's holiday" });
   });
 });

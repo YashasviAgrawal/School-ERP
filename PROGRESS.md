@@ -14,7 +14,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | 4 | Platform console | ✅ | Console sign-in with an authenticator, overview, schools, a five-step new-school wizard, school page (status, plan, brand and logo, admins, support view, visits, export), plans, team; the admin panel at the school's own address, forced password change and Platform visits tab; 22 console tests; checked in a browser |
 | 5 | Academic structure & people | ✅ | Years, classes, sections, subjects and who teaches where; students with parents, photo and documents; staff; Excel import of students and staff with a row-by-row preview; certificates as PDFs; year-end promotion; admin screens for all of it, Excel exports and the audit log's sentences; API 218 tests; acceptance checked in a browser |
 | 6 | Mobile app, notifications & notices | ✅ | `notify()` with in-app inbox, Expo push, SMS (DLT) and WhatsApp per the school's channel rules and the plan's SMS limit; notices in the admin panel (audience with a live count, attachments, schedule, read and acknowledgement by group and section); the app's tabs for every role, child switcher, notices, alerts, preferences, teachers writing from the phone, English and Hindi; brand build loop; API 248, app 25 tests; acceptance checked |
-| 7 | Attendance & timetable | ⬜ | |
+| 7 | Attendance & timetable | 🟡 | Part 1: wings with bell timings, the weekly timetable with clock-time clash checks, teacher weeks, the app timetable and holidays (API) |
 | 8 | Syllabus, pacing, teacher daily log & homework | ⬜ | |
 | 9 | Exams, marks, report cards & exam paper engine | ⬜ | |
 | 10 | Fees & fee recovery | ⬜ | |
@@ -22,6 +22,16 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-17 · Module 7 (part 1) — Wings, bell timings, the timetable and holidays (API)
+- **Database:** one migration for all of Module 7: wings (bell schedules with their school days), their periods, breaks and assembly (in minutes after midnight), each class's wing, timetable cells (section, day, period, subject, teacher or a label such as Library), holidays (whole school or some classes), and the attendance registers and marks the next part fills. Row-level security on 35 school tables; links that don't cascade are checked at commit; the database refuses rows that overlap or end before they start, days outside Monday to Sunday and holidays that end before they start.
+- **Wings (`/timetable/bells`):** make, change or remove a wing with its rows and classes; periods are numbered from the top; a class in no wing follows the first. A change that would leave timetable periods outside the wing's days or periods is refused with the sections it would affect.
+- **The timetable (`/timetable/sections/:id`):** each cell set on its own, with the class's subjects (periods placed against periods wanted, and the section's subject teacher offered first). **A teacher can't be in two places at the same clock time**, also across wings with different bell times ("Teacher A is teaching 6 A then (period 1, 8:10 am–8:50 am on Monday)."). Copy a day to the rest of the week, skipping and listing what would clash. `GET /timetable/clashes` lists clashes a later change to a wing's times has caused.
+- **Teachers:** the teaching load (periods and sections a week) and each teacher's week with clock times.
+- **The app (`GET /my/timetable`):** a teacher's own week; a student's, or a parent's child's, section week with the wing's rows and breaks, and why today is closed when it is.
+- **Holidays (`/calendar/holidays`):** within the academic year, for the whole school or picked classes; everyone in the school can read them; audited.
+- **Channels:** a third kind of message, **Absence alerts**, by SMS to parents without the app by default.
+- **Checked:** 6 timetable API tests (wings and their checks, the grid and clashes across wings, copying a day, wing changes that would leave periods behind, weeks for a teacher, a student and a parent, holidays, a plan without the timetable); 15 new routes in the cross-school registry, each probed with School B's wing, holiday, section, subject and teacher.
 
 ### 2026-12-16 · Module 6 (part 4) — Scheduled notices that can't be lost, demo notices, per-brand updates; Module 6 accepted
 - **A sweep for scheduled notices:** the worker looks every minute for a scheduled notice more than a minute past its time and sends it (`send-due-notices` on the platform queue, reading across schools through the report role, then sending inside each school). A notice whose queued job was lost (Redis emptied, the worker down at the time) still goes out. Sending now locks the notice's row first, so when its own job and the sweep arrive together the second waits, finds it sent, and nobody gets it twice.
@@ -201,7 +211,8 @@ _Newest first. Each entry: date · module · what changed._
 - Started this rebuild on its own branch, `claude/erp-v2-monorepo`, from `main`. The first build (single Next.js app with Drizzle) stays on `claude/vigilant-cerf-9dkx5x`; its working domain logic is ported here module by module.
 
 ## Pending (next up)
-- Module 7 next: bell schedules and timetables, daily attendance in the app with the same-day absence alert through `notify()`, attendance reports and today's dashboard.
+- Module 7 continues: daily attendance with the same-day absence alert through `notify()`, attendance reports and today's dashboard (API), then the admin screens and the app.
+- A wing has one set of bell times for all its days; a shorter Saturday needs its own wing for now.
 - Native builds have not been made here: the brand loop is dry-run in CI, and a real build needs `EXPO_TOKEN` and each brand's EAS project (`APP_BRAND=<slug> npx eas init` once, then its id in `brands/<slug>.json`). Expo push to a real phone, MSG91 and the WhatsApp Cloud API have only been exercised through their console drivers; the real senders need their keys and have no tests yet.
 - The app's web build doesn't get push (Expo push tokens are for phones); web push for the installed web app can follow if schools use it.
 - Notice attachments open in the phone's browser; an in-app PDF viewer can follow.

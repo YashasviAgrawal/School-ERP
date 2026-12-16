@@ -311,18 +311,21 @@ describe("sending and reading", () => {
 
   it("sends SMS to everyone when the school asks, within the plan's monthly allowance", async () => {
     const view = await api.get("/api/v2/notices/settings").set(auth(admin));
-    expect(view.body).toMatchObject({ settings: { notice: { sms: "never" }, urgent: { sms: "no_app" } }, available: { sms: true, whatsapp: false } });
+    expect(view.body).toMatchObject({
+      settings: { notice: { sms: "never" }, urgent: { sms: "no_app" }, attendance: { sms: "no_app" } },
+      available: { sms: true, whatsapp: false },
+    });
     expect(view.body.smsThisMonth).toBeGreaterThan(0);
 
     const noWa = await api
       .put("/api/v2/notices/settings")
       .set(auth(admin))
-      .send({ notice: { sms: "always", whatsapp: "always" }, urgent: { sms: "always", whatsapp: "never" } });
+      .send({ notice: { sms: "always", whatsapp: "never" }, urgent: { sms: "always", whatsapp: "never" }, attendance: { sms: "no_app", whatsapp: "always" } });
     expect(noWa.status).toBe(422);
     const saved = await api
       .put("/api/v2/notices/settings")
       .set(auth(admin))
-      .send({ notice: { sms: "always", whatsapp: "never" }, urgent: { sms: "always", whatsapp: "never" } });
+      .send({ notice: { sms: "always", whatsapp: "never" }, urgent: { sms: "always", whatsapp: "never" }, attendance: { sms: "no_app", whatsapp: "never" } });
     expect(saved.status).toBe(200);
     expect(saved.body.settings.notice.sms).toBe("always");
     expect((await api.put("/api/v2/notices/settings").set(auth(teacher)).send(saved.body.settings)).status).toBe(403);
