@@ -15,3 +15,4 @@ export * from "./attendance";
 export * from "./syllabus";
 export * from "./exams";
 export * from "./papers";
+export * from "./fees";

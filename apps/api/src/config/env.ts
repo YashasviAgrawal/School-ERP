@@ -65,6 +65,10 @@ const Env = z.object({
   SMS_DLT_NOTICE_TEMPLATE_ID: z.string().default("1107000000000000001"),
   /** the DLT template for "<child> was marked absent at <school> today (<date>). Call the school if this is unexpected." */
   SMS_DLT_ABSENCE_TEMPLATE_ID: z.string().default("1107000000000000002"),
+  /** the DLT template for "Fee of Rs <amount> for <child> at <school> is <due/overdue> (<date>). Pay in the school app or at the office." */
+  SMS_DLT_FEE_TEMPLATE_ID: z.string().default("1107000000000000003"),
+  /** the DLT template for "<school> received Rs <amount> for <child>. Receipt <number>. Thank you." */
+  SMS_DLT_RECEIPT_TEMPLATE_ID: z.string().default("1107000000000000004"),
   SMS_SENDER_ID: z.string().default("SCHERP"),
   /** push: "console" logs the message (development); "expo" sends through Expo's push service */
   PUSH_DRIVER: z.enum(["console", "expo"]).default("console"),
@@ -78,6 +82,10 @@ const Env = z.object({
   WHATSAPP_NOTICE_TEMPLATE: z.string().default("school_notice"),
   /** the approved template for absences: {{1}} child, {{2}} school, {{3}} date */
   WHATSAPP_ABSENCE_TEMPLATE: z.string().default("absence_alert"),
+  /** fee reminders: {{1}} child, {{2}} amount, {{3}} due or overdue since, {{4}} school */
+  WHATSAPP_FEE_TEMPLATE: z.string().default("fee_reminder"),
+  /** receipts: {{1}} school, {{2}} amount, {{3}} child, {{4}} receipt number */
+  WHATSAPP_RECEIPT_TEMPLATE: z.string().default("fee_receipt"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 

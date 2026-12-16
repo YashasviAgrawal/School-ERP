@@ -812,6 +812,10 @@ export class NoticesService implements OnModuleInit {
         urgentWhatsapp: s.urgent.whatsapp,
         attendanceSms: s.attendance.sms,
         attendanceWhatsapp: s.attendance.whatsapp,
+        feesSms: s.fees.sms,
+        feesWhatsapp: s.fees.whatsapp,
+        receiptSms: s.receipt.sms,
+        receiptWhatsapp: s.receipt.whatsapp,
       });
       await auditBy(tx, c, { action: "school.notify", entity: "school", entityId: c.who.schoolId, before: flat(was), after: flat(input) });
     });

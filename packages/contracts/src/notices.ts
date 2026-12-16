@@ -91,22 +91,35 @@ export const CHANNEL_RULE_LABEL: Record<ChannelRule, string> = {
   always: "Everyone",
 };
 
-/** The kinds of message a school sets channels for (more arrive with fees). */
+/** The kinds of message a school sets channels for. */
 export const NOTIFY_KINDS = {
   notice: { label: "Notices", hint: "Everyday notices: events, holidays, circulars" },
   urgent: { label: "Urgent notices", hint: "Notices marked urgent: closures, emergencies" },
   attendance: { label: "Absence alerts", hint: "The same day a child is marked absent" },
+  fees: { label: "Fee reminders", hint: "Before a due date and while a fee is overdue" },
+  receipt: { label: "Fee receipts", hint: "When the school receives a payment" },
 } as const;
 export type NotifyKind = keyof typeof NOTIFY_KINDS;
 
 const Channels = z.object({ sms: ChannelRule, whatsapp: ChannelRule });
-export const NotifySettings = z.object({ notice: Channels, urgent: Channels, attendance: Channels });
-export type NotifySettings = z.infer<typeof NotifySettings>;
-export const DEFAULT_NOTIFY_SETTINGS: NotifySettings = {
-  notice: { sms: "never", whatsapp: "never" },
+type Channels = z.infer<typeof Channels>;
+const NEVER: Channels = { sms: "never", whatsapp: "never" };
+export const DEFAULT_NOTIFY_SETTINGS = {
+  notice: NEVER,
   urgent: { sms: "no_app", whatsapp: "never" },
   attendance: { sms: "no_app", whatsapp: "never" },
-};
+  fees: { sms: "no_app", whatsapp: "never" },
+  receipt: NEVER,
+} as const satisfies Record<NotifyKind, Channels>;
+/** Kinds added later are optional, so settings saved before them still read. */
+export const NotifySettings = z.object({
+  notice: Channels,
+  urgent: Channels,
+  attendance: Channels,
+  fees: Channels.default(DEFAULT_NOTIFY_SETTINGS.fees),
+  receipt: Channels.default(DEFAULT_NOTIFY_SETTINGS.receipt),
+});
+export type NotifySettings = z.infer<typeof NotifySettings>;
 
 /** The school's settings with what the platform can send and this month's SMS use. */
 export const NotifySettingsView = z.object({

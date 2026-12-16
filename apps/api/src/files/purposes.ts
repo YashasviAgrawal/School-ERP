@@ -24,6 +24,7 @@ export const PURPOSES = {
   /** made by the worker, never uploaded */
   certificate: { types: PDF, maxBytes: 10 * MB },
   "exam-paper": { types: PDF, maxBytes: 20 * MB },
+  "fee-receipt": { types: PDF, maxBytes: 5 * MB },
   import: { types: SHEETS, maxBytes: 10 * MB },
   export: { types: { "application/zip": "zip", ...SHEETS }, maxBytes: 500 * MB },
 } as const satisfies Record<string, { types: Record<string, string>; maxBytes: number }>;

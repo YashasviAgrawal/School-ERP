@@ -110,7 +110,34 @@ beforeAll(async () => {
     const generated = await tx.generatedPaper.create({
       data: { schoolId: w.B.id, blueprintId: blueprint.id, title: "B's paper", seed: 7, totalMarks: 2, status: "failed", layout: [{ title: "Section A", type: "short", marks: 2, questions: [] }] },
     });
+    // B's fees: a head, a published plan for its class, a concession its child has, a receipt (its PDF failed, so "make again" would act on it) and a waiver
+    const feeHead = await tx.feeHead.create({ data: { schoolId: w.B.id, name: "B's fee" } });
+    const feePlan = await tx.feePlan.create({ data: { schoolId: w.B.id, classId: k.id, status: "published", publishedAt: new Date() } });
+    const feeInstalment = await tx.feeInstalment.create({ data: { schoolId: w.B.id, planId: feePlan.id, name: "B's term", dueOn: new Date("2026-10-10"), position: 0 } });
+    await tx.feeAmount.create({ data: { schoolId: w.B.id, instalmentId: feeInstalment.id, headId: feeHead.id, amount: 5000 } });
+    const feeConcession = await tx.feeConcession.create({ data: { schoolId: w.B.id, name: "B's concession", mode: "percent", value: 10, headIds: [feeHead.id] } });
+    await tx.feeStudentConcession.create({ data: { schoolId: w.B.id, sessionId: session.id, studentId: student.id, concessionId: feeConcession.id, grantedByName: "Admin B" } });
+    const feeReceipt = await tx.feeReceipt.create({
+      data: {
+        schoolId: w.B.id,
+        sessionId: session.id,
+        studentId: student.id,
+        number: "BR/2026-27/00001",
+        amount: 1000,
+        mode: "cash",
+        paidOn: new Date("2026-12-01"),
+        source: "counter",
+        collectedByName: "Admin B",
+        fileStatus: "failed",
+      },
+    });
+    await tx.feeReceiptLine.create({ data: { schoolId: w.B.id, receiptId: feeReceipt.id, instalmentId: feeInstalment.id, headId: feeHead.id, amount: 1000 } });
+    await tx.feeWaiver.create({ data: { schoolId: w.B.id, studentId: student.id, instalmentId: feeInstalment.id, amount: 50, reason: "B's reason", waivedByName: "Admin B" } });
     return {
+      feeHead: feeHead.id,
+      feeInstalment: feeInstalment.id,
+      feeConcession: feeConcession.id,
+      feeReceipt: feeReceipt.id,
       exam: exam.id,
       sheet: sheet.id,
       reportCard: card.id,
@@ -268,5 +295,16 @@ describe("lock 3: School A asks for School B's records", () => {
     const blueprint = await w.db.school(w.B.id, (tx) => tx.paperBlueprint.findFirst({ where: { id: ids.blueprint }, include: { papers: true } }));
     expect(blueprint?.name).toBe("B's blueprint");
     expect(blueprint?.papers.map((x) => [x.id, x.title, x.status])).toEqual([[ids.paper, "B's paper", "failed"]]);
+    const feeHead = await w.db.school(w.B.id, (tx) => tx.feeHead.findFirst({ where: { id: ids.feeHead } }));
+    expect([feeHead?.name, feeHead?.archivedAt, feeHead?.position]).toEqual(["B's fee", null, 0]);
+    const plan = await w.db.school(w.B.id, (tx) => tx.feePlan.findFirst({ where: { classId: ids.class }, include: { instalments: { include: { amounts: true } } } }));
+    expect(plan?.status).toBe("published");
+    expect(plan?.instalments.map((i) => [i.id, i.name, i.amounts.map((a) => [a.headId, a.amount])])).toEqual([[ids.feeInstalment, "B's term", [[ids.feeHead, 5000]]]]);
+    const concession = await w.db.school(w.B.id, (tx) => tx.feeConcession.findFirst({ where: { id: ids.feeConcession }, include: { students: true } }));
+    expect([concession?.name, concession?.value, concession?.archivedAt, concession?.students.length]).toEqual(["B's concession", 10, null, 1]);
+    const receipt = await w.db.school(w.B.id, (tx) => tx.feeReceipt.findFirst({ where: { id: ids.feeReceipt }, include: { lines: true } }));
+    expect([receipt?.status, receipt?.fileStatus, receipt?.cancelReason, receipt?.lines.length]).toEqual(["paid", "failed", null, 1]);
+    const fees = await w.db.school(w.B.id, (tx) => Promise.all([tx.feeReceipt.count(), tx.feeWaiver.count(), tx.feeStudentHead.count(), tx.feeHead.count()]));
+    expect(fees).toEqual([1, 1, 0, 1]);
   });
 });
