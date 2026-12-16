@@ -94,3 +94,24 @@ export function splitExams(exams: MyExam[], today: string) {
 export function daysUntil(date: string, today: string) {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 }
+
+/** The papers to come by exam, in the order the exams start, with the syllabus once when every paper of the exam shares it. */
+export function byExam(upcoming: Upcoming[]) {
+  const groups: { exam: string; syllabus: string | null; papers: Upcoming[] }[] = [];
+  for (const p of upcoming) {
+    let g = groups.find((x) => x.exam === p.exam);
+    if (!g) groups.push((g = { exam: p.exam, syllabus: null, papers: [] }));
+    g.papers.push(p);
+  }
+  for (const g of groups) {
+    const first = g.papers[0]?.syllabus ?? null;
+    g.syllabus = first && g.papers.every((p) => p.syllabus === first) ? first : null;
+  }
+  return groups;
+}
+
+/** "Today", "Tomorrow" or "In 5 days" for a paper, as a key and a number for t(). */
+export function countdown(date: string, today: string) {
+  const n = daysUntil(date, today);
+  return n <= 0 ? { key: "exams.today" as const, n } : n === 1 ? { key: "exams.tomorrow" as const, n } : { key: "exams.inDays" as const, n };
+}

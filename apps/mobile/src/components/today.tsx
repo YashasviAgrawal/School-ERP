@@ -5,11 +5,13 @@ import {
   type Me,
   type MyAttendance,
   type MyChild,
+  type MyExams,
   type MyHomework,
   type MyLessonDay,
   type MySheets,
   type MyTimetable,
   type WeekEntry,
+  fmtMarks,
   subjectColor,
   toMinutes,
 } from "@erp/contracts";
@@ -20,6 +22,7 @@ import { useLocale, useT } from "../i18n";
 import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
 import { clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
 import { dueWords, splitHomework } from "../lib/lessons";
+import { countdown, daysUntil, splitExams } from "../lib/marks";
 import { nowAndNext } from "../lib/periods";
 import { useFetch } from "../lib/use-fetch";
 import { font, useTheme } from "../theme";
@@ -371,12 +374,13 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
   const att = useFetch<MyAttendance>(ready && hasAttendance ? "/my/attendance" : null, query);
   const tt = useFetch<MyTimetable>(ready && hasTimetable ? "/my/timetable" : null, query);
   const hw = useFetch<MyHomework>(ready && me.modules.includes("homework") ? "/my/homework" : null, query);
-  usePull(pull, att.refresh, tt.refresh, hw.refresh);
-  if (!child || !ready || (!att.data && !tt.data && !hw.data)) return null;
+  const ex = useFetch<MyExams>(ready && me.modules.includes("exams") ? "/my/exams" : null, query);
+  usePull(pull, att.refresh, tt.refresh, hw.refresh, ex.refresh);
+  if (!child || !ready || (!att.data && !tt.data && !hw.data && !ex.data)) return null;
 
   const todayIso = indiaDate();
   const mark = att.data?.days.find((d) => d.date === todayIso);
-  const go = (path: "/attendance" | "/timetable" | "/homework") => router.push(parent ? { pathname: path, params: { studentId: child.id } } : path);
+  const go = (path: "/attendance" | "/timetable" | "/homework" | "/exams") => router.push(parent ? { pathname: path, params: { studentId: child.id } } : path);
 
   let attRow: ReactNode = null;
   if (att.data && att.data.student.id === child.id) {
@@ -455,7 +459,44 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
     );
   }
 
-  if (!attRow && !ttRow && !hwRow) return null;
+  let examRow: ReactNode = null;
+  if (ex.data && ex.data.student.id === child.id) {
+    const today = ex.data.today;
+    const { upcoming, results, waiting } = splitExams(ex.data.exams, today);
+    const next = upcoming[0];
+    const latest = results[0];
+    const fresh = latest && daysUntil(indiaDate(new Date(latest.result!.publishedAt)), today) >= -14;
+    const when = next ? countdown(next.date, today) : null;
+    const nextLine = next ? t("exams.homeNext", { subject: next.subject, date: shortDay(next.date, locale) }) : null;
+    const resultLine = latest?.result
+      ? t("exams.homeResult", { exam: latest.name, percent: latest.result.percent == null ? "–" : `${fmtMarks(Math.round(latest.result.percent * 10) / 10)}%` })
+      : null;
+    // a paper in the next three weeks, then fresh results, then results awaited, then the next paper, then the last results
+    const pick = next && when && when.n <= 21 ? "next" : fresh ? "result" : waiting[0] ? "waiting" : next ? "next" : latest ? "result" : null;
+    const line = pick === "next" ? nextLine : pick === "result" ? resultLine : pick === "waiting" ? t("exams.homeWaiting", { exam: waiting[0]!.name }) : null;
+    const right =
+      pick === "next" && when && when.n <= 21 ? (
+        <Chip label={t(when.key, { n: when.n })} color={when.n <= 1 ? c.brand : c.mutedForeground} solid={when.n === 0} />
+      ) : pick === "result" && latest?.result?.grade ? (
+        <Chip label={latest.result.grade} color={latest.result.passed ? c.success : c.warning} />
+      ) : null;
+    if (line)
+      examRow = (
+        <Row
+          first={!attRow && !ttRow && !hwRow}
+          icon="ribbon"
+          tint={c.success}
+          soft={c.successSoft}
+          title={t("exams.home")}
+          line={line}
+          label={[t("exams.home"), line].join(". ")}
+          onPress={() => go("/exams")}
+          right={right}
+        />
+      );
+  }
+
+  if (!attRow && !ttRow && !hwRow && !examRow) return null;
   return (
     <View style={{ gap: 10 }}>
       <SectionLabel>{t("home.today")}</SectionLabel>
@@ -463,6 +504,7 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
         {attRow}
         {ttRow}
         {hwRow}
+        {examRow}
       </Box>
     </View>
   );

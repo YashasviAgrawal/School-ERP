@@ -1,6 +1,7 @@
 import type { MyExam } from "@erp/contracts";
 import { describe, expect, it } from "vitest";
-import { daysUntil, entriesOf, parseMark, problemOf, sheetFigures, shownMark, splitExams } from "../src/lib/marks";
+import { dayParts } from "../src/lib/format";
+import { byExam, countdown, daysUntil, entriesOf, parseMark, problemOf, sheetFigures, shownMark, splitExams } from "../src/lib/marks";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -107,6 +108,26 @@ describe("a family's exams", () => {
     expect(results.map((e) => e.name)).toEqual(["Half-yearly", "Periodic test 1"]);
     // not the exam still being written, nor the one with no date sheet
     expect(waiting.map((e) => e.name)).toEqual(["Unit test"]);
+  });
+
+  it("groups the papers to come by exam, with a shared syllabus once", () => {
+    const groups = byExam([
+      { ...paper("Maths", "2026-12-16"), exam: "Periodic test 2", syllabus: "Dec and Jan" },
+      { ...paper("Science", "2026-12-17"), exam: "Periodic test 2", syllabus: "Dec and Jan" },
+      { ...paper("Art", "2026-12-18"), exam: "Art test", syllabus: "Clay" },
+      { ...paper("Music", "2026-12-19"), exam: "Art test", syllabus: "Ragas" },
+    ]);
+    expect(groups.map((g) => [g.exam, g.syllabus, g.papers.length])).toEqual([
+      ["Periodic test 2", "Dec and Jan", 2],
+      ["Art test", null, 2],
+    ]);
+  });
+
+  it("says when a paper is", () => {
+    expect(countdown("2026-12-16", today)).toEqual({ key: "exams.today", n: 0 });
+    expect(countdown("2026-12-17", today)).toEqual({ key: "exams.tomorrow", n: 1 });
+    expect(countdown("2026-12-21", today)).toEqual({ key: "exams.inDays", n: 5 });
+    expect(dayParts("2027-01-21")).toEqual({ day: "21", month: "Jan", weekday: "Thu" });
   });
 
   it("counts the days to a paper", () => {

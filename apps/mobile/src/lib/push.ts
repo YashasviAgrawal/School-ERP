@@ -71,6 +71,8 @@ export function usePush(membershipId: string | null) {
       void refreshUnread();
       if (typeof data?.noticeId === "string") router.push({ pathname: "/notice/[id]", params: { id: data.noticeId } });
       else if (typeof data?.sheetId === "string") router.push({ pathname: "/marks/[id]", params: { id: data.sheetId } });
+      else if (typeof data?.examId === "string")
+        router.push({ pathname: "/exams", params: typeof data.studentId === "string" ? { studentId: data.studentId } : {} });
     };
     // a tap that opened the app from closed
     void Notifications.getLastNotificationResponseAsync().then((r) => r && open(r.notification.request.content.data));

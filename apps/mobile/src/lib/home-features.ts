@@ -6,13 +6,10 @@ import type { Key } from "../i18n";
 type Feature = { module: ModuleKey; icon: ComponentProps<typeof Ionicons>["name"]; title: Key; blurb: Key };
 export type HomeKind = "parent" | "student" | "teacher" | "staff";
 
-/** What each kind of person will find in the app as the later modules land (notices, attendance, the timetable and homework are here already). */
+/** What each kind of person will find in the app as the later modules land (notices, attendance, the timetable, homework and exams are here already). */
 const FEATURES: Record<HomeKind, Feature[]> = {
-  parent: [
-    { module: "report_cards", icon: "ribbon", title: "feature.results", blurb: "feature.results.parent" },
-    { module: "fees", icon: "wallet", title: "feature.fees", blurb: "feature.fees.parent" },
-  ],
-  student: [{ module: "report_cards", icon: "ribbon", title: "feature.reportCards", blurb: "feature.reportCards.student" }],
+  parent: [{ module: "fees", icon: "wallet", title: "feature.fees", blurb: "feature.fees.parent" }],
+  student: [],
   teacher: [],
   staff: [{ module: "fees", icon: "wallet", title: "feature.collections", blurb: "feature.collections.staff" }],
 };

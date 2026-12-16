@@ -127,6 +127,12 @@ export function shortDay(date: string, locale: "en" | "hi" = "en") {
   return `${weekday(((d.getUTCDay() + 6) % 7) + 1, locale, true)}, ${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`;
 }
 
+/** A date's parts for a calendar tile: { day: "21", month: "Jan", weekday: "Thu" }. */
+export function dayParts(date: string, locale: "en" | "hi" = "en") {
+  const d = new Date(`${date}T00:00:00Z`);
+  return { day: String(d.getUTCDate()), month: MONTHS[locale][d.getUTCMonth()] ?? "", weekday: weekday(((d.getUTCDay() + 6) % 7) + 1, locale, true) };
+}
+
 /** A YYYY-MM-DD date some days before or after another. */
 export function addDays(date: string, days: number) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
