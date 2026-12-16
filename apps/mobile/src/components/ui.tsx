@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { forwardRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useT } from "../i18n";
 import { font, useTheme } from "../theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -26,10 +27,11 @@ export function Screen({ children, footer }: { children: ReactNode; footer?: Rea
 
 export function BackButton({ onPress }: { onPress?: () => void }) {
   const { c } = useTheme();
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Back"
+      accessibilityLabel={t("common.back")}
       hitSlop={8}
       onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
       style={({ pressed }) => [styles.back, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}

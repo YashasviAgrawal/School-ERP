@@ -1,7 +1,7 @@
 import type { MyExam } from "@erp/contracts";
 import { describe, expect, it } from "vitest";
 import { dayParts } from "../src/lib/format";
-import { byExam, countdown, daysUntil, entriesOf, parseMark, problemOf, sheetFigures, shownMark, splitExams } from "../src/lib/marks";
+import { byExam, countdown, daysUntil, isFresh, resultsFirst, entriesOf, parseMark, problemOf, sheetFigures, shownMark, splitExams } from "../src/lib/marks";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -121,6 +121,18 @@ describe("a family's exams", () => {
       ["Periodic test 2", "Dec and Jan", 2],
       ["Art test", null, 2],
     ]);
+  });
+
+  it("puts fresh results above the date sheet unless a paper is near", () => {
+    // published 10:00 UTC on 10 Dec: 10 Dec in India, six days before today
+    expect(isFresh("2026-12-10T10:00:00Z", today)).toBe(true);
+    expect(isFresh("2026-12-01T19:00:00Z", today)).toBe(true); // 2 Dec in India: 14 days
+    expect(isFresh("2026-12-01T10:00:00Z", today)).toBe(false);
+    const out = [exam({ name: "Half-yearly", result: result("2026-12-10T10:00:00Z") })];
+    expect(resultsFirst({ upcoming: [], results: out }, today)).toBe(true);
+    expect(resultsFirst({ upcoming: [{ ...paper("Maths", "2027-01-21"), exam: "PT2" }], results: out }, today)).toBe(true);
+    expect(resultsFirst({ upcoming: [{ ...paper("Maths", "2026-12-20"), exam: "PT2" }], results: out }, today)).toBe(false);
+    expect(resultsFirst({ upcoming: [], results: [exam({ result: result("2026-08-20T10:00:00Z") })] }, today)).toBe(false);
   });
 
   it("says when a paper is", () => {

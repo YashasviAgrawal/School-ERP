@@ -9,7 +9,7 @@ import { BackButton, Button, Note } from "../src/components/ui";
 import { useLocale, useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
 import { clockLabel, dayParts, indiaDate, shortDay } from "../src/lib/format";
-import { type Upcoming, byExam, countdown, splitExams } from "../src/lib/marks";
+import { type Upcoming, byExam, countdown, resultsFirst, splitExams } from "../src/lib/marks";
 import { openFetched } from "../src/lib/open-file";
 import { useFetch } from "../src/lib/use-fetch";
 import { font, useTheme } from "../src/theme";
@@ -33,6 +33,52 @@ export default function ExamsScreen() {
   // the latest results open, the earlier ones folded
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const isOpen = (e: MyExam, i: number) => open[e.id] ?? i === 0;
+
+  const datesPart =
+    d && split ? (
+      <>
+        {byExam(split.upcoming).map((g) => (
+          <View key={g.exam} style={{ gap: 10 }}>
+            <SectionLabel right={<StartsChip date={g.papers[0]!.date} today={d.today} />}>{`${g.exam} · ${t("exams.upcoming")}`}</SectionLabel>
+            {g.syllabus ? <Text style={[font.small, { color: c.mutedForeground }]}>{`${t("marks.syllabus")}: ${g.syllabus}`}</Text> : null}
+            <Box padded={false}>
+              {g.papers.map((p, i) => (
+                <PaperRow key={`${p.subject}${p.date}`} p={p} today={d.today} first={i === 0} common={Boolean(g.syllabus)} />
+              ))}
+            </Box>
+          </View>
+        ))}
+        {split.waiting.map((e) => (
+          <Box key={e.id}>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+              <View style={[styles.icon, { backgroundColor: c.infoSoft }]}>
+                <Ionicons name="hourglass-outline" size={18} color={c.info} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{t("exams.waiting", { exam: e.name })}</Text>
+                <Text style={[font.small, { color: c.mutedForeground }]}>{t("exams.waitingBody")}</Text>
+              </View>
+            </View>
+          </Box>
+        ))}
+      </>
+    ) : null;
+  const resultsPart =
+    d && split ? (
+      <>
+        {d.year ? <YearCard year={d.year} /> : null}
+
+        {split.results.length > 0 ? (
+          <View style={{ gap: 10 }}>
+            <SectionLabel>{t("exams.results")}</SectionLabel>
+            {split.results.map((e, i) => (
+              <ResultCard key={e.id} e={e} r={e.result!} open={isOpen(e, i)} onToggle={() => setOpen((o) => ({ ...o, [e.id]: !isOpen(e, i) }))} />
+            ))}
+          </View>
+        ) : null}
+      </>
+    ) : null;
+  const first = d && split && resultsFirst(split, d.today) ? "results" : "dates";
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
@@ -68,42 +114,17 @@ export default function ExamsScreen() {
           </Box>
         ) : (
           <>
-            {byExam(split.upcoming).map((g) => (
-              <View key={g.exam} style={{ gap: 10 }}>
-                <SectionLabel right={<StartsChip date={g.papers[0]!.date} today={d.today} />}>{`${g.exam} · ${t("exams.upcoming")}`}</SectionLabel>
-                {g.syllabus ? <Text style={[font.small, { color: c.mutedForeground }]}>{`${t("marks.syllabus")}: ${g.syllabus}`}</Text> : null}
-                <Box padded={false}>
-                  {g.papers.map((p, i) => (
-                    <PaperRow key={`${p.subject}${p.date}`} p={p} today={d.today} first={i === 0} common={Boolean(g.syllabus)} />
-                  ))}
-                </Box>
-              </View>
-            ))}
-
-            {split.waiting.map((e) => (
-              <Box key={e.id}>
-                <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-                  <View style={[styles.icon, { backgroundColor: c.infoSoft }]}>
-                    <Ionicons name="hourglass-outline" size={18} color={c.info} />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{t("exams.waiting", { exam: e.name })}</Text>
-                    <Text style={[font.small, { color: c.mutedForeground }]}>{t("exams.waitingBody")}</Text>
-                  </View>
-                </View>
-              </Box>
-            ))}
-
-            {d.year ? <YearCard year={d.year} /> : null}
-
-            {split.results.length > 0 ? (
-              <View style={{ gap: 10 }}>
-                <SectionLabel>{t("exams.results")}</SectionLabel>
-                {split.results.map((e, i) => (
-                  <ResultCard key={e.id} e={e} r={e.result!} open={isOpen(e, i)} onToggle={() => setOpen((o) => ({ ...o, [e.id]: !isOpen(e, i) }))} />
-                ))}
-              </View>
-            ) : null}
+            {first === "results" ? (
+              <>
+                {resultsPart}
+                {datesPart}
+              </>
+            ) : (
+              <>
+                {datesPart}
+                {resultsPart}
+              </>
+            )}
           </>
         )}
       </ScrollView>

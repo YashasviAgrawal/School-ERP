@@ -22,7 +22,7 @@ import { useLocale, useT } from "../i18n";
 import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
 import { clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
 import { dueWords, splitHomework } from "../lib/lessons";
-import { countdown, daysUntil, splitExams } from "../lib/marks";
+import { countdown, isFresh, splitExams } from "../lib/marks";
 import { nowAndNext } from "../lib/periods";
 import { useFetch } from "../lib/use-fetch";
 import { font, useTheme } from "../theme";
@@ -465,7 +465,7 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
     const { upcoming, results, waiting } = splitExams(ex.data.exams, today);
     const next = upcoming[0];
     const latest = results[0];
-    const fresh = latest && daysUntil(indiaDate(new Date(latest.result!.publishedAt)), today) >= -14;
+    const fresh = latest && isFresh(latest.result!.publishedAt, today);
     const when = next ? countdown(next.date, today) : null;
     const nextLine = next ? t("exams.homeNext", { subject: next.subject, date: shortDay(next.date, locale) }) : null;
     const resultLine = latest?.result

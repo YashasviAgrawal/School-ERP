@@ -1,5 +1,6 @@
 import { type MarkFlag, type MyExam, type SheetStatus, fmtMarks } from "@erp/contracts";
 import type { Key } from "../i18n";
+import { indiaDate } from "./format";
 
 /** A sheet's state in words. */
 export const SHEET_STATUS: Record<SheetStatus, Key> = {
@@ -114,4 +115,16 @@ export function byExam(upcoming: Upcoming[]) {
 export function countdown(date: string, today: string) {
   const n = daysUntil(date, today);
   return n <= 0 ? { key: "exams.today" as const, n } : n === 1 ? { key: "exams.tomorrow" as const, n } : { key: "exams.inDays" as const, n };
+}
+
+/** Results that came out in the last two weeks. */
+export function isFresh(publishedAt: string, today: string) {
+  return daysUntil(indiaDate(new Date(publishedAt)), today) >= -14;
+}
+
+/** Fresh results go above the date sheet (a family coming from the "results are out" alert sees them first), unless a paper is less than a week away. */
+export function resultsFirst(split: { upcoming: Upcoming[]; results: MyExam[] }, today: string) {
+  const latest = split.results[0]?.result;
+  const next = split.upcoming[0];
+  return Boolean(latest && isFresh(latest.publishedAt, today) && !(next && daysUntil(next.date, today) < 7));
 }
