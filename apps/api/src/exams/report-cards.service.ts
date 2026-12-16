@@ -275,7 +275,8 @@ export class ReportCardsService implements OnModuleInit {
       e,
       results,
       grading,
-      released: release ? isoDay(release.publishedAt) : null,
+      // the day in the school's own time: a class released just after midnight is that day's
+      released: release ? todayIn(school.timezone, release.publishedAt) : null,
       school,
       today,
       until: until < today ? until : today,

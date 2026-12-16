@@ -313,7 +313,10 @@ export class CertificatesService implements OnModuleInit {
     const loaded = await this.db.school(schoolId, async (tx) => {
       const r = await tx.certificate.findFirst({ where: { id: certificateId, schoolId } });
       if (!r) return null;
-      const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { name: true, board: true, address: true, brand: true } });
+      const school = await tx.school.findUniqueOrThrow({
+        where: { id: schoolId },
+        select: { name: true, board: true, address: true, brand: true, timezone: true },
+      });
       return { r, school };
     });
     if (!loaded) return { skipped: true };
@@ -323,7 +326,8 @@ export class CertificatesService implements OnModuleInit {
       const pdf = await certificatePdf({
         kind: r.kind,
         number: r.number,
-        issuedOn: r.issuedAt.toISOString().slice(0, 10),
+        // the day in the school's own time, not UTC
+        issuedOn: todayIn(school.timezone, r.issuedAt),
         issuedBy: r.issuedByName,
         details: r.details as unknown as CertificateDetails,
         school: await letterheadOf(this.store, school),

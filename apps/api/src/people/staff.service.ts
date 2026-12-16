@@ -112,7 +112,8 @@ export class StaffService {
           ? [
               { user: { name: { contains: text, mode: "insensitive" } } },
               { user: { email: { contains: text, mode: "insensitive" } } },
-              { user: { phone: { contains: text.replace(/\D/g, "") || text } } },
+              // a phone number only when the text looks like one ("98100", "+91 98100 00005"), so "EMP-101" isn't any phone with 101 in it
+              ...(/^[\d\s+()-]+$/.test(text) && text.replace(/\D/g, "").length >= 4 ? [{ user: { phone: { contains: text.replace(/\D/g, "") } } }] : []),
               { staffProfile: { employeeNo: { contains: text, mode: "insensitive" } } },
               { staffProfile: { designation: { contains: text, mode: "insensitive" } } },
             ]

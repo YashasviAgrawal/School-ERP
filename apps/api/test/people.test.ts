@@ -453,6 +453,13 @@ describe("staff", () => {
     expect(t).toMatchObject({ classTeacherOf: ["6 A"], role: { key: "teacher" } });
     expect(list.body.map((s: { name: string }) => s.name)).toEqual(["Admin A", "Neha Kapoor", "Office Clerk", "Teacher A"]);
     expect((await api.get("/api/v2/staff?q=emp-101").set(auth(admin))).body.map((s: { name: string }) => s.name)).toEqual(["Neha Kapoor"]);
+    // a phone number finds the person, spaces and all, from its last digits
+    const last = w.people.teacherA.phone!.slice(-6);
+    const byPhone = await api
+      .get("/api/v2/staff")
+      .query({ q: `${last.slice(0, 3)} ${last.slice(3)}` })
+      .set(auth(admin));
+    expect(byPhone.body.map((s: { name: string }) => s.name)).toContain("Teacher A");
 
     const res = await api.patch(`/api/v2/staff/${t.membershipId}`).set(auth(admin)).send({ designation: "PRT", qualification: "B.Ed." });
     expect(res.status).toBe(200);

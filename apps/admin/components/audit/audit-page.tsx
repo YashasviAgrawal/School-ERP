@@ -8,8 +8,10 @@ import {
   CalendarRange,
   ChevronDown,
   Clock,
+  ClipboardCheck,
   Eye,
   FileBadge,
+  FileBarChart2,
   GraduationCap,
   History,
   KeyRound,
@@ -19,7 +21,9 @@ import {
   NotebookPen,
   NotebookText,
   MessageSquareText,
+  PenLine,
   Presentation,
+  Scale,
   Search,
   Shapes,
   ShieldCheck,
@@ -64,6 +68,10 @@ const KINDS = [
   { v: "syllabus.", label: "Syllabus" },
   { v: "lesson.", label: "Daily log" },
   { v: "homework.", label: "Homework" },
+  { v: "exam.", label: "Exams and date sheets" },
+  { v: "marks.", label: "Marks" },
+  { v: "results.", label: "Results" },
+  { v: "grading.", label: "Grading scale" },
   { v: "school.", label: "School settings" },
   { v: "role.", label: "Roles and permissions" },
   { v: "member.", label: "Team access" },
@@ -92,6 +100,10 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   syllabus: { icon: ListChecks, tone: "bg-primary/10 text-primary" },
   lesson: { icon: NotebookText, tone: "bg-muted text-foreground" },
   homework: { icon: NotebookPen, tone: "bg-info-soft text-info" },
+  exam: { icon: FileBarChart2, tone: "bg-primary/10 text-primary" },
+  marks: { icon: PenLine, tone: "bg-warning-soft text-warning" },
+  results: { icon: ClipboardCheck, tone: "bg-success-soft text-success" },
+  grading: { icon: Scale, tone: "bg-muted text-foreground" },
 };
 
 export function AuditPage() {
@@ -585,6 +597,79 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
       return <>set homework for {who}</>;
     case "homework.delete":
       return <>removed homework for {who}</>;
+    case "exam.create":
+      return (
+        <>
+          added the exam {who}
+          {num(a.weight) > 0 && <>, counting {num(a.weight)}% towards the year</>}
+        </>
+      );
+    case "exam.update": {
+      const renamed = str(b.name) && str(a.name);
+      const weighed = typeof a.weight === "number";
+      return (
+        <>
+          {renamed ? (
+            <>
+              renamed the exam <b className="font-semibold">{str(b.name)}</b> to {who}
+            </>
+          ) : (
+            <>changed the exam {who}</>
+          )}
+          {weighed && (
+            <>
+              {renamed ? " and set it" : ", setting it"} to count {num(a.weight)}% towards the year
+            </>
+          )}
+        </>
+      );
+    }
+    case "exam.delete":
+      return <>removed the exam {who}</>;
+    case "exam.datesheet":
+      return (
+        <>
+          {str(b.papers) ? "changed" : "made"} the date sheet for {who}
+        </>
+      );
+    case "exam.datesheet_send":
+      return (
+        <>
+          sent the date sheet for {who} to {plural(num(a.people), "person", "people")}
+          {num(a.classes) > 0 && <> in {plural(num(a.classes), "class", "classes")}</>}
+        </>
+      );
+    case "marks.return":
+      return (
+        <>
+          sent back the mark sheet for {who}
+          {str(a.note) && <>: &ldquo;{str(a.note)}&rdquo;</>}
+        </>
+      );
+    case "marks.change": {
+      // the subject reads "Half-yearly · 6 A Mathematics · Aarav Gupta"
+      const [exam, sheet, pupil] = (it.subject ?? "").split(" · ");
+      const from = <b className="font-semibold">{str(b.mark) ?? "nothing"}</b>;
+      const to = <b className="font-semibold">{str(a.mark) ?? "nothing"}</b>;
+      return pupil ? (
+        <>
+          changed <b className="font-semibold">{pupil}</b>&apos;s mark in {exam} {sheet} from {from} to {to}, after the results went out
+        </>
+      ) : (
+        <>
+          changed a published mark in {who} from {from} to {to}
+        </>
+      );
+    }
+    case "results.publish":
+      return (
+        <>
+          published the results of {who}
+          {num(a.students) > 0 && <> to the families of {plural(num(a.students), "student")}</>}
+        </>
+      );
+    case "grading.update":
+      return <>changed the grading scale {who}</>;
     default:
       return null;
   }

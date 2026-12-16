@@ -203,4 +203,13 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "lesson.delete": "Removed a lesson from the daily log",
   "homework.create": "Set homework",
   "homework.delete": "Removed homework",
+  "exam.create": "Added an exam",
+  "exam.update": "Renamed an exam or changed its weight",
+  "exam.delete": "Removed an exam",
+  "exam.datesheet": "Made or changed a class's date sheet",
+  "exam.datesheet_send": "Sent a date sheet to families",
+  "marks.return": "Sent a mark sheet back",
+  "marks.change": "Changed a mark after the results went out",
+  "results.publish": "Published a class's results",
+  "grading.update": "Changed the grading scale",
 };
