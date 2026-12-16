@@ -250,4 +250,14 @@ export const ROUTES: Record<string, RouteRule> = {
     probe: { method: "PATCH", path: "/api/v2/calendar/holidays/{holiday}", body: { title: "Taken over", startsOn: "2026-12-25", endsOn: "2026-12-25" } },
   },
   "DELETE /api/v2/calendar/holidays/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/calendar/holidays/{holiday}" } },
+  // attendance (Module 7)
+  "GET /api/v2/attendance/today": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/today?date=2026-12-15", expect: "no-leak" } },
+  "GET /api/v2/attendance/sections/:id/month": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/month?month=2026-12" } },
+  "GET /api/v2/attendance/sections/:id/month/export": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/month/export?month=2026-12" } },
+  "GET /api/v2/attendance/sections/:id/:date": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/2026-12-15" } },
+  "PUT /api/v2/attendance/sections/:id/:date": {
+    kind: "school",
+    probe: { method: "PUT", path: "/api/v2/attendance/sections/{section}/2026-12-15", body: { marks: [{ studentId: "{student}", status: "late" }] } },
+  },
+  "GET /api/v2/my/attendance": { kind: "school", probe: { method: "GET", path: "/api/v2/my/attendance?studentId={student}" } },
 };

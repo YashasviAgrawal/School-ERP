@@ -63,6 +63,8 @@ const Env = z.object({
   SMS_DLT_OTP_TEMPLATE_ID: z.string().default("1107000000000000000"),
   /** the DLT template for "a notice from <school>: <title>. Open the app to read it." */
   SMS_DLT_NOTICE_TEMPLATE_ID: z.string().default("1107000000000000001"),
+  /** the DLT template for "<child> was marked absent at <school> today (<date>). Call the school if this is unexpected." */
+  SMS_DLT_ABSENCE_TEMPLATE_ID: z.string().default("1107000000000000002"),
   SMS_SENDER_ID: z.string().default("SCHERP"),
   /** push: "console" logs the message (development); "expo" sends through Expo's push service */
   PUSH_DRIVER: z.enum(["console", "expo"]).default("console"),
@@ -74,6 +76,8 @@ const Env = z.object({
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   /** the approved template for notices: {{1}} school, {{2}} title */
   WHATSAPP_NOTICE_TEMPLATE: z.string().default("school_notice"),
+  /** the approved template for absences: {{1}} child, {{2}} school, {{3}} date */
+  WHATSAPP_ABSENCE_TEMPLATE: z.string().default("absence_alert"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 

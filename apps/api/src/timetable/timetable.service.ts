@@ -554,13 +554,13 @@ export class TimetableService {
       for (const list of byTeacherDay.values()) {
         for (let i = 0; i < list.length; i++)
           for (let j = i + 1; j < list.length; j++) {
-            const a = list[i]!;
-            const b = list[j]!;
-            const ta = window(cal.wingOf(a.section.classId), a.periodNo);
-            const tb = window(cal.wingOf(b.section.classId), b.periodNo);
-            if (ta && tb && overlaps(ta, tb)) {
-              const la = sectionLabel(a.section.class.name, a.section.name);
-              const lb = sectionLabel(b.section.class.name, b.section.name);
+            const x = { s: list[i]!, t: window(cal.wingOf(list[i]!.section.classId), list[i]!.periodNo) };
+            const y = { s: list[j]!, t: window(cal.wingOf(list[j]!.section.classId), list[j]!.periodNo) };
+            if (x.t && y.t && overlaps(x.t, y.t)) {
+              // the earlier period first; at the same time, the sections in name order
+              const label = (v: typeof x) => sectionLabel(v.s.section.class.name, v.s.section.name);
+              const [p, q] = (x.t.start - y.t.start || label(x).localeCompare(label(y), "en", { numeric: true })) <= 0 ? [x, y] : [y, x];
+              const [a, b, ta, tb, la, lb] = [p.s, q.s, p.t!, q.t!, label(p), label(q)];
               out.push({
                 teacher: a.membership?.user.name ?? "",
                 day: a.day,

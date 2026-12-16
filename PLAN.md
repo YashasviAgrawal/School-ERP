@@ -207,7 +207,7 @@ Acceptance: a notice reaches a parent's app inbox and (logged) push; the VPS bra
 - [ ] Daily attendance: class teacher marks in the app (all present by default, tap to absent/late/leave), edit until end of day, admin edits later (audited), holidays block marking
 - [ ] Parent alert for an absence the same day (`notify()`), monthly calendar for parents and students
 - [ ] Attendance reports and Excel export; today's dashboard for the principal
-- [ ] Indexes `(school_id, section_id, date)`
+- [x] Indexes `(school_id, section_id, date)`
 Acceptance: a teacher marks 7-B in the app; the absent child's parent gets the alert; the student sees today's timetable.
 
 ### Module 8 — Syllabus, pacing, teacher daily log & homework

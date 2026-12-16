@@ -76,7 +76,15 @@ beforeAll(async () => {
     const holiday = await tx.holiday.create({
       data: { schoolId: w.B.id, sessionId: session.id, title: "B's holiday", startsOn: new Date("2026-12-24"), endsOn: new Date("2026-12-24") },
     });
+    // B's register for a day, with its child absent and the parents already told
+    const day = await tx.attendanceDay.create({
+      data: { schoolId: w.B.id, sectionId: section.id, date: new Date("2026-12-15"), absent: 1, markedBy: w.people.adminB.id, markedByName: "Admin B" },
+    });
+    await tx.attendanceRecord.create({
+      data: { schoolId: w.B.id, dayId: day.id, sectionId: section.id, studentId: student.id, date: new Date("2026-12-15"), status: "absent", note: "B's note", alertedAt: new Date() },
+    });
     return {
+      attendanceDay: day.id,
       wing: wing.id,
       holiday: holiday.id,
       notice: notice.id,
@@ -203,5 +211,8 @@ describe("lock 3: School A asks for School B's records", () => {
     expect(slots.map((x) => [x.day, x.periodNo, x.subjectId])).toEqual([[1, 1, ids.subject]]);
     const holiday = await w.db.school(w.B.id, (tx) => tx.holiday.findFirst({ where: { id: ids.holiday } }));
     expect(holiday).toMatchObject({ title: "B's holiday" });
+    const register = await w.db.school(w.B.id, (tx) => tx.attendanceDay.findFirst({ where: { id: ids.attendanceDay }, include: { records: true } }));
+    expect(register).toMatchObject({ absent: 1, present: 0, changedAt: null });
+    expect(register?.records.map((r) => [r.studentId, r.status, r.note])).toEqual([[ids.student, "absent", "B's note"]]);
   });
 });

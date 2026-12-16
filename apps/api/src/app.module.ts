@@ -19,6 +19,7 @@ import { SmsModule } from "./notify/sms";
 import { RolesModule } from "./roles/roles.controller";
 import { AcademicsModule } from "./academics/academics.controller";
 import { PeopleModule } from "./people/people.controller";
+import { AttendanceModule } from "./attendance/attendance.controller";
 import { NoticesModule } from "./notices/notices.controller";
 import { TimetableModule } from "./timetable/timetable.controller";
 
@@ -63,6 +64,7 @@ import { TimetableModule } from "./timetable/timetable.controller";
     PeopleModule,
     NoticesModule,
     TimetableModule,
+    AttendanceModule,
     JobsModule,
     FilesModule,
     HealthModule,
