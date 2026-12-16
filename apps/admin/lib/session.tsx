@@ -1,0 +1,75 @@
+"use client";
+import * as React from "react";
+import { usePathname, useRouter } from "next/navigation";
+import type { Me, Permission } from "@erp/contracts";
+import { api, onSession, renew, setAccessToken } from "./api";
+
+type State = { status: "loading" } | { status: "signed_out" } | { status: "offline" } | { status: "signed_in"; me: Me };
+
+type SessionValue = {
+  state: State;
+  me: Me | null;
+  /** after a sign-in step returned tokens */
+  signedIn: (r: { tokens: { accessToken: string }; me: Me }) => void;
+  signOut: () => Promise<void>;
+  /** reload the profile (after a change to one's own role, say) */
+  reload: () => Promise<void>;
+  can: (p: Permission) => boolean;
+};
+
+const Ctx = React.createContext<SessionValue | null>(null);
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = React.useState<State>({ status: "loading" });
+
+  React.useEffect(() => {
+    const off = onSession((me) => setState(me ? { status: "signed_in", me } : { status: "signed_out" }));
+    renew()
+      .then((me) => {
+        if (!me) setState({ status: "signed_out" });
+      })
+      .catch(() => setState({ status: "offline" }));
+    return off;
+  }, []);
+
+  const value = React.useMemo<SessionValue>(() => {
+    const me = state.status === "signed_in" ? state.me : null;
+    return {
+      state,
+      me,
+      signedIn: (r) => {
+        setAccessToken(r.tokens.accessToken);
+        setState({ status: "signed_in", me: r.me });
+      },
+      signOut: async () => {
+        await api.post("/auth/sign-out", {}).catch(() => undefined);
+        setAccessToken(null);
+        setState({ status: "signed_out" });
+      },
+      reload: async () => {
+        const fresh = await api.get<Me>("/auth/me");
+        setState({ status: "signed_in", me: fresh });
+      },
+      can: (p) => Boolean(me?.permissions[p]),
+    };
+  }, [state]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useSession() {
+  const v = React.useContext(Ctx);
+  if (!v) throw new Error("useSession outside SessionProvider");
+  return v;
+}
+
+/** For pages inside the panel: sends people who aren't signed in to the sign-in page, then back. */
+export function useRequireSession() {
+  const s = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+  React.useEffect(() => {
+    if (s.state.status === "signed_out") router.replace(`/sign-in${pathname && pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : ""}`);
+  }, [s.state.status, router, pathname]);
+  return s;
+}

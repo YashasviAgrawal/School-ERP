@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://erp_app:erp_app_dev@localhost:5432/erp
+      DATABASE_OWNER_URL: postgresql://erp_owner:erp_owner_dev@localhost:5432/erp
+      DATABASE_REPORT_URL: postgresql://erp_report:erp_report_dev@localhost:5432/erp
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Database roles (owner, app without BYPASSRLS, read-only)
+        run: psql "postgresql://postgres:postgres@localhost:5432/postgres" -v ON_ERROR_STOP=1 -f infra/postgres/init.sql
+      - name: Migrations and row-level security
+        run: pnpm db:migrate
+      - name: Seed (plans and demo schools)
+        run: pnpm db:seed
+      - run: pnpm turbo run typecheck lint
+      - run: pnpm turbo run test
+      - run: pnpm turbo run build
+      - name: Mobile app config resolves for every brand
+        working-directory: apps/mobile
+        run: |
+          for f in brands/*.json; do
+            APP_BRAND="$(basename "$f" .json)" npx expo config --type public > /dev/null
+          done
+          node scripts/build-brands.mjs --dry-run
+
+  docker:
+    name: Docker images and Nginx config
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build api, worker, admin and console images
+        run: |
+          for t in migrate api worker admin console; do
+            docker buildx build -f infra/docker/Dockerfile --target "$t" -t "school-erp-$t:ci" --load .
+          done
+      - name: Nginx config is valid
+        run: |
+          docker run --rm --add-host api:127.0.0.1 --add-host admin:127.0.0.1 --add-host console:127.0.0.1 \
+            -v "$PWD/infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$PWD/infra/nginx/proxy.conf:/etc/nginx/snippets/proxy.conf:ro" \
+            nginx:1.27-alpine nginx -t
+      - name: Compose file is valid
+        run: FILES_SIGNING_KEY=ci-only-0123456789abcdef0123456789abcdef JWT_SECRET=ci-only-jwt-0123456789abcdef0123456789 SECRETS_KEY=$(openssl rand -hex 32) docker compose -f infra/docker-compose.yml config --quiet

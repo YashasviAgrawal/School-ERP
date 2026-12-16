@@ -1,0 +1,431 @@
+import { createHmac, randomInt } from "node:crypto";
+import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import {
+  type ClientKind,
+  type Me,
+  type MembershipChoice,
+  type MembershipOption,
+  normalizePhone,
+  type OtpSent,
+  type PlatformMe,
+  type SchoolBrief,
+  type SignInResult,
+  type Surface,
+} from "@erp/contracts";
+import { audit, decryptSecret, hashPassword, verifyPassword } from "@erp/db";
+import { env } from "../config/env";
+import { AppError, Errors } from "../common/errors";
+import { DB, type Db } from "../db/db.module";
+import { SMS_SENDER, type SmsSender } from "../notify/sms";
+import { AccessService, type PlatformAccess, type SchoolAccess, schoolPaused } from "./access";
+import { signJwt, verifyJwt } from "./jwt";
+import { OTP_COOLDOWN_SECONDS, SignInLimits } from "./limits";
+import { type Issued, SessionService } from "./sessions";
+import { verifyTotp } from "./totp";
+import { logoUrl, readBrand } from "../platform/brand";
+
+export type Meta = { ip: string | null; device: string | null; requestId?: string | null };
+/** What a successful sign-in hands the controller: the body, plus the refresh token for the cookie or the app. */
+export type SignedIn = { body: SignInResult; issued?: Issued };
+
+const OTP_MINUTES = 5;
+const OTP_TRIES = 5;
+const SELECT_MINUTES = 10;
+
+const wrongPassword = (what: string) => new AppError("WRONG_PASSWORD", `That ${what} and password don't match.`, HttpStatus.UNAUTHORIZED);
+const wrongCode = () => new AppError("WRONG_CODE", "That code is wrong or has expired. Ask for a new one.", HttpStatus.UNAUTHORIZED);
+
+function brief(s: { id: string; name: string; code: string; slug: string; brand: unknown }): SchoolBrief {
+  const brand = readBrand(s.brand);
+  return { id: s.id, name: s.name, code: s.code, slug: s.slug, color: brand.color ?? null, logoUrl: logoUrl(s.id, brand) };
+}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(SMS_SENDER) private readonly sms: SmsSender,
+    private readonly access: AccessService,
+    private readonly sessions: SessionService,
+    private readonly limits: SignInLimits,
+  ) {}
+
+  /* ------------------------------------------------------------ sign in */
+
+  /** Staff, teachers and parents with a password: email or mobile number. */
+  async password(input: { identifier: string; password: string; surface: Surface; client: ClientKind; school?: string }, meta: Meta): Promise<SignedIn> {
+    const id = input.identifier.trim();
+    const where = id.includes("@") ? { email: id.toLowerCase() } : normalizePhone(id) ? { phone: normalizePhone(id)! } : null;
+    if (!where) throw Errors.validation("Enter your email or a 10-digit mobile number.");
+    const key = where.email ?? where.phone!;
+    await this.limits.assertOpen("pw", key);
+    const user = await this.db.platform((tx) => tx.user.findUnique({ where }));
+    const ok = await verifyPassword(input.password, user?.passwordHash);
+    if (!ok || !user?.active) {
+      await this.limits.fail("pw", key);
+      throw wrongPassword(where.email ? "email" : "mobile number");
+    }
+    await this.limits.clear("pw", key);
+    return this.afterIdentity(user.id, "password", input, meta);
+  }
+
+  /** Send a sign-in code. The answer is the same whether or not the number is registered. */
+  async requestOtp(input: { phone: string; surface: Surface }): Promise<OtpSent> {
+    const wait = await this.limits.otpSend(input.phone);
+    if (wait > 0) {
+      throw new AppError("RATE_LIMITED", `Please wait ${wait} seconds before asking for another code.`, HttpStatus.TOO_MANY_REQUESTS, { resendIn: wait });
+    }
+    const user = await this.db.platform((tx) => tx.user.findUnique({ where: { phone: input.phone }, select: { id: true, active: true } }));
+    if (user?.active && (await this.choices(user.id, input.surface)).length > 0) {
+      const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+      await this.db.platform(async (tx) => {
+        await tx.otpCode.updateMany({ where: { phone: input.phone, consumedAt: null }, data: { consumedAt: new Date() } });
+        await tx.otpCode.create({ data: { phone: input.phone, codeHash: this.codeHash(input.phone, code), expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000) } });
+      });
+      await this.sms.send({
+        to: input.phone,
+        text: `${code} is your School ERP sign-in code. It works for ${OTP_MINUTES} minutes. Do not share it with anyone.`,
+        dltTemplateId: env().SMS_DLT_OTP_TEMPLATE_ID,
+        senderId: env().SMS_SENDER_ID,
+      });
+    }
+    return { sent: true, resendIn: OTP_COOLDOWN_SECONDS, expiresIn: OTP_MINUTES * 60 };
+  }
+
+  private codeHash(phone: string, code: string) {
+    return createHmac("sha256", env().JWT_SECRET).update(`otp:${phone}:${code}`).digest("base64url");
+  }
+
+  async verifyOtp(input: { phone: string; code: string; surface: Surface; client: ClientKind; school?: string }, meta: Meta): Promise<SignedIn> {
+    await this.limits.assertOpen("otp", input.phone);
+    const result = await this.db.platform(async (tx) => {
+      const otp = await tx.otpCode.findFirst({
+        where: { phone: input.phone, consumedAt: null, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: "desc" },
+      });
+      if (!otp || otp.attempts >= OTP_TRIES) return null;
+      if (otp.codeHash !== this.codeHash(input.phone, input.code)) {
+        const attempts = otp.attempts + 1;
+        await tx.otpCode.update({ where: { id: otp.id }, data: { attempts, consumedAt: attempts >= OTP_TRIES ? new Date() : null } });
+        return null;
+      }
+      await tx.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } });
+      return tx.user.findUnique({ where: { phone: input.phone }, select: { id: true, active: true } });
+    });
+    if (!result?.active) {
+      await this.limits.fail("otp", input.phone);
+      throw wrongCode();
+    }
+    await this.limits.clear("otp", input.phone);
+    return this.afterIdentity(result.id, "otp", input, meta);
+  }
+
+  /** Students: the school's code, their admission number and password. */
+  async student(input: { school: string; admissionNo: string; password: string; client: ClientKind }, meta: Meta): Promise<SignedIn> {
+    const school = await this.db.platform((tx) =>
+      tx.school.findFirst({ where: { OR: [{ code: input.school.toUpperCase() }, { slug: input.school.toLowerCase() }] }, select: { id: true, status: true } }),
+    );
+    const key = `${school?.id ?? input.school}:${input.admissionNo}`;
+    await this.limits.assertOpen("st", key);
+    const found = school
+      ? await this.db.school(school.id, (tx) =>
+          tx.studentLogin.findUnique({
+            where: { schoolId_admissionNo: { schoolId: school.id, admissionNo: input.admissionNo } },
+            include: { user: { select: { id: true, active: true, passwordHash: true } } },
+          }),
+        )
+      : null;
+    const ok = await verifyPassword(input.password, found?.user.passwordHash);
+    if (!school || !found || !ok || !found.user.active) {
+      await this.limits.fail("st", key);
+      throw wrongPassword("school code, admission number");
+    }
+    await this.limits.clear("st", key);
+    if (school.status === "suspended" || school.status === "archived") throw schoolPaused();
+    const membership = await this.db.school(school.id, (tx) =>
+      tx.membership.findFirst({ where: { schoolId: school.id, userId: found.userId, status: "active", role: { audience: "student" } }, select: { id: true } }),
+    );
+    if (!membership) throw new AppError("NO_ACCESS", "Your student sign-in is switched off. Please contact the school office.", HttpStatus.FORBIDDEN);
+    return this.begin({ userId: found.userId, schoolId: school.id, membershipId: membership.id }, "student", input.client, meta);
+  }
+
+  /** The person picked a school (and role) from the list. */
+  async select(input: { selectionToken: string; membershipId: string; client: ClientKind }, meta: Meta): Promise<SignedIn> {
+    const claims = verifyJwt(input.selectionToken, env().JWT_SECRET, { aud: "school", typ: "select" });
+    if (!claims) throw new AppError("SELECTION_EXPIRED", "That took too long. Please sign in again.", HttpStatus.UNAUTHORIZED);
+    const allowed = Array.isArray(claims.mids) ? (claims.mids as string[]) : [];
+    if (!allowed.includes(input.membershipId)) throw Errors.notFound("School");
+    const m = await this.db.user(claims.sub, (tx) => tx.membership.findFirst({ where: { id: input.membershipId, userId: claims.sub, status: "active" }, select: { schoolId: true } }));
+    if (!m) throw Errors.notFound("School");
+    return this.begin({ userId: claims.sub, schoolId: m.schoolId, membershipId: input.membershipId }, String(claims.method ?? "password"), input.client, meta);
+  }
+
+  /** The person's active memberships in schools that are open, for this surface. */
+  async choices(userId: string, surface: Surface, schoolHint?: string): Promise<(MembershipChoice & { paused: boolean })[]> {
+    const rows = await this.db.user(userId, (tx) =>
+      tx.membership.findMany({
+        where: { userId, status: "active" },
+        include: { role: true, school: { select: { id: true, name: true, code: true, slug: true, brand: true, status: true } } },
+      }),
+    );
+    const hint = schoolHint?.toLowerCase();
+    return rows
+      .filter((m) => surface === "app" || m.role.audience === "staff")
+      .filter((m) => !hint || m.school.code.toLowerCase() === hint || m.school.slug === hint)
+      .map((m) => ({
+        membershipId: m.id,
+        school: brief(m.school),
+        role: { id: m.role.id, key: m.role.key, name: m.role.name, audience: m.role.audience, color: m.role.color },
+        paused: m.school.status === "suspended" || m.school.status === "archived",
+      }))
+      .sort((a, b) => a.school.name.localeCompare(b.school.name) || a.role.name.localeCompare(b.role.name));
+  }
+
+  private async afterIdentity(userId: string, method: string, input: { surface: Surface; client: ClientKind; school?: string }, meta: Meta): Promise<SignedIn> {
+    const all = await this.choices(userId, input.surface, input.school);
+    const open = all.filter((c) => !c.paused);
+    if (open.length === 0) {
+      if (all.length > 0) throw schoolPaused();
+      throw new AppError(
+        "NO_ACCESS",
+        input.surface === "admin"
+          ? "This account can't use the admin panel. Teachers, parents and students sign in on the app."
+          : "This account isn't linked to a school yet. Please contact your school office.",
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    if (open.length === 1) {
+      const c = open[0]!;
+      return this.begin({ userId, schoolId: c.school.id, membershipId: c.membershipId }, method, input.client, meta);
+    }
+    const { token, exp } = signJwt(
+      { typ: "select", aud: "school", sub: userId, mids: open.map((c) => c.membershipId), method },
+      env().JWT_SECRET,
+      SELECT_MINUTES * 60,
+    );
+    return {
+      body: {
+        status: "choose",
+        selectionToken: token,
+        expiresAt: new Date(exp * 1000).toISOString(),
+        choices: open.map(({ paused: _paused, ...c }) => c),
+      },
+    };
+  }
+
+  /** Start a session for one membership: tokens, last sign-in, and (for staff) an audit entry. */
+  private async begin(ids: { userId: string; schoolId: string; membershipId: string }, method: string, client: ClientKind, meta: Meta): Promise<SignedIn> {
+    const { issued, who } = await this.db.school(
+      ids.schoolId,
+      async (tx) => {
+        const who = await this.access.load(tx, ids);
+        if (!who) throw Errors.unauthenticated();
+        const issued = await this.sessions.start(tx, ids, client, meta);
+        await tx.membership.update({ where: { id: ids.membershipId }, data: { lastSeenAt: new Date() } });
+        await tx.user.update({ where: { id: ids.userId }, data: { lastLoginAt: new Date() } });
+        if (who.audience === "staff") {
+          await audit(tx, ids.schoolId, {
+            action: "auth.sign_in",
+            entity: "membership",
+            entityId: ids.membershipId,
+            after: { method, client, device: meta.device },
+            actorId: ids.userId,
+            ip: meta.ip,
+            requestId: meta.requestId,
+          });
+        }
+        return { issued, who: { ...who, familyId: issued.familyId } };
+      },
+      { userId: ids.userId },
+    );
+    const me = await this.me(who);
+    return {
+      body: {
+        status: "signed_in",
+        tokens: { accessToken: issued.accessToken, expiresAt: issued.expiresAt, refreshToken: client === "app" ? issued.refreshToken : undefined },
+        me,
+      },
+      issued,
+    };
+  }
+
+  /* ------------------------------------------------------------ session */
+
+  async refresh(token: string | undefined, client: ClientKind, meta: Meta) {
+    const { issued, extra: who } = await this.sessions.rotate(token, client, meta, (tx, ids) => this.access.load(tx, ids));
+    const me = await this.me({ ...who, familyId: issued.familyId });
+    return {
+      body: { tokens: { accessToken: issued.accessToken, expiresAt: issued.expiresAt, refreshToken: client === "app" ? issued.refreshToken : undefined }, me },
+      issued,
+    };
+  }
+
+  async me(who: SchoolAccess): Promise<Me> {
+    const [{ user, school, role }, memberships] = await Promise.all([
+      this.db.school(who.schoolId, async (tx) => ({
+        user: await tx.user.findUniqueOrThrow({ where: { id: who.userId }, select: { id: true, name: true, email: true, phone: true, passwordHash: true, mustChangePassword: true } }),
+        school: await tx.school.findUniqueOrThrow({ where: { id: who.schoolId }, select: { id: true, name: true, code: true, slug: true, brand: true } }),
+        role: await tx.role.findUniqueOrThrow({ where: { schoolId_id: { schoolId: who.schoolId, id: who.roleId } }, select: { color: true } }),
+      })),
+      this.db.user(who.userId, (tx) => tx.membership.count({ where: { userId: who.userId, status: "active" } })),
+    ]);
+    return {
+      user: { id: user.id, name: user.name, email: user.email, phone: user.phone, hasPassword: Boolean(user.passwordHash), mustChangePassword: user.mustChangePassword },
+      school: brief(school),
+      membershipId: who.membershipId,
+      role: { id: who.roleId, key: who.roleKey, name: who.roleName, audience: who.audience, color: role.color },
+      permissions: who.permissions as Record<string, "all" | "assigned">,
+      modules: who.modules,
+      otherMemberships: Math.max(0, memberships - 1),
+    };
+  }
+
+  /** The person's schools and roles open on this surface, marking the one they are in. */
+  async memberships(who: SchoolAccess, surface: Surface): Promise<MembershipOption[]> {
+    const all = await this.choices(who.userId, surface);
+    return all.filter((c) => !c.paused).map(({ paused: _paused, ...c }) => ({ ...c, current: c.membershipId === who.membershipId }));
+  }
+
+  /** Move to another of the person's memberships: this device's sign-in ends and a new one starts there. */
+  async switchTo(who: SchoolAccess, input: { membershipId: string; surface: Surface; client: ClientKind }, meta: Meta): Promise<SignedIn> {
+    const target = (await this.choices(who.userId, input.surface)).find((c) => c.membershipId === input.membershipId);
+    if (!target) throw Errors.notFound("School");
+    if (target.paused) throw schoolPaused();
+    if (who.familyId) {
+      await this.db.school(who.schoolId, (tx) =>
+        tx.refreshToken.updateMany({
+          where: { schoolId: who.schoolId, familyId: who.familyId!, revokedAt: null },
+          data: { revokedAt: new Date(), revokedReason: "switched" },
+        }),
+      );
+    }
+    return this.begin({ userId: who.userId, schoolId: target.school.id, membershipId: target.membershipId }, "switch", input.client, meta);
+  }
+
+  signOutDevice(token: string | undefined) {
+    return this.sessions.end(token);
+  }
+
+  platformSignOut(token: string | undefined) {
+    return this.sessions.endPlatform(token);
+  }
+
+  /** Sign out on every device, in this school. */
+  async signOutEverywhere(who: SchoolAccess) {
+    await this.db.school(who.schoolId, (tx) =>
+      tx.refreshToken.updateMany({
+        where: { schoolId: who.schoolId, userId: who.userId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: "signed_out_everywhere" },
+      }),
+    );
+  }
+
+  /** The devices signed in as this person in this school (the newest token of each sign-in). */
+  async devices(who: SchoolAccess) {
+    const rows = await this.db.school(who.schoolId, (tx) =>
+      tx.refreshToken.findMany({
+        where: { schoolId: who.schoolId, userId: who.userId, revokedAt: null, rotatedAt: null, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      device: r.device,
+      ip: r.ip,
+      createdAt: r.createdAt.toISOString(),
+      lastUsedAt: (r.lastUsedAt ?? r.createdAt).toISOString(),
+      current: r.familyId === who.familyId,
+    }));
+  }
+
+  /** Sign out one of my devices (a lost phone). Another person's or school's id is "not found". */
+  async endDevice(who: SchoolAccess, id: string) {
+    await this.db.school(who.schoolId, async (tx) => {
+      const row = await tx.refreshToken.findFirst({ where: { id, schoolId: who.schoolId, userId: who.userId } });
+      if (!row) throw Errors.notFound("Device");
+      await tx.refreshToken.updateMany({ where: { schoolId: who.schoolId, familyId: row.familyId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "device_removed" } });
+    });
+  }
+
+  async changePassword(who: SchoolAccess, input: { current?: string; next: string }, meta: Meta) {
+    const user = await this.db.platform((tx) => tx.user.findUniqueOrThrow({ where: { id: who.userId }, select: { passwordHash: true } }));
+    if (user.passwordHash) {
+      if (!input.current || !(await verifyPassword(input.current, user.passwordHash))) {
+        throw new AppError("WRONG_PASSWORD", "Your current password isn't right.", HttpStatus.UNPROCESSABLE_ENTITY);
+      }
+    }
+    const passwordHash = await hashPassword(input.next);
+    await this.db.school(
+      who.schoolId,
+      async (tx) => {
+        await tx.user.update({ where: { id: who.userId }, data: { passwordHash, mustChangePassword: false } });
+        // every other device signs in again with the new password
+        await tx.refreshToken.updateMany({
+          where: { schoolId: who.schoolId, userId: who.userId, revokedAt: null, NOT: who.familyId ? { familyId: who.familyId } : undefined },
+          data: { revokedAt: new Date(), revokedReason: "password_changed" },
+        });
+        await audit(tx, who.schoolId, {
+          action: user.passwordHash ? "auth.password_changed" : "auth.password_set",
+          entity: "user",
+          entityId: who.userId,
+          actorId: who.userId,
+          ip: meta.ip,
+          requestId: meta.requestId,
+        });
+      },
+      { userId: who.userId },
+    );
+  }
+
+  /* ----------------------------------------------------------- platform */
+
+  async platformSignIn(input: { email: string; password: string; code: string }, meta: Meta) {
+    await this.limits.assertOpen("pf", input.email);
+    const u = await this.db.platform((tx) => tx.platformUser.findUnique({ where: { email: input.email } }));
+    const ok = await verifyPassword(input.password, u?.passwordHash);
+    if (!u || !ok || !u.active) {
+      await this.limits.fail("pf", input.email);
+      throw wrongPassword("email");
+    }
+    if (!u.totpSecret) throw new AppError("TOTP_NOT_SET_UP", "Your authenticator app isn't set up yet. Ask a super admin to set it up.", HttpStatus.FORBIDDEN);
+    const step = verifyTotp(decryptSecret(u.totpSecret, env().SECRETS_KEY), input.code);
+    if (step === null || !(await this.limits.useTotpStep(u.id, step))) {
+      await this.limits.fail("pf", input.email);
+      throw new AppError("WRONG_CODE", "That authenticator code is wrong or was already used. Wait for the next code.", HttpStatus.UNAUTHORIZED);
+    }
+    await this.limits.clear("pf", input.email);
+    await this.db.platform((tx) => tx.platformUser.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } }));
+    const issued = await this.sessions.startPlatform(u.id, meta);
+    return { body: { tokens: { accessToken: issued.accessToken, expiresAt: issued.expiresAt }, me: this.platformMe({ kind: "platform", platformUserId: u.id, role: u.role, email: u.email, name: u.name, mustChangePassword: u.mustChangePassword }) }, issued };
+  }
+
+  async platformRefresh(token: string | undefined, meta: Meta) {
+    const { issued, platformUserId } = await this.sessions.rotatePlatform(token, meta);
+    const who = await this.access.platform(platformUserId);
+    if (!who) throw Errors.unauthenticated();
+    return { body: { tokens: { accessToken: issued.accessToken, expiresAt: issued.expiresAt }, me: this.platformMe(who) }, issued };
+  }
+
+  platformMe(who: PlatformAccess): PlatformMe {
+    return { id: who.platformUserId, name: who.name, email: who.email, role: who.role, mustChangePassword: who.mustChangePassword };
+  }
+
+  /** A console user's own password (the temporary one from a super admin, or any time). Other console sign-ins end. */
+  async platformChangePassword(who: PlatformAccess, input: { current: string; next: string }, sessionFamily: string | null) {
+    const u = await this.db.platform((tx) => tx.platformUser.findUniqueOrThrow({ where: { id: who.platformUserId }, select: { passwordHash: true } }));
+    if (!(await verifyPassword(input.current, u.passwordHash))) {
+      throw new AppError("WRONG_PASSWORD", "Your current password isn't right.", HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+    if (await verifyPassword(input.next, u.passwordHash)) {
+      throw Errors.validation("Choose a password different from the one you have now.");
+    }
+    const passwordHash = await hashPassword(input.next);
+    await this.db.platform(async (tx) => {
+      await tx.platformUser.update({ where: { id: who.platformUserId }, data: { passwordHash, mustChangePassword: false } });
+      await tx.platformSession.updateMany({
+        where: { platformUserId: who.platformUserId, revokedAt: null, NOT: sessionFamily ? { familyId: sessionFamily } : undefined },
+        data: { revokedAt: new Date() },
+      });
+    });
+  }
+}

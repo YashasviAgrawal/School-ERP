@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.next/
+.turbo/
+.expo/
+web-build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+!.env.example
+storage/
+packages/db/src/generated/
+*.log
+.DS_Store
+
+# local Redis snapshot
+dump.rdb

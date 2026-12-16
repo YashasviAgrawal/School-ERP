@@ -1,0 +1,256 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { AttendanceStatus, Register, RegisterStudent } from "@erp/contracts";
+import { useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Box, Chip, Empty, TextButton } from "../../src/components/kit";
+import { BackButton, Button, Note, Screen } from "../../src/components/ui";
+import { useLocale, useT } from "../../src/i18n";
+import { api, errorMessage } from "../../src/lib/api";
+import { STATUSES, STATUS_KEY, STATUS_LETTER, statusColor, statusSoft } from "../../src/lib/attendance";
+import { dayTitle, indiaDate, timeLabel } from "../../src/lib/format";
+import { useFetch } from "../../src/lib/use-fetch";
+import { font, useTheme } from "../../src/theme";
+
+type Mark = { status: AttendanceStatus; note: string };
+type Marks = Record<string, Mark>;
+
+const fromRegister = (r: Register): Marks => Object.fromEntries(r.students.map((s) => [s.studentId, { status: s.status ?? "present", note: s.note ?? "" }]));
+
+/**
+ * Today's register for one section, as the class teacher marks it: everyone
+ * starts present and a tap marks who is absent, late or on leave. Saving
+ * again replaces the day's marks; parents hear of an absence a few minutes
+ * after it is saved.
+ */
+export default function RegisterScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const t = useT();
+  const locale = useLocale();
+  const { c } = useTheme();
+  const date = indiaDate();
+  const reg = useFetch<Register>(`/attendance/sections/${id}/${date}`);
+  const [marks, setMarks] = useState<Marks | null>(null);
+  const [seen, setSeen] = useState<Register | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<"plain" | "absent" | null>(null);
+
+  // a fresh register from the server replaces the marks unless some are being changed
+  if (reg.data && reg.data !== seen) {
+    setSeen(reg.data);
+    if (!marks || !dirtyAgainst(marks, seen)) setMarks(fromRegister(reg.data));
+  }
+
+  const r = reg.data;
+  const dirty = Boolean(r && marks && dirtyAgainst(marks, r));
+  const counts = { present: 0, absent: 0, late: 0, leave: 0 };
+  for (const m of Object.values(marks ?? {})) counts[m.status] += 1;
+
+  const set = (studentId: string, patch: Partial<Mark>) => {
+    setSaved(null);
+    setMarks((m) => (m ? { ...m, [studentId]: { ...m[studentId]!, ...patch } } : m));
+  };
+
+  async function save() {
+    if (!r || !marks) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const body = {
+        marks: Object.entries(marks)
+          .filter(([, m]) => m.status !== "present")
+          .map(([studentId, m]) => ({ studentId, status: m.status, note: m.note.trim() || null })),
+      };
+      const next = await api.put<Register>(`/attendance/sections/${id}/${date}`, body);
+      setMarks(fromRegister(next));
+      setSeen(next);
+      reg.setData(next);
+      setSaved(body.marks.some((m) => m.status === "absent") ? "absent" : "plain");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const footer =
+    r && r.canEdit && r.students.length > 0 ? (
+      <View style={[styles.footer, { backgroundColor: c.card, borderTopColor: c.border }]}>
+        <View style={{ maxWidth: 560, width: "100%", alignSelf: "center", gap: 6 }}>
+          {dirty ? <Text style={[font.small, { color: c.warning, textAlign: "center", fontWeight: "600" }]}>{t("reg.unsaved")}</Text> : null}
+          <Button
+            label={saved && !dirty ? t("reg.saved") : r.marked ? t("reg.saveChanges") : t("reg.save")}
+            icon={saved && !dirty ? "checkmark-circle" : "save-outline"}
+            busy={busy}
+            disabled={Boolean(r.marked) && !dirty}
+            onPress={save}
+          />
+        </View>
+      </View>
+    ) : null;
+
+  return (
+    <Screen footer={footer}>
+      <View style={{ flexDirection: "row" }}>
+        <BackButton />
+      </View>
+      {reg.error && !r ? (
+        <View style={{ gap: 12 }}>
+          <Note tone="danger">{reg.error}</Note>
+          <Button label={t("common.tryAgain")} variant="secondary" onPress={() => void reg.reload()} />
+        </View>
+      ) : !r || !marks ? (
+        <ActivityIndicator color={c.brand} style={{ padding: 32 }} />
+      ) : (
+        <>
+          <View style={{ gap: 4 }}>
+            <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+              {t("reg.title", { section: r.section.label })}
+            </Text>
+            <Text style={[font.body, { color: c.mutedForeground }]}>{dayTitle(r.date, locale)}</Text>
+            {r.marked ? (
+              <Text style={[font.small, { color: c.mutedForeground }]}>
+                {t("reg.markedBy", { name: r.marked.by ?? "", time: timeLabel(r.marked.changedAt ?? r.marked.at, locale) })}
+              </Text>
+            ) : null}
+          </View>
+
+          {r.state !== "open" ? (
+            <Note tone="warning">{t("reg.closed", { reason: r.reason ?? "" })}</Note>
+          ) : !r.canEdit ? (
+            <Note tone="info">{r.section.classTeacher ? t("reg.readOnly", { name: r.section.classTeacher }) : t("reg.readOnlyNone")}</Note>
+          ) : null}
+          {saved && !dirty ? <Note tone="success">{t(saved === "absent" ? "reg.savedAbsent" : "reg.saved")}</Note> : null}
+          {error ? <Note tone="danger">{error}</Note> : null}
+
+          {r.students.length === 0 ? (
+            <Empty icon="people-outline" title={t("reg.empty")} />
+          ) : (
+            <>
+              <View style={styles.summary}>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, flex: 1 }}>
+                  {STATUSES.map((s) => (
+                    <Chip key={s} label={`${t(STATUS_KEY[s])} ${counts[s]}`} color={statusColor(c, s)} solid={s !== "present" && counts[s] > 0} />
+                  ))}
+                </View>
+                {r.canEdit && (counts.absent || counts.late || counts.leave) ? (
+                  <TextButton
+                    label={t("reg.allPresent")}
+                    icon="refresh"
+                    onPress={() => {
+                      setSaved(null);
+                      setMarks(Object.fromEntries(Object.keys(marks).map((k) => [k, { status: "present" as const, note: "" }])));
+                    }}
+                  />
+                ) : null}
+              </View>
+              <Box padded={false}>
+                {r.students.map((s, i) => (
+                  <StudentRow key={s.studentId} s={s} mark={marks[s.studentId]!} first={i === 0} editable={r.canEdit} onChange={(p) => set(s.studentId, p)} />
+                ))}
+              </Box>
+            </>
+          )}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function dirtyAgainst(marks: Marks, r: Register | null) {
+  if (!r) return false;
+  return r.students.some((s) => {
+    const m = marks[s.studentId];
+    return m && (m.status !== (s.status ?? "present") || m.note.trim() !== (s.note ?? ""));
+  });
+}
+
+function StudentRow({
+  s,
+  mark,
+  first,
+  editable,
+  onChange,
+}: {
+  s: RegisterStudent;
+  mark: Mark;
+  first: boolean;
+  editable: boolean;
+  onChange: (p: Partial<Mark>) => void;
+}) {
+  const t = useT();
+  const { c, radius } = useTheme();
+  const away = mark.status !== "present";
+  return (
+    <View
+      style={[
+        styles.student,
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+        away && { backgroundColor: statusSoft(c, mark.status) + "80" },
+      ]}
+    >
+      <View style={styles.studentTop}>
+        <View style={[styles.roll, { backgroundColor: c.muted, borderRadius: radius.md }]}>
+          <Text style={{ color: c.mutedForeground, fontWeight: "700", fontSize: 13 }}>{s.rollNo ?? "–"}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text numberOfLines={2} style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+            {s.name}
+          </Text>
+          {s.alerted && mark.status === "absent" ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Ionicons name="notifications" size={12} color={c.mutedForeground} />
+              <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{t("reg.told")}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: "row", gap: 6 }} accessibilityRole="radiogroup" accessibilityLabel={s.name}>
+          {STATUSES.map((st) => {
+            const on = mark.status === st;
+            const color = statusColor(c, st);
+            return (
+              <Pressable
+                key={st}
+                accessibilityRole="radio"
+                accessibilityLabel={t(STATUS_KEY[st])}
+                accessibilityState={{ checked: on, disabled: !editable }}
+                disabled={!editable}
+                hitSlop={4}
+                onPress={() => onChange({ status: st, ...(st === "present" ? { note: "" } : {}) })}
+                style={({ pressed }) => [
+                  styles.mark,
+                  { borderColor: on ? color : c.border, backgroundColor: on ? color : c.card, opacity: !editable && !on ? 0.45 : pressed ? 0.8 : 1 },
+                ]}
+              >
+                <Text style={{ color: on ? "#fff" : c.mutedForeground, fontWeight: "800", fontSize: 12 }}>{t(STATUS_LETTER[st])}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      {away && (editable || mark.note) ? (
+        <TextInput
+          value={mark.note}
+          editable={editable}
+          onChangeText={(note) => onChange({ note })}
+          placeholder={t("reg.notePlaceholder")}
+          placeholderTextColor={c.mutedForeground}
+          maxLength={120}
+          accessibilityLabel={`${s.name}: ${t("reg.notePlaceholder")}`}
+          style={[styles.note, { color: c.foreground, borderColor: c.border, backgroundColor: c.card, borderRadius: radius.md }]}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 },
+  summary: { flexDirection: "row", alignItems: "center", gap: 10 },
+  student: { paddingHorizontal: 12, paddingVertical: 10, gap: 8 },
+  studentTop: { flexDirection: "row", alignItems: "center", gap: 10 },
+  roll: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  mark: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  note: { borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, marginLeft: 42 },
+});

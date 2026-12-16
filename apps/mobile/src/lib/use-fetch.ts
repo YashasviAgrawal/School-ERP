@@ -1,0 +1,89 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { api, errorMessage } from "./api";
+
+type Query = Record<string, string | number | boolean | undefined | null>;
+
+/**
+ * GET a path when the screen comes into view (and again each time it does,
+ * so a notice opened elsewhere shows as read), with pull-to-refresh. The last
+ * data stays on screen while it reloads.
+ */
+export function useFetch<T>(path: string | null, query?: Query) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const key = path ? `${path}?${JSON.stringify(query ?? {})}` : null;
+  // only the latest request may set the state
+  const seq = useRef(0);
+
+  const load = useCallback(
+    async (pull = false) => {
+      if (!path) return;
+      const mine = ++seq.current;
+      if (pull) setRefreshing(true);
+      try {
+        const d = await api.get<T>(path, { query });
+        if (mine !== seq.current) return;
+        setData(d);
+        setError(null);
+      } catch (e) {
+        if (mine === seq.current) setError(errorMessage(e));
+      } finally {
+        if (mine === seq.current) setRefreshing(false);
+      }
+    },
+    // the key stands for path and query
+    [key],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  return { data, setData, error, refreshing, refresh: () => load(true), reload: () => load() };
+}
+
+type Page<I> = { items: I[]; nextCursor: string | null };
+
+/**
+ * A list that loads more as it scrolls. The first page loads again each time
+ * the screen comes into view; the page's other fields (unread counts) are kept
+ * from the latest first page.
+ */
+export function usePaged<I, P extends Page<I> = Page<I>>(path: string | null, query?: Query) {
+  const first = useFetch<P>(path, query);
+  const [more, setMore] = useState<{ for: P; items: I[]; nextCursor: string | null } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // extra pages belong to the first page they followed; a reload starts over
+  const extra = more && more.for === first.data ? more : null;
+  const items = first.data ? [...first.data.items, ...(extra?.items ?? [])] : null;
+  const nextCursor = extra ? extra.nextCursor : (first.data?.nextCursor ?? null);
+
+  async function loadMore() {
+    if (!path || !first.data || !nextCursor || loadingMore) return;
+    const base = first.data;
+    setLoadingMore(true);
+    try {
+      const p = await api.get<P>(path, { query: { ...query, cursor: nextCursor } });
+      setMore((m) => ({ for: base, items: [...(m && m.for === base ? m.items : []), ...p.items], nextCursor: p.nextCursor }));
+    } catch {
+      // the list stays as it is; scrolling again retries
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  /** Change items in place (marked read, say) across every page loaded, and the page's own fields. */
+  function update(item: (i: I) => I, page?: (p: P) => P) {
+    const base = first.data;
+    if (!base) return;
+    const next = { ...(page ? page(base) : base), items: base.items.map(item) };
+    first.setData(next);
+    setMore((m) => (m && m.for === base ? { ...m, for: next, items: m.items.map(item) } : m));
+  }
+
+  return { ...first, items, nextCursor, loadMore, loadingMore, update };
+}

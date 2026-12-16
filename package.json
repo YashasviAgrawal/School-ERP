@@ -1,0 +1,24 @@
+{
+  "name": "school-erp",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\"",
+    "db:migrate": "pnpm --filter @erp/db run migrate",
+    "db:seed": "turbo run build --filter=@erp/db --output-logs=errors-only && pnpm --filter @erp/db run seed",
+    "db:reset": "turbo run build --filter=@erp/db --output-logs=errors-only && pnpm --filter @erp/db run reset"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3",
+    "turbo": "2.11.14",
+    "typescript": "5.9.3"
+  }
+}

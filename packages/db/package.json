@@ -1,0 +1,43 @@
+{
+  "name": "@erp/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prisma 7 schema, migrations, row-level security and the school-context client shared by the API and worker.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "lint": "eslint src scripts test",
+    "test": "vitest run",
+    "migrate": "prisma migrate deploy && tsx scripts/rls.ts",
+    "migrate:dev": "prisma migrate dev && tsx scripts/rls.ts",
+    "seed": "tsx scripts/seed.ts",
+    "reset": "prisma migrate reset --force && tsx scripts/rls.ts && tsx scripts/seed.ts",
+    "dev": "prisma generate && tsc -p tsconfig.json --watch --preserveWatchOutput"
+  },
+  "dependencies": {
+    "@erp/contracts": "workspace:*",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@erp/config": "workspace:*",
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "prisma": "7.10.1",
+    "tsx": "4.23.16",
+    "vitest": "5.1.2"
+  }
+}

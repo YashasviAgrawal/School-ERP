@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "../../../packages/ui/src/styles.css";
+
+/* the shared components are TypeScript source in packages/ui */
+@source "../../../packages/ui/src";
