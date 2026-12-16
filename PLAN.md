@@ -192,14 +192,14 @@ Acceptance: import 40 students from the template, assign a class teacher, issue 
 
 ### Module 6 — Mobile app (common + branded), notifications & notices
 **Goal:** one app for teachers, students and parents, and one way to tell people things. **Plan refs:** White-label mobile apps; Notifications.
-- [ ] Expo app with expo-router: school code screen (common app) or a fixed school (brand), role-based tabs after login (teacher / student / parent), child switcher for parents, school switcher
-- [ ] Brands: `apps/mobile/brands/<slug>.json` + assets; `app.config.ts` reads `APP_BRAND`; `scripts/build-brands` loops over brands; update channel per brand; VPS is the first brand
-- [ ] Secure token storage (SecureStore; web fallback), refresh rotation, sign out
-- [ ] `notify()` in the worker: channel by school settings — Expo push, SMS (DLT template), WhatsApp (Cloud API template), in-app `notifications`; delivery log per message
-- [ ] Device registration (Expo push token) and preferences (mute categories; urgent always on)
-- [ ] Notices: admin composes for whole school / classes / sections / staff, optional acknowledgement, attachments, schedule; app inbox with read receipts
-- [ ] English and Hindi in the app
-Acceptance: a notice reaches a parent's app inbox and (logged) push; the VPS brand config resolves with `APP_BRAND=vps`.
+- [x] Expo app with expo-router: school code screen (common app) or a fixed school (brand), role-based tabs after login (teacher / student / parent), child switcher for parents, school switcher (tabs Home (Today for teachers), Notices, Alerts and Account with unread badges; the parent's child switcher is kept on the phone; `GET /my/children`)
+- [x] Brands: `apps/mobile/brands/<slug>.json` + assets; `app.config.ts` reads `APP_BRAND`; `scripts/build-brands` loops over brands; update channel per brand; VPS is the first brand (`scripts/build-brands.mjs` with `--only`, `--platform`, `--profile` and `--dry-run`; `eas.json`; a manual "Mobile release" workflow; CI dry-runs the loop)
+- [x] Secure token storage (SecureStore; web fallback), refresh rotation, sign out (since Module 3; signing out now also forgets the phone's push token)
+- [x] `notify()` in the worker: channel by school settings — Expo push, SMS (DLT template), WhatsApp (Cloud API template), in-app `notifications`; delivery log per message (inbox rows first, then a queued job; per kind never / only without the app / everyone; the plan's monthly SMS limit; console drivers for development)
+- [x] Device registration (Expo push token) and preferences (mute categories; urgent always on) (a phone belongs to whoever signed in last; a branded app only gets its own school's pushes)
+- [x] Notices: admin composes for whole school / classes / sections / staff, optional acknowledgement, attachments, schedule; app inbox with read receipts (admin panel and, for teachers, the app; teachers only to their own sections; read and acknowledged by group and section; a scheduled notice whose job was lost is sent by a sweep every minute)
+- [x] English and Hindi in the app (from the phone's language at first; switchable on the welcome screen and in Account)
+Acceptance: a notice reaches a parent's app inbox and (logged) push; the VPS brand config resolves with `APP_BRAND=vps`. ✅ Checked on 2026-12-15 (see PROGRESS.md): an admin's notice to 6 A reached the parent's inbox and the worker logged its push (delivery `sent`); in a browser the parent signed in with an SMS code, switched child, read and acknowledged a notice, muted and unmuted a category and used the app in Hindi, and a teacher wrote to 6 A from the app and watched it being read; `APP_BRAND=vps npx expo config` resolves as VPS School (`in.yourerp.vps`) with expo-notifications in its colour.
 
 ### Module 7 — Attendance & timetable
 **Plan refs:** Move order "attendance and timetable"; Teacher "attendance"; Parent "attendance"; Student "timetable".

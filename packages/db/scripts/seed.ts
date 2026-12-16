@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { MODULE_KEYS, type ModuleKey, type SystemRoleKey } from "@erp/contracts";
+import { MODULE_KEYS, audienceLabel, excerpt, sectionLabel, type ModuleKey, type NoticeAudience, type NoticeTag, type SystemRoleKey } from "@erp/contracts";
 import { Client } from "pg";
 import { createDb } from "../src/client";
 import { DEV_SECRETS_KEY, encryptSecret, hashPassword } from "../src/crypto";
@@ -342,6 +342,195 @@ async function seedStudents() {
   }
 }
 
+/* ------------------------------------------------------------ notices */
+
+const HOUR = 3_600_000;
+const IST_MS = 330 * 60_000;
+
+type Recipient = { userId: string; as: "parent" | "student" | "staff"; about: string[]; sectionId: string | null };
+type DemoNotice = {
+  title: string;
+  body: string;
+  tag: NoticeTag;
+  needsAck?: boolean;
+  audience: NoticeAudience;
+  where?: { classes?: string[]; sections?: string[] };
+  by: "admin" | "principal" | "teacher";
+  /** sent this many hours ago; "scheduled" goes out the day after tomorrow at 10 am; "draft" not yet */
+  when: number | "scheduled" | "draft";
+  /** of every ten people, how many have read it, and acknowledged it */
+  read?: number;
+  ack?: number;
+  /** the demo parent (Ramesh) has read it; otherwise it waits for him, unread */
+  rameshRead?: boolean;
+};
+
+const NOTICES: DemoNotice[] = [
+  {
+    title: "Winter timings from Monday",
+    body: "Dear parents,\n\nFrom Monday, 21 December, school runs from 8:30 am to 2:30 pm because of the cold mornings. Buses leave 30 minutes later than now.\n\nChildren may wear the school sweater and a plain navy cap.",
+    tag: "general",
+    audience: { to: ["parents", "students"], classIds: [], sectionIds: [], roleIds: [] },
+    by: "admin",
+    when: 72,
+    read: 8,
+    rameshRead: true,
+  },
+  {
+    title: "Parent-teacher meeting on Saturday",
+    body: "Dear parents,\n\nThe parent-teacher meeting for Class 6 is on Saturday, 19 December, from 9 am to 12 noon. Please meet your child's class teacher and subject teachers to talk about the half-yearly results.\n\nPlease acknowledge that you will come.",
+    tag: "meeting",
+    needsAck: true,
+    audience: { to: ["parents"], classIds: [], sectionIds: [], roleIds: [] },
+    where: { classes: ["Class 6"] },
+    by: "principal",
+    when: 26,
+    read: 6,
+    ack: 4,
+  },
+  {
+    title: "Staff meeting at 3:30 pm today",
+    body: "All teachers and office staff: we meet in the conference room at 3:30 pm to plan the annual day and the winter break timetable.",
+    tag: "general",
+    audience: { to: ["staff"], classIds: [], sectionIds: [], roleIds: [] },
+    by: "principal",
+    when: 6,
+    read: 7,
+  },
+  {
+    title: "Maths test on fractions",
+    body: "Dear parents,\n\nThere is a maths class test on Wednesday on fractions and decimals (chapter 4). Please help your child revise the exercises done in class.",
+    tag: "exam",
+    audience: { to: ["parents"], classIds: [], sectionIds: [], roleIds: [] },
+    where: { sections: ["6 A"] },
+    by: "teacher",
+    when: 2,
+    read: 3,
+  },
+  {
+    title: "Winter break: 25 December to 1 January",
+    body: "Dear parents,\n\nThe school is closed for the winter break from 25 December to 1 January. Classes start again on Saturday, 2 January. Holiday homework will be shared before the break.",
+    tag: "holiday",
+    audience: { to: ["parents", "students"], classIds: [], sectionIds: [], roleIds: [] },
+    by: "admin",
+    when: "scheduled",
+  },
+  {
+    title: "Annual sports day",
+    body: "Dear parents,\n\nOur annual sports day is on 23 January. Children taking part will get a slip from their class teacher.",
+    tag: "event",
+    audience: { to: ["parents", "students"], classIds: [], sectionIds: [], roleIds: [] },
+    by: "admin",
+    when: "draft",
+  },
+];
+
+/**
+ * Demo notices for St. Anthony's, written the way sending writes them: a
+ * receipt and an inbox message per person, some read and acknowledged. The
+ * demo parent's newest two wait unread. The scheduled one has no queued job:
+ * the worker's every-minute sweep sends it when its time comes.
+ */
+async function seedNotices() {
+  const db = createDb(ownerUrl(), { max: 2 });
+  try {
+    const school = await db.platform((tx) => tx.school.findFirst({ where: { code: "STANTHONY" }, select: { id: true } }));
+    if (!school) return;
+    const schoolId = school.id;
+    const made = await db.school(
+      schoolId,
+      async (tx) => {
+        if (await tx.notice.count({ where: { schoolId } })) return null;
+        const year = await ensureCurrentSession(tx, schoolId);
+        const person = (where: { email?: string; phone?: string }) => tx.user.findFirstOrThrow({ where, select: { id: true, name: true } });
+        const senders = { admin: await person({ email: "admin@stanthony.test" }), principal: await person({ email: "principal@stanthony.test" }), teacher: await person({ phone: "+919810000005" }) };
+        const ramesh = await tx.user.findUnique({ where: { phone: RAMESH }, select: { id: true } });
+        const classes = await tx.schoolClass.findMany({ where: { schoolId, sessionId: year.id }, include: { sections: true } });
+
+        const families = async (to: NoticeAudience["to"], sectionIds: string[] | null) => {
+          const rows = await tx.enrolment.findMany({
+            where: { schoolId, sessionId: year.id, status: { not: "left" }, student: { status: "active" }, ...(sectionIds ? { sectionId: { in: sectionIds } } : {}) },
+            orderBy: [{ section: { class: { position: "asc" } } }, { section: { name: "asc" } }, { rollNo: "asc" }],
+            select: {
+              sectionId: true,
+              section: { select: { name: true, class: { select: { name: true } } } },
+              student: { select: { name: true, admissionNo: true, guardians: { select: { userId: true }, orderBy: { primary: "desc" } } } },
+            },
+          });
+          const out = new Map<string, Recipient>();
+          const add = (userId: string, as: Recipient["as"], about: string, sectionId: string) => {
+            const r = out.get(userId);
+            if (!r) out.set(userId, { userId, as, about: [about], sectionId });
+            else if (r.as === as && !r.about.includes(about)) r.about.push(about);
+          };
+          const logins = to.includes("students") ? await tx.studentLogin.findMany({ where: { schoolId }, select: { admissionNo: true, userId: true } }) : [];
+          for (const e of rows) {
+            const about = `${e.student.name}, ${sectionLabel(e.section.class.name, e.section.name)}`;
+            if (to.includes("parents")) for (const g of e.student.guardians) add(g.userId, "parent", about, e.sectionId);
+            const login = logins.find((l) => l.admissionNo === e.student.admissionNo);
+            if (login) add(login.userId, "student", about, e.sectionId);
+          }
+          return [...out.values()];
+        };
+
+        const now = Date.now();
+        let count = 0;
+        for (const n of NOTICES) {
+          const by = senders[n.by];
+          const pickedClasses = classes.filter((k) => n.where?.classes?.includes(k.name));
+          const pickedSections = classes.flatMap((k) => k.sections.map((s) => ({ s, label: sectionLabel(k.name, s.name) }))).filter((x) => n.where?.sections?.includes(x.label));
+          const audience = { ...n.audience, classIds: pickedClasses.map((k) => k.id), sectionIds: pickedSections.map((x) => x.s.id) };
+          const label = audienceLabel(audience, { classes: pickedClasses.map((k) => k.name), sections: pickedSections.map((x) => x.label), roles: [] });
+          const base = { schoolId, title: n.title, body: n.body, tag: n.tag, needsAck: Boolean(n.needsAck), audience, audienceLabel: label, createdBy: by.id, createdByName: by.name };
+
+          if (n.when === "draft") {
+            await tx.notice.create({ data: { ...base, status: "draft" } });
+            continue;
+          }
+          if (n.when === "scheduled") {
+            const today = Math.floor((now + IST_MS) / (24 * HOUR)) * 24 * HOUR - IST_MS;
+            await tx.notice.create({ data: { ...base, status: "scheduled", sendAt: new Date(today + 2 * 24 * HOUR + 10 * HOUR) } });
+            continue;
+          }
+
+          const sectionIds = n.audience.to.includes("staff") ? null : pickedClasses.length || pickedSections.length ? [...pickedClasses.flatMap((k) => k.sections.map((s) => s.id)), ...pickedSections.map((x) => x.s.id)] : null;
+          let people: Recipient[] = [];
+          if (n.audience.to.some((t) => t !== "staff")) people = await families(n.audience.to, sectionIds);
+          if (n.audience.to.includes("staff")) {
+            const staff = await tx.membership.findMany({ where: { schoolId, status: "active", role: { audience: "staff" } }, select: { userId: true } });
+            for (const userId of new Set(staff.map((m) => m.userId))) if (!people.some((p) => p.userId === userId)) people.push({ userId, as: "staff", about: [], sectionId: null });
+          }
+          // only people whose access works now, as sending does
+          const working = new Set(
+            (await tx.membership.findMany({ where: { schoolId, userId: { in: people.map((p) => p.userId) }, status: "active", user: { active: true } }, select: { userId: true } })).map((m) => m.userId),
+          );
+          people = people.filter((p) => working.has(p.userId));
+          const sentAt = new Date(now - n.when * HOUR);
+          const notice = await tx.notice.create({ data: { ...base, status: "sent", sentAt, recipients: people.length, createdAt: new Date(sentAt.getTime() - 15 * 60_000) } });
+          const rows = people.map((p, i) => {
+            const read = p.userId === ramesh?.id ? Boolean(n.rameshRead) : i % 10 < (n.read ?? 0);
+            const readAt = read ? new Date(sentAt.getTime() + ((i % 9) + 1) * 11 * 60_000) : null;
+            const acknowledgedAt = readAt && n.needsAck && i % 10 < (n.ack ?? 0) ? new Date(readAt.getTime() + 60_000) : null;
+            return { p, readAt, acknowledgedAt };
+          });
+          await tx.noticeReceipt.createMany({
+            data: rows.map(({ p, readAt, acknowledgedAt }) => ({ schoolId, noticeId: notice.id, userId: p.userId, as: p.as, about: p.about.join("; ") || null, sectionId: p.sectionId, readAt, acknowledgedAt, createdAt: sentAt })),
+          });
+          await tx.notification.createMany({
+            data: rows.map(({ p, readAt }) => ({ schoolId, userId: p.userId, category: "notice", title: n.title, body: excerpt(n.body, 180), data: { noticeId: notice.id }, readAt, createdAt: sentAt })),
+          });
+          count++;
+        }
+        return count;
+      },
+      { timeoutMs: 60_000 },
+    );
+    console.log(made === null ? "STANTHONY: notices already there, left as they are" : `STANTHONY: ${made} sent notices, one scheduled and a draft`);
+  } finally {
+    await db.disconnect();
+  }
+}
+
 async function main() {
   if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
     throw new Error("The seed adds demo schools and people with known passwords. It does not run with NODE_ENV=production.");
@@ -387,6 +576,7 @@ async function main() {
   await seedPeople();
   await seedAcademics();
   await seedStudents();
+  await seedNotices();
 }
 
 main().catch((e: unknown) => {

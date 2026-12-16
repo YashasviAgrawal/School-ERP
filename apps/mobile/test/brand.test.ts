@@ -26,6 +26,9 @@ describe("brands", () => {
     expect(c.ios?.bundleIdentifier).toBe("in.yourerp.vps");
     expect(c.android?.package).toBe("in.yourerp.vps");
     expect(c.updates?.requestHeaders).toEqual({ "expo-channel-name": "vps" });
+    expect(c.runtimeVersion).toEqual({ policy: "appVersion" });
+    // no EAS project yet: no update server either
+    expect(c.updates?.url).toBeUndefined();
   });
 
   it("every brand file in brands/ is valid", () => {

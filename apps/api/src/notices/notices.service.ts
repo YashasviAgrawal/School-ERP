@@ -36,13 +36,15 @@ import { can, scopeOf } from "../auth/access";
 import { env } from "../config/env";
 import { Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy } from "../common/school-ctx";
-import { DB, type Db, type Tx } from "../db/db.module";
+import { DB, type Db, REPORT_DB, type ReportDb, type Tx } from "../db/db.module";
 import { FilesService } from "../files/files.service";
 import { JobsService } from "../jobs/jobs.service";
 import { processor } from "../jobs/processors";
 import { NO_APP, NotifyService, monthStart, notifySettings } from "../notify/notify.service";
 
 export const SCHEDULED_NOTICE_JOB = "send-scheduled";
+/** Every minute: scheduled notices whose own job never ran (Redis lost it) still go out. */
+export const DUE_NOTICES_JOB = "send-due-notices";
 
 type As = "parent" | "student" | "staff";
 type Recipient = { userId: string; as: As; about: string[]; sectionId: string | null };
@@ -68,6 +70,7 @@ export class NoticesService implements OnModuleInit {
 
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(REPORT_DB) private readonly report: ReportDb,
     private readonly files: FilesService,
     private readonly notify: NotifyService,
     private readonly jobs: JobsService,
@@ -78,6 +81,7 @@ export class NoticesService implements OnModuleInit {
       const d = job.data as { schoolId: string; noticeId: string };
       return this.sendScheduled(d.schoolId, d.noticeId);
     });
+    processor("platform", DUE_NOTICES_JOB, () => this.sendDue());
   }
 
   private run<T>(c: SchoolCtx, fn: (tx: Tx) => Promise<T>) {
@@ -463,6 +467,8 @@ export class NoticesService implements OnModuleInit {
   /** The worker, at the scheduled time. A notice changed or cancelled since is left alone. */
   async sendScheduled(schoolId: string, noticeId: string) {
     const ids = await this.db.school(schoolId, async (tx) => {
+      // the notice's own job and the sweep below may both arrive: the second waits here, then finds it sent
+      await tx.$queryRaw`select id from notices where id = ${noticeId}::uuid and school_id = ${schoolId}::uuid for update`;
       const n = await tx.notice.findFirst({ where: { id: noticeId, schoolId } });
       if (!n || n.status !== "scheduled" || !n.sendAt || n.sendAt.getTime() > Date.now() + 60_000) return null;
       try {
@@ -494,6 +500,26 @@ export class NoticesService implements OnModuleInit {
     });
     if (ids) await this.queueDelivery(schoolId, noticeId, ids);
     return { sent: ids?.length ?? 0 };
+  }
+
+  /**
+   * The safety net for scheduled notices, across schools: any still waiting a
+   * minute after their time (their delayed job was lost with Redis, or the
+   * worker was down) are sent now, one school transaction each.
+   */
+  async sendDue() {
+    const due = await this.report.query<{ school_id: string; id: string }>(
+      "select school_id, id from notices where status = 'scheduled' and send_at < now() - interval '1 minute' order by send_at limit 200",
+    );
+    let sent = 0;
+    for (const row of due) {
+      try {
+        sent += (await this.sendScheduled(row.school_id, row.id)).sent;
+      } catch (e) {
+        this.log.error(`school ${row.school_id}: due notice ${row.id} not sent: ${(e as Error).message}`);
+      }
+    }
+    return { due: due.length, sent };
   }
 
   cancel(c: SchoolCtx, id: string): Promise<NoticeDetail> {

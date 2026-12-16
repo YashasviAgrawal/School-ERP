@@ -407,6 +407,36 @@ describe("scheduling", () => {
     expect(list.body.items.map((i: { title: string }) => i.title)).toContain("PTM on Saturday");
     expect(list.body.statusCounts).toMatchObject({ cancelled: 1, draft: 0 });
   });
+
+  it("sends a notice whose job was lost, and only once when the job turns up as well", async () => {
+    const svc = app.get(NoticesService);
+    const make = async (title: string) => {
+      const d = await api
+        .post("/api/v2/notices")
+        .set(auth(admin))
+        .send({ title, body: "Bring a sweater.", audience: { to: ["parents"], sectionIds: [sections["6 B"]] } });
+      await api
+        .post(`/api/v2/notices/${d.body.id}/send`)
+        .set(auth(admin))
+        .send({ sendAt: new Date(Date.now() + 3600_000).toISOString() });
+      // its time passed while the worker was down and Redis lost the job
+      await w.db.school(w.A.id, (tx) => tx.notice.update({ where: { id: d.body.id }, data: { sendAt: new Date(Date.now() - 5 * 60_000) } }));
+      return d.body.id as string;
+    };
+    const inbox = (id: string) => w.db.school(w.A.id, (tx) => tx.notification.count({ where: { schoolId: w.A.id, data: { path: ["noticeId"], equals: id } } }));
+
+    const lost = await make("Winter uniform from Monday");
+    expect((await svc.sendDue()).sent).toBeGreaterThanOrEqual(1);
+    expect((await api.get(`/api/v2/notices/${lost}`).set(auth(admin))).body).toMatchObject({ status: "sent", counts: { total: 1 } });
+    expect(await inbox(lost)).toBe(1);
+
+    const both = await make("Sports day kit");
+    await Promise.all([svc.sendScheduled(w.A.id, both), svc.sendDue()]);
+    expect((await api.get(`/api/v2/notices/${both}`).set(auth(admin))).body).toMatchObject({ status: "sent", counts: { total: 1 } });
+    expect(await inbox(both)).toBe(1);
+    // nothing left waiting
+    expect(await svc.sendDue()).toEqual({ due: 0, sent: 0 });
+  });
 });
 
 describe("a teacher's notices", () => {

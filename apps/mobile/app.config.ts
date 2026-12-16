@@ -72,8 +72,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ["expo-notifications", { color: brand.colors.brand, ...(asset("notification-icon.png") ? { icon: asset("notification-icon.png") } : {}) }],
     ],
     experiments: { typedRoutes: true },
-    // each brand gets its own over-the-air update channel
-    updates: { requestHeaders: { "expo-channel-name": brand.updateChannel } },
+    // each brand gets its own over-the-air update channel; an update only reaches builds of the same app version
+    runtimeVersion: { policy: "appVersion" },
+    updates: {
+      ...(brand.easProjectId ? { url: `https://u.expo.dev/${brand.easProjectId}` } : {}),
+      requestHeaders: { "expo-channel-name": brand.updateChannel },
+    },
     extra: {
       brand,
       apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000",
