@@ -99,9 +99,24 @@ beforeAll(async () => {
     const paper = await tx.examPaper.create({ data: { schoolId: w.B.id, examId: exam.id, classId: k.id, subjectId: subject.id, date: new Date("2026-12-14"), maxMarks: 50 } });
     const sheet = await tx.markSheet.create({ data: { schoolId: w.B.id, paperId: paper.id, sectionId: section.id, status: "submitted" } });
     await tx.mark.create({ data: { schoolId: w.B.id, sheetId: sheet.id, studentId: student.id, value: 42 } });
+    // B's report card (failed, so "make again" would act on it), a question in its bank, a blueprint and a paper drawn from it
+    const card = await tx.reportCard.create({ data: { schoolId: w.B.id, examId: exam.id, studentId: student.id, sectionId: section.id, status: "failed", error: "B's" } });
+    const question = await tx.question.create({
+      data: { schoolId: w.B.id, classId: k.id, subjectId: subject.id, chapterId: chapter.id, type: "short", marks: 2, difficulty: "easy", text: "B's question", answer: "B's answer" },
+    });
+    const blueprint = await tx.paperBlueprint.create({
+      data: { schoolId: w.B.id, classId: k.id, subjectId: subject.id, name: "B's blueprint", sections: [{ title: "Section A", type: "short", count: 1, marks: 2 }], mix: { easy: 100, medium: 0, hard: 0 } },
+    });
+    const generated = await tx.generatedPaper.create({
+      data: { schoolId: w.B.id, blueprintId: blueprint.id, title: "B's paper", seed: 7, totalMarks: 2, status: "failed", layout: [{ title: "Section A", type: "short", marks: 2, questions: [] }] },
+    });
     return {
       exam: exam.id,
       sheet: sheet.id,
+      reportCard: card.id,
+      question: question.id,
+      blueprint: blueprint.id,
+      paper: generated.id,
       syllabus: syllabus.id,
       topic: topic.id,
       lesson: lesson.id,
@@ -246,5 +261,12 @@ describe("lock 3: School A asks for School B's records", () => {
     expect(exam).toMatchObject({ name: "B's exam", datesheetSentAt: null });
     expect(exam?.releases).toEqual([]);
     expect(exam?.papers.map((p) => [p.maxMarks, p.sheets.map((x) => [x.status, x.marks.map((m) => m.value)])])).toEqual([[50, [["submitted", [42]]]]]);
+    const card = await w.db.school(w.B.id, (tx) => tx.reportCard.findFirst({ where: { id: ids.reportCard } }));
+    expect(card).toMatchObject({ status: "failed", error: "B's", fileId: null });
+    const question = await w.db.school(w.B.id, (tx) => tx.question.findFirst({ where: { id: ids.question } }));
+    expect(question).toMatchObject({ text: "B's question", answer: "B's answer", marks: 2 });
+    const blueprint = await w.db.school(w.B.id, (tx) => tx.paperBlueprint.findFirst({ where: { id: ids.blueprint }, include: { papers: true } }));
+    expect(blueprint?.name).toBe("B's blueprint");
+    expect(blueprint?.papers.map((x) => [x.id, x.title, x.status])).toEqual([[ids.paper, "B's paper", "failed"]]);
   });
 });

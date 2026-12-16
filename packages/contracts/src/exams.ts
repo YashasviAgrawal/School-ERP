@@ -460,3 +460,33 @@ export const MyExams = z.object({
     .nullable(),
 });
 export type MyExams = z.infer<typeof MyExams>;
+
+/* -------------------------------------------------------------- report cards */
+
+export const CardStatus = z.enum(["queued", "ready", "failed"]);
+export type CardStatus = z.infer<typeof CardStatus>;
+
+export const ReportCardRow = z.object({
+  id: z.uuid(),
+  student: z.object({ id: z.uuid(), name: z.string(), admissionNo: z.string(), rollNo: z.number().int().nullable(), section: z.string() }),
+  status: CardStatus,
+  error: z.string().nullable(),
+  madeAt: z.string().nullable(),
+});
+export type ReportCardRow = z.infer<typeof ReportCardRow>;
+
+/** A class's report cards for an exam: made when its results go out, and again when a published mark changes. */
+export const ReportCardList = z.object({
+  exam: z.object({ id: z.uuid(), name: z.string() }),
+  class: z.object({ id: z.uuid(), name: z.string() }),
+  /** false when the school's plan has no report cards */
+  enabled: z.boolean(),
+  released: z.boolean(),
+  canRemake: z.boolean(),
+  counts: z.object({ total: z.number().int(), ready: z.number().int(), queued: z.number().int(), failed: z.number().int() }),
+  cards: z.array(ReportCardRow),
+});
+export type ReportCardList = z.infer<typeof ReportCardList>;
+
+export const FileLink = z.object({ url: z.string(), expiresAt: z.string() });
+export type FileLink = z.infer<typeof FileLink>;

@@ -1,5 +1,8 @@
-import { type PDFFont, type PDFImage, type PDFPage, PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
 import { CERTIFICATE_LABEL, type CertificateKind, dateInWords, longDate } from "@erp/contracts";
+import { A4, INK, MARGIN, MUTED, RULE, centre, drawLetterhead, embedLogo, hex, type Letterhead, printable, wrap } from "../files/pdf-kit";
+
+export { printable };
 
 /*
  * The certificate as a printable A4 PDF: the school's letterhead (logo,
@@ -30,55 +33,7 @@ export type CertificateDetails = {
   promotion?: "yes" | "no" | "na";
 };
 
-export type CertificateLetterhead = {
-  name: string;
-  address: string | null;
-  board: string | null;
-  color: string | null;
-  logo: { bytes: Uint8Array; type: "png" | "jpg" } | null;
-};
-
-const A4 = { w: 595.28, h: 841.89 };
-const MARGIN = 56;
-const INK = rgb(0.09, 0.11, 0.16);
-const MUTED = rgb(0.39, 0.43, 0.5);
-const RULE = rgb(0.85, 0.87, 0.9);
-
-function hex(color: string | null) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(color ?? "");
-  if (!m) return rgb(0.26, 0.22, 0.79);
-  const n = parseInt(m[1]!, 16);
-  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-}
-
-/** The standard PDF fonts cover Western European text only; anything else is left out rather than breaking the PDF. */
-export function printable(s: string) {
-  return s
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/[–—]/g, "-")
-    .replace(/[^\x20-\x7e\xa0-\xff]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function wrap(text: string, font: PDFFont, size: number, width: number) {
-  const lines: string[] = [];
-  for (const para of text.split("\n")) {
-    let line = "";
-    for (const word of printable(para).split(" ")) {
-      const next = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(next, size) > width && line) {
-        lines.push(line);
-        line = word;
-      } else line = next;
-    }
-    lines.push(line);
-  }
-  return lines;
-}
+export type CertificateLetterhead = Letterhead;
 
 const pronoun = (g: CertificateDetails["gender"]) =>
   g === "male"
@@ -166,44 +121,14 @@ export async function certificatePdf(input: {
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const serif = await doc.embedFont(StandardFonts.TimesRoman);
   const brand = hex(input.school.color);
-  let logo: PDFImage | null = null;
-  if (input.school.logo) {
-    try {
-      logo = input.school.logo.type === "png" ? await doc.embedPng(input.school.logo.bytes) : await doc.embedJpg(input.school.logo.bytes);
-    } catch {
-      logo = null;
-    }
-  }
+  const logo = await embedLogo(doc, input.school.logo);
 
   // a double frame in the school's colour
   page.drawRectangle({ x: 20, y: 20, width: A4.w - 40, height: A4.h - 40, borderColor: brand, borderWidth: 2 });
   page.drawRectangle({ x: 26, y: 26, width: A4.w - 52, height: A4.h - 52, borderColor: brand, borderWidth: 0.6, opacity: 0 });
 
   // letterhead
-  let y = A4.h - MARGIN - 6;
-  const centre = (p: PDFPage, text: string, font: PDFFont, size: number, at: number, color = INK) => {
-    const t = printable(text);
-    p.drawText(t, { x: (A4.w - font.widthOfTextAtSize(t, size)) / 2, y: at, size, font, color });
-  };
-  if (logo) {
-    const s = logo.scaleToFit(64, 64);
-    page.drawImage(logo, { x: MARGIN, y: y - s.height + 14, width: s.width, height: s.height });
-  }
-  const nameSize = Math.min(22, (A4.w - 2 * MARGIN - (logo ? 150 : 20)) / Math.max(1, bold.widthOfTextAtSize(printable(input.school.name), 1)));
-  centre(page, input.school.name, bold, nameSize, y, brand);
-  y -= 17;
-  if (input.school.address) {
-    for (const line of wrap(input.school.address, regular, 9.5, A4.w - 2 * MARGIN - 150)) {
-      centre(page, line, regular, 9.5, y, MUTED);
-      y -= 12;
-    }
-  }
-  if (input.school.board) {
-    centre(page, `Affiliated to ${input.school.board}`, regular, 9.5, y, MUTED);
-    y -= 12;
-  }
-  y -= 10;
-  page.drawLine({ start: { x: MARGIN, y }, end: { x: A4.w - MARGIN, y }, thickness: 1.2, color: brand });
+  let y = drawLetterhead(page, { regular, bold }, input.school, logo);
 
   // title, number and date
   y -= 40;

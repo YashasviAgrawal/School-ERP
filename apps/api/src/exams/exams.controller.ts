@@ -1,6 +1,17 @@
 import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { DateSheetBody, ExamBody, GradingScaleBody, ReturnSheet, SaveMarks } from "@erp/contracts";
+import {
+  BlueprintBody,
+  DIFFICULTIES,
+  DateSheetBody,
+  ExamBody,
+  GenerateBody,
+  GradingScaleBody,
+  QUESTION_TYPES,
+  QuestionBody,
+  ReturnSheet,
+  SaveMarks,
+} from "@erp/contracts";
 import { z } from "zod";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
@@ -8,13 +19,29 @@ import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
 import { NoticesModule } from "../notices/notices.controller";
 import { ExamsService } from "./exams.service";
+import { PapersService } from "./papers.service";
+import { ReportCardsService } from "./report-cards.service";
 
 const MyQuery = z.object({ studentId: z.uuid().optional() });
+const QuestionQuery = z.object({
+  classId: z.string().optional(),
+  subjectId: z.string().optional(),
+  chapterId: z.string().optional(),
+  type: z.enum(QUESTION_TYPES).optional(),
+  difficulty: z.enum(DIFFICULTIES).optional(),
+  q: z.string().trim().max(100).optional(),
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+const BlueprintQuery = z.object({ classId: z.string().optional(), subjectId: z.string().optional() });
 
 /** Exams of the year, each class's date sheet, results and publishing them. */
 @Controller("exams")
 export class ExamsController {
-  constructor(private readonly exams: ExamsService) {}
+  constructor(
+    private readonly exams: ExamsService,
+    private readonly cards: ReportCardsService,
+  ) {}
 
   @Permission("exams.manage", "marks.publish", "marks.verify")
   @Get()
@@ -74,6 +101,30 @@ export class ExamsController {
   @Post(":id/classes/:classId/publish")
   publish(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Param("classId") classId: string) {
     return this.exams.publish(schoolCtx(who, req), id, classId);
+  }
+
+  @Permission("reportcards.view", "reportcards.publish")
+  @Get(":id/classes/:classId/report-cards")
+  reportCards(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Param("classId") classId: string) {
+    return this.cards.list(schoolCtx(who, req), id, classId);
+  }
+
+  @Permission("reportcards.publish")
+  @Post(":id/classes/:classId/report-cards")
+  remakeCards(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Param("classId") classId: string) {
+    return this.cards.remake(schoolCtx(who, req), id, classId);
+  }
+}
+
+/** A report card's PDF. */
+@Controller("report-cards")
+export class ReportCardsController {
+  constructor(private readonly cards: ReportCardsService) {}
+
+  @Permission("reportcards.view", "reportcards.publish")
+  @Get(":id/file")
+  file(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.cards.staffLink(schoolCtx(who, req), id);
   }
 }
 
@@ -143,10 +194,132 @@ export class MyExamsController {
   }
 }
 
+/** The app: a child's report card. */
+@Controller("my/report-cards")
+export class MyReportCardsController {
+  constructor(private readonly cards: ReportCardsService) {}
+
+  @SignedIn()
+  @Get(":id")
+  file(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.cards.familyLink(schoolCtx(who, req), id);
+  }
+}
+
+/** The question bank. */
+@Controller("questions")
+export class QuestionsController {
+  constructor(private readonly papers: PapersService) {}
+
+  @Permission("papers.manage")
+  @Get()
+  list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(QuestionQuery)) q: z.infer<typeof QuestionQuery>) {
+    return this.papers.listQuestions(schoolCtx(who, req), q);
+  }
+
+  @Permission("papers.manage")
+  @Post()
+  create(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(QuestionBody)) body: z.output<typeof QuestionBody>) {
+    return this.papers.createQuestion(schoolCtx(who, req), body);
+  }
+
+  @Permission("papers.manage")
+  @Patch(":id")
+  update(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Body(new ZodPipe(QuestionBody)) body: z.output<typeof QuestionBody>) {
+    return this.papers.updateQuestion(schoolCtx(who, req), id, body);
+  }
+
+  @Permission("papers.manage")
+  @Delete(":id")
+  remove(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.papers.removeQuestion(schoolCtx(who, req), id);
+  }
+}
+
+/** Blueprints and the papers drawn from them. */
+@Controller("papers")
+export class PapersController {
+  constructor(private readonly papers: PapersService) {}
+
+  @Permission("papers.manage")
+  @Get("blueprints")
+  blueprints(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(BlueprintQuery)) q: z.infer<typeof BlueprintQuery>) {
+    return this.papers.listBlueprints(schoolCtx(who, req), q);
+  }
+
+  @Permission("papers.manage")
+  @Post("blueprints")
+  createBlueprint(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(BlueprintBody)) body: z.output<typeof BlueprintBody>) {
+    return this.papers.createBlueprint(schoolCtx(who, req), body);
+  }
+
+  @Permission("papers.manage")
+  @Get("blueprints/:id")
+  blueprint(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.papers.getBlueprint(schoolCtx(who, req), id);
+  }
+
+  @Permission("papers.manage")
+  @Put("blueprints/:id")
+  updateBlueprint(
+    @Member() who: SchoolAccess,
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body(new ZodPipe(BlueprintBody)) body: z.output<typeof BlueprintBody>,
+  ) {
+    return this.papers.updateBlueprint(schoolCtx(who, req), id, body);
+  }
+
+  @Permission("papers.manage")
+  @Delete("blueprints/:id")
+  removeBlueprint(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.papers.removeBlueprint(schoolCtx(who, req), id);
+  }
+
+  @Permission("papers.manage")
+  @Post("blueprints/:id/generate")
+  generate(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Body(new ZodPipe(GenerateBody)) body: z.output<typeof GenerateBody>) {
+    return this.papers.generate(schoolCtx(who, req), id, body);
+  }
+
+  @Permission("papers.manage")
+  @Get(":id")
+  paper(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.papers.getPaper(schoolCtx(who, req), id);
+  }
+
+  @Permission("papers.manage")
+  @Get(":id/files")
+  files(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.papers.links(schoolCtx(who, req), id);
+  }
+
+  @Permission("papers.manage")
+  @Post(":id/remake")
+  remake(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.papers.remake(schoolCtx(who, req), id);
+  }
+
+  @Permission("papers.manage")
+  @Delete(":id")
+  remove(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.papers.removePaper(schoolCtx(who, req), id);
+  }
+}
+
 @Module({
   imports: [NoticesModule],
-  controllers: [ExamsController, GradingController, MarksController, MyExamsController],
-  providers: [ExamsService],
+  controllers: [
+    ExamsController,
+    GradingController,
+    MarksController,
+    MyExamsController,
+    ReportCardsController,
+    MyReportCardsController,
+    QuestionsController,
+    PapersController,
+  ],
+  providers: [ExamsService, ReportCardsService, PapersService],
   exports: [ExamsService],
 })
 export class ExamsModule {}

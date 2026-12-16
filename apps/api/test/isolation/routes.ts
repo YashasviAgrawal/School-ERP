@@ -316,4 +316,43 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/marks/sheets/:id/check": { kind: "school", probe: { method: "POST", path: "/api/v2/marks/sheets/{sheet}/check" } },
   "POST /api/v2/marks/sheets/:id/return": { kind: "school", probe: { method: "POST", path: "/api/v2/marks/sheets/{sheet}/return", body: { note: "Taken over" } } },
   "GET /api/v2/my/exams": { kind: "school", probe: { method: "GET", path: "/api/v2/my/exams?studentId={student}" } },
+  // report cards, the question bank and the paper engine (Module 9)
+  "GET /api/v2/exams/:id/classes/:classId/report-cards": { kind: "school", probe: { method: "GET", path: "/api/v2/exams/{exam}/classes/{class}/report-cards" } },
+  "POST /api/v2/exams/:id/classes/:classId/report-cards": { kind: "school", probe: { method: "POST", path: "/api/v2/exams/{exam}/classes/{class}/report-cards" } },
+  "GET /api/v2/report-cards/:id/file": { kind: "school", probe: { method: "GET", path: "/api/v2/report-cards/{reportCard}/file" } },
+  "GET /api/v2/my/report-cards/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/my/report-cards/{reportCard}" } },
+  "GET /api/v2/questions": { kind: "school", probe: { method: "GET", path: "/api/v2/questions?classId={class}&subjectId={subject}", expect: "no-leak" } },
+  "POST /api/v2/questions": {
+    kind: "school",
+    probe: { method: "POST", path: "/api/v2/questions", body: { classId: "{class}", subjectId: "{subject}", type: "short", marks: 2, difficulty: "easy", text: "Taken over?" } },
+  },
+  "PATCH /api/v2/questions/:id": {
+    kind: "school",
+    probe: { method: "PATCH", path: "/api/v2/questions/{question}", body: { classId: "{class}", subjectId: "{subject}", type: "short", marks: 2, difficulty: "easy", text: "Taken over?" } },
+  },
+  "DELETE /api/v2/questions/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/questions/{question}" } },
+  "GET /api/v2/papers/blueprints": { kind: "school", probe: { method: "GET", path: "/api/v2/papers/blueprints?classId={class}", expect: "no-leak" } },
+  "POST /api/v2/papers/blueprints": {
+    kind: "school",
+    probe: {
+      method: "POST",
+      path: "/api/v2/papers/blueprints",
+      body: { classId: "{class}", subjectId: "{subject}", name: "Taken over", minutes: 60, sections: [{ title: "A", type: "short", count: 1, marks: 2 }], mix: { easy: 100, medium: 0, hard: 0 } },
+    },
+  },
+  "GET /api/v2/papers/blueprints/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/papers/blueprints/{blueprint}" } },
+  "PUT /api/v2/papers/blueprints/:id": {
+    kind: "school",
+    probe: {
+      method: "PUT",
+      path: "/api/v2/papers/blueprints/{blueprint}",
+      body: { classId: "{class}", subjectId: "{subject}", name: "Taken over", minutes: 60, sections: [{ title: "A", type: "short", count: 1, marks: 2 }], mix: { easy: 100, medium: 0, hard: 0 } },
+    },
+  },
+  "DELETE /api/v2/papers/blueprints/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/papers/blueprints/{blueprint}" } },
+  "POST /api/v2/papers/blueprints/:id/generate": { kind: "school", probe: { method: "POST", path: "/api/v2/papers/blueprints/{blueprint}/generate", body: { seed: 7 } } },
+  "GET /api/v2/papers/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/papers/{paper}" } },
+  "GET /api/v2/papers/:id/files": { kind: "school", probe: { method: "GET", path: "/api/v2/papers/{paper}/files" } },
+  "POST /api/v2/papers/:id/remake": { kind: "school", probe: { method: "POST", path: "/api/v2/papers/{paper}/remake" } },
+  "DELETE /api/v2/papers/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/papers/{paper}" } },
 };

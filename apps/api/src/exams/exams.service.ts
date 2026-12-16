@@ -6,7 +6,6 @@ import {
   type ExamClass,
   type ExamDetail,
   type ExamSummary,
-  type GradeBand,
   type GradingScaleBody,
   type GradingScaleView,
   type MarkFlag,
@@ -15,18 +14,13 @@ import {
   type MyExams,
   type MySheets,
   type PaperView,
-  SCALE_TEMPLATES,
   type SaveMarks,
   type Score,
   type SheetCounts,
   type SheetItem,
   type SheetStatus,
-  type StudentResult,
-  examTotal,
   fmtMarks,
   gradeFor,
-  passedPaper,
-  scorePercent,
   sectionLabel,
   sheetStats,
   todayIn,
@@ -43,17 +37,16 @@ import { NotifyService } from "../notify/notify.service";
 import { myStudent } from "../timetable/family";
 import { type Teaching, teachingOf } from "../syllabus/teaching";
 import { familiesOf, listNames } from "./families";
+import { ReportCardsService } from "./report-cards.service";
+import { type ExamRow, classResultsOf, gradingOf, pupilsOf } from "./results";
 
 type Body<T extends z.ZodType> = z.output<T>;
-type ExamRow = { id: string; name: string; weight: number; sessionId: string; datesheetSentAt: Date | null };
-type Pupil = { id: string; name: string; admissionNo: string; rollNo: number | null };
 
 const emptyCounts = (): SheetCounts => ({ total: 0, open: 0, submitted: 0, checked: 0, published: 0 });
 const count = (c: SheetCounts, s: SheetStatus) => {
   c.total++;
   c[s]++;
 };
-const byRoll = (a: Pupil, b: Pupil) => (a.rollNo ?? 1e9) - (b.rollNo ?? 1e9) || a.name.localeCompare(b.name);
 const twoDecimals = (v: number) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
 
 /**
@@ -69,6 +62,7 @@ export class ExamsService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly notify: NotifyService,
+    private readonly cards: ReportCardsService,
   ) {}
 
   private run<T>(c: SchoolCtx, fn: (tx: Tx) => Promise<T>) {
@@ -83,10 +77,8 @@ export class ExamsService {
 
   /* ------------------------------------------------------------ grading */
 
-  private async bands(tx: Tx, schoolId: string): Promise<{ name: string; bands: GradeBand[]; custom: boolean }> {
-    const row = await tx.gradingScale.findFirst({ where: { schoolId } });
-    if (row) return { name: row.name, bands: row.bands as GradeBand[], custom: true };
-    return { name: SCALE_TEMPLATES.cbse.name, bands: SCALE_TEMPLATES.cbse.bands.map((b) => ({ ...b })), custom: false };
+  private bands(tx: Tx, schoolId: string) {
+    return gradingOf(tx, schoolId);
   }
 
   scale(c: SchoolCtx): Promise<GradingScaleView> {
@@ -149,19 +141,8 @@ export class ExamsService {
     return e;
   }
 
-  /** The students on a section's sheet: this year's students of the section, and anyone already marked on it. */
-  private async pupils(tx: Tx, schoolId: string, sessionId: string, sectionId: string, marked: string[] = []): Promise<Pupil[]> {
-    const enrolled = await tx.enrolment.findMany({
-      where: { schoolId, sessionId, sectionId, status: { not: "left" }, student: { status: "active" } },
-      select: { rollNo: true, student: { select: { id: true, name: true, admissionNo: true } } },
-    });
-    const out: Pupil[] = enrolled.map((e) => ({ id: e.student.id, name: e.student.name, admissionNo: e.student.admissionNo, rollNo: e.rollNo }));
-    const missing = marked.filter((id) => !out.some((p) => p.id === id));
-    if (missing.length) {
-      const others = await tx.student.findMany({ where: { schoolId, id: { in: missing } }, select: { id: true, name: true, admissionNo: true } });
-      out.push(...others.map((s) => ({ ...s, rollNo: null })));
-    }
-    return out.sort(byRoll);
+  private pupils(tx: Tx, schoolId: string, sessionId: string, sectionId: string, marked: string[] = []) {
+    return pupilsOf(tx, schoolId, sessionId, sectionId, marked);
   }
 
   /** How many students each section has this year. */
@@ -705,7 +686,16 @@ export class ExamsService {
           data: { status: "submitted", submittedBy: c.who.membershipId, submittedByName: me.user.name, submittedAt: new Date(), returnNote: null },
         });
       }
-      return this.sheetView(tx, c, id);
+      // the class's cards show the changed mark, average and highest
+      let job = null;
+      if (published && changes.length) {
+        const paper = await tx.examPaper.findFirstOrThrow({ where: { id: view.paper.id, schoolId }, select: { classId: true } });
+        job = await this.cards.prepare(tx, c, await this.exam(tx, schoolId, view.exam.id), paper.classId);
+      }
+      return { view: await this.sheetView(tx, c, id), job };
+    }).then(async ({ view, job }) => {
+      await this.cards.queue(job);
+      return view;
     });
   }
 
@@ -824,83 +814,8 @@ export class ExamsService {
 
   /* ------------------------------------------------------------ results */
 
-  /** Every student's marks in a class for an exam, with totals and grades. */
-  private async classResults(tx: Tx, schoolId: string, e: ExamRow, classId: string, sectionIds?: string[]): Promise<ClassResults> {
-    const k = await tx.schoolClass.findFirst({
-      where: { id: classId, schoolId, sessionId: e.sessionId },
-      select: { id: true, name: true, sections: { select: { id: true, name: true } } },
-    });
-    if (!k) throw Errors.notFound("Class");
-    const sections = k.sections.filter((s) => !sectionIds || sectionIds.includes(s.id));
-    const papers = await tx.examPaper.findMany({
-      where: { schoolId, examId: e.id, classId: k.id },
-      orderBy: [{ date: "asc" }, { startsAt: "asc" }, { subject: { name: "asc" } }],
-      include: {
-        subject: { select: { id: true, name: true } },
-        sheets: { where: { sectionId: { in: sections.map((s) => s.id) } }, include: { marks: { select: { studentId: true, value: true, flag: true } } } },
-      },
-    });
-    const { bands, name: scaleName } = await this.bands(tx, schoolId);
-    const release = await tx.examRelease.findFirst({ where: { schoolId, examId: e.id, classId: k.id } });
-    const students: StudentResult[] = [];
-    const waiting: ClassResults["waiting"] = [];
-    for (const sec of sections) {
-      const marked = papers.flatMap((p) => p.sheets.filter((s) => s.sectionId === sec.id).flatMap((s) => s.marks.map((m) => m.studentId)));
-      const pupils = await this.pupils(tx, schoolId, e.sessionId, sec.id, [...new Set(marked)]);
-      const label = sectionLabel(k.name, sec.name);
-      for (const p of papers) {
-        const sh = p.sheets.find((s) => s.sectionId === sec.id);
-        if (sh && sh.status !== "checked" && sh.status !== "published") waiting.push({ section: label, subject: p.subject.name, status: sh.status });
-      }
-      for (const pupil of pupils) {
-        const scores = papers.map((p) => {
-          const m = p.sheets.find((s) => s.sectionId === sec.id)?.marks.find((x) => x.studentId === pupil.id);
-          return { value: m?.value ?? null, flag: (m?.flag as MarkFlag | null) ?? null, max: p.maxMarks, pass: p.passMarks } satisfies Score;
-        });
-        const t = examTotal(scores);
-        students.push({
-          student: { id: pupil.id, name: pupil.name, admissionNo: pupil.admissionNo, rollNo: pupil.rollNo, section: label },
-          subjects: papers.map((p, i) => {
-            const pct = scorePercent(scores[i]);
-            return {
-              subject: p.subject,
-              value: scores[i]!.value,
-              flag: scores[i]!.flag,
-              max: p.maxMarks,
-              percent: pct,
-              grade: gradeFor(bands, pct)?.grade ?? null,
-              passed: passedPaper(scores[i]),
-            };
-          }),
-          total: t.total,
-          max: t.max,
-          percent: t.percent,
-          grade: gradeFor(bands, t.percent)?.grade ?? null,
-          passed: t.passed,
-        });
-      }
-    }
-    return {
-      exam: { id: e.id, name: e.name },
-      class: { id: k.id, name: k.name },
-      papers: papers.map((p, i) => {
-        const vals = students
-          .map((s) => s.subjects[i]!)
-          .filter((s) => s.flag !== "exempt" && (s.value != null || s.flag === "absent"))
-          .map((s) => s.value ?? 0);
-        return {
-          id: p.id,
-          subject: p.subject,
-          maxMarks: p.maxMarks,
-          average: vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null,
-          highest: vals.length ? Math.max(...vals) : null,
-        };
-      }),
-      students,
-      released: release ? { at: release.publishedAt.toISOString(), by: release.publishedByName } : null,
-      waiting,
-      scale: scaleName,
-    };
+  private classResults(tx: Tx, schoolId: string, e: ExamRow, classId: string, sectionIds?: string[]) {
+    return classResultsOf(tx, schoolId, e, classId, sectionIds);
   }
 
   results(c: SchoolCtx, examId: string, classId: string): Promise<ClassResults> {
@@ -970,9 +885,11 @@ export class ExamsService {
         subject: `${e.name} · ${before.class.name}`,
         after: { students: before.students.length, papers: before.papers.length },
       });
-      return { results: await this.classResults(tx, schoolId, e, classId), ids };
-    }).then(async ({ results, ids }) => {
+      const job = await this.cards.prepare(tx, c, e, classId);
+      return { results: await this.classResults(tx, schoolId, e, classId), ids, job };
+    }).then(async ({ results, ids, job }) => {
       if (ids.length) await this.notify.queue({ schoolId: c.who.schoolId, notificationIds: ids, kind: "notice" });
+      await this.cards.queue(job);
       return results;
     });
   }

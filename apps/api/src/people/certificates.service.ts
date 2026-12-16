@@ -10,7 +10,6 @@ import {
   type CertificateStatus,
   type CertificateView,
   type IssueCertificate,
-  type SchoolAddress,
   sectionLabel,
   todayIn,
 } from "@erp/contracts";
@@ -19,11 +18,11 @@ import { AppError, Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school-ctx";
 import { DB, type Db, type Tx } from "../db/db.module";
 import { newKey } from "../files/keys";
+import { letterheadOf } from "../files/pdf-kit";
 import { FILE_STORE, type FileStore } from "../files/store";
 import { JobsService } from "../jobs/jobs.service";
 import { processor } from "../jobs/processors";
 import { currentSession } from "../academics/academics.service";
-import { readBrand } from "../platform/brand";
 import { type CertificateDetails, certificatePdf } from "./certificate-pdf";
 import { syncParentAccess } from "./guardians";
 
@@ -321,26 +320,13 @@ export class CertificatesService implements OnModuleInit {
     const { r, school } = loaded;
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "erp-cert-"));
     try {
-      const brand = readBrand(school.brand);
-      let logo: { bytes: Uint8Array; type: "png" | "jpg" } | null = null;
-      if (brand.logoKey && /\.(png|jpe?g)$/i.test(brand.logoKey)) {
-        try {
-          const chunks: Buffer[] = [];
-          for await (const ch of await this.store.read(brand.logoKey)) chunks.push(Buffer.isBuffer(ch) ? ch : Buffer.from(ch as string));
-          logo = { bytes: Buffer.concat(chunks), type: /\.png$/i.test(brand.logoKey) ? "png" : "jpg" };
-        } catch {
-          logo = null;
-        }
-      }
-      const a = (school.address ?? {}) as SchoolAddress;
-      const address = [a.line1, a.city, [a.state, a.pincode].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
       const pdf = await certificatePdf({
         kind: r.kind,
         number: r.number,
         issuedOn: r.issuedAt.toISOString().slice(0, 10),
         issuedBy: r.issuedByName,
         details: r.details as unknown as CertificateDetails,
-        school: { name: school.name, address, board: school.board, color: brand.color ?? null, logo },
+        school: await letterheadOf(this.store, school),
         cancelled: Boolean(r.cancelledAt),
       });
       const file = path.join(dir, "certificate.pdf");

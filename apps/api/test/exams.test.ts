@@ -1,9 +1,12 @@
 import type { INestApplication } from "@nestjs/common";
 import type { Redis } from "ioredis";
-import { todayIn } from "@erp/contracts";
+import { PDFDocument } from "pdf-lib";
+import request from "supertest";
+import { academicYearOf, todayIn } from "@erp/contracts";
 import { createDb, hashPassword } from "@erp/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { REDIS } from "../src/common/redis.module";
+import { ReportCardsService } from "../src/exams/report-cards.service";
 import { ConsoleSmsSender, SMS_SENDER } from "../src/notify/sms";
 import { addDays } from "../src/timetable/calendar";
 import { startApp } from "./app";
@@ -479,7 +482,8 @@ describe("results", () => {
     ]);
     expect(hy.result).toMatchObject({ total: 130.5, max: 160, percent: 81.6, grade: "A", remark: "Very good", passed: true });
     expect(hy.result.subjects[1]).toMatchObject({ value: 74.5, classAverage: 58.5, highest: 74.5 });
-    expect(hy.reportCard).toBeNull();
+    // its report card is waiting for the worker
+    expect(hy.reportCard).toMatchObject({ status: "queued" });
     // Unit test 2's date sheet hasn't been sent: no papers shown yet, no result
     expect(mine.body.exams.find((e: { name: string }) => e.name === "Unit test 2")).toMatchObject({ datesheet: [], result: null });
     // the year so far: (10 × 80 + 30 × 81.6) ÷ 40
@@ -489,6 +493,128 @@ describe("results", () => {
     expect(own.body.student.id).toBe(aarav);
     expect((await api.get("/api/v2/my/exams").query({ studentId: ishaan }).set(auth(parent))).status).toBe(404);
     expect((await api.get("/api/v2/my/exams").set(auth(teacher))).status).toBe(404);
+  });
+});
+
+describe("report cards", () => {
+  const cardsOf = (who: string, examId = exams.hy) => api.get(`/api/v2/exams/${examId}/classes/${classes["Class 6"]}/report-cards`).set(auth(who));
+  const render = (ids: string[]) => app.get(ReportCardsService).render(w.A.id, exams.hy, classes["Class 6"], ids);
+  const pathOf = (url: string) => new URL(url).pathname;
+  const pdf = async (url: string) => {
+    const file = await request(app.getHttpServer()).get(pathOf(url)).buffer(true);
+    expect(file.status).toBe(200);
+    expect(file.headers["content-type"]).toBe("application/pdf");
+    return PDFDocument.load(file.body as Buffer);
+  };
+  type Card = { id: string; status: string; student: { id: string; name: string } };
+
+  it("are made by the worker for every student once a class's results are out", async () => {
+    const list = await cardsOf(admin);
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    expect(list.body).toMatchObject({ enabled: true, released: true, canRemake: true, counts: { total: 3, queued: 3, ready: 0 } });
+    expect(list.body.cards.map((c: Card) => c.student.name)).toEqual(["Aarav Gupta", "Kavya Singh", "Ishaan Rao"]);
+    // the results of Unit test 2 aren't out: nothing to make
+    expect((await api.post(`/api/v2/exams/${exams.ut2}/classes/${classes["Class 6"]}/report-cards`).set(auth(admin))).body.error.code).toBe("RESULTS_NOT_OUT");
+    const early = await api.get(`/api/v2/report-cards/${list.body.cards[0].id}/file`).set(auth(admin));
+    expect(early.body.error.code).toBe("REPORT_CARD_NOT_READY");
+
+    // attendance up to the exam: present, late, absent and a day on leave (left out)
+    await w.db.school(w.A.id, async (tx) => {
+      for (const [n, status] of [
+        [-4, "present"],
+        [-3, "late"],
+        [-2, "absent"],
+        [-1, "leave"],
+      ] as const) {
+        const d = await tx.attendanceDay.create({ data: { schoolId: w.A.id, sectionId: sections["6 A"], date: new Date(day(n)) } });
+        await tx.attendanceRecord.create({
+          data: { schoolId: w.A.id, dayId: d.id, sectionId: sections["6 A"], studentId: aarav, date: new Date(day(n)), status },
+        });
+      }
+    });
+    expect(await render(list.body.cards.map((c: Card) => c.id))).toEqual({ ready: 3, failed: 0 });
+
+    const data = await app.get(ReportCardsService).cardData(w.A.id, exams.hy, classes["Class 6"], aarav);
+    expect(data).toMatchObject({
+      exam: { name: "Half-yearly", session: academicYearOf(today()).name, publishedOn: today() },
+      student: { name: "Aarav Gupta", section: "6 A", father: "Parent of two", mother: null },
+      total: { value: 130.5, max: 160, percent: 81.6, grade: "A", remark: "Very good", passed: true },
+      attendance: { attended: 2, days: 3, percent: 66.7 },
+      classTeacher: "Teacher B",
+      scale: { name: "St. Test scale" },
+      madeOn: today(),
+    });
+    expect(data!.subjects.map((x) => [x.name, x.value, x.grade, x.classAverage, x.highest])).toEqual([
+      ["English", 56, "B", 38, 56],
+      ["Mathematics", 74.5, "A", 58.5, 74.5],
+    ]);
+    // the year so far, from both weighted exams out
+    expect(data!.year).toEqual({
+      exams: [
+        { name: "Unit test 1", weight: 10, percent: 80 },
+        { name: "Half-yearly", weight: 30, percent: 81.6 },
+      ],
+      percent: 81.2,
+      grade: "A",
+    });
+    const kavyaCard = await app.get(ReportCardsService).cardData(w.A.id, exams.hy, classes["Class 6"], kavya);
+    expect(kavyaCard).toMatchObject({ total: { passed: false }, attendance: null, student: { father: null, mother: "Mother of Kavya" } });
+
+    const ready = (await cardsOf(admin)).body;
+    expect(ready.counts).toEqual({ total: 3, ready: 3, queued: 0, failed: 0 });
+    const mine = ready.cards.find((c: Card) => c.student.id === aarav);
+    const link = await api.get(`/api/v2/report-cards/${mine.id}/file`).set(auth(admin));
+    expect(link.status, JSON.stringify(link.body)).toBe(200);
+    const doc = await pdf(link.body.url);
+    expect(doc.getTitle()).toBe(`Report card - Aarav Gupta - Half-yearly ${academicYearOf(today()).name}`);
+    expect(doc.getPageCount()).toBe(1);
+  });
+
+  it("show the class teacher their section's and each family only their own child's", async () => {
+    const all = (await cardsOf(admin)).body.cards as Card[];
+    const id = (name: string) => all.find((c) => c.student.name === name)!.id;
+    // Teacher B is 6 A's class teacher; Teacher A teaches 6 A and 6 B but isn't a class teacher
+    const theirs = await cardsOf(teacherB);
+    expect(theirs.body.cards.map((c: Card) => c.student.name)).toEqual(["Aarav Gupta", "Kavya Singh"]);
+    expect(theirs.body.canRemake).toBe(false);
+    expect((await api.get(`/api/v2/report-cards/${id("Ishaan Rao")}/file`).set(auth(teacherB))).status).toBe(404);
+    expect((await api.get(`/api/v2/report-cards/${id("Kavya Singh")}/file`).set(auth(teacherB))).status).toBe(200);
+    expect((await cardsOf(teacher)).status).toBe(404);
+    expect((await api.post(`/api/v2/exams/${exams.hy}/classes/${classes["Class 6"]}/report-cards`).set(auth(teacherB))).status).toBe(403);
+
+    const mine = (await api.get("/api/v2/my/exams").set(auth(parent))).body.exams.find((e: { name: string }) => e.name === "Half-yearly");
+    expect(mine.reportCard).toEqual({ id: id("Aarav Gupta"), status: "ready" });
+    const link = await api.get(`/api/v2/my/report-cards/${mine.reportCard.id}`).set(auth(parent));
+    expect(link.status, JSON.stringify(link.body)).toBe(200);
+    expect((await pdf(link.body.url)).getPageCount()).toBe(1);
+    expect((await api.get(`/api/v2/my/report-cards/${mine.reportCard.id}`).set(auth(student))).status).toBe(200);
+    for (const other of ["Kavya Singh", "Ishaan Rao"]) expect((await api.get(`/api/v2/my/report-cards/${id(other)}`).set(auth(parent))).status).toBe(404);
+    expect((await api.get(`/api/v2/my/report-cards/${id("Aarav Gupta")}`).set(auth(admin))).status).toBe(404);
+  });
+
+  it("are made again when a published mark changes (the class average is on every card), or when asked", async () => {
+    const before = await w.db.school(w.A.id, (tx) =>
+      tx.reportCard.findMany({ where: { schoolId: w.A.id, examId: exams.hy }, select: { id: true, fileId: true } }),
+    );
+    const fixed = await save(admin, await sheetOf(exams.hy, "6 B", "Mathematics"), [{ studentId: ishaan, value: 41 }]);
+    expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
+    expect((await cardsOf(admin)).body.counts).toMatchObject({ total: 3, queued: 3 });
+    expect(await render(before.map((c) => c.id))).toEqual({ ready: 3, failed: 0 });
+    const after = await w.db.school(w.A.id, (tx) =>
+      tx.reportCard.findMany({ where: { schoolId: w.A.id, examId: exams.hy }, select: { id: true, fileId: true, file: { select: { replacesId: true } } } }),
+    );
+    for (const c of after) {
+      const old = before.find((b) => b.id === c.id)!;
+      expect(c.fileId).not.toBe(old.fileId);
+      expect(c.file?.replacesId).toBe(old.fileId);
+    }
+    const gone = await w.db.school(w.A.id, (tx) => tx.file.count({ where: { schoolId: w.A.id, id: { in: before.map((b) => b.fileId!) }, deletedAt: null } }));
+    expect(gone).toBe(0);
+    expect((await app.get(ReportCardsService).cardData(w.A.id, exams.hy, classes["Class 6"], aarav))!.subjects[1]).toMatchObject({ classAverage: 58.8 });
+
+    const remade = await api.post(`/api/v2/exams/${exams.hy}/classes/${classes["Class 6"]}/report-cards`).set(auth(admin));
+    expect(remade.status, JSON.stringify(remade.body)).toBe(201);
+    expect(remade.body.counts).toMatchObject({ total: 3, queued: 3 });
   });
 });
 
