@@ -260,4 +260,39 @@ export const ROUTES: Record<string, RouteRule> = {
     probe: { method: "PUT", path: "/api/v2/attendance/sections/{section}/2026-12-15", body: { marks: [{ studentId: "{student}", status: "late" }] } },
   },
   "GET /api/v2/my/attendance": { kind: "school", probe: { method: "GET", path: "/api/v2/my/attendance?studentId={student}" } },
+  // syllabus, the daily log and homework (Module 8)
+  "GET /api/v2/syllabus": { kind: "school", probe: { method: "GET", path: "/api/v2/syllabus?classId={class}", expect: "no-leak" } },
+  "GET /api/v2/syllabus/templates": { kind: "school", probe: { method: "GET", path: "/api/v2/syllabus/templates?classId={class}&subjectId={subject}", expect: "no-leak" } },
+  "GET /api/v2/syllabus/templates/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/syllabus/templates/{topic}?classId={class}" } },
+  "GET /api/v2/syllabus/classes/:classId/subjects/:subjectId": { kind: "school", probe: { method: "GET", path: "/api/v2/syllabus/classes/{class}/subjects/{subject}" } },
+  "PUT /api/v2/syllabus/classes/:classId/subjects/:subjectId": {
+    kind: "school",
+    probe: { method: "PUT", path: "/api/v2/syllabus/classes/{class}/subjects/{subject}", body: { chapters: [{ title: "Taken over", weeks: 1, topics: [{ id: "{topic}", title: "Taken over" }] }] } },
+  },
+  "POST /api/v2/syllabus/classes/:classId/subjects/:subjectId/adopt": {
+    kind: "school",
+    probe: { method: "POST", path: "/api/v2/syllabus/classes/{class}/subjects/{subject}/adopt", body: { templateId: "{topic}" } },
+  },
+  "DELETE /api/v2/syllabus/classes/:classId/subjects/:subjectId": { kind: "school", probe: { method: "DELETE", path: "/api/v2/syllabus/classes/{class}/subjects/{subject}" } },
+  "GET /api/v2/daily-log/mine": { kind: "school", probe: { method: "GET", path: "/api/v2/daily-log/mine?date=2026-12-14", expect: "no-leak" } },
+  "GET /api/v2/daily-log/review": { kind: "school", probe: { method: "GET", path: "/api/v2/daily-log/review?date=2026-12-14&sectionId={section}" } },
+  "GET /api/v2/daily-log/form": { kind: "school", probe: { method: "GET", path: "/api/v2/daily-log/form?sectionId={section}&subjectId={subject}&date=2026-12-14&periodNo=1" } },
+  "POST /api/v2/daily-log": {
+    kind: "school",
+    probe: {
+      method: "POST",
+      path: "/api/v2/daily-log",
+      body: { sectionId: "{section}", subjectId: "{subject}", date: "2026-12-14", periodNo: 1, topics: [{ topicId: "{topic}", finished: true }], notes: "Taken over" },
+    },
+  },
+  "PUT /api/v2/daily-log/:id": {
+    kind: "school",
+    probe: { method: "PUT", path: "/api/v2/daily-log/{lesson}", body: { sectionId: "{section}", date: "2026-12-14", periodNo: 1, topics: [] } },
+  },
+  "DELETE /api/v2/daily-log/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/daily-log/{lesson}" } },
+  "GET /api/v2/homework": { kind: "school", probe: { method: "GET", path: "/api/v2/homework?sectionId={section}" } },
+  "POST /api/v2/homework": { kind: "school", probe: { method: "POST", path: "/api/v2/homework", body: { sectionId: "{section}", subjectId: "{subject}", title: "Taken over" } } },
+  "PATCH /api/v2/homework/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/homework/{homework}", body: { sectionId: "{section}", title: "Taken over" } } },
+  "DELETE /api/v2/homework/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/homework/{homework}" } },
+  "GET /api/v2/my/homework": { kind: "school", probe: { method: "GET", path: "/api/v2/my/homework?studentId={student}" } },
 };

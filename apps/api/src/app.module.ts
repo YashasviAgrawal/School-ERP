@@ -22,6 +22,7 @@ import { PeopleModule } from "./people/people.controller";
 import { AttendanceModule } from "./attendance/attendance.controller";
 import { NoticesModule } from "./notices/notices.controller";
 import { TimetableModule } from "./timetable/timetable.controller";
+import { SyllabusModule } from "./syllabus/syllabus.controller";
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { TimetableModule } from "./timetable/timetable.controller";
     NoticesModule,
     TimetableModule,
     AttendanceModule,
+    SyllabusModule,
     JobsModule,
     FilesModule,
     HealthModule,

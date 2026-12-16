@@ -12,3 +12,4 @@ export * from "./certificates";
 export * from "./notices";
 export * from "./timetable";
 export * from "./attendance";
+export * from "./syllabus";

@@ -304,15 +304,16 @@ model File {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  school        School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  replaces      File?              @relation("FileVersions", fields: [schoolId, replacesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
-  versions      File[]             @relation("FileVersions")
+  school        School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  replaces      File?                @relation("FileVersions", fields: [schoolId, replacesId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  versions      File[]               @relation("FileVersions")
   exports       SchoolExport[]
-  studentPhotos Student[]          @relation("StudentPhoto")
-  staffPhotos   StaffProfile[]     @relation("StaffPhoto")
-  documents     StudentDocument[]  @relation("StudentDocuments")
-  certificates  Certificate[]      @relation("CertificateFile")
+  studentPhotos Student[]            @relation("StudentPhoto")
+  staffPhotos   StaffProfile[]       @relation("StaffPhoto")
+  documents     StudentDocument[]    @relation("StudentDocuments")
+  certificates  Certificate[]        @relation("CertificateFile")
   notices       NoticeAttachment[]
+  homework      HomeworkAttachment[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, key])
@@ -403,6 +404,8 @@ model Membership {
   refreshTokens RefreshToken[]
   assignments   TeacherAssignment[]
   timetable     TimetableSlot[]
+  lessonLogs    LessonLog[]
+  homework      Homework[]
   staffProfile  StaffProfile?
 
   @@unique([schoolId, id])
@@ -512,6 +515,7 @@ model SchoolClass {
   sections     Section[]
   subjects     ClassSubject[]
   bellSchedule BellSchedule?   @relation(fields: [schoolId, bellScheduleId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  syllabi      Syllabus[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, sessionId, name])
@@ -534,6 +538,8 @@ model Section {
   enrolments  Enrolment[]
   timetable   TimetableSlot[]
   attendance  AttendanceDay[]
+  lessonLogs  LessonLog[]
+  homework    Homework[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, classId, name])
@@ -562,6 +568,9 @@ model Subject {
   classes     ClassSubject[]
   assignments TeacherAssignment[]
   timetable   TimetableSlot[]
+  syllabi     Syllabus[]
+  lessonLogs  LessonLog[]
+  homework    Homework[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -1185,4 +1194,204 @@ model AttendanceRecord {
   @@index([schoolId, sectionId, date])
   @@index([schoolId, dayId])
   @@map("attendance_records")
+}
+
+// ---------------------------------------------------------------- Module 8: syllabus, pacing, the daily log and homework
+
+/// A shared syllabus (board, class and subject → chapters → topics) that any school can adopt. Global: no school_id.
+model SyllabusTemplate {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// "CBSE", "ICSE", "UP Board"
+  board     String
+  /// as schools name the class: "Class 6"
+  className String   @map("class_name")
+  subject   String
+  /// "NCERT Ganita Prakash (2024)"
+  title     String
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  chapters SyllabusTemplateChapter[]
+  syllabi  Syllabus[]
+
+  @@unique([board, className, subject, title])
+  @@map("syllabus_templates")
+}
+
+model SyllabusTemplateChapter {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  templateId String  @map("template_id") @db.Uuid
+  position   Int
+  /// the unit or term it belongs to ("Unit 1: Numbers")
+  unit       String?
+  title      String
+  /// teaching weeks it usually takes
+  weeks      Float   @default(2)
+
+  template SyllabusTemplate        @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  topics   SyllabusTemplateTopic[]
+
+  @@unique([templateId, position])
+  @@map("syllabus_template_chapters")
+}
+
+model SyllabusTemplateTopic {
+  id        String @id @default(uuid(7)) @db.Uuid
+  chapterId String @map("chapter_id") @db.Uuid
+  position  Int
+  title     String
+
+  chapter SyllabusTemplateChapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@unique([chapterId, position])
+  @@map("syllabus_template_topics")
+}
+
+/// A class's syllabus for one subject this year: the school's own copy, adopted from a template or written by hand.
+model Syllabus {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  schoolId   String    @map("school_id") @db.Uuid
+  classId    String    @map("class_id") @db.Uuid
+  subjectId  String    @map("subject_id") @db.Uuid
+  /// the template it was adopted from, if any
+  templateId String?   @map("template_id") @db.Uuid
+  /// when teaching starts; empty means the first day of the year
+  startsOn   DateTime? @map("starts_on") @db.Date
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  class    SchoolClass       @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject  Subject           @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  template SyllabusTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  chapters SyllabusChapter[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, classId, subjectId])
+  @@map("syllabi")
+}
+
+model SyllabusChapter {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  schoolId   String  @map("school_id") @db.Uuid
+  syllabusId String  @map("syllabus_id") @db.Uuid
+  position   Int
+  unit       String?
+  title      String
+  /// planned teaching weeks, in halves (0.5, 1, 1.5…)
+  weeks      Float   @default(2)
+
+  syllabus Syllabus        @relation(fields: [schoolId, syllabusId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  topics   SyllabusTopic[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, syllabusId, position])
+  @@map("syllabus_chapters")
+}
+
+model SyllabusTopic {
+  id        String @id @default(uuid(7)) @db.Uuid
+  schoolId  String @map("school_id") @db.Uuid
+  chapterId String @map("chapter_id") @db.Uuid
+  position  Int
+  title     String
+
+  chapter SyllabusChapter @relation(fields: [schoolId, chapterId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  lessons LessonTopic[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, chapterId, position])
+  @@map("syllabus_topics")
+}
+
+/// The daily log: what one period in a section covered, written by the teacher who took it.
+model LessonLog {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  sectionId    String   @map("section_id") @db.Uuid
+  subjectId    String?  @map("subject_id") @db.Uuid
+  date         DateTime @db.Date
+  /// the timetable period; empty for an extra class outside the timetable
+  periodNo     Int?     @map("period_no")
+  membershipId String?  @map("membership_id") @db.Uuid
+  teacherName  String   @map("teacher_name")
+  /// for the principal: how it went, what to pick up next time
+  notes        String?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  section    Section       @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject    Subject?      @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  membership Membership?   @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  topics     LessonTopic[]
+  homework   Homework[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sectionId, date, periodNo])
+  @@index([schoolId, date])
+  @@index([schoolId, membershipId, date])
+  @@map("lesson_logs")
+}
+
+/// A topic taught in a logged lesson, and whether it was finished there.
+model LessonTopic {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  schoolId  String  @map("school_id") @db.Uuid
+  logId     String  @map("log_id") @db.Uuid
+  sectionId String  @map("section_id") @db.Uuid
+  topicId   String  @map("topic_id") @db.Uuid
+  finished  Boolean @default(false)
+
+  log   LessonLog     @relation(fields: [schoolId, logId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  topic SyllabusTopic @relation(fields: [schoolId, topicId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, logId, topicId])
+  @@index([schoolId, sectionId, topicId])
+  @@index([schoolId, topicId])
+  @@map("lesson_topics")
+}
+
+/// Homework set for a section, from a daily log or on its own.
+model Homework {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  sectionId    String    @map("section_id") @db.Uuid
+  subjectId    String?   @map("subject_id") @db.Uuid
+  logId        String?   @map("log_id") @db.Uuid
+  title        String
+  details      String?
+  /// the day it is set (the school's date) and the day it is due
+  setOn        DateTime  @map("set_on") @db.Date
+  dueOn        DateTime? @map("due_on") @db.Date
+  membershipId String?   @map("membership_id") @db.Uuid
+  setByName    String    @map("set_by_name")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  section     Section              @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject     Subject?             @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  log         LessonLog?           @relation(fields: [schoolId, logId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  membership  Membership?          @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  attachments HomeworkAttachment[]
+
+  @@unique([schoolId, id])
+  @@index([schoolId, sectionId, setOn])
+  @@index([schoolId, logId])
+  @@map("homework")
+}
+
+model HomeworkAttachment {
+  id         String @id @default(uuid(7)) @db.Uuid
+  schoolId   String @map("school_id") @db.Uuid
+  homeworkId String @map("homework_id") @db.Uuid
+  fileId     String @map("file_id") @db.Uuid
+  position   Int    @default(0)
+
+  homework Homework @relation(fields: [schoolId, homeworkId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  file     File     @relation(fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, homeworkId, fileId])
+  @@map("homework_attachments")
 }

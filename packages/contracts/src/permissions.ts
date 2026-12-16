@@ -84,10 +84,10 @@ export const PERMISSION_GROUPS = [
     key: "syllabus",
     module: "syllabus",
     name: "Syllabus and pacing",
-    description: "Chapters by month and whether each class is on track.",
+    description: "Chapters week by week and whether each section is on track.",
     permissions: [
       { key: "syllabus.view", label: "See syllabus progress", assignable: true },
-      { key: "syllabus.manage", label: "Plan the syllabus by month" },
+      { key: "syllabus.manage", label: "Plan the syllabus" },
     ],
   },
   {

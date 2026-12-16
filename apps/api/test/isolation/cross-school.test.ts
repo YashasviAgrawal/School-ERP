@@ -83,7 +83,22 @@ beforeAll(async () => {
     await tx.attendanceRecord.create({
       data: { schoolId: w.B.id, dayId: day.id, sectionId: section.id, studentId: student.id, date: new Date("2026-12-15"), status: "absent", note: "B's note", alertedAt: new Date() },
     });
+    // B's syllabus for its class subject, a logged lesson that finished a topic, and homework from it
+    const syllabus = await tx.syllabus.create({ data: { schoolId: w.B.id, classId: k.id, subjectId: subject.id } });
+    const chapter = await tx.syllabusChapter.create({ data: { schoolId: w.B.id, syllabusId: syllabus.id, position: 0, title: "B's chapter", weeks: 2 } });
+    const topic = await tx.syllabusTopic.create({ data: { schoolId: w.B.id, chapterId: chapter.id, position: 0, title: "B's topic" } });
+    const lesson = await tx.lessonLog.create({
+      data: { schoolId: w.B.id, sectionId: section.id, subjectId: subject.id, date: new Date("2026-12-14"), periodNo: 1, membershipId: w.m.adminB.id, teacherName: "Admin B", notes: "B's notes" },
+    });
+    await tx.lessonTopic.create({ data: { schoolId: w.B.id, logId: lesson.id, sectionId: section.id, topicId: topic.id, finished: true } });
+    const homework = await tx.homework.create({
+      data: { schoolId: w.B.id, sectionId: section.id, subjectId: subject.id, logId: lesson.id, title: "B's homework", setOn: new Date("2026-12-14"), membershipId: w.m.adminB.id, setByName: "Admin B" },
+    });
     return {
+      syllabus: syllabus.id,
+      topic: topic.id,
+      lesson: lesson.id,
+      homework: homework.id,
       attendanceDay: day.id,
       wing: wing.id,
       holiday: holiday.id,
@@ -214,5 +229,11 @@ describe("lock 3: School A asks for School B's records", () => {
     const register = await w.db.school(w.B.id, (tx) => tx.attendanceDay.findFirst({ where: { id: ids.attendanceDay }, include: { records: true } }));
     expect(register).toMatchObject({ absent: 1, present: 0, changedAt: null });
     expect(register?.records.map((r) => [r.studentId, r.status, r.note])).toEqual([[ids.student, "absent", "B's note"]]);
+    const syllabus = await w.db.school(w.B.id, (tx) => tx.syllabus.findFirst({ where: { id: ids.syllabus }, include: { chapters: { include: { topics: true } } } }));
+    expect(syllabus?.chapters.map((ch) => [ch.title, ch.weeks, ch.topics.map((t) => t.title)])).toEqual([["B's chapter", 2, ["B's topic"]]]);
+    const lesson = await w.db.school(w.B.id, (tx) => tx.lessonLog.findFirst({ where: { id: ids.lesson }, include: { topics: true, homework: true } }));
+    expect(lesson).toMatchObject({ notes: "B's notes", teacherName: "Admin B" });
+    expect(lesson?.topics.map((t) => [t.topicId, t.finished])).toEqual([[ids.topic, true]]);
+    expect(lesson?.homework.map((h) => h.title)).toEqual(["B's homework"]);
   });
 });

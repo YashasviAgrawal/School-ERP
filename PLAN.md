@@ -216,7 +216,7 @@ Acceptance: a teacher marks 7-B in the app; the absent child's parent gets the a
 - [ ] Pacing plan per class and subject: planned weeks per chapter; progress from the daily log; "ahead / on track / behind" per section
 - [ ] Teacher daily log in the app: per period taught — chapter/topic covered, notes, homework given; principal's view of logs and missing logs
 - [ ] Homework for students and parents (from the log or on its own), with attachments
-- [ ] Sold as an add-on: behind the `syllabus` and `teacher_log` plan modules
+- [ ] Sold as an add-on: behind the `syllabus` and `homework` plan modules (the plan's "teacher log": "Teacher daily log and homework")
 Acceptance: a teacher logs a lesson that completes a topic; pacing moves; the parent sees the homework.
 
 ### Module 9 — Exams, marks, report cards & exam paper engine

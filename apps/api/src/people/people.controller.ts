@@ -225,6 +225,7 @@ const UPLOAD_PERMISSION: Record<string, Perm[]> = {
   "staff-photo": ["staff.manage"],
   import: ["students.import"],
   "notice-attachment": ["notices.send_school", "notices.send_own"],
+  "homework-attachment": ["homework.post"],
 };
 
 /**
@@ -236,7 +237,7 @@ const UPLOAD_PERMISSION: Record<string, Perm[]> = {
 export class UploadsController {
   constructor(private readonly files: FilesService) {}
 
-  @Permission("students.manage", "staff.manage", "students.import", "notices.send_school", "notices.send_own")
+  @Permission("students.manage", "staff.manage", "students.import", "notices.send_school", "notices.send_own", "homework.post")
   @Post()
   create(@Member() who: SchoolAccess, @Body(new ZodPipe(UploadRequest)) body: UploadRequest) {
     const needs = UPLOAD_PERMISSION[body.purpose];
