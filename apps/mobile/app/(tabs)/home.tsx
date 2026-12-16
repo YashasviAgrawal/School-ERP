@@ -36,7 +36,7 @@ function HomeFor({ me }: { me: Me }) {
   // each pull-to-refresh reloads the cards below as well
   const [pull, setPull] = useState(0);
   const kind = homeKind(me);
-  const teacherDay = kind === "teacher" && (me.modules.includes("attendance") || me.modules.includes("timetable"));
+  const teacherDay = kind === "teacher" && ["attendance", "timetable", "homework"].some((m) => me.modules.includes(m as (typeof me.modules)[number]));
   const hasNotices = me.modules.includes("notices");
   const notices = useFetch<MyNoticePage>(hasNotices ? "/my/notices" : null, { limit: 3 });
   const kids = useChildren(kind === "parent" || kind === "student" ? me.membershipId : null);

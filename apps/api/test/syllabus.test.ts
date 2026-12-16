@@ -371,6 +371,8 @@ describe("the daily log", () => {
         canLog: true,
       }),
     ]);
+    // what they teach this year, for homework set on its own
+    expect(day.body.teaches).toEqual([{ section: { id: sections["6 A"], label: "6 A" }, subject: { id: subjects.Mathematics, name: "Mathematics" } }]);
 
     const form = await api.get("/api/v2/daily-log/form").query({ sectionId: sections["6 A"], date: today(), periodNo: 1 }).set(auth(teacher));
     expect(form.status, JSON.stringify(form.body)).toBe(200);
@@ -605,6 +607,12 @@ describe("homework on its own", () => {
       { action: "homework.create", subject: "6 A: Learn the 13 times table" },
       { action: "homework.delete", subject: "6 A: Learn the 13 and 14 times tables" },
     ]);
+  });
+
+  it("is an add-on: a school without the homework module gets neither homework nor the daily log", async () => {
+    for (const path of ["/api/v2/homework", "/api/v2/daily-log/review", "/api/v2/daily-log/mine"]) {
+      expect((await api.get(path).set(auth(adminB))).body.error?.code, path).toBe("MODULE_DISABLED");
+    }
   });
 });
 

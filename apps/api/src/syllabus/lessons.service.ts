@@ -272,6 +272,16 @@ export class LessonsService {
                 : null;
       }
       const subjectPeriods = periods.filter((p) => p.subject);
+      const teaches = await tx.teacherAssignment.findMany({
+        where: {
+          schoolId,
+          membershipId: c.who.membershipId,
+          kind: "subject_teacher",
+          subjectId: { not: null },
+          section: { class: { sessionId: cal.session.id } },
+        },
+        include: { section: { include: { class: { select: { name: true } } } }, subject: { select: { id: true, name: true } } },
+      });
       return {
         date: day,
         today: cal.today,
@@ -280,6 +290,10 @@ export class LessonsService {
         extra: await Promise.all(extra.map((l) => this.lessonView(tx, c, l))),
         logged: subjectPeriods.filter((p) => p.log).length,
         toLog: day <= cal.today ? subjectPeriods.filter((p) => !p.log).length : 0,
+        teaches: teaches
+          .filter((a) => a.subject)
+          .map((a) => ({ section: { id: a.section.id, label: sectionLabel(a.section.class.name, a.section.name) }, subject: a.subject! }))
+          .sort((a, b) => a.section.label.localeCompare(b.section.label, "en", { numeric: true }) || a.subject.name.localeCompare(b.subject.name)),
       };
     });
   }

@@ -6,21 +6,14 @@ import type { Key } from "../i18n";
 type Feature = { module: ModuleKey; icon: ComponentProps<typeof Ionicons>["name"]; title: Key; blurb: Key };
 export type HomeKind = "parent" | "student" | "teacher" | "staff";
 
-/** What each kind of person will find in the app as the later modules land (notices, attendance and the timetable are here already). */
+/** What each kind of person will find in the app as the later modules land (notices, attendance, the timetable and homework are here already). */
 const FEATURES: Record<HomeKind, Feature[]> = {
   parent: [
-    { module: "homework", icon: "book", title: "feature.homework", blurb: "feature.homework.parent" },
     { module: "report_cards", icon: "ribbon", title: "feature.results", blurb: "feature.results.parent" },
     { module: "fees", icon: "wallet", title: "feature.fees", blurb: "feature.fees.parent" },
   ],
-  student: [
-    { module: "homework", icon: "book", title: "feature.homework", blurb: "feature.homework.student" },
-    { module: "report_cards", icon: "ribbon", title: "feature.reportCards", blurb: "feature.reportCards.student" },
-  ],
-  teacher: [
-    { module: "homework", icon: "create", title: "feature.dailyLog", blurb: "feature.dailyLog.teacher" },
-    { module: "exams", icon: "stats-chart", title: "feature.marks", blurb: "feature.marks.teacher" },
-  ],
+  student: [{ module: "report_cards", icon: "ribbon", title: "feature.reportCards", blurb: "feature.reportCards.student" }],
+  teacher: [{ module: "exams", icon: "stats-chart", title: "feature.marks", blurb: "feature.marks.teacher" }],
   staff: [{ module: "fees", icon: "wallet", title: "feature.collections", blurb: "feature.collections.staff" }],
 };
 

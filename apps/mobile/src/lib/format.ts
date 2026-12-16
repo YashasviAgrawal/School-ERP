@@ -120,3 +120,14 @@ export function timeLabel(iso: string, locale: "en" | "hi" = "en") {
   const t = inIndia(iso);
   return clockLabel(`${String(t.h).padStart(2, "0")}:${String(t.min).padStart(2, "0")}`, locale);
 }
+
+/** "Thu, 17 Dec" for a YYYY-MM-DD date. */
+export function shortDay(date: string, locale: "en" | "hi" = "en") {
+  const d = new Date(`${date}T00:00:00Z`);
+  return `${weekday(((d.getUTCDay() + 6) % 7) + 1, locale, true)}, ${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`;
+}
+
+/** A YYYY-MM-DD date some days before or after another. */
+export function addDays(date: string, days: number) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}

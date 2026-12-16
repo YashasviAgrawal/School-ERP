@@ -1,11 +1,24 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { type AttendanceToday, type Me, type MyAttendance, type MyChild, type MyTimetable, type WeekEntry, subjectColor } from "@erp/contracts";
+import {
+  type AttendanceToday,
+  type DayPeriod,
+  type Me,
+  type MyAttendance,
+  type MyChild,
+  type MyHomework,
+  type MyLessonDay,
+  type MyTimetable,
+  type WeekEntry,
+  subjectColor,
+  toMinutes,
+} from "@erp/contracts";
 import { router } from "expo-router";
 import { type ComponentProps, type ReactNode, useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocale, useT } from "../i18n";
 import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
-import { clockLabel, indiaDate, timeLabel } from "../lib/format";
+import { clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
+import { dueWords, splitHomework } from "../lib/lessons";
 import { nowAndNext } from "../lib/periods";
 import { useFetch } from "../lib/use-fetch";
 import { font, useTheme } from "../theme";
@@ -78,9 +91,12 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
   const { c, radius } = useTheme();
   const marks = me.modules.includes("attendance") && Boolean(me.permissions["attendance.mark"]);
   const hasTimetable = me.modules.includes("timetable");
+  const logs = me.modules.includes("homework") && Boolean(me.permissions["homework.post"]);
   const day = useFetch<AttendanceToday>(marks ? "/attendance/today" : null);
   const week = useFetch<MyTimetable>(hasTimetable ? "/my/timetable" : null);
-  usePull(pull, day.refresh, week.refresh);
+  const lessons = useFetch<MyLessonDay>(logs ? "/daily-log/mine" : null);
+  usePull(pull, day.refresh, week.refresh, lessons.refresh);
+  const logOf = new Map((lessons.data?.periods ?? []).map((p) => [`${p.section.id}:${p.periodNo}`, p]));
 
   const mine = day.data?.sections.filter((s) => s.canMark) ?? [];
   const today = week.data ? week.data.entries.filter((e) => e.day === week.data!.todayDay) : [];
@@ -126,17 +142,67 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
 
       {hasTimetable && week.data ? (
         <View style={{ gap: 10 }}>
-          <SectionLabel right={<TextButton label={t("today.week")} onPress={() => router.push("/timetable")} />}>{t("today.periods")}</SectionLabel>
+          <SectionLabel
+            right={
+              <View style={{ flexDirection: "row", gap: 14 }}>
+                {logs ? <TextButton label={t("today.dailyLog")} onPress={() => router.push("/log")} /> : null}
+                <TextButton label={t("today.week")} onPress={() => router.push("/timetable")} />
+              </View>
+            }
+          >
+            {lessons.data && lessons.data.toLog > 0
+              ? `${t("today.periods")} · ${t("today.loggedOf", { logged: lessons.data.logged, total: lessons.data.logged + lessons.data.toLog })}`
+              : t("today.periods")}
+          </SectionLabel>
           <Box padded={false}>
             {week.data.closedToday ? (
               <Row first icon="sunny-outline" tint={c.info} soft={c.infoSoft} title={t("home.noSchool")} line={week.data.closedToday} />
             ) : sorted.length === 0 ? (
               <Row first icon="cafe-outline" tint={c.mutedForeground} soft={c.muted} title={t("today.noPeriods")} />
             ) : (
-              sorted.map((e, i) => (
-                <PeriodRow key={`${e.section.id}:${e.periodNo}`} e={e} first={i === 0} now={e === current} next={!current && e === next} teacher />
-              ))
+              sorted.map((e, i) => {
+                const log = logOf.get(`${e.section.id}:${e.periodNo}`);
+                return (
+                  <PeriodRow
+                    key={`${e.section.id}:${e.periodNo}`}
+                    e={e}
+                    first={i === 0}
+                    now={e === current}
+                    next={!current && e === next}
+                    teacher
+                    log={log}
+                    onPress={
+                      log && (log.canLog || log.log)
+                        ? () =>
+                            router.push({
+                              pathname: "/lesson",
+                              params: { sectionId: e.section.id, subjectId: log.subject?.id ?? "", date: lessons.data!.date, periodNo: String(e.periodNo) },
+                            })
+                        : undefined
+                    }
+                  />
+                );
+              })
             )}
+          </Box>
+        </View>
+      ) : null}
+
+      {logs && !hasTimetable && lessons.data ? (
+        <View style={{ gap: 10 }}>
+          <SectionLabel>{t("today.dailyLog")}</SectionLabel>
+          <Box padded={false}>
+            <Row
+              first
+              icon="create-outline"
+              tint={c.brand}
+              soft={c.accent}
+              title={t("today.dailyLog")}
+              line={
+                lessons.data.toLog ? t("log.summary", { logged: lessons.data.logged, total: lessons.data.logged + lessons.data.toLog }) : t("log.allLogged")
+              }
+              onPress={() => router.push("/log")}
+            />
           </Box>
         </View>
       ) : null}
@@ -144,18 +210,45 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
   );
 }
 
-function PeriodRow({ e, first, now, next, teacher }: { e: WeekEntry; first: boolean; now: boolean; next: boolean; teacher?: boolean }) {
+function PeriodRow({
+  e,
+  first,
+  now,
+  next,
+  teacher,
+  log,
+  onPress,
+}: {
+  e: WeekEntry;
+  first: boolean;
+  now: boolean;
+  next: boolean;
+  teacher?: boolean;
+  log?: DayPeriod;
+  onPress?: () => void;
+}) {
   const t = useT();
   const locale = useLocale();
-  const { c } = useTheme();
+  const { c, radius } = useTheme();
   const color = subjectColor(e.subject ?? e.label ?? "");
   const title = teacher ? e.section.label : (e.subject ?? e.label ?? t("tt.free"));
   const line = teacher ? (e.subject ?? e.label ?? "") : (e.teacher ?? "");
+  const logged = Boolean(log?.log);
+  // a period can be logged once it has begun
+  const due = Boolean(log?.canLog) && !logged && toMinutes(e.starts) <= indiaMinutes();
+  const state = logged ? t("today.logged") : now ? t("today.now") : due ? t("today.log") : next ? t("today.next") : "";
   return (
-    <View
-      accessible
-      accessibilityLabel={`${clockLabel(e.starts, locale)}. ${title}. ${line}${now ? `. ${t("today.now")}` : ""}`}
-      style={[styles.period, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, now && { backgroundColor: c.accent }]}
+    <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={[clockLabel(e.starts, locale), title, line, state].filter(Boolean).join(". ")}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.period,
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+        now && { backgroundColor: c.accent },
+        pressed && { backgroundColor: c.muted },
+      ]}
     >
       <View style={{ width: 64 }}>
         <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{clockLabel(e.starts, locale)}</Text>
@@ -166,8 +259,18 @@ function PeriodRow({ e, first, now, next, teacher }: { e: WeekEntry; first: bool
         <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
         {line ? <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text> : null}
       </View>
-      {now ? <Chip label={t("today.now")} color={c.brand} solid /> : next ? <Chip label={t("today.next")} color={c.mutedForeground} /> : null}
-    </View>
+      {logged ? (
+        <Chip label={t("today.logged")} color={c.success} icon="checkmark" />
+      ) : now ? (
+        <Chip label={t("today.now")} color={c.brand} solid />
+      ) : due ? (
+        <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
+          <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.log")}</Text>
+        </View>
+      ) : next ? (
+        <Chip label={t("today.next")} color={c.mutedForeground} />
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -218,12 +321,13 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
   const hasTimetable = me.modules.includes("timetable");
   const att = useFetch<MyAttendance>(ready && hasAttendance ? "/my/attendance" : null, query);
   const tt = useFetch<MyTimetable>(ready && hasTimetable ? "/my/timetable" : null, query);
-  usePull(pull, att.refresh, tt.refresh);
-  if (!child || !ready || (!att.data && !tt.data)) return null;
+  const hw = useFetch<MyHomework>(ready && me.modules.includes("homework") ? "/my/homework" : null, query);
+  usePull(pull, att.refresh, tt.refresh, hw.refresh);
+  if (!child || !ready || (!att.data && !tt.data && !hw.data)) return null;
 
   const todayIso = indiaDate();
   const mark = att.data?.days.find((d) => d.date === todayIso);
-  const go = (path: "/attendance" | "/timetable") => router.push(parent ? { pathname: path, params: { studentId: child.id } } : path);
+  const go = (path: "/attendance" | "/timetable" | "/homework") => router.push(parent ? { pathname: path, params: { studentId: child.id } } : path);
 
   let attRow: ReactNode = null;
   if (att.data && att.data.student.id === child.id) {
@@ -276,13 +380,40 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
     );
   }
 
-  if (!attRow && !ttRow) return null;
+  let hwRow: ReactNode = null;
+  if (hw.data && hw.data.student.id === child.id) {
+    const { due } = splitHomework(hw.data.items, hw.data.today);
+    const soonest = due[0];
+    const when = soonest ? dueWords(soonest.dueOn, hw.data.today) : null;
+    const line = soonest
+      ? [soonest.subject?.name ?? t("hw.general"), when ? t(when.key, { date: when.date ? shortDay(when.date, locale) : "" }) : null]
+          .filter(Boolean)
+          .join(" · ")
+      : t("hw.homeNone");
+    const count = due.length ? t("hw.homeToDo", { n: due.length }) : null;
+    hwRow = (
+      <Row
+        first={!attRow && !ttRow}
+        icon="book"
+        tint={c.warning}
+        soft={c.warningSoft}
+        title={t("hw.home")}
+        line={line}
+        label={[t("hw.home"), count, line].filter(Boolean).join(". ")}
+        onPress={() => go("/homework")}
+        right={count ? <Chip label={count} color={c.warning} /> : null}
+      />
+    );
+  }
+
+  if (!attRow && !ttRow && !hwRow) return null;
   return (
     <View style={{ gap: 10 }}>
       <SectionLabel>{t("home.today")}</SectionLabel>
       <Box padded={false}>
         {attRow}
         {ttRow}
+        {hwRow}
       </Box>
     </View>
   );

@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ApiError } from "@erp/api-client";
-import type { FileRef, MyNoticeDetail } from "@erp/contracts";
+import type { MyNoticeDetail } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { FileRow } from "../../src/components/file-row";
 import { Box, Chip, Empty, SectionLabel, TAG_COLOR, TagChip } from "../../src/components/kit";
 import { BackButton, Button, Note, Screen } from "../../src/components/ui";
 import { useT } from "../../src/i18n";
@@ -116,7 +117,7 @@ function Body({ n, onChange }: { n: MyNoticeDetail; onChange: (n: MyNoticeDetail
           <SectionLabel>{t("notice.attachments")}</SectionLabel>
           <Box padded={false}>
             {n.files.map((f, i) => (
-              <Attachment key={f.id} f={f} first={i === 0} />
+              <FileRow key={f.id} name={f.name} contentType={f.contentType} size={f.size} url={f.url} first={i === 0} />
             ))}
           </Box>
         </View>
@@ -145,41 +146,9 @@ function Body({ n, onChange }: { n: MyNoticeDetail; onChange: (n: MyNoticeDetail
   );
 }
 
-const KB = 1024;
-const size = (b: number) => (b < KB * KB ? `${Math.max(1, Math.round(b / KB))} KB` : `${(b / KB / KB).toFixed(1)} MB`);
-
-function Attachment({ f, first }: { f: FileRef; first: boolean }) {
-  const { c, radius } = useTheme();
-  const t = useT();
-  const image = f.contentType.startsWith("image/");
-  const pdf = f.contentType === "application/pdf";
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`${t("notice.open")} ${f.name ?? ""}`}
-      disabled={!f.url}
-      onPress={() => f.url && void Linking.openURL(f.url)}
-      style={({ pressed }) => [styles.file, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, { opacity: pressed ? 0.7 : 1 }]}
-    >
-      <View style={[styles.fileIcon, { backgroundColor: pdf ? c.dangerSoft : c.accent, borderRadius: radius.md }]}>
-        <Ionicons name={image ? "image-outline" : pdf ? "document-text-outline" : "document-outline"} size={20} color={pdf ? c.danger : c.brand} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={1} style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
-          {f.name ?? t("notice.attachments")}
-        </Text>
-        <Text style={[font.small, { color: c.mutedForeground }]}>{size(f.size)}</Text>
-      </View>
-      <Ionicons name="open-outline" size={18} color={c.brand} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   body: { padding: 18, borderWidth: 1, borderLeftWidth: 4 },
   ack: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   askAck: { padding: 16, gap: 14 },
-  file: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
-  fileIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
 });
