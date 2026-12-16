@@ -4,7 +4,8 @@
  * (or a listed one is gone), so a new endpoint can't ship without a decision.
  *
  *   public       no sign-in and no school data (health, the sign-in steps)
- *   signed-link  the permission is a signed, expiring token for one file
+ *   signed-link  the permission is a signed, expiring token for one file (or
+ *                one payment), or a body signed with a school's own secret
  *   brand        no sign-in, takes a school id, but serves only what that
  *                school shows before anyone signs in (its logo)
  *   self         the signed-in person's own things; the route takes no id,
@@ -423,4 +424,20 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/fees/dues/export": { kind: "school", probe: { method: "GET", path: "/api/v2/fees/dues/export", expect: "no-leak-sheet" } },
   "GET /api/v2/my/fees": { kind: "school", probe: { method: "GET", path: "/api/v2/my/fees?studentId={student}" } },
   "GET /api/v2/my/fees/receipts/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/my/fees/receipts/{feeReceipt}" } },
+  "POST /api/v2/my/fees/orders": { kind: "school", probe: { method: "POST", path: "/api/v2/my/fees/orders", body: { studentId: "{student}", instalmentIds: ["{feeInstalment}"] } } },
+  "GET /api/v2/my/fees/orders/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/my/fees/orders/{feeOrder}" } },
+  "GET /api/v2/pay/:token": { kind: "signed-link", why: "The payment page: a signed token naming one school and one order, valid until shortly after the order closes." },
+  "POST /api/v2/pay/:token/test": { kind: "signed-link", why: "The test gateway's buttons, for the order the signed token names (development servers only)." },
+  "POST /api/v2/pay/:token/razorpay": { kind: "signed-link", why: "Razorpay's checkout result for the order the signed token names; checked against the school's own key secret." },
+  "POST /api/v2/webhooks/razorpay/:schoolId": {
+    kind: "signed-link",
+    why: "Razorpay's payment events: an HMAC of the exact body with that school's own webhook secret, or it is refused; it can only mark that school's own orders paid.",
+  },
+  // fee recovery: the principal's view, reminders and call notes
+  "GET /api/v2/fees/recovery": { kind: "school", probe: { method: "GET", path: "/api/v2/fees/recovery", expect: "no-leak" } },
+  "POST /api/v2/fees/reminders": { kind: "school", probe: { method: "POST", path: "/api/v2/fees/reminders", body: { studentIds: ["{student}"] } } },
+  "POST /api/v2/fees/students/:id/follow-ups": {
+    kind: "school",
+    probe: { method: "POST", path: "/api/v2/fees/students/{student}/follow-ups", body: { note: "Taken over", promisedOn: null } },
+  },
 };

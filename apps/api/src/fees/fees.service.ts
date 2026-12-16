@@ -46,6 +46,7 @@ import { type Cell, type Column, listWorkbook } from "../people/excel";
 import { myStudent } from "../timetable/family";
 import { familyFees, firstName, parentsOf, schoolToday } from "./common";
 import { type SessionRow, type StudentDuesRow, loadDues, studentDues } from "./dues";
+import { liveProvider } from "./gateway";
 import { receiptPdf } from "./receipt-pdf";
 
 export const RECEIPT_JOB = "fee-receipt";
@@ -1064,14 +1065,14 @@ export class FeesService implements OnModuleInit {
           take: 50,
           select: { id: true, number: true, amount: true, mode: true, paidOn: true, status: true, fileStatus: true },
         }),
-        tx.feeSettings.findUnique({ where: { schoolId }, select: { gateway: true, lateFine: true } }),
+        tx.feeSettings.findUnique({ where: { schoolId }, select: { gateway: true, gatewayKeyId: true, gatewaySecretEnc: true, lateFine: true } }),
         tx.feeOrder.findFirst({
           where: { schoolId, studentId: me.id, status: "created", expiresAt: { gt: new Date() } },
           orderBy: { createdAt: "desc" },
           select: { id: true, amount: true, createdAt: true },
         }),
       ]);
-      const provider = settings?.gateway === "razorpay" || settings?.gateway === "test" ? settings.gateway : "off";
+      const provider = liveProvider(settings) ?? "off";
       const fine = LateFineRule.safeParse(settings?.lateFine ?? {});
       return {
         student: { id: me.id, name: me.name, section: me.section?.label ?? null },

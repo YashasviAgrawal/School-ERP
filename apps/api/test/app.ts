@@ -7,7 +7,7 @@ import { configureApp } from "../src/bootstrap";
 /** The real app (all modules) on an in-process HTTP server. */
 export async function startApp(): Promise<INestApplication> {
   const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = configureApp(mod.createNestApplication({ logger: false }));
+  const app = configureApp(mod.createNestApplication({ logger: false, rawBody: true }));
   await app.init();
   return app;
 }

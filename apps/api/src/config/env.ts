@@ -86,6 +86,10 @@ const Env = z.object({
   WHATSAPP_FEE_TEMPLATE: z.string().default("fee_reminder"),
   /** receipts: {{1}} school, {{2}} amount, {{3}} child, {{4}} receipt number */
   WHATSAPP_RECEIPT_TEMPLATE: z.string().default("fee_receipt"),
+  /** the built-in test gateway (no real money) for development and tests; unset: on everywhere but production */
+  PAYMENTS_TEST_GATEWAY: bool.optional(),
+  /** Razorpay's API, called with each school's own keys (tests point it at a stand-in) */
+  RAZORPAY_API_BASE: z.string().url().default("https://api.razorpay.com"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 

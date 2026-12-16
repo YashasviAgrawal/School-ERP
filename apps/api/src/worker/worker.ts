@@ -44,6 +44,10 @@ export async function startWorker() {
   await platform.upsertJobScheduler("attendance-alerts", { every: 60_000 }, { name: "attendance-alerts", data: {} });
   // finished school exports are deleted after their keep date (03:17 India time)
   await platform.upsertJobScheduler("expire-exports", { pattern: "17 3 * * *", tz: "Asia/Kolkata" }, { name: "expire-exports", data: {} });
+  // online payments whose confirmation never arrived are checked with the gateway; stale ones close
+  await platform.upsertJobScheduler("fee-orders-reconcile", { every: 5 * 60_000 }, { name: "fee-orders-reconcile", data: {} });
+  // fee reminders before a due date and while overdue, once a day (10:13 India time)
+  await platform.upsertJobScheduler("fee-reminders", { pattern: "13 10 * * *", tz: "Asia/Kolkata" }, { name: "fee-reminders", data: {} });
   log.log(`Worker running: ${registered().length} job types on ${QUEUES.length} queues`);
   const stop = async () => {
     await Promise.all(workers.map((w) => w.close()));

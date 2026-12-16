@@ -335,6 +335,8 @@ export const FeeSettingsView = z.object({
     webhookSet: z.boolean(),
     /** where Razorpay should send its payment events */
     webhookUrl: z.string(),
+    /** whether this server offers the test gateway (development only) */
+    testAllowed: z.boolean(),
   }),
   updatedByName: z.string().nullable(),
   updatedAt: z.string().nullable(),

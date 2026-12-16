@@ -24,6 +24,7 @@ import { Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school-ctx";
 import { env } from "../config/env";
 import { DB, type Db, type Tx } from "../db/db.module";
+import { testGatewayAllowed } from "./gateway";
 
 type PlanStatus = "none" | "draft" | "published";
 
@@ -563,6 +564,7 @@ export class FeeSetupService {
         secretSet: Boolean(s?.gatewaySecretEnc),
         webhookSet: Boolean(s?.gatewayWebhookEnc),
         webhookUrl: webhookUrl(schoolId),
+        testAllowed: testGatewayAllowed(),
       },
       updatedByName: s?.updatedByName ?? null,
       updatedAt: s?.updatedAt.toISOString() ?? null,
@@ -612,6 +614,8 @@ export class FeeSetupService {
             }
           : { gateway: b.provider };
       if (b.provider === "razorpay" && !data.gatewaySecretEnc) throw Errors.validation("Enter the Key Secret that goes with this Key Id.");
+      if (b.provider === "test" && !testGatewayAllowed())
+        throw Errors.validation("The test gateway is only for development servers. Set up Razorpay with the school's own keys.");
       const updatedByName = await this.actor(c, tx);
       await tx.feeSettings.upsert({ where: { schoolId }, create: { schoolId, ...data, updatedByName }, update: { ...data, updatedByName } });
       await auditBy(tx, c, {
