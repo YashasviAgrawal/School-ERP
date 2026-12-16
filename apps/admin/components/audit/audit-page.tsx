@@ -2,8 +2,12 @@
 import * as React from "react";
 import {
   BookOpenCheck,
+  CalendarCheck2,
+  CalendarClock,
+  CalendarHeart,
   CalendarRange,
   ChevronDown,
+  Clock,
   Eye,
   FileBadge,
   GraduationCap,
@@ -50,6 +54,10 @@ const KINDS = [
   { v: "assignment.", label: "Class and subject teachers" },
   { v: "session.", label: "Academic years and promotion" },
   { v: "notice.", label: "Notices" },
+  { v: "attendance.", label: "Attendance corrections" },
+  { v: "timetable.", label: "Timetable" },
+  { v: "bells.", label: "Bell timings" },
+  { v: "holiday.", label: "Holidays" },
   { v: "school.", label: "School settings" },
   { v: "role.", label: "Roles and permissions" },
   { v: "member.", label: "Team access" },
@@ -71,6 +79,10 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   session: { icon: CalendarRange, tone: "bg-primary/10 text-primary" },
   notice: { icon: Megaphone, tone: "bg-warning-soft text-warning" },
   school: { icon: MessageSquareText, tone: "bg-info-soft text-info" },
+  attendance: { icon: CalendarCheck2, tone: "bg-success-soft text-success" },
+  timetable: { icon: CalendarClock, tone: "bg-primary/10 text-primary" },
+  bells: { icon: Clock, tone: "bg-muted text-foreground" },
+  holiday: { icon: CalendarHeart, tone: "bg-warning-soft text-warning" },
 };
 
 export function AuditPage() {
@@ -483,10 +495,68 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
       return <>deleted the draft notice {who}</>;
     case "school.notify":
       return <>changed when notices also go by SMS and WhatsApp</>;
+    case "bells.create":
+      return (
+        <>
+          set up the wing {who}
+          {typeof a.periods === "number" && <> with {plural(a.periods, "period")} a day</>}
+          {str(a.days) && <> on {str(a.days)}</>}
+        </>
+      );
+    case "bells.update":
+      return <>changed the bell timings of {who}</>;
+    case "bells.delete":
+      return <>removed the wing {who}</>;
+    case "timetable.set":
+      return (
+        <>
+          set {who} to {str(a.period) ?? "a period"}
+          {str(b.period) && <> (was {str(b.period)})</>}
+        </>
+      );
+    case "timetable.clear":
+      return (
+        <>
+          cleared {who}
+          {str(b.period) && <> (was {str(b.period)})</>}
+        </>
+      );
+    case "timetable.copy":
+      return (
+        <>
+          copied {who}&apos;s {str(a.from) ?? "day"} to {str(a.to) ?? "other days"}
+          {typeof a.periods === "number" && <> ({plural(a.periods, "period")})</>}
+        </>
+      );
+    case "holiday.create":
+      return (
+        <>
+          added the holiday {who}
+          {str(a.from) && <> ({holidayDates(str(a.from)!, str(a.to))})</>}
+          {str(a.for) && str(a.for) !== "Whole school" && <> for {str(a.for)}</>}
+        </>
+      );
+    case "holiday.update":
+      return <>changed the holiday {who}</>;
+    case "holiday.delete":
+      return (
+        <>
+          removed the holiday {who}
+          {str(b.from) && <> ({holidayDates(str(b.from)!, str(b.to))})</>}
+        </>
+      );
+    case "attendance.correct":
+      return b.register === "Not marked" ? <>marked the register for {who} afterwards</> : <>corrected the register for {who}</>;
     default:
       return null;
   }
 }
+
+const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+const holidayDates = (from: string, to: string | null) => {
+  const f = shortDate.format(new Date(`${from}T00:00:00Z`));
+  return to && to !== from ? `${f} to ${shortDate.format(new Date(`${to}T00:00:00Z`))}` : f;
+};
 
 const METHODS: Record<string, string> = { password: "with a password", otp: "with an SMS code", student: "as a student", switch: "by switching school" };
 

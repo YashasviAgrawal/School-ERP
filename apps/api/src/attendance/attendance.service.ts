@@ -513,7 +513,8 @@ export class AttendanceService implements OnModuleInit {
         const d = dayOf.get(sec.id);
         const { state, reason } = cal.state(s.classId, on);
         const counts = d ? dayCounts(d) : { ...zero(), total: sizeOf.get(sec.id) ?? 0 };
-        if (state === "open") totals.open += 1;
+        // registers to mark: open sections with students (an empty section has nothing to mark)
+        if (state === "open" && (d || counts.total > 0)) totals.open += 1;
         if (d) {
           totals.marked += 1;
           for (const k of ["present", "absent", "late", "leave", "total"] as const) totals[k] += counts[k];

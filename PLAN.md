@@ -203,10 +203,10 @@ Acceptance: a notice reaches a parent's app inbox and (logged) push; the VPS bra
 
 ### Module 7 — Attendance & timetable
 **Plan refs:** Move order "attendance and timetable"; Teacher "attendance"; Parent "attendance"; Student "timetable".
-- [ ] Bell schedules (wings), timetable grid per section with a clash check by clock time, teacher's week
+- [x] Bell schedules (wings), timetable grid per section with a clash check by clock time, teacher's week
 - [ ] Daily attendance: class teacher marks in the app (all present by default, tap to absent/late/leave), edit until end of day, admin edits later (audited), holidays block marking
 - [ ] Parent alert for an absence the same day (`notify()`), monthly calendar for parents and students
-- [ ] Attendance reports and Excel export; today's dashboard for the principal
+- [x] Attendance reports and Excel export; today's dashboard for the principal
 - [x] Indexes `(school_id, section_id, date)`
 Acceptance: a teacher marks 7-B in the app; the absent child's parent gets the alert; the student sees today's timetable.
 
