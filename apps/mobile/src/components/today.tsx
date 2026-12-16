@@ -7,6 +7,7 @@ import {
   type MyChild,
   type MyHomework,
   type MyLessonDay,
+  type MySheets,
   type MyTimetable,
   type WeekEntry,
   subjectColor,
@@ -84,7 +85,7 @@ function usePull(pull: number, ...reloads: (() => unknown)[]) {
 
 /* ------------------------------------------------------------- teacher */
 
-/** A teacher's day: the registers they mark, then their periods with the one on now. */
+/** A teacher's day: the registers they mark, the marks waiting on them, then their periods with the one on now. */
 export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
   const t = useT();
   const locale = useLocale();
@@ -95,7 +96,9 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
   const day = useFetch<AttendanceToday>(marks ? "/attendance/today" : null);
   const week = useFetch<MyTimetable>(hasTimetable ? "/my/timetable" : null);
   const lessons = useFetch<MyLessonDay>(logs ? "/daily-log/mine" : null);
-  usePull(pull, day.refresh, week.refresh, lessons.refresh);
+  const examMarks = me.modules.includes("exams") && Boolean(me.permissions["marks.enter"] || me.permissions["marks.verify"]);
+  const sheets = useFetch<MySheets>(examMarks ? "/marks/mine" : null);
+  usePull(pull, day.refresh, week.refresh, lessons.refresh, sheets.refresh);
   const logOf = new Map((lessons.data?.periods ?? []).map((p) => [`${p.section.id}:${p.periodNo}`, p]));
 
   const mine = day.data?.sections.filter((s) => s.canMark) ?? [];
@@ -139,6 +142,8 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
           </Box>
         </View>
       ) : null}
+
+      {sheets.data ? <MarksCard d={sheets.data} /> : null}
 
       {hasTimetable && week.data ? (
         <View style={{ gap: 10 }}>
@@ -207,6 +212,50 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
         </View>
       ) : null}
     </>
+  );
+}
+
+/** The marks waiting on a teacher: papers written and not sent in, sheets to check, any sent back to fix. */
+function MarksCard({ d }: { d: MySheets }) {
+  const t = useT();
+  const { c, radius } = useTheme();
+  const total = d.toEnter.length + d.toCheck.length + d.upcoming.length + d.done.length;
+  if (total === 0) return null;
+  const back = d.toEnter.filter((s) => s.returnNote).length;
+  const waiting = d.toEnter.length + d.toCheck.length;
+  const line = waiting
+    ? [d.toEnter.length ? t("marks.homeToEnter", { n: d.toEnter.length }) : null, d.toCheck.length ? t("marks.homeToCheck", { n: d.toCheck.length }) : null]
+        .filter(Boolean)
+        .join(" · ")
+    : d.upcoming.length
+      ? t("marks.homeNext", { n: d.upcoming.length })
+      : t("marks.allIn");
+  const first = d.toEnter[0] ?? d.toCheck[0];
+  return (
+    <View style={{ gap: 10 }}>
+      <SectionLabel>{t("marks.title")}</SectionLabel>
+      <Box padded={false}>
+        <Row
+          first
+          icon={waiting ? "create" : "checkmark-done"}
+          tint={back ? c.warning : waiting ? c.brand : c.success}
+          soft={back ? c.warningSoft : waiting ? c.accent : c.successSoft}
+          title={first ? `${first.section.label} ${first.subject.name}${waiting > 1 ? ` ${t("marks.homeMore", { n: waiting - 1 })}` : ""}` : t("marks.title")}
+          line={line}
+          label={[t("marks.title"), line, back ? t("marks.homeSentBack", { n: back }) : null].filter(Boolean).join(". ")}
+          onPress={() => (waiting === 1 && first ? router.push({ pathname: "/marks/[id]", params: { id: first.id } }) : router.push("/marks"))}
+          right={
+            back ? (
+              <Chip label={t("marks.homeSentBack", { n: back })} color={c.warning} icon="arrow-undo" />
+            ) : waiting ? (
+              <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
+                <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t(d.toEnter.length ? "marks.enter" : "marks.check")}</Text>
+              </View>
+            ) : null
+          }
+        />
+      </Box>
+    </View>
   );
 }
 

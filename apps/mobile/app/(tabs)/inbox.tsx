@@ -55,6 +55,7 @@ export default function Inbox() {
         .then(() => refreshUnread());
     }
     if (n.data.noticeId) router.push({ pathname: "/notice/[id]", params: { id: n.data.noticeId } });
+    else if (n.data.sheetId) router.push({ pathname: "/marks/[id]", params: { id: n.data.sheetId } });
   }
 
   return (

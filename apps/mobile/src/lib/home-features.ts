@@ -13,7 +13,7 @@ const FEATURES: Record<HomeKind, Feature[]> = {
     { module: "fees", icon: "wallet", title: "feature.fees", blurb: "feature.fees.parent" },
   ],
   student: [{ module: "report_cards", icon: "ribbon", title: "feature.reportCards", blurb: "feature.reportCards.student" }],
-  teacher: [{ module: "exams", icon: "stats-chart", title: "feature.marks", blurb: "feature.marks.teacher" }],
+  teacher: [],
   staff: [{ module: "fees", icon: "wallet", title: "feature.collections", blurb: "feature.collections.staff" }],
 };
 
