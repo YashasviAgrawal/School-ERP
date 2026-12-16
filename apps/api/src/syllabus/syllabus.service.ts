@@ -45,6 +45,11 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
  * topics its teachers have finished in the daily log. "See syllabus
  * progress" shows a teacher their own sections; "Plan the syllabus" edits.
  */
+/** Questions in the bank stay when their chapter goes: they lose the chapter, not their place in the bank. */
+async function keepQuestions(tx: Tx, schoolId: string, chapterIds: string[]) {
+  if (chapterIds.length) await tx.question.updateMany({ where: { schoolId, chapterId: { in: chapterIds } }, data: { chapterId: null } });
+}
+
 @Injectable()
 export class SyllabusService {
   constructor(@Inject(DB) private readonly db: Db) {}
@@ -321,6 +326,7 @@ export class SyllabusService {
       await tx.syllabusTopic.deleteMany({ where: { schoolId, id: { in: dropped } } });
     }
     const droppedChapters = [...oldChapters.keys()].filter((id) => !keepChapters.has(id));
+    await keepQuestions(tx, schoolId, droppedChapters);
     if (droppedChapters.length) {
       // topics kept from a removed chapter move to their new chapter below; detach them first
       await tx.syllabusChapter.deleteMany({ where: { schoolId, id: { in: droppedChapters }, topics: { none: { id: { in: [...keepTopics] } } } } });
@@ -358,6 +364,11 @@ export class SyllabusService {
             "SYLLABUS_TAUGHT",
             `Lessons have been logged from ${cs.klass.name}'s ${cs.subject.name} syllabus. Edit it instead of replacing it.`,
           );
+        await keepQuestions(
+          tx,
+          schoolId,
+          existing.chapters.map((ch) => ch.id),
+        );
         await tx.syllabus.delete({ where: { id: existing.id } });
       }
       const syl = await tx.syllabus.create({ data: { schoolId, classId, subjectId, templateId: tpl.id } });
@@ -395,6 +406,11 @@ export class SyllabusService {
       const ids = syl.chapters.flatMap((ch) => ch.topics.map((t) => t.id));
       if (ids.length && (await tx.lessonTopic.count({ where: { schoolId, topicId: { in: ids } } })))
         throw Errors.conflict("SYLLABUS_TAUGHT", "Lessons have been logged from this syllabus, so it can't be removed.");
+      await keepQuestions(
+        tx,
+        schoolId,
+        syl.chapters.map((ch) => ch.id),
+      );
       await tx.syllabus.delete({ where: { id: syl.id } });
       await auditBy(tx, c, {
         action: "syllabus.delete",

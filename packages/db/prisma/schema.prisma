@@ -99,6 +99,7 @@ model School {
   notices        Notice[]
   notifications  Notification[]
   notifyPrefs    NotificationPref[]
+  gradingScale   GradingScale?
 
   @@map("schools")
 }
@@ -314,6 +315,9 @@ model File {
   certificates  Certificate[]        @relation("CertificateFile")
   notices       NoticeAttachment[]
   homework      HomeworkAttachment[]
+  reportCards   ReportCard[]         @relation("ReportCardFile")
+  papers        GeneratedPaper[]     @relation("PaperFile")
+  paperKeys     GeneratedPaper[]     @relation("PaperKeyFile")
 
   @@unique([schoolId, id])
   @@unique([schoolId, key])
@@ -492,6 +496,7 @@ model AcademicSession {
   certificates  Certificate[]
   bellSchedules BellSchedule[]
   holidays      Holiday[]
+  exams         Exam[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -511,11 +516,15 @@ model SchoolClass {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  session      AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  session      AcademicSession  @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
   sections     Section[]
   subjects     ClassSubject[]
-  bellSchedule BellSchedule?   @relation(fields: [schoolId, bellScheduleId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  bellSchedule BellSchedule?    @relation(fields: [schoolId, bellScheduleId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
   syllabi      Syllabus[]
+  examPapers   ExamPaper[]
+  releases     ExamRelease[]
+  questions    Question[]
+  blueprints   PaperBlueprint[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, sessionId, name])
@@ -540,6 +549,8 @@ model Section {
   attendance  AttendanceDay[]
   lessonLogs  LessonLog[]
   homework    Homework[]
+  markSheets  MarkSheet[]
+  reportCards ReportCard[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, classId, name])
@@ -571,6 +582,9 @@ model Subject {
   syllabi     Syllabus[]
   lessonLogs  LessonLog[]
   homework    Homework[]
+  examPapers  ExamPaper[]
+  questions   Question[]
+  blueprints  PaperBlueprint[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -666,6 +680,8 @@ model Student {
   documents    StudentDocument[]
   certificates Certificate[]
   attendance   AttendanceRecord[]
+  marks        Mark[]
+  reportCards  ReportCard[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, admissionNo])
@@ -1281,8 +1297,9 @@ model SyllabusChapter {
   /// planned teaching weeks, in halves (0.5, 1, 1.5…)
   weeks      Float   @default(2)
 
-  syllabus Syllabus        @relation(fields: [schoolId, syllabusId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
-  topics   SyllabusTopic[]
+  syllabus  Syllabus        @relation(fields: [schoolId, syllabusId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  topics    SyllabusTopic[]
+  questions Question[]
 
   @@unique([schoolId, id])
   @@index([schoolId, syllabusId, position])
@@ -1394,4 +1411,286 @@ model HomeworkAttachment {
   @@unique([schoolId, id])
   @@unique([schoolId, homeworkId, fileId])
   @@map("homework_attachments")
+}
+
+// ---------------------------------------------------------------- Module 9: exams, marks, report cards and the exam paper engine
+
+enum MarkSheetStatus {
+  open
+  submitted
+  checked
+  published
+
+  @@map("mark_sheet_status")
+}
+
+enum MarkFlag {
+  absent
+  exempt
+
+  @@map("mark_flag")
+}
+
+/// The school's grading scale: each grade from a percentage up. One per school; the CBSE scale until it is changed.
+model GradingScale {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @unique @map("school_id") @db.Uuid
+  name      String
+  /// [{ min, grade, remark }]
+  bands     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@map("grading_scales")
+}
+
+/// An exam of the year (Periodic test 1, Half-yearly…) and its share of the year's result.
+model Exam {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  schoolId        String    @map("school_id") @db.Uuid
+  sessionId       String    @map("session_id") @db.Uuid
+  name            String
+  /// share of the year's result, 0–100 (0: not counted)
+  weight          Int       @default(0)
+  /// when families were last sent the date sheet; papers changed after it show as changed
+  datesheetSentAt DateTime? @map("datesheet_sent_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session     AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  papers      ExamPaper[]
+  releases    ExamRelease[]
+  reportCards ReportCard[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sessionId, name])
+  @@map("exams")
+}
+
+/// One subject's paper in an exam for a class: when it is, out of how much, what it covers.
+model ExamPaper {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  examId    String   @map("exam_id") @db.Uuid
+  classId   String   @map("class_id") @db.Uuid
+  subjectId String   @map("subject_id") @db.Uuid
+  date      DateTime @db.Date
+  /// "09:00", the school's clock
+  startsAt  String?  @map("starts_at")
+  endsAt    String?  @map("ends_at")
+  maxMarks  Float    @map("max_marks")
+  passMarks Float?   @map("pass_marks")
+  /// what it covers ("Chapters 1 to 6")
+  syllabus  String?
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  exam    Exam        @relation(fields: [schoolId, examId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  class   SchoolClass @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject Subject     @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  sheets  MarkSheet[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, examId, classId, subjectId])
+  @@index([schoolId, classId, date])
+  @@map("exam_papers")
+}
+
+/// A section's marks for one paper, as they go from the teacher to the checker to families.
+model MarkSheet {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  schoolId        String          @map("school_id") @db.Uuid
+  paperId         String          @map("paper_id") @db.Uuid
+  sectionId       String          @map("section_id") @db.Uuid
+  status          MarkSheetStatus @default(open)
+  /// memberships and names, kept as they were
+  submittedBy     String?         @map("submitted_by") @db.Uuid
+  submittedByName String?         @map("submitted_by_name")
+  submittedAt     DateTime?       @map("submitted_at") @db.Timestamptz(3)
+  checkedBy       String?         @map("checked_by") @db.Uuid
+  checkedByName   String?         @map("checked_by_name")
+  checkedAt       DateTime?       @map("checked_at") @db.Timestamptz(3)
+  /// why the checker sent it back
+  returnNote      String?         @map("return_note")
+  publishedAt     DateTime?       @map("published_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  paper   ExamPaper @relation(fields: [schoolId, paperId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  section Section   @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  marks   Mark[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, paperId, sectionId])
+  @@index([schoolId, sectionId])
+  @@map("mark_sheets")
+}
+
+/// One student's mark on a sheet: a number, or absent or exempt.
+model Mark {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  sheetId   String    @map("sheet_id") @db.Uuid
+  studentId String    @map("student_id") @db.Uuid
+  value     Float?
+  flag      MarkFlag?
+  enteredBy String?   @map("entered_by") @db.Uuid
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sheet   MarkSheet @relation(fields: [schoolId, sheetId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  student Student   @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sheetId, studentId])
+  @@index([schoolId, studentId])
+  @@map("marks")
+}
+
+/// An exam's results for one class, released to families.
+model ExamRelease {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  schoolId        String   @map("school_id") @db.Uuid
+  examId          String   @map("exam_id") @db.Uuid
+  classId         String   @map("class_id") @db.Uuid
+  publishedBy     String?  @map("published_by") @db.Uuid
+  publishedByName String?  @map("published_by_name")
+  publishedAt     DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+
+  exam  Exam        @relation(fields: [schoolId, examId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  class SchoolClass @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, examId, classId])
+  @@map("exam_releases")
+}
+
+/// A student's report card for an exam, made as a PDF by the worker.
+model ReportCard {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  examId    String    @map("exam_id") @db.Uuid
+  studentId String    @map("student_id") @db.Uuid
+  sectionId String    @map("section_id") @db.Uuid
+  /// queued, ready or failed
+  status    String    @default("queued")
+  fileId    String?   @map("file_id") @db.Uuid
+  error     String?
+  madeAt    DateTime? @map("made_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  exam    Exam    @relation(fields: [schoolId, examId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  student Student @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  section Section @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  file    File?   @relation("ReportCardFile", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, examId, studentId])
+  @@index([schoolId, studentId])
+  @@index([schoolId, sectionId])
+  @@map("report_cards")
+}
+
+enum QuestionType {
+  mcq
+  very_short
+  short
+  long
+  case_based
+
+  @@map("question_type")
+}
+
+enum Difficulty {
+  easy
+  medium
+  hard
+
+  @@map("difficulty")
+}
+
+/// A question in the school's bank, by class, subject and syllabus chapter.
+model Question {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  schoolId      String       @map("school_id") @db.Uuid
+  classId       String       @map("class_id") @db.Uuid
+  subjectId     String       @map("subject_id") @db.Uuid
+  /// the syllabus chapter; empty when it has none (removing a chapter from the syllabus clears it here first)
+  chapterId     String?      @map("chapter_id") @db.Uuid
+  type          QuestionType
+  marks         Float
+  difficulty    Difficulty
+  text          String
+  /// the choices of a multiple-choice question, in order
+  options       String[]     @default([])
+  /// the answer (for a multiple-choice question, the right choice's text)
+  answer        String?
+  createdBy     String?      @map("created_by") @db.Uuid
+  createdByName String?      @map("created_by_name")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  class   SchoolClass      @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject Subject          @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  chapter SyllabusChapter? @relation(fields: [schoolId, chapterId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, classId, subjectId])
+  @@index([schoolId, chapterId])
+  @@map("questions")
+}
+
+/// How a paper is built: its sections (type, how many, marks each), the chapters it covers and the mix of easy, medium and hard.
+model PaperBlueprint {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  classId      String   @map("class_id") @db.Uuid
+  subjectId    String   @map("subject_id") @db.Uuid
+  name         String
+  minutes      Int      @default(180)
+  instructions String?
+  /// [{ title, type, count, marks }]
+  sections     Json
+  /// the syllabus chapters it draws from; empty means every chapter
+  chapterIds   String[] @default([]) @map("chapter_ids") @db.Uuid
+  /// percentages { easy, medium, hard }
+  mix          Json
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  class   SchoolClass      @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject Subject          @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  papers  GeneratedPaper[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, classId, subjectId, name])
+  @@map("paper_blueprints")
+}
+
+/// A paper made from a blueprint: the questions drawn (kept as they were) and its paper and answer key PDFs.
+model GeneratedPaper {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  blueprintId   String   @map("blueprint_id") @db.Uuid
+  title         String
+  /// the draw: the same seed gives the same paper
+  seed          Int
+  /// [{ title, type, marks, questions: [{ id, text, options, answer, marks, difficulty, chapter }] }]
+  layout        Json
+  totalMarks    Float    @map("total_marks")
+  /// queued, ready or failed
+  status        String   @default("queued")
+  paperFileId   String?  @map("paper_file_id") @db.Uuid
+  keyFileId     String?  @map("key_file_id") @db.Uuid
+  error         String?
+  createdBy     String?  @map("created_by") @db.Uuid
+  createdByName String?  @map("created_by_name")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  blueprint PaperBlueprint @relation(fields: [schoolId, blueprintId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  paperFile File?          @relation("PaperFile", fields: [schoolId, paperFileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  keyFile   File?          @relation("PaperKeyFile", fields: [schoolId, keyFileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, blueprintId, createdAt(sort: Desc)])
+  @@map("generated_papers")
 }

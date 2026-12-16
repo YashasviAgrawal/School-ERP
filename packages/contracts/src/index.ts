@@ -13,3 +13,4 @@ export * from "./notices";
 export * from "./timetable";
 export * from "./attendance";
 export * from "./syllabus";
+export * from "./exams";

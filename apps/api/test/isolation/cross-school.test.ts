@@ -94,7 +94,14 @@ beforeAll(async () => {
     const homework = await tx.homework.create({
       data: { schoolId: w.B.id, sectionId: section.id, subjectId: subject.id, logId: lesson.id, title: "B's homework", setOn: new Date("2026-12-14"), membershipId: w.m.adminB.id, setByName: "Admin B" },
     });
+    // B's exam with a paper for its class, its section's submitted mark sheet and a mark
+    const exam = await tx.exam.create({ data: { schoolId: w.B.id, sessionId: session.id, name: "B's exam" } });
+    const paper = await tx.examPaper.create({ data: { schoolId: w.B.id, examId: exam.id, classId: k.id, subjectId: subject.id, date: new Date("2026-12-14"), maxMarks: 50 } });
+    const sheet = await tx.markSheet.create({ data: { schoolId: w.B.id, paperId: paper.id, sectionId: section.id, status: "submitted" } });
+    await tx.mark.create({ data: { schoolId: w.B.id, sheetId: sheet.id, studentId: student.id, value: 42 } });
     return {
+      exam: exam.id,
+      sheet: sheet.id,
       syllabus: syllabus.id,
       topic: topic.id,
       lesson: lesson.id,
@@ -235,5 +242,9 @@ describe("lock 3: School A asks for School B's records", () => {
     expect(lesson).toMatchObject({ notes: "B's notes", teacherName: "Admin B" });
     expect(lesson?.topics.map((t) => [t.topicId, t.finished])).toEqual([[ids.topic, true]]);
     expect(lesson?.homework.map((h) => h.title)).toEqual(["B's homework"]);
+    const exam = await w.db.school(w.B.id, (tx) => tx.exam.findFirst({ where: { id: ids.exam }, include: { papers: { include: { sheets: { include: { marks: true } } } }, releases: true } }));
+    expect(exam).toMatchObject({ name: "B's exam", datesheetSentAt: null });
+    expect(exam?.releases).toEqual([]);
+    expect(exam?.papers.map((p) => [p.maxMarks, p.sheets.map((x) => [x.status, x.marks.map((m) => m.value)])])).toEqual([[50, [["submitted", [42]]]]]);
   });
 });
