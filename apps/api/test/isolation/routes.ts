@@ -332,6 +332,7 @@ export const ROUTES: Record<string, RouteRule> = {
     probe: { method: "PATCH", path: "/api/v2/questions/{question}", body: { classId: "{class}", subjectId: "{subject}", type: "short", marks: 2, difficulty: "easy", text: "Taken over?" } },
   },
   "DELETE /api/v2/questions/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/questions/{question}" } },
+  "GET /api/v2/papers/subjects": { kind: "school", probe: { method: "GET", path: "/api/v2/papers/subjects", expect: "no-leak" } },
   "GET /api/v2/papers/blueprints": { kind: "school", probe: { method: "GET", path: "/api/v2/papers/blueprints?classId={class}", expect: "no-leak" } },
   "POST /api/v2/papers/blueprints": {
     kind: "school",

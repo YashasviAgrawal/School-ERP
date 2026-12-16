@@ -93,6 +93,28 @@ export const QuestionPage = z.object({
 });
 export type QuestionPage = z.infer<typeof QuestionPage>;
 
+/** The classes and subjects a member writes questions and papers for, with what the bank holds for each. */
+export const PaperSubjects = z.object({
+  classes: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      subjects: z.array(
+        z.object({
+          id: z.uuid(),
+          name: z.string(),
+          questions: z.number().int(),
+          blueprints: z.number().int(),
+          papers: z.number().int(),
+          /** the syllabus chapters, in order (none until the syllabus is set) */
+          chapters: z.array(z.object({ id: z.uuid(), name: z.string() })),
+        }),
+      ),
+    }),
+  ),
+});
+export type PaperSubjects = z.infer<typeof PaperSubjects>;
+
 /* ------------------------------------------------------------ blueprints */
 
 export const BlueprintSection = z.object({

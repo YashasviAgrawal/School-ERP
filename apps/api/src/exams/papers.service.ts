@@ -15,6 +15,7 @@ import {
   type Mix,
   type PaperLayoutSection,
   type PaperLinks,
+  type PaperSubjects,
   type PoolQuestion,
   type QuestionBody,
   type QuestionPage,
@@ -176,6 +177,66 @@ export class PapersService implements OnModuleInit {
       where: { schoolId, syllabus: { classId: p.classId, subjectId: p.subjectId } },
       orderBy: { position: "asc" },
       select: { id: true, title: true, position: true },
+    });
+  }
+
+  /** The classes and subjects the member writes for (every one of this year, or those they teach), with what the bank holds. */
+  subjects(c: SchoolCtx): Promise<PaperSubjects> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const session = await currentSession(tx, schoolId);
+      const pairs = await this.pairs(tx, c);
+      if (pairs && !pairs.length) return { classes: [] };
+      const mine = pairs ? { OR: pairs.map((p) => ({ classId: p.classId, subjectId: p.subjectId })) } : {};
+      const [links, chapters, questions, blueprints] = await Promise.all([
+        tx.classSubject.findMany({
+          where: { schoolId, class: { sessionId: session.id }, ...mine },
+          select: { classId: true, class: { select: { name: true, position: true } }, subject: { select: { id: true, name: true } } },
+        }),
+        tx.syllabusChapter.findMany({
+          where: { schoolId, syllabus: { class: { sessionId: session.id }, ...mine } },
+          orderBy: { position: "asc" },
+          select: { id: true, title: true, syllabus: { select: { classId: true, subjectId: true } } },
+        }),
+        tx.question.groupBy({ by: ["classId", "subjectId"], where: { schoolId, ...mine }, _count: { _all: true }, orderBy: { classId: "asc" } }),
+        tx.paperBlueprint.findMany({
+          where: { schoolId, class: { sessionId: session.id }, ...mine },
+          select: { classId: true, subjectId: true, _count: { select: { papers: true } } },
+        }),
+      ]);
+      const key = (classId: string, subjectId: string) => `${classId}:${subjectId}`;
+      const asked = new Map(questions.map((q) => [key(q.classId, q.subjectId), (q._count as { _all: number })._all]));
+      const plans = new Map<string, { blueprints: number; papers: number }>();
+      for (const b of blueprints) {
+        const t = plans.get(key(b.classId, b.subjectId)) ?? { blueprints: 0, papers: 0 };
+        t.blueprints++;
+        t.papers += b._count.papers;
+        plans.set(key(b.classId, b.subjectId), t);
+      }
+      const chaptersOf = new Map<string, { id: string; name: string }[]>();
+      for (const ch of chapters) {
+        const k = key(ch.syllabus.classId, ch.syllabus.subjectId);
+        if (!chaptersOf.has(k)) chaptersOf.set(k, []);
+        chaptersOf.get(k)!.push({ id: ch.id, name: ch.title });
+      }
+      const classes = new Map<string, PaperSubjects["classes"][number] & { position: number }>();
+      for (const l of links) {
+        if (!classes.has(l.classId)) classes.set(l.classId, { id: l.classId, name: l.class.name, position: l.class.position, subjects: [] });
+        const k = key(l.classId, l.subject.id);
+        classes.get(l.classId)!.subjects.push({
+          id: l.subject.id,
+          name: l.subject.name,
+          questions: asked.get(k) ?? 0,
+          blueprints: plans.get(k)?.blueprints ?? 0,
+          papers: plans.get(k)?.papers ?? 0,
+          chapters: chaptersOf.get(k) ?? [],
+        });
+      }
+      return {
+        classes: [...classes.values()]
+          .sort((a, b) => a.position - b.position)
+          .map(({ position: _p, ...k }) => ({ ...k, subjects: k.subjects.sort((a, b) => a.name.localeCompare(b.name)) })),
+      };
     });
   }
 

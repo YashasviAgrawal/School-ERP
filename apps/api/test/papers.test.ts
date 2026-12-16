@@ -116,6 +116,31 @@ describe("the question bank", () => {
     expect(all.body.total).toBe(3);
     const found = await api.get("/api/v2/questions").query({ q: "proper", classId: classes["Class 6"] }).set(auth(admin));
     expect(found.body.items.map((q: { text: string }) => q.text)).toEqual(["Which is a proper fraction?"]);
+    // the subjects each person writes for, with what the bank holds
+    const theirs = (await api.get("/api/v2/papers/subjects").set(auth(teacher))).body;
+    expect(theirs.classes).toEqual([
+      {
+        id: classes["Class 6"],
+        name: "Class 6",
+        subjects: [
+          {
+            id: subjects.Mathematics,
+            name: "Mathematics",
+            questions: 2,
+            blueprints: 0,
+            papers: 0,
+            chapters: ["Fractions", "Decimals", "Geometry"].map((name) => ({ id: chapters[name], name })),
+          },
+        ],
+      },
+    ]);
+    const office = (await api.get("/api/v2/papers/subjects").set(auth(admin))).body;
+    expect(
+      office.classes.map((k: { name: string; subjects: { name: string; questions: number }[] }) => [k.name, k.subjects.map((x) => `${x.name} ${x.questions}`)]),
+    ).toEqual([
+      ["Class 6", ["English 1", "Mathematics 2"]],
+      ["Class 7", ["English 0", "Mathematics 0"]],
+    ]);
     const english = all.body.items.find((q: { subject: { name: string } }) => q.subject.name === "English");
     expect((await api.delete(`/api/v2/questions/${english.id}`).set(auth(teacher))).status).toBe(404);
     expect((await api.delete(`/api/v2/questions/${english.id}`).set(auth(admin))).status).toBe(200);

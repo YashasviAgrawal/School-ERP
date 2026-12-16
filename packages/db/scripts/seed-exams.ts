@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { createDb } from "../src/client";
 import { ensureCurrentSession } from "../src/academics";
 import { ownerUrl } from "./urls";
@@ -386,7 +385,6 @@ export async function seedExams() {
             for (const [type, difficulty, text, answer, options] of list) {
               await tx.question.create({
                 data: {
-                  id: randomUUID(),
                   schoolId,
                   classId: six.id,
                   subjectId: maths.id,

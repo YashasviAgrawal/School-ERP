@@ -251,6 +251,12 @@ export class PapersController {
   constructor(private readonly papers: PapersService) {}
 
   @Permission("papers.manage")
+  @Get("subjects")
+  subjects(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.papers.subjects(schoolCtx(who, req));
+  }
+
+  @Permission("papers.manage")
   @Get("blueprints")
   blueprints(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(BlueprintQuery)) q: z.infer<typeof BlueprintQuery>) {
     return this.papers.listBlueprints(schoolCtx(who, req), q);
