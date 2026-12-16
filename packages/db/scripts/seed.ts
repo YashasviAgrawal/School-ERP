@@ -1,5 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { MODULE_KEYS, audienceLabel, excerpt, sectionLabel, type ModuleKey, type NoticeAudience, type NoticeTag, type SystemRoleKey } from "@erp/contracts";
+import {
+  MODULE_KEYS,
+  STANDARD_BELLS,
+  audienceLabel,
+  dayOfWeek,
+  excerpt,
+  sectionLabel,
+  toMinutes,
+  type BellRowInput,
+  type ModuleKey,
+  type NoticeAudience,
+  type NoticeTag,
+  type SystemRoleKey,
+} from "@erp/contracts";
 import { Client } from "pg";
 import { createDb } from "../src/client";
 import { DEV_SECRETS_KEY, encryptSecret, hashPassword } from "../src/crypto";
@@ -81,6 +94,13 @@ const PEOPLE: DemoPerson[] = [
   },
   { name: "Vikram Singh", email: "office@stanthony.test", phone: "+919810000004", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "front_office" }] },
   { name: "Sunita Verma", phone: "+919810000005", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "teacher" }] },
+  // the middle school's other subject teachers, for a timetable where no one is in two places at once
+  { name: "Meenakshi Iyer", phone: "+919810000021", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "teacher" }] },
+  { name: "Harish Chandra", phone: "+919810000022", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "teacher" }] },
+  { name: "Farah Siddiqui", phone: "+919810000023", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "teacher" }] },
+  { name: "Mohan Lal Sharma", phone: "+919810000024", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "teacher" }] },
+  { name: "Neha Kapoor", phone: "+919810000025", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "teacher" }] },
+  { name: "Arjun Rathore", phone: "+919810000026", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "teacher" }] },
   // a parent with one child in each school: two memberships, picks the school after signing in
   {
     name: "Ramesh Gupta",
@@ -236,6 +256,12 @@ const STAFF_PROFILES: Record<string, { phone?: string; email?: string; employeeN
     { email: "accounts@stanthony.test", employeeNo: "SA-E003", designation: "Accountant", department: "Accounts", joinedOn: "2018-07-02" },
     { email: "office@stanthony.test", employeeNo: "SA-E004", designation: "Front office executive", department: "Office", joinedOn: "2020-01-06" },
     { phone: "+919810000005", employeeNo: "SA-E005", designation: "TGT Mathematics", department: "Mathematics", joinedOn: "2016-07-01" },
+    { phone: "+919810000021", employeeNo: "SA-E006", designation: "TGT English", department: "English", joinedOn: "2014-07-01" },
+    { phone: "+919810000022", employeeNo: "SA-E007", designation: "TGT Social Science", department: "Social Science", joinedOn: "2017-04-03" },
+    { phone: "+919810000023", employeeNo: "SA-E008", designation: "TGT Science", department: "Science", joinedOn: "2019-07-01" },
+    { phone: "+919810000024", employeeNo: "SA-E009", designation: "TGT Hindi and Sanskrit", department: "Languages", joinedOn: "2011-07-01" },
+    { phone: "+919810000025", employeeNo: "SA-E010", designation: "Computer and art teacher", department: "Computers", joinedOn: "2021-06-14" },
+    { phone: "+919810000026", employeeNo: "SA-E011", designation: "Physical education teacher", department: "Sports", joinedOn: "2018-04-02" },
   ],
   GREENVALLEY: [
     { email: "admin@greenvalley.test", employeeNo: "GV-E01", designation: "Administrator", department: "Office", joinedOn: "2019-04-01" },
@@ -531,6 +557,256 @@ async function seedNotices() {
   }
 }
 
+/* ------------------------------------------------------------ timetable and attendance */
+
+/** Who teaches what in St. Anthony's middle school (Sunita Verma takes mathematics), by phone. */
+const SUBJECT_TEACHERS: Record<string, string> = {
+  Mathematics: "+919810000005",
+  English: "+919810000021",
+  "Social Science": "+919810000022",
+  Science: "+919810000023",
+  Hindi: "+919810000024",
+  Sanskrit: "+919810000024",
+  "Computer Science": "+919810000025",
+  Art: "+919810000025",
+  "Physical Education": "+919810000026",
+};
+/** Periods a week in Classes 6 to 10: 48, six days of eight. */
+const MIDDLE_PERIODS: Record<string, number> = { Mathematics: 8, English: 7, Science: 7, Hindi: 6, "Social Science": 6, Sanskrit: 4, "Physical Education": 4, "Computer Science": 3, Art: 3 };
+/** Sections whose week is filled in, and their class teachers where the demo has none yet. */
+const TIMETABLED: [string, string | null][] = [["Class 6/A", null], ["Class 6/B", "+919810000021"], ["Class 7/A", "+919810000022"]];
+const JUNIOR_BELLS: BellRowInput[] = [
+  { kind: "assembly", label: "Assembly", starts: "08:00", ends: "08:15" },
+  { kind: "period", starts: "08:15", ends: "08:50" },
+  { kind: "period", starts: "08:50", ends: "09:25" },
+  { kind: "period", starts: "09:25", ends: "10:00" },
+  { kind: "break", label: "Short break", starts: "10:00", ends: "10:20" },
+  { kind: "period", starts: "10:20", ends: "10:55" },
+  { kind: "period", starts: "10:55", ends: "11:30" },
+  { kind: "break", label: "Lunch", starts: "11:30", ends: "12:00" },
+  { kind: "period", starts: "12:00", ends: "12:35" },
+];
+const JUNIOR = ["Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5"];
+/** The 2026-27 holidays, moved to the year the seed runs in. */
+const HOLIDAYS: { title: string; from: string; to?: string; classes?: string[] }[] = [
+  { title: "Gandhi Jayanti", from: "2026-10-02" },
+  { title: "Diwali break", from: "2026-11-07", to: "2026-11-11" },
+  { title: "Guru Nanak Jayanti", from: "2026-11-24" },
+  { title: "Annual day rehearsal", from: "2026-12-18", classes: ["Nursery", "LKG", "UKG"] },
+  { title: "Winter break", from: "2026-12-25", to: "2027-01-01" },
+  { title: "Republic Day", from: "2027-01-26" },
+  { title: "Holi", from: "2027-03-22" },
+];
+const NOTES: Record<"absent" | "late" | "leave", (string | null)[]> = {
+  absent: ["Fever", "Family function", null, null, "Stomach upset"],
+  late: ["Bus was late", null, "Rain"],
+  leave: ["Wedding in the family", "Medical leave"],
+};
+
+/** A steady number in [0, 1) from a text, so the demo registers come out the same each time. */
+function steady(text: string) {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h / 2 ** 32;
+}
+
+/**
+ * St. Anthony's two wings (juniors Monday to Friday, seniors to Saturday),
+ * the middle school's week for 6 A, 6 B and 7 A with each teacher in one
+ * place at a time, the year's holidays, and the last three weeks of
+ * registers. Today's registers are left for the class teachers to mark. A
+ * school that already has wings is left as it is.
+ */
+async function seedTimetable() {
+  const db = createDb(ownerUrl(), { max: 2 });
+  try {
+    const school = await db.platform((tx) => tx.school.findFirst({ where: { code: "STANTHONY" }, select: { id: true } }));
+    if (!school) return;
+    const schoolId = school.id;
+    const made = await db.school(
+      schoolId,
+      async (tx) => {
+        const year = await ensureCurrentSession(tx, schoolId);
+        if (await tx.bellSchedule.count({ where: { schoolId, sessionId: year.id } })) return null;
+        const classes = await tx.schoolClass.findMany({
+          where: { schoolId, sessionId: year.id },
+          include: { sections: { select: { id: true, name: true } }, subjects: { include: { subject: { select: { id: true, name: true } } } } },
+        });
+        if (!classes.length) return null;
+        const byName = new Map(classes.map((k) => [k.name, k]));
+
+        // wings
+        const wing = async (name: string, days: number[], rows: BellRowInput[], classNames: string[]) => {
+          const w = await tx.bellSchedule.create({ data: { schoolId, sessionId: year.id, name, days } });
+          let n = 0;
+          await tx.bellPeriod.createMany({
+            data: rows.map((r, position) => ({
+              schoolId,
+              scheduleId: w.id,
+              position,
+              kind: r.kind,
+              periodNo: r.kind === "period" ? ++n : null,
+              label: r.label ?? null,
+              startMin: toMinutes(r.starts),
+              endMin: toMinutes(r.ends),
+            })),
+          });
+          const ids = classNames.map((k) => byName.get(k)?.id).filter((x): x is string => Boolean(x));
+          await tx.schoolClass.updateMany({ where: { schoolId, id: { in: ids } }, data: { bellScheduleId: w.id } });
+          return { days, ids };
+        };
+        const junior = await wing("Junior wing", [1, 2, 3, 4, 5], JUNIOR_BELLS, JUNIOR);
+        const senior = await wing("Senior wing", [1, 2, 3, 4, 5, 6], STANDARD_BELLS, classes.map((k) => k.name).filter((k) => !JUNIOR.includes(k)));
+
+        // the class plan's periods a week for the middle school
+        for (const k of classes.filter((x) => senior.ids.includes(x.id)))
+          for (const cs of k.subjects)
+            if (cs.periodsPerWeek === null && MIDDLE_PERIODS[cs.subject.name])
+              await tx.classSubject.update({ where: { id: cs.id }, data: { periodsPerWeek: MIDDLE_PERIODS[cs.subject.name] } });
+
+        // subject teachers and the week for 6 A, 6 B and 7 A
+        const teacherOf = new Map<string, string>();
+        for (const [subject, phone] of Object.entries(SUBJECT_TEACHERS)) {
+          const m = await tx.membership.findFirst({ where: { schoolId, user: { phone }, role: { key: "teacher" } }, select: { id: true } });
+          if (m) teacherOf.set(subject, m.id);
+        }
+        const busy = new Set<string>();
+        let slots = 0;
+        for (const [n, [key, classTeacher]] of TIMETABLED.entries()) {
+          const [className, sectionName] = key.split("/") as [string, string];
+          const k = byName.get(className);
+          const section = k?.sections.find((s) => s.name === sectionName);
+          if (!k || !section) continue;
+          const subjectId = new Map(k.subjects.map((cs) => [cs.subject.name, cs.subject.id]));
+          for (const [subject, membershipId] of teacherOf) {
+            const sid = subjectId.get(subject);
+            if (sid && !(await tx.teacherAssignment.findFirst({ where: { schoolId, sectionId: section.id, kind: "subject_teacher", subjectId: sid } })))
+              await tx.teacherAssignment.create({ data: { schoolId, sectionId: section.id, membershipId, kind: "subject_teacher", subjectId: sid } });
+          }
+          if (classTeacher && !(await tx.teacherAssignment.findFirst({ where: { schoolId, sectionId: section.id, kind: "class_teacher" } }))) {
+            const m = await tx.membership.findFirst({ where: { schoolId, user: { phone: classTeacher }, role: { key: "teacher" } }, select: { id: true } });
+            if (m) await tx.teacherAssignment.create({ data: { schoolId, sectionId: section.id, membershipId: m.id, kind: "class_teacher" } });
+          }
+          // fill the week greedily: the subject with most periods left whose teacher is free, not twice running, at most twice a day
+          const left = new Map(Object.entries(MIDDLE_PERIODS).filter(([s]) => subjectId.has(s)));
+          const rows: { day: number; periodNo: number; subjectId: string; membershipId: string | null }[] = [];
+          for (const day of senior.days) {
+            const today = new Map<string, number>();
+            let prev = "";
+            for (let periodNo = 1; periodNo <= 8; periodNo++) {
+              const free = (s: string) => !teacherOf.has(s) || !busy.has(`${teacherOf.get(s)}:${day}:${periodNo}`);
+              const pick = (strict: boolean) =>
+                [...left.entries()]
+                  .filter(([s, q]) => q > 0 && free(s) && (!strict || (s !== prev && (today.get(s) ?? 0) < 2)))
+                  .sort((a, b) => b[1] - a[1] || steady(`${a[0]}${day}${periodNo}${n}`) - steady(`${b[0]}${day}${periodNo}${n}`))[0]?.[0];
+              const s = pick(true) ?? pick(false);
+              if (!s) continue;
+              left.set(s, left.get(s)! - 1);
+              today.set(s, (today.get(s) ?? 0) + 1);
+              prev = s;
+              const membershipId = teacherOf.get(s) ?? null;
+              if (membershipId) busy.add(`${membershipId}:${day}:${periodNo}`);
+              rows.push({ day, periodNo, subjectId: subjectId.get(s)!, membershipId });
+            }
+          }
+          await tx.timetableSlot.createMany({ data: rows.map((r) => ({ schoolId, sectionId: section.id, ...r })) });
+          slots += rows.length;
+        }
+
+        // holidays, moved to this year
+        const shift = year.startsOn.getUTCFullYear() - 2026;
+        const moved = (d: string) => `${Number(d.slice(0, 4)) + shift}${d.slice(4)}`;
+        const holidays = HOLIDAYS.map((h) => ({
+          from: moved(h.from),
+          to: moved(h.to ?? h.from),
+          classIds: (h.classes ?? []).map((k) => byName.get(k)?.id).filter((x): x is string => Boolean(x)),
+          title: h.title,
+        }));
+        await tx.holiday.createMany({
+          data: holidays.map((h) => ({ schoolId, sessionId: year.id, title: h.title, startsOn: new Date(`${h.from}T00:00:00Z`), endsOn: new Date(`${h.to}T00:00:00Z`), classIds: h.classIds })),
+        });
+
+        // the last three weeks of registers, marked at about nine by the class teacher (or the office)
+        const today = new Date(Date.now() + IST_MS).toISOString().slice(0, 10);
+        const startsOn = year.startsOn.toISOString().slice(0, 10);
+        const office = await tx.user.findFirst({ where: { email: "admin@stanthony.test" }, select: { id: true, name: true } });
+        const sections = await tx.section.findMany({
+          where: { schoolId, class: { sessionId: year.id }, enrolments: { some: { sessionId: year.id, status: "studying" } } },
+          select: {
+            id: true,
+            classId: true,
+            enrolments: { where: { sessionId: year.id, status: "studying" }, select: { student: { select: { id: true, admissionNo: true } } } },
+            assignments: { where: { kind: "class_teacher" }, select: { membership: { select: { user: { select: { id: true, name: true } } } } } },
+          },
+        });
+        let days = 0;
+        let records = 0;
+        for (const [i, s] of sections.entries()) {
+          const wingDays = junior.ids.includes(s.classId) ? junior.days : senior.days;
+          const by = s.assignments[0]?.membership.user ?? office;
+          let schoolDay = 0;
+          for (let back = 1; back <= 21; back++) {
+            const date = new Date(Date.parse(`${today}T00:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10);
+            if (date < startsOn || !wingDays.includes(dayOfWeek(date))) continue;
+            if (holidays.some((h) => h.from <= date && date <= h.to && (!h.classIds.length || h.classIds.includes(s.classId)))) continue;
+            schoolDay++;
+            const markedAt = new Date(Date.parse(`${date}T03:30:00Z`) + i * 4 * 60_000);
+            const marks = s.enrolments.map(({ student }) => {
+              const r = steady(`${student.id}${date}`);
+              let status: "present" | "absent" | "late" | "leave" = r < 0.035 ? "absent" : r < 0.055 ? "late" : r < 0.07 ? "leave" : "present";
+              let note: string | null = status === "present" ? null : NOTES[status][Math.floor(steady(`${date}${student.id}`) * NOTES[status].length)]!;
+              // Aarav: off with a fever on the fourth school day back, and late on the ninth
+              if (student.admissionNo === "SA-2026-001") {
+                [status, note] = schoolDay === 4 ? ["absent", "Fever"] : schoolDay === 9 ? ["late", "Bus was late"] : ["present", null];
+              }
+              return { studentId: student.id, status, note };
+            });
+            const count = (st: string) => marks.filter((m) => m.status === st).length;
+            const day = await tx.attendanceDay.create({
+              data: {
+                schoolId,
+                sectionId: s.id,
+                date: new Date(`${date}T00:00:00Z`),
+                present: count("present"),
+                absent: count("absent"),
+                late: count("late"),
+                leave: count("leave"),
+                markedBy: by?.id ?? null,
+                markedByName: by?.name ?? null,
+                markedAt,
+              },
+            });
+            await tx.attendanceRecord.createMany({
+              data: marks.map((m) => ({
+                schoolId,
+                dayId: day.id,
+                sectionId: s.id,
+                studentId: m.studentId,
+                date: day.date,
+                status: m.status,
+                note: m.note,
+                markedAt,
+                alertedAt: m.status === "absent" ? new Date(markedAt.getTime() + 6 * 60_000) : null,
+              })),
+            });
+            days++;
+            records += marks.length;
+          }
+        }
+        return { slots, holidays: holidays.length, days, records };
+      },
+      { timeoutMs: 120_000 },
+    );
+    console.log(
+      made === null
+        ? "STANTHONY: wings already set up, timetable and registers left as they are"
+        : `STANTHONY: two wings, ${made.slots} timetable periods for 6 A, 6 B and 7 A, ${made.holidays} holidays, ${made.days} past registers (${made.records} marks)`,
+    );
+  } finally {
+    await db.disconnect();
+  }
+}
+
 async function main() {
   if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
     throw new Error("The seed adds demo schools and people with known passwords. It does not run with NODE_ENV=production.");
@@ -577,6 +853,7 @@ async function main() {
   await seedAcademics();
   await seedStudents();
   await seedNotices();
+  await seedTimetable();
 }
 
 main().catch((e: unknown) => {

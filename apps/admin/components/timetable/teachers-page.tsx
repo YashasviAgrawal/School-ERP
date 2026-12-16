@@ -3,12 +3,11 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, UsersRound } from "lucide-react";
-import { DAY_NAMES, DAY_SHORT, type TeacherLoad, type TeacherWeek, clock, dayOfWeek } from "@erp/contracts";
+import { DAY_NAMES, DAY_SHORT, type TeacherLoad, type TeacherWeek, clock, dayOfWeek, subjectColor } from "@erp/contracts";
 import { Avatar, Card, EmptyState, Input, PageHeader, Skeleton, cn, pluralize } from "@erp/ui";
 import { indiaDay } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { ErrorState, ListSkeleton, RequirePermission } from "../page-state";
-import { subjectColor } from "./sections-page";
 import { TimetableTabs } from "./tabs";
 
 export function TeachersPage() {

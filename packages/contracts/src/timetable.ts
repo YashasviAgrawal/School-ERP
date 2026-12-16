@@ -103,6 +103,30 @@ export const STANDARD_BELLS: BellRowInput[] = [
 
 /* ------------------------------------------------------------- the grid */
 
+/** Well-apart colours for the subjects most schools teach (order matters: Computer Science before Science). */
+const SUBJECT_COLORS: [RegExp, string][] = [
+  [/english/i, "#3a81d7"],
+  [/hindi/i, "#ca5747"],
+  [/math/i, "#8f68cb"],
+  [/social|history|geography|civics/i, "#bf6600"],
+  [/computer|coding|\bit\b/i, "#0099a3"],
+  [/science|physics|chemistry|biology|evs|environment/i, "#25984d"],
+  [/sanskrit|urdu|french|german|punjabi|tamil|telugu|marathi|bengali/i, "#b9579c"],
+  [/art|drawing|craft/i, "#a37a00"],
+  [/physical|sport|games|yoga/i, "#009c7b"],
+  [/music|dance/i, "#6875d8"],
+];
+const OTHER_COLORS = ["#0090c3", "#768c00", "#c95463", "#a75fb7", "#607d8b", "#8a6d5a"];
+
+/** A steady colour per subject (by name), so English looks the same in every section, every teacher's week and the app. */
+export function subjectColor(name: string) {
+  const known = SUBJECT_COLORS.find(([re]) => re.test(name));
+  if (known) return known[1];
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return OTHER_COLORS[h % OTHER_COLORS.length]!;
+}
+
 export const SlotView = z.object({
   day: DayNo,
   periodNo: z.number().int(),

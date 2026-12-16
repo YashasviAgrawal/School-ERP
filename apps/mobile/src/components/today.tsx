@@ -1,0 +1,298 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { type AttendanceToday, type Me, type MyAttendance, type MyChild, type MyTimetable, type WeekEntry, subjectColor } from "@erp/contracts";
+import { router } from "expo-router";
+import { type ComponentProps, type ReactNode, useEffect } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useLocale, useT } from "../i18n";
+import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
+import { clockLabel, indiaDate, timeLabel } from "../lib/format";
+import { nowAndNext } from "../lib/periods";
+import { useFetch } from "../lib/use-fetch";
+import { font, useTheme } from "../theme";
+import { Box, Chip, SectionLabel, TextButton } from "./kit";
+
+type IconName = ComponentProps<typeof Ionicons>["name"];
+
+/** One tappable row of a home card: an icon, two lines and something on the right. */
+function Row({
+  icon,
+  tint,
+  soft,
+  title,
+  line,
+  right,
+  onPress,
+  first,
+  label,
+}: {
+  icon: IconName;
+  tint: string;
+  soft: string;
+  title: string;
+  line?: ReactNode;
+  right?: ReactNode;
+  onPress?: () => void;
+  first?: boolean;
+  label?: string;
+}) {
+  const { c, radius } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={label}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+        { backgroundColor: pressed ? c.muted : "transparent" },
+      ]}
+    >
+      <View style={[styles.rowIcon, { backgroundColor: soft, borderRadius: radius.md }]}>
+        <Ionicons name={icon} size={18} color={tint} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
+        {typeof line === "string" ? <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text> : line}
+      </View>
+      {right}
+      {onPress ? <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} /> : null}
+    </Pressable>
+  );
+}
+
+/** Reload when the home is pulled down. */
+function usePull(pull: number, ...reloads: (() => unknown)[]) {
+  useEffect(() => {
+    if (pull) for (const r of reloads) void r();
+    // only a new pull reloads
+  }, [pull]);
+}
+
+/* ------------------------------------------------------------- teacher */
+
+/** A teacher's day: the registers they mark, then their periods with the one on now. */
+export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
+  const t = useT();
+  const locale = useLocale();
+  const { c, radius } = useTheme();
+  const marks = me.modules.includes("attendance") && Boolean(me.permissions["attendance.mark"]);
+  const hasTimetable = me.modules.includes("timetable");
+  const day = useFetch<AttendanceToday>(marks ? "/attendance/today" : null);
+  const week = useFetch<MyTimetable>(hasTimetable ? "/my/timetable" : null);
+  usePull(pull, day.refresh, week.refresh);
+
+  const mine = day.data?.sections.filter((s) => s.canMark) ?? [];
+  const today = week.data ? week.data.entries.filter((e) => e.day === week.data!.todayDay) : [];
+  const { sorted, current, next } = nowAndNext(today);
+
+  return (
+    <>
+      {marks && mine.length > 0 ? (
+        <View style={{ gap: 10 }}>
+          <SectionLabel>{t("today.registers")}</SectionLabel>
+          <Box padded={false}>
+            {mine.map((s, i) => {
+              const open = s.state === "open";
+              const line = s.marked
+                ? `${t("today.markedAt", { time: s.markedAt ? timeLabel(s.markedAt, locale) : "" })} · ${t("today.counts", { present: s.counts.present + s.counts.late, absent: s.counts.absent })}`
+                : open
+                  ? t("today.notMarked")
+                  : (s.reason ?? "");
+              return (
+                <Row
+                  key={s.section.id}
+                  first={i === 0}
+                  icon={s.marked ? "checkmark-circle" : open ? "clipboard-outline" : "moon-outline"}
+                  tint={s.marked ? c.success : open ? c.warning : c.mutedForeground}
+                  soft={s.marked ? c.successSoft : open ? c.warningSoft : c.muted}
+                  title={s.section.label}
+                  line={line}
+                  label={`${s.section.label}. ${line}`}
+                  onPress={() => router.push(`/register/${s.section.id}`)}
+                  right={
+                    !s.marked && open ? (
+                      <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
+                        <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.mark")}</Text>
+                      </View>
+                    ) : null
+                  }
+                />
+              );
+            })}
+          </Box>
+        </View>
+      ) : null}
+
+      {hasTimetable && week.data ? (
+        <View style={{ gap: 10 }}>
+          <SectionLabel right={<TextButton label={t("today.week")} onPress={() => router.push("/timetable")} />}>{t("today.periods")}</SectionLabel>
+          <Box padded={false}>
+            {week.data.closedToday ? (
+              <Row first icon="sunny-outline" tint={c.info} soft={c.infoSoft} title={t("home.noSchool")} line={week.data.closedToday} />
+            ) : sorted.length === 0 ? (
+              <Row first icon="cafe-outline" tint={c.mutedForeground} soft={c.muted} title={t("today.noPeriods")} />
+            ) : (
+              sorted.map((e, i) => (
+                <PeriodRow key={`${e.section.id}:${e.periodNo}`} e={e} first={i === 0} now={e === current} next={!current && e === next} teacher />
+              ))
+            )}
+          </Box>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function PeriodRow({ e, first, now, next, teacher }: { e: WeekEntry; first: boolean; now: boolean; next: boolean; teacher?: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const { c } = useTheme();
+  const color = subjectColor(e.subject ?? e.label ?? "");
+  const title = teacher ? e.section.label : (e.subject ?? e.label ?? t("tt.free"));
+  const line = teacher ? (e.subject ?? e.label ?? "") : (e.teacher ?? "");
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${clockLabel(e.starts, locale)}. ${title}. ${line}${now ? `. ${t("today.now")}` : ""}`}
+      style={[styles.period, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, now && { backgroundColor: c.accent }]}
+    >
+      <View style={{ width: 64 }}>
+        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{clockLabel(e.starts, locale)}</Text>
+        <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{clockLabel(e.ends, locale)}</Text>
+      </View>
+      <View style={[styles.bar, { backgroundColor: color }]} />
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
+        {line ? <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text> : null}
+      </View>
+      {now ? <Chip label={t("today.now")} color={c.brand} solid /> : next ? <Chip label={t("today.next")} color={c.mutedForeground} /> : null}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------- office staff */
+
+/** The principal's or office's glance at the school's day. */
+export function StaffToday({ me, pull }: { me: Me; pull: number }) {
+  const t = useT();
+  const { c, radius } = useTheme();
+  const sees = me.modules.includes("attendance") && me.permissions["attendance.view"] === "all";
+  const day = useFetch<AttendanceToday>(sees ? "/attendance/today" : null);
+  usePull(pull, day.refresh);
+  if (!sees || !day.data) return null;
+  const tot = day.data.totals;
+  const present = tot.present + tot.late;
+  const pct = present + tot.absent ? Math.round((present / (present + tot.absent)) * 100) : null;
+  return (
+    <View style={{ gap: 10 }}>
+      <SectionLabel>{t("today.school")}</SectionLabel>
+      <Box>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <View style={[styles.big, { backgroundColor: c.successSoft, borderRadius: radius.xl }]}>
+            <Text style={{ color: c.success, fontSize: 22, fontWeight: "800" }}>{pct === null ? "–" : `${pct}%`}</Text>
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+              {tot.marked ? t("today.schoolMarked", { marked: tot.marked, open: tot.open }) : t("today.schoolNone")}
+            </Text>
+            {tot.marked ? <Text style={[font.small, { color: c.mutedForeground }]}>{t("today.schoolAway", { n: tot.absent })}</Text> : null}
+          </View>
+        </View>
+      </Box>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------- families */
+
+/** A child's day for a parent (or a student's own): today's mark and the period on now. */
+export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null; pull: number }) {
+  const t = useT();
+  const locale = useLocale();
+  const { c } = useTheme();
+  const parent = me.role.audience === "parent";
+  const query = parent && child ? { studentId: child.id } : undefined;
+  const ready = Boolean(child?.classLabel);
+  const hasAttendance = me.modules.includes("attendance");
+  const hasTimetable = me.modules.includes("timetable");
+  const att = useFetch<MyAttendance>(ready && hasAttendance ? "/my/attendance" : null, query);
+  const tt = useFetch<MyTimetable>(ready && hasTimetable ? "/my/timetable" : null, query);
+  usePull(pull, att.refresh, tt.refresh);
+  if (!child || !ready || (!att.data && !tt.data)) return null;
+
+  const todayIso = indiaDate();
+  const mark = att.data?.days.find((d) => d.date === todayIso);
+  const go = (path: "/attendance" | "/timetable") => router.push(parent ? { pathname: path, params: { studentId: child.id } } : path);
+
+  let attRow: ReactNode = null;
+  if (att.data && att.data.student.id === child.id) {
+    const closed = mark && mark.state !== "open" && mark.state !== "future";
+    const status = mark?.status ?? null;
+    const pct = att.data.summary.percent === null ? null : Math.round(att.data.summary.percent);
+    const pctLine = pct === null ? undefined : t("home.monthPercent", { n: pct });
+    const state = status ? t(STATUS_KEY[status]) : closed ? t("home.noSchool") : t("home.notMarkedYet");
+    attRow = (
+      <Row
+        first
+        icon="calendar"
+        tint={status ? statusColor(c, status) : c.brand}
+        soft={status ? statusSoft(c, status) : c.accent}
+        title={t("home.attToday")}
+        line={pctLine}
+        label={[t("home.attToday"), state, pctLine].filter(Boolean).join(". ")}
+        onPress={() => go("/attendance")}
+        right={status ? <Chip label={state} color={statusColor(c, status)} /> : <Text style={[font.small, { color: c.mutedForeground }]}>{state}</Text>}
+      />
+    );
+  }
+
+  let ttRow: ReactNode = null;
+  if (tt.data && tt.data.title === child.classLabel) {
+    const today = tt.data.entries.filter((e) => e.day === tt.data!.todayDay);
+    const { sorted, current, next } = nowAndNext(today);
+    const line = tt.data.closedToday
+      ? t("home.noSchool")
+      : current
+        ? t("home.nowPeriod", { subject: current.subject ?? current.label ?? t("tt.free") })
+        : next
+          ? t("home.nextPeriod", { subject: next.subject ?? next.label ?? t("tt.free"), time: clockLabel(next.starts, locale) })
+          : sorted.length
+            ? t("home.dayOver")
+            : t("home.noSchool");
+    const count = sorted.length && !tt.data.closedToday ? t("home.periodsToday", { n: sorted.length }) : null;
+    ttRow = (
+      <Row
+        first={!attRow}
+        icon="time"
+        tint={c.info}
+        soft={c.infoSoft}
+        title={t("tt.title")}
+        line={line}
+        label={[t("tt.title"), line, count].filter(Boolean).join(". ")}
+        onPress={() => go("/timetable")}
+        right={count ? <Text style={[font.small, { color: c.mutedForeground }]}>{count}</Text> : null}
+      />
+    );
+  }
+
+  if (!attRow && !ttRow) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <SectionLabel>{t("home.today")}</SectionLabel>
+      <Box padded={false}>
+        {attRow}
+        {ttRow}
+      </Box>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 60 },
+  rowIcon: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  pill: { paddingHorizontal: 12, paddingVertical: 6 },
+  period: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  bar: { width: 4, alignSelf: "stretch", borderRadius: 2 },
+  big: { width: 72, height: 72, alignItems: "center", justifyContent: "center" },
+});

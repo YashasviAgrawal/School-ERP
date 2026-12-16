@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, SectionLabel, TextButton } from "../../src/components/kit";
 import { NoticeRow } from "../../src/components/notice-row";
 import { SwitchSchool } from "../../src/components/switch-school";
+import { FamilyToday, StaffToday, TeacherToday } from "../../src/components/today";
 import { Avatar, Note, RolePill } from "../../src/components/ui";
 import { useT, type Key, type T } from "../../src/i18n";
 import { pickChild, useChildren } from "../../src/lib/children";
@@ -32,7 +33,10 @@ function HomeFor({ me }: { me: Me }) {
   const { c, radius } = useTheme();
   const t = useT();
   const [switching, setSwitching] = useState(false);
+  // each pull-to-refresh reloads the cards below as well
+  const [pull, setPull] = useState(0);
   const kind = homeKind(me);
+  const teacherDay = kind === "teacher" && (me.modules.includes("attendance") || me.modules.includes("timetable"));
   const hasNotices = me.modules.includes("notices");
   const notices = useFetch<MyNoticePage>(hasNotices ? "/my/notices" : null, { limit: 3 });
   const kids = useChildren(kind === "parent" || kind === "student" ? me.membershipId : null);
@@ -42,6 +46,7 @@ function HomeFor({ me }: { me: Me }) {
   const onSchool = readableOn(schoolColor);
 
   function refresh() {
+    setPull((n) => n + 1);
     void notices.refresh();
     void refreshUnread();
     if (kids.error) kids.retry();
@@ -83,7 +88,12 @@ function HomeFor({ me }: { me: Me }) {
         </View>
 
         {kind === "parent" || kind === "student" ? (
-          <ChildCard kind={kind} kids={kids} color={schoolColor} onColor={onSchool} t={t} />
+          <>
+            <ChildCard kind={kind} kids={kids} color={schoolColor} onColor={onSchool} t={t} />
+            <FamilyToday me={me} child={kids.picked} pull={pull} />
+          </>
+        ) : teacherDay ? (
+          <TeacherToday me={me} pull={pull} />
         ) : (
           <View style={[styles.hero, { backgroundColor: schoolColor, borderRadius: radius["2xl"] }]}>
             <View style={[styles.heroIcon, { backgroundColor: "rgba(255,255,255,0.18)", borderRadius: radius.lg }]}>
@@ -93,6 +103,8 @@ function HomeFor({ me }: { me: Me }) {
             <Text style={[font.body, { color: onSchool, opacity: 0.92 }]}>{t(`home.hero.${kind}`)}</Text>
           </View>
         )}
+
+        {kind === "staff" ? <StaffToday me={me} pull={pull} /> : null}
 
         {hasNotices && canWriteNotices(me) ? (
           <Pressable

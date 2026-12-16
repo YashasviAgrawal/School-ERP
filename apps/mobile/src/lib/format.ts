@@ -62,3 +62,61 @@ export function ago(
 
 /** "Sunita Verma" → "Sunita" */
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
+/** Today's date in India as YYYY-MM-DD: the day a register belongs to. */
+export function indiaDate(now = new Date()) {
+  return new Date(now.getTime() + IST_OFFSET_MIN * 60_000).toISOString().slice(0, 10);
+}
+
+/** Minutes after midnight on a clock in India, to find the period on now. */
+export function indiaMinutes(now = new Date()) {
+  return (now.getUTCHours() * 60 + now.getUTCMinutes() + IST_OFFSET_MIN) % 1440;
+}
+
+const WEEKDAYS = {
+  en: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  hi: ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
+};
+const WEEKDAYS_SHORT = {
+  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  hi: ["सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि", "रवि"],
+};
+const MONTHS_LONG = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  hi: ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्तूबर", "नवंबर", "दिसंबर"],
+};
+
+/** A day's name from its number (1 = Monday … 7 = Sunday), whole or short. */
+export const weekday = (day: number, locale: "en" | "hi" = "en", short = false) => (short ? WEEKDAYS_SHORT : WEEKDAYS)[locale][day - 1] ?? "";
+
+/** "Wednesday, 16 Dec" for a YYYY-MM-DD date. */
+export function dayTitle(date: string, locale: "en" | "hi" = "en") {
+  const d = new Date(`${date}T00:00:00Z`);
+  return `${weekday(((d.getUTCDay() + 6) % 7) + 1, locale)}, ${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`;
+}
+
+/** "December 2026" for a YYYY-MM month. */
+export function monthTitle(month: string, locale: "en" | "hi" = "en") {
+  return `${MONTHS_LONG[locale][Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+}
+
+/** The month before or after a YYYY-MM month. */
+export function shiftMonth(month: string, by: number) {
+  const d = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+/** "08:30" → "8:30 am" (or "सुबह 8:30"). */
+export function clockLabel(hhmm: string, locale: "en" | "hi" = "en") {
+  const h = Number(hhmm.slice(0, 2));
+  const m = hhmm.slice(3, 5);
+  const h12 = h % 12 || 12;
+  if (locale === "hi") return `${h < 12 ? "सुबह" : h < 17 ? "दोपहर" : "शाम"} ${h12}:${m}`;
+  return `${h12}:${m} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** "9:05 am" for an instant, on a clock in India. */
+export function timeLabel(iso: string, locale: "en" | "hi" = "en") {
+  const t = inIndia(iso);
+  return clockLabel(`${String(t.h).padStart(2, "0")}:${String(t.min).padStart(2, "0")}`, locale);
+}

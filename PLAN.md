@@ -204,11 +204,11 @@ Acceptance: a notice reaches a parent's app inbox and (logged) push; the VPS bra
 ### Module 7 — Attendance & timetable
 **Plan refs:** Move order "attendance and timetable"; Teacher "attendance"; Parent "attendance"; Student "timetable".
 - [x] Bell schedules (wings), timetable grid per section with a clash check by clock time, teacher's week
-- [ ] Daily attendance: class teacher marks in the app (all present by default, tap to absent/late/leave), edit until end of day, admin edits later (audited), holidays block marking
-- [ ] Parent alert for an absence the same day (`notify()`), monthly calendar for parents and students
+- [x] Daily attendance: class teacher marks in the app (all present by default, tap to absent/late/leave), edit until end of day, admin edits later (audited), holidays block marking
+- [x] Parent alert for an absence the same day (`notify()`), monthly calendar for parents and students (sent five minutes after marking, so a slip can be put right first)
 - [x] Attendance reports and Excel export; today's dashboard for the principal
 - [x] Indexes `(school_id, section_id, date)`
-Acceptance: a teacher marks 7-B in the app; the absent child's parent gets the alert; the student sees today's timetable.
+Acceptance: a teacher marks 7-B in the app; the absent child's parent gets the alert; the student sees today's timetable. ✅ Checked on 2026-12-16 (see PROGRESS.md) with 6 A, the class of the demo family: the class teacher marked the register on her phone with an absence and a late arrival, the worker sent the parent's alert five minutes later, the parent saw it with the month's calendar, and the student opened today's timetable.
 
 ### Module 8 — Syllabus, pacing, teacher daily log & homework
 **Plan refs:** "syllabus and pacing"; "teacher daily log"; shared syllabus templates are global tables.

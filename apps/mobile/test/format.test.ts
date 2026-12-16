@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { ago, firstName, formatWhen, greeting, greetingKey, indiaHour } from "../src/lib/format";
+import {
+  ago,
+  clockLabel,
+  dayTitle,
+  firstName,
+  formatWhen,
+  greeting,
+  greetingKey,
+  indiaDate,
+  indiaHour,
+  indiaMinutes,
+  monthTitle,
+  shiftMonth,
+  timeLabel,
+  weekday,
+} from "../src/lib/format";
+import { nowAndNext } from "../src/lib/periods";
 
 describe("India time", () => {
   it("reads the hour on a clock in India", () => {
@@ -46,5 +62,48 @@ describe("when things happened", () => {
   it("greets with a key for either language", () => {
     expect(greetingKey(new Date("2026-12-14T02:30:00Z"))).toBe("greeting.morning");
     expect(greetingKey(new Date("2026-12-14T11:30:00Z"))).toBe("greeting.evening");
+  });
+});
+
+describe("days and periods", () => {
+  it("knows the day in India, which starts five and a half hours before UTC's", () => {
+    expect(indiaDate(new Date("2026-12-15T18:29:00Z"))).toBe("2026-12-15");
+    expect(indiaDate(new Date("2026-12-15T18:30:00Z"))).toBe("2026-12-16");
+    expect(indiaMinutes(new Date("2026-12-16T02:40:00Z"))).toBe(8 * 60 + 10);
+  });
+
+  it("names days, months and clock times in both languages", () => {
+    expect(dayTitle("2026-12-16")).toBe("Wednesday, 16 Dec");
+    expect(dayTitle("2026-12-20", "hi")).toBe("रविवार, 20 दिस॰");
+    expect(weekday(6, "en", true)).toBe("Sat");
+    expect(monthTitle("2027-01", "hi")).toBe("जनवरी 2027");
+    expect(clockLabel("08:10")).toBe("8:10 am");
+    expect(clockLabel("12:55")).toBe("12:55 pm");
+    expect(clockLabel("14:15", "hi")).toBe("दोपहर 2:15");
+    expect(timeLabel("2026-12-16T03:35:00Z")).toBe("9:05 am");
+  });
+
+  it("steps months across the year's end", () => {
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    expect(shiftMonth("2027-01", -1)).toBe("2026-12");
+  });
+
+  it("finds the period on now and the next one", () => {
+    const e = (periodNo: number, starts: string, ends: string) => ({
+      day: 3,
+      periodNo,
+      starts,
+      ends,
+      section: { id: "s", label: "6 A" },
+      subject: "English",
+      teacher: null,
+      label: null,
+    });
+    const day = [e(2, "08:50", "09:30"), e(1, "08:10", "08:50")];
+    expect(nowAndNext(day, 8 * 60 + 20).current?.periodNo).toBe(1);
+    expect(nowAndNext(day, 8 * 60 + 20).next?.periodNo).toBe(2);
+    expect(nowAndNext(day, 7 * 60).current).toBeNull();
+    expect(nowAndNext(day, 7 * 60).next?.periodNo).toBe(1);
+    expect(nowAndNext(day, 10 * 60).next).toBeNull();
   });
 });

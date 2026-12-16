@@ -18,6 +18,7 @@ import {
   clock,
   dayOfWeek,
   sectionLabel,
+  subjectColor,
 } from "@erp/contracts";
 import {
   Button,
@@ -56,28 +57,6 @@ export function TimetablePage() {
   );
 }
 
-/** Well-apart hues for the subjects most schools teach, so neighbouring periods never look alike. */
-const KNOWN: [RegExp, number][] = [
-  [/english/i, 255],
-  [/hindi/i, 30],
-  [/math/i, 300],
-  [/social|history|geography|civics/i, 60],
-  [/computer|coding|\bit\b/i, 200],
-  [/science|physics|chemistry|biology|evs|environment/i, 150],
-  [/sanskrit|urdu|french|german|punjabi|tamil|telugu|marathi|bengali/i, 340],
-  [/art|drawing|craft/i, 90],
-  [/physical|sport|games|yoga/i, 175],
-  [/music|dance/i, 275],
-];
-const HUES = [225, 120, 15, 320, 190, 45, 285, 105];
-/** A steady colour per subject (by name), so Maths looks the same in every section and every week. */
-export function subjectColor(name: string) {
-  const known = KNOWN.find(([re]) => re.test(name));
-  if (known) return `oklch(0.62 0.15 ${known[1]})`;
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return `oklch(0.62 0.15 ${HUES[h % HUES.length]})`;
-}
 const tint = (color: string) => ({
   backgroundColor: `color-mix(in oklch, ${color} 10%, transparent)`,
   borderColor: `color-mix(in oklch, ${color} 30%, transparent)`,

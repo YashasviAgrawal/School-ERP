@@ -1,4 +1,4 @@
-import { Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
+import { Global, Inject, Logger, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { createDb, createReportDb, type Db, type ReportDb } from "@erp/db";
 import { env } from "../config/env";
 
@@ -15,7 +15,13 @@ export const REPORT_DB = Symbol("REPORT_DB");
 @Module({
   providers: [
     { provide: DB, useFactory: (): Db => createDb(env().DATABASE_URL, { max: env().DATABASE_POOL_MAX }) },
-    { provide: REPORT_DB, useFactory: (): ReportDb => createReportDb(env().DATABASE_REPORT_URL) },
+    {
+      provide: REPORT_DB,
+      useFactory: (): ReportDb => {
+        const log = new Logger("ReportDb");
+        return createReportDb(env().DATABASE_REPORT_URL, { onError: (e) => log.warn(`idle connection lost: ${e.message}`) });
+      },
+    },
   ],
   exports: [DB, REPORT_DB],
 })
