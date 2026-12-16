@@ -221,12 +221,12 @@ Acceptance: a teacher logs a lesson that completes a topic; pacing moves; the pa
 
 ### Module 9 — Exams, marks, report cards & exam paper engine
 **Plan refs:** "exams"; Teacher "marks"; Student/Parent "results"; "report cards … as PDFs in the worker"; "exam paper engine".
-- [ ] Exams and terms, date sheet, max marks and weightages, grading scale
-- [ ] Marks entry per subject (teacher), check step, publish; every change after publishing audited
-- [ ] Report cards generated as PDFs in the worker, stored under the school's folder, downloadable in the app
-- [ ] Exam paper engine: question bank by chapter/topic (type, marks, difficulty), paper blueprint, generate paper + answer key PDFs in the worker
-- [ ] Results in the app for students and parents
-Acceptance: half-yearly marks entered, published, report card PDF downloaded by a parent; a paper is generated from a blueprint.
+- [x] Exams and terms, date sheet, max marks and weightages, grading scale
+- [x] Marks entry per subject (teacher), check step, publish; every change after publishing audited
+- [x] Report cards generated as PDFs in the worker, stored under the school's folder, downloadable in the app
+- [x] Exam paper engine: question bank by chapter/topic (type, marks, difficulty), paper blueprint, generate paper + answer key PDFs in the worker
+- [x] Results in the app for students and parents
+Acceptance: half-yearly marks entered, published, report card PDF downloaded by a parent; a paper is generated from a blueprint. ✅ Checked on 2026-12-16 (see PROGRESS.md): the maths teacher entered 6 A's Half-yearly marks on her phone and sent them for checking, the principal checked them and published Class 6's results in the admin panel, the worker made 23 report cards, Aarav's father opened "Half-yearly results are out" in the app and downloaded the report card PDF, and the teacher made a paper and its answer key from the Half-yearly pattern blueprint.
 
 ### Module 10 — Fees & fee recovery
 **Plan refs:** Phase 4 "fee structures, collection, receipts, online payment, the recovery analytics you designed, and WhatsApp and SMS reminders"; permissions `fees.collect`, `fees.waive`.
