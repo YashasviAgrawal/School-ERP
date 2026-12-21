@@ -982,6 +982,11 @@ export class FeesService implements OnModuleInit {
       const session = await currentSession(tx, c.who.schoolId);
       const today = await schoolToday(tx, c.who.schoolId);
       const rows = await this.duesRows(tx, c, session, today, q);
+      const classes = await tx.schoolClass.findMany({
+        where: { schoolId: c.who.schoolId, sessionId: session.id },
+        orderBy: [{ position: "asc" }, { name: "asc" }],
+        select: { id: true, name: true, sections: { orderBy: { name: "asc" }, select: { id: true, name: true } } },
+      });
       return {
         session: { id: session.id, name: session.name },
         today,
@@ -992,6 +997,7 @@ export class FeesService implements OnModuleInit {
           overdue: rows.reduce((s, r) => s + r.overdue, 0),
           defaulters: rows.filter((r) => r.status === "overdue").length,
         },
+        classes: classes.map((k) => ({ id: k.id, name: k.name, sections: k.sections.map((s) => ({ id: s.id, label: sectionLabel(k.name, s.name) })) })),
         can: { remind: can(c.who, "recovery.remind"), collect: can(c.who, "fees.collect") },
       };
     });

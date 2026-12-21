@@ -494,6 +494,8 @@ describe("who owes what", () => {
     const all = await api.get(`/api/v2/fees/dues?classId=${classes["Class 6"]}`).set(auth(principal));
     expect(all.status, JSON.stringify(all.body)).toBe(200);
     expect(all.body.rows.map((r: { student: { name: string } }) => r.student.name).sort()).toEqual(["Aarav Gupta", "Kavya Singh"]);
+    // the year's classes come with it, for the list's filters
+    expect(all.body.classes.find((k: { id: string }) => k.id === classes["Class 6"])?.sections.length).toBeGreaterThan(0);
     const a = all.body.rows.find((r: { student: { id: string } }) => r.student.id === aarav);
     expect(a.due).toBe(2500 + 11500 + (day(-20) < today() ? 200 : 0));
     expect((await api.get("/api/v2/fees/dues").set(auth(teacher))).status).toBe(403);

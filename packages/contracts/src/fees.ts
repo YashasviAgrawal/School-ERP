@@ -623,6 +623,8 @@ export const DuesList = z.object({
   today: IsoDate,
   rows: z.array(DuesRow),
   totals: z.object({ students: z.number().int(), due: z.number().int(), overdue: z.number().int(), defaulters: z.number().int() }),
+  /** the year's classes and sections, for the filters */
+  classes: z.array(z.object({ id: z.string(), name: z.string(), sections: z.array(z.object({ id: z.string(), label: z.string() })) })),
   can: z.object({ remind: z.boolean(), collect: z.boolean() }),
 });
 export type DuesList = z.infer<typeof DuesList>;

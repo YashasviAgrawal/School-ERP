@@ -388,7 +388,8 @@ function StudentFeesView({ id }: { id: string }) {
       <FollowUpDialog
         open={dialog === "followup"}
         onOpenChange={(v) => setDialog(v ? "followup" : null)}
-        fees={data}
+        student={st}
+        today={data.today}
         onSaved={(f) => setData((d) => d && { ...d, followUps: [f, ...d.followUps] })}
       />
       <WaiveDialog instalment={waiving} onOpenChange={(v) => !v && setWaiving(null)} fees={data} onSaved={setData} />
@@ -739,15 +740,18 @@ function HeadsDialog({
   );
 }
 
-function FollowUpDialog({
+/** A note of a call with a family, and the day they promised to pay by. The dues list uses it too. */
+export function FollowUpDialog({
   open,
   onOpenChange,
-  fees,
+  student,
+  today,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  fees: StudentFees;
+  student: { id: string; name: string };
+  today: string;
   onSaved: (f: FollowUpView) => void;
 }) {
   const [note, setNote] = React.useState("");
@@ -770,7 +774,7 @@ function FollowUpDialog({
     if (!c.ok) return setErrors(c.errors);
     setBusy(true);
     try {
-      onSaved(await api.post<FollowUpView>(`/fees/students/${fees.student.id}/follow-ups`, body));
+      onSaved(await api.post<FollowUpView>(`/fees/students/${student.id}/follow-ups`, body));
       toast.success("Noted");
       onOpenChange(false);
     } catch (err) {
@@ -784,7 +788,7 @@ function FollowUpDialog({
       <DialogContent className="sm:max-w-md">
         <form onSubmit={save} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Note a call with the family</DialogTitle>
+            <DialogTitle>Note a call with {student.name}&apos;s family</DialogTitle>
             <DialogDescription>What was said, and the day they promised to pay by, if they did.</DialogDescription>
           </DialogHeader>
           <Field label="What was said" error={errors.note} required>
@@ -798,7 +802,7 @@ function FollowUpDialog({
             />
           </Field>
           <Field label="Promised to pay by" error={errors.promisedOn}>
-            <Input type="date" value={promisedOn} min={fees.today} max={addDays(fees.today, 180)} onChange={(e) => setPromisedOn(e.target.value)} />
+            <Input type="date" value={promisedOn} min={today} max={addDays(today, 180)} onChange={(e) => setPromisedOn(e.target.value)} />
           </Field>
           {errors._ && <Note tone="danger">{errors._}</Note>}
           <DialogFooter>
