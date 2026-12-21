@@ -10,10 +10,16 @@ afterAll(() => db.disconnect());
 
 class Rollback extends Error {}
 
-/** Runs fn in a transaction that is always rolled back, so the shared database is left as it was. */
+/**
+ * Runs fn in a transaction that is always rolled back, so the shared database
+ * is left as it was. Other suites add console users to the same database at
+ * the same time (CI runs them together), so new rows are held off until the
+ * rollback: what fn sees can't change under it.
+ */
 async function inRollback(fn: (tx: Tx) => Promise<void>) {
   try {
     await db.platform(async (tx) => {
+      await tx.$executeRaw`LOCK TABLE platform_users IN SHARE ROW EXCLUSIVE MODE`;
       await fn(tx);
       throw new Rollback();
     });
