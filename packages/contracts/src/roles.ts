@@ -235,4 +235,10 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "fees.student_concessions": "Changed a student's concessions",
   "fees.follow_up": "Noted a call about fees",
   "fees.remind": "Sent fee reminders",
+  "privacy.contact": "Changed the privacy contact",
+  "privacy.request": "Recorded a family's request about their data",
+  "privacy.answer": "Answered a family's request about their data",
+  "privacy.decline": "Declined a family's request about their data",
+  "privacy.copy": "Made a copy of a child's data for the family",
+  "privacy.erase": "Deleted a child's details",
 };

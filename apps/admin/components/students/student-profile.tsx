@@ -28,6 +28,7 @@ import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { CertificateList } from "../certificates/certificate-list";
 import { ErrorState, RequirePermission } from "../page-state";
+import { RecordAccessPanel } from "../privacy/access-log-page";
 import { sectionOptions, StudentStatusBadge } from "./shared";
 import { DocumentsPanel } from "./student-documents";
 import { EditStudentDialog, MoveStudentDialog, StatusDialog } from "./student-edit";
@@ -274,23 +275,26 @@ function Profile({ id }: { id: string }) {
                 </div>
               </dl>
             </Card>
-            <Card className="p-6">
-              <h2 className="mb-4 font-semibold">Parents</h2>
-              <ul className="space-y-3">
-                {s.guardians.map((g) => (
-                  <li key={g.id} className="flex items-center gap-3">
-                    <Avatar name={g.name} size={32} />
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{g.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {g.relation === "father" ? "Father" : g.relation === "mother" ? "Mother" : "Guardian"}
-                        {g.primary ? " · called first" : ""}
+            <div className="space-y-6">
+              <Card className="p-6">
+                <h2 className="mb-4 font-semibold">Parents</h2>
+                <ul className="space-y-3">
+                  {s.guardians.map((g) => (
+                    <li key={g.id} className="flex items-center gap-3">
+                      <Avatar name={g.name} size={32} />
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">{g.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {g.relation === "father" ? "Father" : g.relation === "mother" ? "Mother" : "Guardian"}
+                          {g.primary ? " · called first" : ""}
+                        </div>
                       </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+              <RecordAccessPanel studentId={s.id} />
+            </div>
           </div>
         </TabsContent>
 

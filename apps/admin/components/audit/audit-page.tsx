@@ -17,6 +17,7 @@ import {
   IndianRupee,
   KeyRound,
   ListChecks,
+  LockKeyhole,
   LogIn,
   Megaphone,
   NotebookPen,
@@ -37,6 +38,7 @@ import {
 import {
   AUDIT_ACTIONS,
   CERTIFICATE_LABEL,
+  DATA_REQUEST_KINDS,
   DOCUMENT_KINDS,
   RELATION_LABEL,
   permissionInfo,
@@ -75,6 +77,7 @@ const KINDS = [
   { v: "results.", label: "Results" },
   { v: "grading.", label: "Grading scale" },
   { v: "fees.", label: "Fees" },
+  { v: "privacy.", label: "Privacy requests" },
   { v: "school.", label: "School settings" },
   { v: "role.", label: "Roles and permissions" },
   { v: "member.", label: "Team access" },
@@ -108,6 +111,7 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   results: { icon: ClipboardCheck, tone: "bg-success-soft text-success" },
   grading: { icon: Scale, tone: "bg-muted text-foreground" },
   fees: { icon: IndianRupee, tone: "bg-success-soft text-success" },
+  privacy: { icon: LockKeyhole, tone: "bg-primary/10 text-primary" },
 };
 
 export function AuditPage() {
@@ -675,7 +679,61 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
     case "grading.update":
       return <>changed the grading scale {who}</>;
     default:
-      return feesSentence(it, who, a, b);
+      return feesSentence(it, who, a, b) ?? privacySentence(it, who, a);
+  }
+}
+
+const KIND_NOUN: Record<string, string> = {
+  [DATA_REQUEST_KINDS.copy.label]: "a copy of their data",
+  [DATA_REQUEST_KINDS.correct.label]: "a correction",
+  [DATA_REQUEST_KINDS.erase.label]: "deletion of their data",
+};
+
+/** Families' requests about their data, and the privacy contact. */
+function privacySentence(it: AuditEntryView, who: React.ReactNode, a: Obj): React.ReactNode {
+  const kind = KIND_NOUN[str(a.kind) ?? ""] ?? "something";
+  const quote = (v: unknown) => str(v) && <>: &ldquo;{str(v)}&rdquo;</>;
+  switch (it.action) {
+    case "privacy.contact":
+      return str(a.name) ? (
+        <>
+          named <b className="font-semibold">{str(a.name)}</b> as the privacy contact in the notice
+        </>
+      ) : (
+        <>made the school office the privacy contact in the notice</>
+      );
+    case "privacy.request":
+      return (
+        <>
+          {a.byFamily === true ? "asked for" : "recorded a family's request for"} {kind} about {who}
+          {quote(a.details)}
+        </>
+      );
+    case "privacy.answer":
+      return (
+        <>
+          answered the request about {who}
+          {quote(a.reply)}
+        </>
+      );
+    case "privacy.decline":
+      return (
+        <>
+          declined a request for {kind} about {who}
+          {quote(a.reply)}
+        </>
+      );
+    case "privacy.copy":
+      return <>made a copy of {who}&apos;s data for the family</>;
+    case "privacy.erase":
+      return (
+        <>
+          deleted the details of {who}
+          {num(a.parentsRemoved) > 0 && <>, and the app access of {num(a.parentsRemoved) === 1 ? "1 parent" : `${num(a.parentsRemoved)} parents`}</>}
+        </>
+      );
+    default:
+      return null;
   }
 }
 

@@ -295,6 +295,9 @@ describe("deleting a family's data", () => {
     const r = await api.post(`/api/v2/privacy/requests/${eraseId}/erase`).set(auth(admin)).send({ confirm: riyaAdmission.toLowerCase() });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(r.body).toMatchObject({ status: "done", student: { name: "Removed student", admissionNo: riyaAdmission, erased: true } });
+    // what was written about her goes with her details; the school's answer stays
+    expect(r.body.details).toBeNull();
+    expect(r.body.reply).toContain("deleted");
 
     const s = await w.db.school(w.A.id, (tx) => tx.student.findUniqueOrThrow({ where: { id: riya } }));
     expect(s).toMatchObject({ name: "Removed student", dateOfBirth: null, address: null, leftReason: null, admissionNo: riyaAdmission });

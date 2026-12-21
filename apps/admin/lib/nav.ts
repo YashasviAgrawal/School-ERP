@@ -11,6 +11,7 @@ import {
   HandCoins,
   History,
   LayoutDashboard,
+  LockKeyhole,
   Megaphone,
   NotebookPen,
   Receipt,
@@ -55,6 +56,7 @@ export const ROADMAP: PanelPage[] = [
   { group: "Settings", title: "Roles & permissions", href: "/roles", icon: ShieldCheck, module: 3, permission: "roles.manage", ready: true, description: "Who can do what: edit roles, pick permissions by module, assign them to staff." },
   { group: "Settings", title: "Team access", href: "/team", icon: UserCog, module: 3, permission: "roles.manage", ready: true, description: "Who can sign in to the panel, with which role, and on which devices." },
   { group: "Settings", title: "Audit log", href: "/audit", icon: History, module: 3, permission: "audit.view", ready: true, description: "Every sensitive change, who made it and when, with the before and after." },
+  { group: "Settings", title: "Privacy", href: "/privacy", icon: LockKeyhole, module: 3, permission: "privacy.manage", ready: true, description: "The privacy notice parents accept, families' requests for their data, and who opened a child's record." },
   { group: "Settings", title: "School profile", href: "/settings", icon: School, module: 5, permission: "settings.manage", description: "Name, address, logo, colours, academic year and contact details." },
 ];
 

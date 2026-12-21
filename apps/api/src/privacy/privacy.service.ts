@@ -186,7 +186,8 @@ export class PrivacyService implements OnModuleInit {
       entity: "data_request",
       entityId: r.id,
       subject: studentName,
-      after: { kind: DATA_REQUEST_KINDS[kind].label, details },
+      // byFamily: asked in the app rather than recorded by the office
+      after: { kind: DATA_REQUEST_KINDS[kind].label, details, byFamily: userId === c.who.userId },
     });
     return r.id;
   }
@@ -428,6 +429,8 @@ export class PrivacyService implements OnModuleInit {
       await tx.reportCard.deleteMany({ where: { schoolId, studentId: s.id } });
       await tx.feeFollowUp.deleteMany({ where: { schoolId, studentId: s.id } });
       await tx.feeReminder.deleteMany({ where: { schoolId, studentId: s.id } });
+      // what families and the office wrote about the child often names them: it goes too
+      await tx.dataRequest.updateMany({ where: { schoolId, studentId: s.id }, data: { details: null, reply: null } });
       if (files.length) await tx.file.updateMany({ where: { schoolId, id: { in: files.map((f) => f.id) } }, data: { deletedAt: new Date() } });
 
       // the family: links go; a parent with no other child here loses their place in the school
