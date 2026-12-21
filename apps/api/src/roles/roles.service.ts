@@ -20,6 +20,7 @@ import { AppError, Errors } from "../common/errors";
 import { DB, type Db, type Tx } from "../db/db.module";
 import type { SchoolAccess } from "../auth/access";
 import { temporaryPassword } from "../console/temp-password";
+import { SignInLimits } from "../auth/limits";
 
 export type Ctx = { who: SchoolAccess; ip: string | null; requestId: string | null };
 
@@ -40,7 +41,10 @@ export const lastAdmin = () =>
  */
 @Injectable()
 export class RolesService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly limits: SignInLimits,
+  ) {}
 
   private run<T>(c: Ctx, fn: (tx: Tx) => Promise<T>) {
     return this.db.school(c.who.schoolId, fn, { userId: c.who.userId });
@@ -371,6 +375,8 @@ export class RolesService {
       await tx.user.update({ where: { id: m.userId }, data: { passwordHash, mustChangePassword: true } });
       const r = await tx.refreshToken.updateMany({ where: { schoolId: c.who.schoolId, userId: m.userId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "password_set_by_admin" } });
       await this.log(tx, c, { action: "member.password", entity: "membership", entityId: m.id, subject: m.user.name, after: { devices: r.count } });
+      // a lock from wrong attempts would stop the new password working for 15 minutes
+      for (const key of [m.user.email, m.user.phone]) if (key) await this.limits.clear("pw", key);
       return { login: m.user.email ?? formatPhone(m.user.phone), password };
     });
   }

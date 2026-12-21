@@ -17,6 +17,7 @@ import {
   type SchoolAddress,
   type SchoolAdmin,
   type SchoolCounts,
+  type SchoolPerson,
   type SchoolStatus,
   type SupportView,
   STATUS_MOVES,
@@ -35,6 +36,7 @@ import type { Visit } from "./visit.guard";
 import { brandJson, logoUrl, readBrand } from "../platform/brand";
 import { FilesService } from "../files/files.service";
 import { FILE_STORE, type FileStore } from "../files/store";
+import { SignInLimits } from "../auth/limits";
 
 /** The current year's classes and sections, for the set-up checklist. */
 type YearCounts = { year: string; classes: number; sections: number; fee_plans: number };
@@ -82,6 +84,7 @@ export class ConsoleService {
     @Inject(REPORT_DB) private readonly report: ReportDb,
     private readonly files: FilesService,
     @Inject(FILE_STORE) private readonly store: FileStore,
+    private readonly limits: SignInLimits,
   ) {}
 
   /* ------------------------------------------------------------ reads */
@@ -740,27 +743,123 @@ export class ConsoleService {
     }
   }
 
-  /** A new temporary password for a school admin who is locked out; their signed-in devices here sign out. */
-  async resetAdmin(a: Actor, v: Visit, membershipId: string): Promise<IssuedCredentials> {
-    if (!UUID.test(membershipId)) throw Errors.notFound("Admin");
-    return this.db.school(v.schoolId, async (tx) => {
-      const m = await tx.membership.findFirst({ where: { id: membershipId, schoolId: v.schoolId, role: { key: "school_admin" } }, include: { user: true } });
-      if (!m) throw Errors.notFound("Admin");
-      const temporary = temporaryPassword();
-      await tx.user.update({ where: { id: m.userId }, data: { passwordHash: await hashPassword(temporary), mustChangePassword: true } });
-      await tx.refreshToken.updateMany({
-        where: { schoolId: v.schoolId, userId: m.userId, revokedAt: null },
-        data: { revokedAt: new Date(), revokedReason: "password_reset" },
-      });
+  /** A new temporary password for a school admin who is locked out. */
+  resetAdmin(a: Actor, v: Visit, membershipId: string): Promise<IssuedCredentials> {
+    return this.resetPassword(a, v, membershipId, "school_admin");
+  }
+
+  /** A new temporary password for any member of the school's staff. */
+  resetPerson(a: Actor, v: Visit, membershipId: string): Promise<IssuedCredentials> {
+    return this.resetPassword(a, v, membershipId, "staff");
+  }
+
+  /**
+   * Staff whose name, email or mobile number matches, for a sign-in call: at
+   * most 10, so it is a lookup and not a directory. Students and parents are
+   * left out (the school gives students their sign-in; parents use SMS codes).
+   */
+  async findPeople(v: Visit, q: string): Promise<SchoolPerson[]> {
+    const digits = q.replace(/\D/g, "");
+    const or: Prisma.UserWhereInput[] = [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }];
+    if (digits.length >= 4) or.push({ phone: { contains: digits.slice(-10) } });
+    const rows = await this.db.school(v.schoolId, (tx) =>
+      tx.membership.findMany({
+        where: { schoolId: v.schoolId, role: { audience: "staff" }, user: { OR: or } },
+        include: {
+          role: { select: { name: true } },
+          user: { select: { id: true, name: true, email: true, phone: true, passwordHash: true, mustChangePassword: true, lastLoginAt: true } },
+        },
+        orderBy: [{ user: { name: "asc" } }, { id: "asc" }],
+        take: 10,
+      }),
+    );
+    const elsewhere = new Map<string, string[]>();
+    for (const r of rows) elsewhere.set(r.userId, await this.otherSchools(r.userId, v.schoolId));
+    return rows.map((m) => ({
+      membershipId: m.id,
+      userId: m.user.id,
+      name: m.user.name,
+      role: m.role.name,
+      email: m.user.email,
+      phone: m.user.phone,
+      status: m.status === "active" ? "active" : "suspended",
+      hasPassword: Boolean(m.user.passwordHash),
+      mustChangePassword: m.user.mustChangePassword,
+      lastLoginAt: m.user.lastLoginAt?.toISOString() ?? null,
+      otherSchools: elsewhere.get(m.userId) ?? [],
+    }));
+  }
+
+  /** The names of the other schools where this person is active (read as the person, under row-level security). */
+  private async otherSchools(userId: string, schoolId: string): Promise<string[]> {
+    const ids = await this.db.user(userId, (tx) =>
+      tx.membership.findMany({ where: { userId, schoolId: { not: schoolId }, status: "active" }, select: { schoolId: true } }),
+    );
+    if (!ids.length) return [];
+    const schools = await this.db.platform((tx) =>
+      tx.school.findMany({ where: { id: { in: ids.map((m) => m.schoolId) } }, select: { name: true }, orderBy: { name: "asc" } }),
+    );
+    return [...new Set(schools.map((s) => s.name))];
+  }
+
+  /**
+   * A forgotten password, after the platform team has checked who is
+   * calling: a temporary password, shown once and changed at the next
+   * sign-in. One password serves every school the person uses, so they are
+   * signed out at each of them, each of those schools' logs says so, and a
+   * lock from wrong attempts is lifted so the new password works at once.
+   */
+  private async resetPassword(a: Actor, v: Visit, membershipId: string, who: "school_admin" | "staff"): Promise<IssuedCredentials> {
+    const what = who === "school_admin" ? "Admin" : "Member of staff";
+    if (!UUID.test(membershipId)) throw Errors.notFound(what);
+    const m = await this.db.school(v.schoolId, (tx) =>
+      tx.membership.findFirst({
+        where: { id: membershipId, schoolId: v.schoolId, role: who === "school_admin" ? { key: "school_admin" } : { audience: "staff" } },
+        include: { user: true },
+      }),
+    );
+    if (!m) throw Errors.notFound(what);
+    const temporary = temporaryPassword();
+    const passwordHash = await hashPassword(temporary);
+    const others = (await this.db.user(m.userId, (tx) => tx.membership.findMany({ where: { userId: m.userId }, select: { schoolId: true } })))
+      .map((r) => r.schoolId)
+      .filter((id, i, all) => id !== v.schoolId && all.indexOf(id) === i);
+    const ended = { revokedAt: new Date(), revokedReason: "password_reset" };
+
+    await this.db.school(v.schoolId, async (tx) => {
+      await tx.user.update({ where: { id: m.userId }, data: { passwordHash, mustChangePassword: true } });
+      const r = await tx.refreshToken.updateMany({ where: { schoolId: v.schoolId, userId: m.userId, revokedAt: null }, data: ended });
       await this.auditAs(tx, a, v.schoolId, {
         action: "auth.password_reset",
         entity: "user",
         entityId: m.userId,
         subject: m.user.name,
-        after: { by: "platform" },
+        after: { by: "platform", devices: r.count, otherSchools: others.length },
       });
-      return { name: m.user.name, email: m.user.email, phone: m.user.phone, temporaryPassword: temporary, existingPerson: true };
     });
+    // the other schools: their sign-ins end too, and their own logs say why
+    for (const schoolId of others) {
+      await this.db.school(schoolId, async (tx) => {
+        const r = await tx.refreshToken.updateMany({ where: { schoolId, userId: m.userId, revokedAt: null }, data: ended });
+        await this.visitRow(
+          tx,
+          a,
+          schoolId,
+          `Signed ${m.user.name} out after a password reset asked for at another school`,
+          "POST",
+          `/api/v2/platform/schools/:schoolId/${who === "school_admin" ? "admins" : "people"}/:membershipId/reset-password`,
+        );
+        await this.auditAs(tx, a, schoolId, {
+          action: "auth.password_reset",
+          entity: "user",
+          entityId: m.userId,
+          subject: m.user.name,
+          after: { by: "platform", devices: r.count, elsewhere: true },
+        });
+      });
+    }
+    for (const key of [m.user.email, m.user.phone]) if (key) await this.limits.clear("pw", key);
+    return { name: m.user.name, email: m.user.email, phone: m.user.phone, temporaryPassword: temporary, existingPerson: true };
   }
 
   /** A read-only look inside a school for support: who is there, recent changes and sign-ins. No personal details beyond names. */

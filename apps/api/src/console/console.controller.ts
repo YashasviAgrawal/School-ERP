@@ -9,6 +9,7 @@ import {
   FirstAdmin,
   LogoConfirm,
   LogoUpload,
+  PersonLookup,
   PlanInput,
   SchoolsQuery,
   SetSchoolPlan,
@@ -143,6 +144,21 @@ export class ConsoleSchoolsController {
   @HttpCode(200)
   resetAdmin(@PlatformUser() who: PlatformAccess, @Req() req: Request, @CurrentVisit() v: Visit, @Param("membershipId") membershipId: string) {
     return this.console.resetAdmin(actor(who, req), v, membershipId);
+  }
+
+  @PlatformOnly()
+  @SchoolVisit("read")
+  @Get("schools/:schoolId/people")
+  findPeople(@CurrentVisit() v: Visit, @Query(new ZodPipe(PersonLookup)) q: z.infer<typeof PersonLookup>) {
+    return this.console.findPeople(v, q.q);
+  }
+
+  @PlatformOnly("super_admin", "onboarding")
+  @SchoolVisit("write")
+  @Post("schools/:schoolId/people/:membershipId/reset-password")
+  @HttpCode(200)
+  resetPerson(@PlatformUser() who: PlatformAccess, @Req() req: Request, @CurrentVisit() v: Visit, @Param("membershipId") membershipId: string) {
+    return this.console.resetPerson(actor(who, req), v, membershipId);
   }
 
   @PlatformOnly()

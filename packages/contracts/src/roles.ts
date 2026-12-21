@@ -145,6 +145,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "auth.sign_in": "Signed in",
   "auth.password_changed": "Changed their password",
   "auth.password_set": "Set a password",
+  "auth.password_reset": "Reset someone's password (platform team)",
   "role.create": "Created a role",
   "role.update": "Renamed or changed a role",
   "role.permissions": "Changed a role's permissions",

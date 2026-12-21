@@ -221,6 +221,20 @@ export const SchoolAdmin = z.object({
 });
 export type SchoolAdmin = z.infer<typeof SchoolAdmin>;
 
+/** Finding a member of a school's staff who can't sign in: by name, email or mobile number. */
+export const PersonLookup = z.object({
+  q: z.string().trim().min(3, "Type at least 3 letters or digits.").max(80),
+});
+export type PersonLookup = z.infer<typeof PersonLookup>;
+
+/** A member of staff found in the console, for a sign-in call. */
+export const SchoolPerson = SchoolAdmin.extend({
+  role: z.string(),
+  /** the other schools on the platform where this person signs in (one password for all) */
+  otherSchools: z.array(z.string()),
+});
+export type SchoolPerson = z.infer<typeof SchoolPerson>;
+
 /** A password the console shows once, to pass on to the person. */
 export const IssuedCredentials = z.object({
   name: z.string(),

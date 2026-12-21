@@ -80,6 +80,8 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/platform/schools/:schoolId/admins": { kind: "platform", why: "The school's admins: inside the school's data.", visit: "read" },
   "POST /api/v2/platform/schools/:schoolId/admins": { kind: "platform", why: "Adds a school admin inside the school's data.", visit: "write" },
   "POST /api/v2/platform/schools/:schoolId/admins/:membershipId/reset-password": { kind: "platform", why: "A new temporary password for one of that school's admins.", visit: "write" },
+  "GET /api/v2/platform/schools/:schoolId/people": { kind: "platform", why: "Finds staff inside the school's data, for a sign-in call.", visit: "read" },
+  "POST /api/v2/platform/schools/:schoolId/people/:membershipId/reset-password": { kind: "platform", why: "A new temporary password for one of that school's staff.", visit: "write" },
   "GET /api/v2/platform/schools/:schoolId/support": { kind: "platform", why: "Read-only support view of the school.", visit: "read" },
   "POST /api/v2/platform/schools/:schoolId/logo/upload": { kind: "platform", why: "A signed upload link for the school's logo, under the school's own folder." },
   "PUT /api/v2/platform/schools/:schoolId/logo": { kind: "platform", why: "Sets the uploaded logo; logged as a visit and in the school's audit log." },

@@ -342,6 +342,15 @@ function sentence(it: AuditEntryView): React.ReactNode {
       return a.with === "sms_code" ? "set a new password with an SMS code (forgot the old one)" : "changed their password";
     case "auth.password_set":
       return "set a password";
+    case "auth.password_reset": {
+      if (a.elsewhere) return <>reset {who}&apos;s password at another school they use, which signed them out here</>;
+      const others = typeof a.otherSchools === "number" ? a.otherSchools : 0;
+      return (
+        <>
+          gave {who} a temporary password{others > 0 && <>, which also signed them out at {pluralize(others, "other school")}</>}
+        </>
+      );
+    }
     case "role.create":
       return <>created the role {who}</>;
     case "role.update":

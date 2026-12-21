@@ -41,6 +41,8 @@ afterAll(async () => {
 describe("a new password for a member of staff", () => {
   it("gives a temporary password, shown once, that works and must be changed; the old one and old sessions stop", async () => {
     const before = await signIn(app, w.people.teacherA.phone!);
+    // locked out by five wrong passwords: the new one still works at once
+    await app.get<Redis>(REDIS).set(`erp:auth:fail:pw:${w.people.teacherA.phone!}`, 5, "EX", 900);
     const res = await api.post(`/api/v2/team/${w.m.teacherA.id}/password`).set(auth(admin));
     expect(res.status).toBe(200);
     expect(res.body.login).toBe(formatPhone(w.people.teacherA.phone));
