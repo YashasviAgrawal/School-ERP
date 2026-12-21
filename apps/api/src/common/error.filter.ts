@@ -1,6 +1,7 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
 import type { Request, Response } from "express";
 import type { ApiErrorBody } from "@erp/contracts";
+import { reportError, whoFrom } from "./error-reports";
 import { AppError } from "./errors";
 
 const CODES: Record<number, string> = {
@@ -22,7 +23,7 @@ export class ErrorFilter implements ExceptionFilter {
 
   catch(err: unknown, host: ArgumentsHost) {
     const http = host.switchToHttp();
-    const req = http.getRequest<Request & { id?: string }>();
+    const req = http.getRequest<Request & { id?: string; auth?: Parameters<typeof whoFrom>[0] }>();
     const res = http.getResponse<Response>();
     const requestId = typeof req.id === "string" ? req.id : undefined;
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
@@ -38,6 +39,8 @@ export class ErrorFilter implements ExceptionFilter {
       if (status === HttpStatus.TOO_MANY_REQUESTS) body.message = "Too many requests. Please wait a minute and try again.";
     } else {
       this.log.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
+      const route = (req.route as { path?: string } | undefined)?.path;
+      reportError(err, { ...whoFrom(req.auth), requestId, route: route ? `${req.method} ${route}` : req.method });
     }
     res.status(status).json({ error: body } satisfies ApiErrorBody);
   }

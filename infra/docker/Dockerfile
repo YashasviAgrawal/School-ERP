@@ -16,6 +16,9 @@ WORKDIR /repo
 FROM base AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+# error reports from the admin panel and console (Sentry DSN; empty: off) are baked in at build time
+ARG NEXT_PUBLIC_SENTRY_DSN=""
+ARG NEXT_PUBLIC_APP_VERSION=""
 RUN pnpm turbo run build --filter=@erp/api --filter=@erp/worker --filter=@erp/admin --filter=@erp/console
 # self-contained production folders (only runtime dependencies)
 RUN pnpm --filter=@erp/api --prod deploy --legacy /out/api \

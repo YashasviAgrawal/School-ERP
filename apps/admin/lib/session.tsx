@@ -2,6 +2,7 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Me, Permission } from "@erp/contracts";
+import { ErrorReports } from "@erp/ui/shell";
 import { api, onSession, renew, setAccessToken } from "./api";
 
 type State = { status: "loading" } | { status: "signed_out" } | { status: "offline" } | { status: "signed_in"; me: Me };
@@ -54,7 +55,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [state]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const me = value.me;
+  return (
+    <Ctx.Provider value={value}>
+      {/* error reports carry the school and role of whoever is signed in, never their name */}
+      <ErrorReports
+        app="admin"
+        dsn={process.env.NEXT_PUBLIC_SENTRY_DSN}
+        release={process.env.NEXT_PUBLIC_APP_VERSION}
+        who={me ? { schoolId: me.school.id, role: me.role.key ?? "custom" } : null}
+      />
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function useSession() {

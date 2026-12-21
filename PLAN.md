@@ -242,7 +242,7 @@ Acceptance: a parent pays online and gets the receipt; the counter collects with
 
 ## 4. Cross-cutting checklist
 - [x] Cross-school test suite in CI covering every route (Lock 3)
-- [ ] Sentry hooks (API, admin, mobile) tagged with `school_id` and role — behind `SENTRY_DSN`
+- [x] Sentry hooks (API, admin, mobile) tagged with `school_id` and role — behind `SENTRY_DSN` (API 500s and worker jobs on their last try; the admin panel and console behind `NEXT_PUBLIC_SENTRY_DSN`; the app behind `EXPO_PUBLIC_SENTRY_DSN`, with source maps uploaded by store builds; errors only, never the person)
 - [x] Structured JSON logs with request id and `school_id`
 - [x] `/api/v2/health` for the uptime check
 - [ ] Backups runbook: RDS PITR 14 days, nightly `pg_dump` to a second region (90 days), quarterly restore drill, one-school export

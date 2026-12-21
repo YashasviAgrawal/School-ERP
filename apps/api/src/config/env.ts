@@ -91,6 +91,8 @@ const Env = z.object({
   /** Razorpay's API, called with each school's own keys (tests point it at a stand-in) */
   RAZORPAY_API_BASE: z.string().url().default("https://api.razorpay.com"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  /** error reports to Sentry (API and worker), tagged with the school and role; unset: off */
+  SENTRY_DSN: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()),
 });
 
 export type Env = z.infer<typeof Env>;

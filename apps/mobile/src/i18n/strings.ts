@@ -81,6 +81,8 @@ export const en = {
   "state.opening": "Opening {app}",
   "state.offlineTitle": "Can't reach the school",
   "state.offlineBody": "Check that the phone is online, then try again. You're still signed in.",
+  "state.crashTitle": "This screen stopped working",
+  "state.crashBody": "Nothing you saved is lost. Try again, and if it keeps happening, tell the school office what you were doing.",
 
   // tabs
   "tabs.home": "Home",
@@ -660,6 +662,8 @@ export const hi: Record<Key, string> = {
   "state.opening": "{app} खुल रहा है",
   "state.offlineTitle": "स्कूल से संपर्क नहीं हो पा रहा",
   "state.offlineBody": "देखें कि फ़ोन इंटरनेट से जुड़ा है, फिर दोबारा कोशिश करें। आप अभी भी साइन इन हैं।",
+  "state.crashTitle": "यह स्क्रीन काम करना बंद कर गई",
+  "state.crashBody": "आपका सहेजा हुआ कुछ नहीं खोया है। फिर कोशिश करें; अगर बार-बार ऐसा हो, तो स्कूल ऑफ़िस को बताएँ कि आप क्या कर रहे थे।",
 
   "tabs.home": "होम",
   "tabs.today": "आज",

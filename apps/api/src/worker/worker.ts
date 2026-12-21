@@ -5,6 +5,7 @@ import { Logger as PinoLogger } from "nestjs-pino";
 import { Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { AppModule } from "../app.module";
+import { flushErrorReports, reportJobFailure, startErrorReports } from "../common/error-reports";
 import { env } from "../config/env";
 import { DB, type Db } from "../db/db.module";
 import { JobsService, redisConnection } from "../jobs/jobs.service";
@@ -18,6 +19,7 @@ import { HEARTBEAT_KEY, registerHeartbeat } from "./heartbeat";
  */
 export async function startWorker() {
   const log = new Logger("Worker");
+  startErrorReports("worker");
   const app = await NestFactory.createApplicationContext(AppModule, { bufferLogs: true });
   app.useLogger(app.get(PinoLogger));
   const redis = new Redis(env().REDIS_URL);
@@ -35,7 +37,12 @@ export async function startWorker() {
         { connection: redisConnection(), prefix: env().QUEUE_PREFIX, concurrency: q === "pdf" ? 2 : 5 },
       ),
   );
-  for (const w of workers) w.on("failed", (job, err) => log.error(`${w.name}/${job?.name} failed (school ${job?.data?.schoolId ?? "-"}): ${err.message}`));
+  for (const w of workers) {
+    w.on("failed", (job, err) => {
+      log.error(`${w.name}/${job?.name} failed (school ${job?.data?.schoolId ?? "-"}): ${err.message}`);
+      reportJobFailure(w.name, job, err);
+    });
+  }
   const platform = app.get(JobsService).queue("platform");
   await platform.upsertJobScheduler("heartbeat", { every: 60_000 }, { name: "heartbeat", data: {} });
   // scheduled notices whose own delayed job was lost still go out, a minute late
@@ -53,6 +60,7 @@ export async function startWorker() {
   log.log(`Worker running: ${registered().length} job types on ${QUEUES.length} queues`);
   const stop = async () => {
     await Promise.all(workers.map((w) => w.close()));
+    await flushErrorReports();
     await redis.quit();
     await app.close();
     process.exit(0);

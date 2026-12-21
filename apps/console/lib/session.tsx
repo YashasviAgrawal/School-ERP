@@ -2,6 +2,7 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { PlatformMe, PlatformRoleKey } from "@erp/contracts";
+import { ErrorReports } from "@erp/ui/shell";
 import { api, onSession, renew, setAccessToken } from "./api";
 
 type State = { status: "loading" } | { status: "signed_out" } | { status: "offline" } | { status: "signed_in"; me: PlatformMe };
@@ -53,7 +54,19 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, [state]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const me = value.me;
+  return (
+    <Ctx.Provider value={value}>
+      {/* platform staff are tagged by their console role, never their name */}
+      <ErrorReports
+        app="console"
+        dsn={process.env.NEXT_PUBLIC_SENTRY_DSN}
+        release={process.env.NEXT_PUBLIC_APP_VERSION}
+        who={me ? { schoolId: null, role: `platform:${me.role}` } : null}
+      />
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function useSession() {

@@ -70,6 +70,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       "expo-localization",
       // pushes: Android's small icon is tinted in the school's colour
       ["expo-notifications", { color: brand.colors.brand, ...(asset("notification-icon.png") ? { icon: asset("notification-icon.png") } : {}) }],
+      // error reports: a store build with SENTRY_ORG and SENTRY_PROJECT (and the SENTRY_AUTH_TOKEN secret) sends its
+      // source maps to Sentry, so stack traces are readable; without them the build skips that step
+      ...(process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+        ? [
+            ["@sentry/react-native/expo", { organization: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT, url: process.env.SENTRY_URL }] as [
+              string,
+              object,
+            ],
+          ]
+        : []),
     ],
     experiments: { typedRoutes: true },
     // each brand gets its own over-the-air update channel; an update only reaches builds of the same app version
