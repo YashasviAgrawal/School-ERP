@@ -1,0 +1,156 @@
+# Onboarding a school, and supporting it
+
+The tech plan's phase 6 is "onboard schools 2 to 10": data from Excel, training, a support playbook, and a school's own domain where it is sold. This is that playbook. Part 1 sets a school up in about an hour; part 2 is what each kind of user is told; part 3 answers the calls support gets.
+
+Every button and screen name below is the one in the product. The console is the platform team's panel (`console.yourerp.in`); the admin panel is the school's (`<address>.yourerp.in`); the app is the mobile app, either the common app or the school's own branded one.
+
+## 1. Setting up a school
+
+### Before the call (platform team, 10 minutes)
+
+Ask the school for:
+
+- Its name, board, city, state and PIN code.
+- A short **school code** (letters and digits, say `GREENVALLEY`). Students type it in the app, so it goes on their ID cards.
+- The **admin panel address** they'd like (`green-valley` becomes `green-valley.yourerp.in`).
+- The school colour, and the logo as a PNG or SVG.
+- The person who will run the admin panel, with their email and mobile number (both is best).
+- Which plan they bought, and whether they start on a trial.
+- If they bought a domain of their own: the name (say `erp.greenvalley.edu.in`) and who manages its DNS.
+
+### In the console: Schools > Set up a new school
+
+Five short steps:
+
+1. **School**: School name, School code and Admin panel address (both are checked as you type: a green tick means free), Board, City, State, PIN code.
+2. **Plan**: pick the plan, then _Start the school as_ **Trial** ("Take it live from the school's page") or **Live**.
+3. **Brand**: School colour (used in the admin panel, the app and on receipts) and App name. The preview shows how the app will look.
+4. **First admin**: Name, Email and Mobile number. Either is enough to sign in.
+5. **Review**, then **Create the school**.
+
+The next screen shows the first admin's sign-in details once. Use **Copy message** and send it to them (WhatsApp is fine); the password isn't shown again. If it's lost, open the school, go to **Admins** and use **Reset password**.
+
+The school is made with its seven roles (school admin, principal, teacher, accountant, front office, parent, student) ready to use.
+
+### The school's page
+
+Open the school from **Schools**. The tabs:
+
+- **Overview**: counts, the **Getting the school ready** checklist, status changes (**Take live**, **Suspend**, **Archive**, each asks for a reason) and the plan with **Change plan**.
+- **Details & brand**: the same details, the colour, App name, **Custom domain**, and the logo (upload, replace, remove).
+- **Admins**: **Add a school admin** and **Reset password**.
+- **Support view**, **Visits**, **Export** (super admins): see part 3.
+
+Admins, Support view and Export first ask _Why are you opening this school?_. The answer is kept for that school and the school sees it in its own audit log, so write a real reason ("Helping Mrs Rao import students").
+
+### The checklist
+
+The Overview tab's **Getting the school ready** list ticks itself as the school works:
+
+| Step                            | Done when                                   | Who                    |
+| ------------------------------- | ------------------------------------------- | ---------------------- |
+| School details                  | Board and city are set                      | Console (wizard)       |
+| Brand                           | A colour is set (logo optional)             | Console                |
+| Plan and modules                | A plan is chosen                            | Console                |
+| First admin                     | The school has an admin                     | Console                |
+| Admin has signed in             | They signed in and chose their own password | School admin           |
+| Staff accounts                  | 3 or more staff                             | School admin           |
+| Classes, sections and subjects  | This year has classes                       | School admin           |
+| Students and parents            | At least one student                        | School admin or office |
+| Fee structure (plans with fees) | At least one class's fee plan is published  | Accounts               |
+| Live                            | The school is live                          | Console                |
+
+### The admin's first hour (do it with them on a call)
+
+1. **Sign in** at the address in the message, with the email or mobile number and the temporary password. They're asked to choose their own password straight away.
+2. **Classes & sections**: on an empty year, **Set up your classes in one go**: pick the classes (_Nursery to Class 5_, _to Class 8_, _to Class 10_, _to Class 12_, or _Class 1 to 10_), the **Sections in each class** and the usual **Subjects**. Class teachers and who teaches what are set later on the same screen.
+3. **Staff**: **People > Staff > Add staff** for one person (their sign-in, role and profile in one go; a mobile number to sign in by SMS code, email optional), or **Import from Excel > Staff** for many. Every imported person needs a 10-digit mobile number; the role is written as in Roles & permissions, and blank means Teacher. Add the principal, the accounts office and the front office first.
+4. **Students and parents**: **Import from Excel > Students**: **Download the template**, fill it (one row per student; classes as 6, VI, Class 6 or 6A; dates as 21/08/2015; admission and roll numbers left blank are given automatically; the school's own sheet works too, its column names are matched), then **Upload the filled sheet** and **Check, fix and import**: every row is checked and can be corrected before anything is saved. Brothers and sisters with the same parent number are linked. One student at a time: **Students > Admit a student**.
+5. **Timetable**: **Timetable > Bell timings** (one set of bell times per wing; a shorter Saturday needs a wing of its own for now), then the **Sections** grid, and **Holidays**.
+6. **Fees** (accounts office): **Fees > Heads & concessions** (**Add a head**, **Add a concession**), then **Fees > Fee plans**: open a class, set its instalments, **Save draft**, **Publish**, and **Copy to other classes**. **Fees > Settings** has the late fine, reminders, receipt numbers and **Paying in the app** (the school's own Razorpay keys).
+7. **Notices > Channels**: every message lands in the app with a push; choose when the school also sends SMS or WhatsApp (SMS counts towards the plan's monthly limit; WhatsApp needs the school's approved template).
+8. **Privacy > Privacy notice**: **Who families contact** (Name or designation, Phone, Email), then **Save contact**. Parents accept the notice in the app before they see anything else.
+9. **Team access**: check everyone's role. The dashboard's **Set up team access** goes there.
+
+When the checklist is green, or the school says so, use **Take live** on the console's Overview tab.
+
+### A school's own domain
+
+Only where it was sold. Set **Custom domain** under **Details & brand**, ask the school to point the name at the platform, and the certificate follows on its own within minutes. The DNS record to give them, and what to check if it doesn't come up, are in [operations.md, section 3](operations.md#3-school-domains).
+
+## 2. Training: what each person is told
+
+Keep it to one sheet each. The admin panel is for staff; teachers, parents and students use the app.
+
+**School admin, principal, accounts and front office (admin panel)**
+
+- Sign in at the school's address with your work email or mobile number and your password, or with an **SMS code** to your mobile.
+- Forgot your password? Sign in with an SMS code, then **My profile** (your name, top right) > **Change password** > _Forgot it? Get a code by SMS_. Or ask the school admin to **Set a new password** for you in **Team access**.
+- Every change to a record is in the **Audit log**.
+
+**Teachers (app)**
+
+- Choose **Teacher**: your mobile number and a one-time code, or your password.
+- Today, the register, the daily log, homework and marks are all on the phone.
+
+**Parents (app)**
+
+- Choose **Parent**: your mobile number and the code sent by SMS. Use the number you gave the school at admission.
+- With more than one child at the school, switch between them at the top of Home. With children at two schools on the platform, you choose the school after the code.
+- Accept the privacy notice once. Notifications: **Account > Notifications**. Urgent notices from the school always come through.
+
+**Students (app, where the school gives them their own sign-in)**
+
+- Choose **Student**: the school code (on the ID card), your admission number and the password the school gave you.
+- Forgot it? Your parent or class teacher can ask the school for a new one.
+
+**Giving students their own sign-in (office)**
+
+- **Students** > the student > **App sign-in** > **Give an app sign-in** shows the school code, admission number and a password to pass on (copy it, it isn't shown again). The same card has **Set a new password** and **Switch off**. A student who leaves (marked left, a transfer certificate, or leaving at year end) is switched off at once. Parents' access doesn't change with it.
+
+## 3. Support playbook
+
+Start every call with: which school, who (name and role), and what they see on the screen, word for word. Most answers below are things the school can do itself; say where, so they can next time.
+
+### Signing in
+
+| They say                                                           | What it is                                                                                         | What to do                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "The code never came"                                              | The number isn't the one the school has, or SMS is slow                                            | Ask the office to check the number on the student's record (parents) or in Team access (staff). Codes can be asked for once every 30 seconds and 5 times an hour; each works for 5 minutes.                                                                                                             |
+| "That code is wrong or has expired"                                | A mistyped or old code                                                                             | Ask for a new code; only the latest one works, and 5 wrong tries end it.                                                                                                                                                                                                                                |
+| "Too many wrong attempts. Try again in N minutes"                  | 5 wrong passwords (or codes) for that email or number                                              | Wait the minutes shown (15 at most), or sign in with an SMS code meanwhile.                                                                                                                                                                                                                             |
+| Staff forgot their password                                        |                                                                                                    | They sign in with an SMS code and use **My profile > Change password > Forgot it? Get a code by SMS**. Without a mobile number, a school admin uses **Team access** > the person > **Set a new password** (a temporary password, changed at their next sign-in; they're signed out everywhere).         |
+| "…also uses another school, so their password is theirs to change" | The person works at two schools on the platform; one school can't change a password the other uses | The SMS code route above. With no mobile number either: if they are a school admin at one of the schools, the platform team uses that school's **Admins > Reset password** after checking who's calling; for anyone else there is no reset yet (a console reset for any person is on the pending list). |
+| The school admin forgot theirs                                     |                                                                                                    | Another admin of the school uses Team access, or the platform team uses **Admins > Reset password** in the console.                                                                                                                                                                                     |
+| A student forgot theirs                                            |                                                                                                    | The office: the student's profile > **App sign-in** > **Set a new password**.                                                                                                                                                                                                                           |
+| "Your student sign-in is switched off"                             | The office switched it off, or the student left                                                    | The office switches it on from the profile (a new password); a student who left is re-admitted first.                                                                                                                                                                                                   |
+| "This school's account is paused"                                  | The school is suspended in the console                                                             | Only the platform team: Overview > **Take live**, after the reason for the suspension is settled.                                                                                                                                                                                                       |
+| A parent sees no child, or a child is missing                      | The parent's number isn't on that student's record                                                 | The office adds or corrects the guardian on the student's record. Parents of a student who has left lose access at once.                                                                                                                                                                                |
+| A lost or stolen phone                                             |                                                                                                    | Team access > the person > **Sign out on every device**. For yourself: My profile > **Where you're signed in** > **Sign out everywhere**, then change the password.                                                                                                                                     |
+
+### Day to day
+
+| They say                                                 | What to check                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A notice didn't reach a parent                           | It's always in the app's **Alerts**. For the push: the app's notifications are allowed on the phone, and the category isn't muted in **Account > Notifications** (urgent notices ignore mutes). For SMS or WhatsApp: **Notices > Channels**, the plan's monthly SMS limit, and the school's WhatsApp template. |
+| A wrong receipt                                          | **Fees > Receipts** > the receipt > **Cancel receipt** (it keeps its number and the reason), then collect again.                                                                                                                                                                                               |
+| "Marks changed after the results were out"               | Changes after publishing are allowed and recorded: the **Audit log** shows who changed what, from what to what.                                                                                                                                                                                                |
+| "Who opened this child's record?"                        | **Privacy > Who opened records**.                                                                                                                                                                                                                                                                              |
+| A parent asks for their data, a correction or a deletion | Parents ask from **Account > Privacy** in the app; the office answers in **Privacy > Requests**. **Make the copy** builds a ZIP and the family is told in the app when it is ready (it's kept 14 days). Deletion only after the child has left; receipts and registers are kept.                               |
+| "Who changed this?"                                      | The **Audit log**, filtered by person or action.                                                                                                                                                                                                                                                               |
+
+### Looking at a school from the console
+
+Use **Support view** to see what the school sees: how many people it has by audience, its roles, recent changes and sign-ins. It is read-only. Opening it asks for a reason; the school sees every visit, with the reason, in **Audit log > Platform visits**, and the console lists them under **Visits**. Never ask a user for their password or a code.
+
+### When it's a bug
+
+1. Get the time, the screen, the exact words and the person's role. The error pages show nothing technical; Sentry has the detail.
+2. In Sentry, filter by the `school_id` tag (and `role`); a report from the API carries `request_id`.
+3. Search the logs in CloudWatch for that `req.id` (the query is in [operations.md, section 5](operations.md#5-monitoring)).
+4. If data looks wrong rather than broken, check the Audit log before anything else: most "the system changed it" calls are a person's change, with their name on it.
+5. Restores, one file or one table, are in [operations.md, section 4](operations.md#4-backups-and-restores). Never restore over a live school without a written yes from it.
+
+### Ending with a school
+
+**Export** (super admins) makes a ZIP of everything the school has, kept for 7 days. **Archive** closes the school: nobody signs in, it leaves the lists, and its data stays until it is deleted.
