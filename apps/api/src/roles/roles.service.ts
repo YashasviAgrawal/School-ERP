@@ -12,6 +12,7 @@ import {
   permissionInfo,
   type RoleDetail,
   type RoleSummary,
+  type SignInSettings,
   type TeamMember,
   type UpdateRole,
 } from "@erp/contracts";
@@ -338,6 +339,25 @@ export class RolesService {
       const full = await this.findMember(tx, c.who.schoolId, m.id);
       const devices = await tx.refreshToken.count({ where: { schoolId: c.who.schoolId, membershipId: m.id, revokedAt: null, rotatedAt: null, expiresAt: { gt: new Date() } } });
       return this.member(full, devices, c.who.userId);
+    });
+  }
+
+  /** How long the admin panel waits, without use, before signing staff out. */
+  signInSettings(c: Ctx): Promise<SignInSettings> {
+    return this.run(c, async (tx) => {
+      const school = await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { idleMinutes: true } });
+      return { idleMinutes: school.idleMinutes as SignInSettings["idleMinutes"] };
+    });
+  }
+
+  async setSignInSettings(c: Ctx, input: SignInSettings): Promise<SignInSettings> {
+    return this.run(c, async (tx) => {
+      const before = await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { idleMinutes: true } });
+      if (before.idleMinutes !== input.idleMinutes) {
+        await tx.school.update({ where: { id: c.who.schoolId }, data: { idleMinutes: input.idleMinutes } });
+        await this.log(tx, c, { action: "team.idle", entity: "school", entityId: c.who.schoolId, subject: "Signing out when idle", before: { idleMinutes: before.idleMinutes }, after: { idleMinutes: input.idleMinutes } });
+      }
+      return { idleMinutes: input.idleMinutes };
     });
   }
 

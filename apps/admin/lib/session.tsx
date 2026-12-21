@@ -2,17 +2,18 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Me, Permission } from "@erp/contracts";
-import { ErrorReports } from "@erp/ui/shell";
+import { ErrorReports, markActive } from "@erp/ui/shell";
 import { api, onSession, renew, setAccessToken } from "./api";
 
-type State = { status: "loading" } | { status: "signed_out" } | { status: "offline" } | { status: "signed_in"; me: Me };
+/** `why: "idle"` when the panel signed the person out after a while without use */
+type State = { status: "loading" } | { status: "signed_out"; why?: "idle" } | { status: "offline" } | { status: "signed_in"; me: Me };
 
 type SessionValue = {
   state: State;
   me: Me | null;
   /** after a sign-in step returned tokens */
   signedIn: (r: { tokens: { accessToken: string }; me: Me }) => void;
-  signOut: () => Promise<void>;
+  signOut: (opts?: { why?: "idle" }) => Promise<void>;
   /** reload the profile (after a change to one's own role, say) */
   reload: () => Promise<void>;
   can: (p: Permission) => boolean;
@@ -40,12 +41,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       me,
       signedIn: (r) => {
         setAccessToken(r.tokens.accessToken);
+        markActive("admin");
         setState({ status: "signed_in", me: r.me });
       },
-      signOut: async () => {
+      signOut: async (opts) => {
         await api.post("/auth/sign-out", {}).catch(() => undefined);
         setAccessToken(null);
-        setState({ status: "signed_out" });
+        setState({ status: "signed_out", why: opts?.why });
       },
       reload: async () => {
         const fresh = await api.get<Me>("/auth/me");
@@ -81,8 +83,14 @@ export function useRequireSession() {
   const s = useSession();
   const router = useRouter();
   const pathname = usePathname();
+  const why = s.state.status === "signed_out" ? s.state.why : undefined;
   React.useEffect(() => {
-    if (s.state.status === "signed_out") router.replace(`/sign-in${pathname && pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : ""}`);
-  }, [s.state.status, router, pathname]);
+    if (s.state.status !== "signed_out") return;
+    const q = new URLSearchParams();
+    if (why) q.set("why", why);
+    if (pathname && pathname !== "/") q.set("next", pathname);
+    const query = q.toString();
+    router.replace(`/sign-in${query ? `?${query}` : ""}`);
+  }, [s.state.status, why, router, pathname]);
   return s;
 }

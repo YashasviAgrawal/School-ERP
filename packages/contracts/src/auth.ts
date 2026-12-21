@@ -151,6 +151,8 @@ export const Me = z.object({
   otherMemberships: z.number().int(),
   /** a parent who hasn't accepted the current privacy notice: the app shows it before anything else */
   privacyNeeded: z.boolean(),
+  /** the admin panel signs staff out after this many minutes without use (the school's choice in Team access) */
+  idleMinutes: z.number().int(),
 });
 export type Me = z.infer<typeof Me>;
 

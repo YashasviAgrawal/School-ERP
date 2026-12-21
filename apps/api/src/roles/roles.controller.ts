@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { AddMember, AuditQuery, CreateRole, RoleGrants, TeamQuery, UpdateMember, UpdateRole } from "@erp/contracts";
+import { AddMember, AuditQuery, CreateRole, RoleGrants, SignInSettings, TeamQuery, UpdateMember, UpdateRole } from "@erp/contracts";
 import { ZodPipe } from "../common/zod.pipe";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission } from "../auth/decorators";
@@ -63,6 +63,19 @@ export class TeamController {
   @Get()
   list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(TeamQuery)) q: { audience: "staff" | "student" | "parent"; q?: string; roleId?: string }) {
     return this.roles.team(ctx(who, req), q);
+  }
+
+  /** How long the admin panel waits, without use, before signing staff out. */
+  @Permission("roles.manage")
+  @Get("sign-in-settings")
+  signInSettings(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.roles.signInSettings(ctx(who, req));
+  }
+
+  @Permission("roles.manage")
+  @Put("sign-in-settings")
+  setSignInSettings(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(SignInSettings)) body: SignInSettings) {
+    return this.roles.setSignInSettings(ctx(who, req), body);
   }
 
   @Permission("roles.manage")

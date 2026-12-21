@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeftRight, Check, CloudOff, RotateCw } from "lucide-react";
 import type { MembershipOption, SignInResult } from "@erp/contracts";
 import { Button, Popover, PopoverContent, PopoverTrigger, Skeleton, brandRootCss, toast } from "@erp/ui";
-import { AppShell, LogoMark, SchoolMark } from "@erp/ui/shell";
+import { AppShell, IdleSignOut, LogoMark, SchoolMark } from "@erp/ui/shell";
 import { api, errorMessage } from "@/lib/api";
 import { useRequireSession, useSession } from "@/lib/session";
 import { ADMIN_NAV } from "@/lib/nav";
@@ -36,6 +36,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <>
       {/* dialogs and menus render outside the shell, so the school colour goes on :root as well */}
       {css && <style>{css}</style>}
+      {/* the school chooses how long (Team access); the sign-in page then says why */}
+      <IdleSignOut app="admin" minutes={me.idleMinutes} onIdle={() => s.signOut({ why: "idle" })} />
       <AppShell
         brand={
           <div className="flex items-center gap-3">

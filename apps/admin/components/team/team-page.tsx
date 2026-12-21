@@ -1,8 +1,18 @@
 "use client";
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Ban, Check, Copy, KeyRound, LogOut, MonitorSmartphone, MoreHorizontal, RotateCcw, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
-import { formatPhone, normalizePhone, type AddMemberResult, type MemberPassword, type RoleSummary, type TeamMember } from "@erp/contracts";
+import { Ban, Check, Clock3, Copy, KeyRound, LogOut, MonitorSmartphone, MoreHorizontal, RotateCcw, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
+import {
+  IDLE_MINUTES,
+  formatPhone,
+  idleLabel,
+  normalizePhone,
+  type AddMemberResult,
+  type MemberPassword,
+  type RoleSummary,
+  type SignInSettings,
+  type TeamMember,
+} from "@erp/contracts";
 import {
   Avatar,
   Badge,
@@ -288,6 +298,8 @@ function Team() {
         )}
       </Card>
 
+      <IdleCard />
+
       <AddPersonDialog
         open={adding}
         onOpenChange={setAdding}
@@ -411,6 +423,60 @@ function Team() {
 }
 
 /* ------------------------------------------------------------- add person */
+
+/** How long staff stay signed in to this panel without using it (the design asks for auto-logout when idle). */
+function IdleCard() {
+  const session = useSession();
+  const saved = session.me?.idleMinutes ?? 30;
+  // what's chosen but not saved yet; otherwise the school's setting
+  const [draft, setDraft] = React.useState<number | null>(null);
+  const value = draft ?? saved;
+  const [busy, setBusy] = React.useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const out = await api.put<SignInSettings>("/team/sign-in-settings", { idleMinutes: value });
+      await session.reload();
+      setDraft(null);
+      toast.success(`Staff are now signed out after ${idleLabel(out.idleMinutes)} without use`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="mt-6 flex flex-col gap-4 p-5 md:flex-row md:items-center">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <Clock3 className="size-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h2 id="idle-title" className="text-sm font-semibold">
+          Signing out when idle
+        </h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          Staff are signed out of this panel after this long without use, with a minute&apos;s warning first. Shorter is safer on shared office computers.
+          Teachers and parents lock the app with their own PIN.
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <Select value={String(value)} onChange={(e) => setDraft(Number(e.target.value))} aria-labelledby="idle-title" className="w-44">
+          {IDLE_MINUTES.map((n) => (
+            <option key={n} value={n}>
+              After {idleLabel(n)}
+              {n === 30 ? " (usual)" : ""}
+            </option>
+          ))}
+        </Select>
+        <Button onClick={() => void save()} loading={busy} disabled={value === saved}>
+          Save
+        </Button>
+      </div>
+    </Card>
+  );
+}
 
 function AddPersonDialog({
   open,

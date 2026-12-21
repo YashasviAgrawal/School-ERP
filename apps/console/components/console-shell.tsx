@@ -3,11 +3,14 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CloudOff, RotateCw } from "lucide-react";
 import { Button, Skeleton } from "@erp/ui";
-import { AppShell, LogoMark, Wordmark } from "@erp/ui/shell";
+import { AppShell, IdleSignOut, LogoMark, Wordmark } from "@erp/ui/shell";
 import { CONSOLE_NAV } from "@/lib/nav";
 import { useRequireSession } from "@/lib/session";
 import { ROLE_LABEL } from "./bits";
 import { ChooseOwnPassword } from "./password-form";
+
+/** Platform staff can open every school, so the console signs them out sooner than a school's panel does. */
+const CONSOLE_IDLE_MINUTES = 15;
 
 /** The platform console's frame: the product's own mark, never a school's. */
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
@@ -20,25 +23,28 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   if (me.mustChangePassword) return <ChooseOwnPassword />;
 
   return (
-    <AppShell
-      brand={<Wordmark title="School ERP" subtitle="Platform console" />}
-      nav={CONSOLE_NAV}
-      grants={[`role:${me.role}`]}
-      user={{ name: me.name, email: me.email, roleLabel: ROLE_LABEL[me.role] }}
-      profileHref="/account"
-      onSignOut={async () => {
-        await s.signOut();
-        router.replace("/sign-in");
-      }}
-      searchPlaceholder="Search pages…"
-      footer={
-        <span className="flex items-center gap-1.5">
-          <LogoMark className="size-4" /> School ERP · platform console
-        </span>
-      }
-    >
-      {children}
-    </AppShell>
+    <>
+      <IdleSignOut app="console" minutes={CONSOLE_IDLE_MINUTES} onIdle={() => s.signOut({ why: "idle" })} />
+      <AppShell
+        brand={<Wordmark title="School ERP" subtitle="Platform console" />}
+        nav={CONSOLE_NAV}
+        grants={[`role:${me.role}`]}
+        user={{ name: me.name, email: me.email, roleLabel: ROLE_LABEL[me.role] }}
+        profileHref="/account"
+        onSignOut={async () => {
+          await s.signOut();
+          router.replace("/sign-in");
+        }}
+        searchPlaceholder="Search pages…"
+        footer={
+          <span className="flex items-center gap-1.5">
+            <LogoMark className="size-4" /> School ERP · platform console
+          </span>
+        }
+      >
+        {children}
+      </AppShell>
+    </>
   );
 }
 

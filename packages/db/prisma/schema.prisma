@@ -81,6 +81,8 @@ model School {
   address        Json?
   /// who families contact about their data, named in the privacy notice: { "name": "...", "phone": "...", "email": "..." }
   privacyContact Json?        @map("privacy_contact")
+  /// the admin panel signs staff out after this many minutes without use (15, 30, 60, 120 or 240)
+  idleMinutes    Int          @default(30) @map("idle_minutes")
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 

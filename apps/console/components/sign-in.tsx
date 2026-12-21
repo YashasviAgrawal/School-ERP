@@ -22,6 +22,7 @@ export function SignIn() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
+  const signedOutIdle = params.get("why") === "idle";
   const session = useSession();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -64,6 +65,11 @@ export function SignIn() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">Sign in to the console</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">For the platform team. Schools sign in at their own admin panel.</p>
+          {signedOutIdle && (
+            <Note className="mt-5" title="You were signed out">
+              The console wasn&apos;t used for 15 minutes, so we signed you out. Sign in again to carry on where you left off.
+            </Note>
+          )}
 
           <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
             <Field label="Work email">
@@ -175,7 +181,7 @@ function Showcase() {
           ))}
         </ul>
       </div>
-      <div className="relative text-sm opacity-80">Signed-in console sessions end after 14 days of use.</div>
+      <div className="relative text-sm opacity-80">The console signs you out after 15 minutes without use.</div>
     </aside>
   );
 }

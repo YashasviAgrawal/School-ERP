@@ -109,6 +109,8 @@ export const ROUTES: Record<string, RouteRule> = {
   "PATCH /api/v2/team/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/team/{member}", body: { status: "suspended" } } },
   "POST /api/v2/team/:id/sign-out": { kind: "school", probe: { method: "POST", path: "/api/v2/team/{member}/sign-out" } },
   "POST /api/v2/team/:id/password": { kind: "school", probe: { method: "POST", path: "/api/v2/team/{member}/password" } },
+  "GET /api/v2/team/sign-in-settings": { kind: "self", why: "The token's school's idle sign-out time; the route takes no id." },
+  "PUT /api/v2/team/sign-in-settings": { kind: "self", why: "Sets the token's school's idle sign-out time; the route takes no id, so it can only act on that school." },
   "GET /api/v2/audit": { kind: "school", probe: { method: "GET", path: "/api/v2/audit?actorId={user}", expect: "no-leak" } },
   "GET /api/v2/audit/platform-visits": { kind: "school", probe: { method: "GET", path: "/api/v2/audit/platform-visits", expect: "no-leak" } },
 

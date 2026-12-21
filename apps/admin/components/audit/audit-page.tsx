@@ -41,6 +41,7 @@ import {
   DATA_REQUEST_KINDS,
   DOCUMENT_KINDS,
   RELATION_LABEL,
+  idleLabel,
   permissionInfo,
   rupees,
   type AuditEntryView,
@@ -377,6 +378,15 @@ function sentence(it: AuditEntryView): React.ReactNode {
       return <>signed {who} out on every device</>;
     case "member.password":
       return <>set a new password for {who}</>;
+    case "team.idle": {
+      const was = asObj(it.before).idleMinutes;
+      return (
+        <>
+          changed the panel to sign staff out after {typeof a.idleMinutes === "number" ? idleLabel(a.idleMinutes) : "a while"} without use
+          {typeof was === "number" && <> (was {idleLabel(was)})</>}
+        </>
+      );
+    }
     default: {
       const people = schoolSentence(it, who, a, asObj(it.before));
       if (people) return people;

@@ -43,6 +43,7 @@ export function SignIn() {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
+  const signedOutIdle = params.get("why") === "idle";
   const session = useSession();
   const [step, setStep] = React.useState<Step>({ kind: "form" });
   const [tab, setTab] = React.useState<"password" | "code">("password");
@@ -89,6 +90,12 @@ export function SignIn() {
               <>
                 <h1 className="text-2xl font-semibold tracking-tight">{hint ? `Sign in to ${hint.name.split(",")[0]}` : "Sign in to your school"}</h1>
                 <p className="mt-1.5 text-sm text-muted-foreground">For school staff. Teachers, parents and students use the mobile app.</p>
+                {signedOutIdle && (
+                  <Note className="mt-5" title="You were signed out">
+                    The panel wasn&apos;t used for a while, so we signed you out to keep the school&apos;s records safe. Sign in again to carry on where you
+                    left off.
+                  </Note>
+                )}
                 <Tabs value={tab} onValueChange={(v) => setTab(v as "password" | "code")} className="mt-7">
                   <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="password">
@@ -110,7 +117,7 @@ export function SignIn() {
 
             <p className="mt-10 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
               <ShieldCheck className="mt-px size-3.5 shrink-0 text-success" />
-              Your sign-in stays on this browser for up to 14 days of use. Signing in on a shared computer? Sign out when you finish.
+              For safety, the panel signs you out when it isn&apos;t used for a while. On a shared computer, sign out when you finish.
             </p>
           </div>
         </main>

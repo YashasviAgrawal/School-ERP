@@ -155,6 +155,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "member.status": "Changed someone's access",
   "member.sign_out": "Signed someone out on every device",
   "member.password": "Set a new password for someone",
+  "team.idle": "Changed how long staff stay signed in without use",
   "session.create": "Created an academic year",
   "session.prepare": "Set up next year",
   "session.rollover_decide": "Made year-end decisions",
@@ -256,3 +257,18 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "privacy.copy": "Made a copy of a child's data for the family",
   "privacy.erase": "Deleted a child's details",
 };
+
+/** How long the admin panel waits, without use, before signing staff out (design document: "auto-logout when idle"). */
+export const IDLE_MINUTES = [15, 30, 60, 120, 240] as const;
+export type IdleMinutes = (typeof IDLE_MINUTES)[number];
+
+/** "30 minutes", "1 hour", "4 hours". */
+export const idleLabel = (n: number) => (n < 60 ? `${n} minutes` : n === 60 ? "1 hour" : `${n / 60} hours`);
+
+export const SignInSettings = z.object({
+  idleMinutes: z
+    .number()
+    .int()
+    .refine((n): n is IdleMinutes => (IDLE_MINUTES as readonly number[]).includes(n), "Choose 15, 30, 60, 120 or 240 minutes."),
+});
+export type SignInSettings = z.infer<typeof SignInSettings>;

@@ -292,7 +292,7 @@ export class AuthService {
     const [{ user, school, role, privacyNeeded }, memberships] = await Promise.all([
       this.db.school(who.schoolId, async (tx) => ({
         user: await tx.user.findUniqueOrThrow({ where: { id: who.userId }, select: { id: true, name: true, email: true, phone: true, passwordHash: true, mustChangePassword: true } }),
-        school: await tx.school.findUniqueOrThrow({ where: { id: who.schoolId }, select: { id: true, name: true, code: true, slug: true, brand: true } }),
+        school: await tx.school.findUniqueOrThrow({ where: { id: who.schoolId }, select: { id: true, name: true, code: true, slug: true, brand: true, idleMinutes: true } }),
         role: await tx.role.findUniqueOrThrow({ where: { schoolId_id: { schoolId: who.schoolId, id: who.roleId } }, select: { color: true } }),
         privacyNeeded: await mustAcceptPrivacy(tx, who),
       })),
@@ -307,6 +307,7 @@ export class AuthService {
       modules: who.modules,
       otherMemberships: Math.max(0, memberships - 1),
       privacyNeeded,
+      idleMinutes: school.idleMinutes,
     };
   }
 
