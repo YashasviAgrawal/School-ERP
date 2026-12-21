@@ -50,15 +50,19 @@ jobs:
         run: pnpm db:migrate
       - name: Seed (plans and demo schools)
         run: pnpm db:seed
+      - name: Shell scripts (shellcheck)
+        run: shellcheck infra/backup/*.sh infra/deploy/*.sh infra/deploy/edge/*.sh
+      # in the backup image's base, so pg_dump matches the server (a newer one writes
+      # settings Postgres 16 refuses on restore) and the scripts run on busybox
       - name: Backup and restore drill (infra/backup)
         env:
           BACKUP_DATABASE_URL: postgresql://erp_backup:erp_backup_dev@localhost:5432/erp
-          BACKUP_DIR: ${{ runner.temp }}/backups
+          BACKUP_DIR: /backups
           RESTORE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
-        run: |
-          shellcheck infra/backup/*.sh infra/deploy/*.sh infra/deploy/edge/*.sh
-          sh infra/backup/backup.sh
-          sh infra/backup/restore-check.sh "$(ls "$BACKUP_DIR"/erp-*.dump)"
+        run: >-
+          docker run --rm --network host -v "$PWD/infra/backup:/scripts:ro"
+          -e BACKUP_DATABASE_URL -e BACKUP_DIR -e RESTORE_ADMIN_URL postgres:16-alpine
+          sh -c 'sh /scripts/backup.sh && sh /scripts/restore-check.sh /backups/erp-*.dump'
       - run: pnpm turbo run typecheck lint
       - run: pnpm turbo run test
       - run: pnpm turbo run build

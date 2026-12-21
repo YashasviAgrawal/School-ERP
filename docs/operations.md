@@ -347,6 +347,11 @@ tables, writes a checksum, and uploads the dump, the counts and the checksum to
 `s3://erp-backups-hyd/pg/YYYY/MM/DD/`. With `BACKUP_HEARTBEAT_URL` set (for example a
 Healthchecks.io check expecting one ping a day), a missed night alerts you.
 
+The backup image is built on `postgres:16-alpine`, so its `pg_dump` matches RDS and
+staging (Postgres 16). A newer `pg_dump` writes settings an older server refuses on
+restore, so when you upgrade RDS, move the image's base (`infra/docker/Dockerfile`, target
+`backup`) and staging's `postgres` image to the same major version in the same release.
+
 **The quarterly restore drill** (tech plan: "restore into staging once a quarter")
 runs in the staging `backup` container at 04:00 on 1 January, April, July and October:
 it takes the latest production dump from the bucket, checks its checksum, restores it
