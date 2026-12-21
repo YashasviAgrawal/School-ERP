@@ -272,6 +272,8 @@ export const PrepareRollover = z.object({
   copyTeachers: z.boolean().default(true),
   /** also copy each class's fee plan into next year as a draft, due dates a year on (needs fees.manage) */
   copyFees: z.boolean().default(true),
+  /** also copy each class's syllabi, question bank and paper blueprints (needs syllabus.manage, papers.manage) */
+  copyTeaching: z.boolean().default(true),
 });
 export type PrepareRollover = z.input<typeof PrepareRollover>;
 

@@ -28,6 +28,11 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-21 · Teaching at year end — Syllabi, question banks and paper blueprints come along to next year
+- **Why:** syllabi, questions and blueprints belong to a class of the year, so at the year-end promotion a school lost its chapters and weeks, and teachers their question banks, built up over the year.
+- **Year-end promotion, step 1:** a third choice, *Copy syllabi, question banks and paper blueprints* (shown to people who manage syllabi or papers, on by default): each class's syllabi come with their chapters, units, weeks and topics (and a start date a year on); its questions come along pointing at next year's copy of their chapter; blueprints keep their sections, time, mix and chapters the same way. Pacing and the daily log start afresh, and generated papers stay with their year. What's already there is kept: a subject that has a syllabus keeps it (questions then point at its chapter of the same title), a subject that has questions gets none, and a blueprint of the same name isn't copied again. The audit sentence lists what came along ("with 1 fee plan as drafts, 1 syllabus, 2 questions and 1 paper blueprint").
+- **Checked:** API rollover tests (a maths syllabus with units, weeks and topics, a chapter-linked question and one without, and a blueprint drawing on a chapter: all copied with next year's chapter ids and the start date a year on; nothing doubled by running the step again); the set-up step in a browser.
+
 ### 2026-12-21 · Fees at year end — Next year's fee plans start as drafts of this year's
 - **Why:** every school sets its fees again each April; the year-end promotion copied classes, sections, subjects and teachers but not fees, so the accounts office started from nothing.
 - **Year-end promotion, step 1:** a second choice, *Copy the fee plans as drafts* (shown to people who manage fees, on by default): each class's plan comes into next year's class of the same name with its note, instalments and amounts, each due the same day a year later (29 February becomes 1 March, and a date is kept inside next year). Fees that were archived are left out. The copies are drafts, so families see nothing until the office checks the amounts in Fees once the new year begins and publishes them. Running the step again keeps a plan already there. The audit sentence says how many plans came along.
@@ -424,7 +429,6 @@ _Newest first. Each entry: date · module · what changed._
 - Razorpay has been exercised against a stand-in (orders, signatures, the webhook, captured payments) and the test gateway; a real account's keys, and its webhook reaching a public address, have not been tried here.
 - Receipts and reminders by WhatsApp and SMS need the school's approved templates (`fee_receipt`, `fee_reminder`, and DLT ids for SMS); here they went through the console drivers.
 - The principal and office check and publish marks in the admin panel; the app's Marks card is on a teacher's home only. A principal's app home could show sheets waiting to be checked if schools ask.
-- Year rollover should carry the question bank and blueprints to the new year's classes (questions belong to a class of the year).
 - Homework is set from the teacher's phone; the admin panel lists it but doesn't set it. Photos go up as taken (up to 10 MB each); shrinking them on the phone first can follow.
 - Syllabus templates are loaded by the platform (demo data and scripts); a console screen to write and correct them can follow.
 - Substitution (a teacher covering an absent colleague's periods) isn't in the tech plan and isn't built; the timetable's clash check would carry over to it if schools ask.

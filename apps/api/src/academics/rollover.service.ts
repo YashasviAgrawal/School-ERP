@@ -9,6 +9,7 @@ import {
   academicYearOf,
   sectionLabel,
 } from "@erp/contracts";
+import { Prisma } from "@erp/db";
 import { can } from "../auth/access";
 import { AppError, Errors } from "../common/errors";
 import { type SchoolCtx, auditBy, isoDay } from "../common/school-ctx";
@@ -155,7 +156,7 @@ export class RolloverService {
    * fee plans into it (fee plans as drafts, a year on, for the accounts office to check and publish). Anything
    * already there is kept.
    */
-  prepare(c: SchoolCtx, input: { copyTeachers: boolean; copyFees: boolean }): Promise<RolloverPlan> {
+  prepare(c: SchoolCtx, input: { copyTeachers: boolean; copyFees: boolean; copyTeaching: boolean }): Promise<RolloverPlan> {
     return this.run(
       c,
       async (tx) => {
@@ -171,6 +172,7 @@ export class RolloverService {
           });
         }
         const copyFees = input.copyFees && can(c.who, "fees.manage");
+        const teaching = { syllabi: input.copyTeaching && can(c.who, "syllabus.manage"), papers: input.copyTeaching && can(c.who, "papers.manage") };
         const classes = await tx.schoolClass.findMany({
           where: { schoolId, sessionId: from.id },
           include: {
@@ -186,7 +188,7 @@ export class RolloverService {
           where: { schoolId, sessionId: to.id },
           include: { sections: true, subjects: true, feePlan: { select: { id: true } } },
         });
-        const copied = { classes: 0, sections: 0, subjects: 0, teachers: 0, feePlans: 0 };
+        const copied = { classes: 0, sections: 0, subjects: 0, teachers: 0, feePlans: 0, syllabi: 0, questions: 0, blueprints: 0 };
         for (const k of classes) {
           let target = existing.find((x) => x.name.toLowerCase() === k.name.toLowerCase());
           if (!target) {
@@ -198,6 +200,7 @@ export class RolloverService {
             };
             copied.classes++;
           }
+          if (teaching.syllabi || teaching.papers) await this.copyTeaching(tx, schoolId, k.id, target.id, to, teaching, copied);
           if (copyFees && k.feePlan && !target.feePlan) {
             // a draft for next year: the same instalments and amounts, due a year later (archived fees left out)
             const plan = await tx.feePlan.create({ data: { schoolId, classId: target.id, status: "draft", note: k.feePlan.note } });
@@ -245,6 +248,100 @@ export class RolloverService {
       },
       60_000,
     );
+  }
+
+  /**
+   * A class's syllabi (chapters, weeks and topics), question bank and paper blueprints, into next year's class.
+   * Questions and blueprints point at next year's chapters: the copy's, or a chapter of the same title in a
+   * syllabus already set up there. What's already there is kept: a subject that has questions gets none.
+   */
+  private async copyTeaching(
+    tx: Tx,
+    schoolId: string,
+    fromId: string,
+    toId: string,
+    to: Year,
+    what: { syllabi: boolean; papers: boolean },
+    copied: { syllabi: number; questions: number; blueprints: number },
+  ) {
+    const [syllabi, have] = await Promise.all([
+      tx.syllabus.findMany({
+        where: { schoolId, classId: fromId },
+        include: { chapters: { orderBy: { position: "asc" }, include: { topics: { orderBy: { position: "asc" } } } } },
+      }),
+      tx.syllabus.findMany({ where: { schoolId, classId: toId }, include: { chapters: { select: { id: true, title: true } } } }),
+    ]);
+    const chapters = new Map<string, string>();
+    const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+    for (const s of syllabi) {
+      const there = have.find((h) => h.subjectId === s.subjectId);
+      if (there) {
+        for (const ch of s.chapters) {
+          const same = there.chapters.find((x) => sameTitle(x.title, ch.title));
+          if (same) chapters.set(ch.id, same.id);
+        }
+        continue;
+      }
+      if (!what.syllabi) continue;
+      const copy = await tx.syllabus.create({
+        data: { schoolId, classId: toId, subjectId: s.subjectId, templateId: s.templateId, startsOn: s.startsOn ? aYearOn(s.startsOn, to) : null },
+      });
+      for (const ch of s.chapters) {
+        const made = await tx.syllabusChapter.create({
+          data: { schoolId, syllabusId: copy.id, position: ch.position, unit: ch.unit, title: ch.title, weeks: ch.weeks },
+        });
+        chapters.set(ch.id, made.id);
+        if (ch.topics.length)
+          await tx.syllabusTopic.createMany({ data: ch.topics.map((t) => ({ schoolId, chapterId: made.id, position: t.position, title: t.title })) });
+      }
+      copied.syllabi++;
+    }
+    if (!what.papers) return;
+
+    const [questions, asked, blueprints, planned] = await Promise.all([
+      tx.question.findMany({ where: { schoolId, classId: fromId }, orderBy: { createdAt: "asc" } }),
+      tx.question.findMany({ where: { schoolId, classId: toId }, select: { subjectId: true }, distinct: ["subjectId"] }),
+      tx.paperBlueprint.findMany({ where: { schoolId, classId: fromId } }),
+      tx.paperBlueprint.findMany({ where: { schoolId, classId: toId }, select: { subjectId: true, name: true } }),
+    ]);
+    const hasQuestions = new Set(asked.map((q) => q.subjectId));
+    const fresh = questions.filter((q) => !hasQuestions.has(q.subjectId));
+    if (fresh.length) {
+      await tx.question.createMany({
+        data: fresh.map((q) => ({
+          schoolId,
+          classId: toId,
+          subjectId: q.subjectId,
+          chapterId: q.chapterId ? (chapters.get(q.chapterId) ?? null) : null,
+          type: q.type,
+          marks: q.marks,
+          difficulty: q.difficulty,
+          text: q.text,
+          options: q.options,
+          answer: q.answer,
+          createdBy: q.createdBy,
+          createdByName: q.createdByName,
+        })),
+      });
+      copied.questions += fresh.length;
+    }
+    for (const b of blueprints) {
+      if (planned.some((x) => x.subjectId === b.subjectId && sameTitle(x.name, b.name))) continue;
+      await tx.paperBlueprint.create({
+        data: {
+          schoolId,
+          classId: toId,
+          subjectId: b.subjectId,
+          name: b.name,
+          minutes: b.minutes,
+          instructions: b.instructions,
+          sections: b.sections as Prisma.InputJsonValue,
+          chapterIds: b.chapterIds.flatMap((id) => chapters.get(id) ?? []),
+          mix: b.mix as Prisma.InputJsonValue,
+        },
+      });
+      copied.blueprints++;
+    }
   }
 
   /* ------------------------------------------------------------- step 2 */

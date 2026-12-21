@@ -47,7 +47,24 @@ import {
   type CertificateKind,
   type AuditPage as Page,
 } from "@erp/contracts";
-import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn, toast } from "@erp/ui";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  PageHeader,
+  Select,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  cn,
+  pluralize,
+  toast,
+} from "@erp/ui";
 import { PlatformVisits } from "./platform-visits";
 import { api, errorMessage } from "@/lib/api";
 import { dayLabel, formatDateTime, formatTime, indiaDay } from "@/lib/format";
@@ -302,6 +319,18 @@ type Obj = Record<string, unknown>;
 const asObj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
 
 /** The entry as a sentence after the actor's name: plain words, with the person or role in bold. */
+/** What a year's set-up brought along besides classes: "2 fee plans as drafts, 4 syllabi and 120 questions". */
+function carried(a: Record<string, unknown>): string {
+  const n = (k: string) => (typeof a[k] === "number" ? (a[k] as number) : 0);
+  const parts = [
+    n("feePlans") && `${pluralize(n("feePlans"), "fee plan", "fee plans")} as drafts`,
+    n("syllabi") && pluralize(n("syllabi"), "syllabus", "syllabi"),
+    n("questions") && pluralize(n("questions"), "question", "questions"),
+    n("blueprints") && pluralize(n("blueprints"), "paper blueprint", "paper blueprints"),
+  ].filter(Boolean) as string[];
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "");
+}
+
 function sentence(it: AuditEntryView): React.ReactNode {
   const a = asObj(it.after);
   const who = it.subject ? <b className="font-semibold">{it.subject}</b> : "someone";
@@ -495,7 +524,7 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
         <>
           set up {who}
           {str(a.from) && <> from {str(a.from)}</>}
-          {typeof a.feePlans === "number" && a.feePlans > 0 && <>, with {a.feePlans === 1 ? "1 fee plan" : `${a.feePlans} fee plans`} as drafts</>}
+          {carried(a) && <>, with {carried(a)}</>}
         </>
       );
     case "session.rollover_decide":

@@ -74,6 +74,64 @@ beforeAll(async () => {
     .expect(200);
   await api.post(`/api/v2/fees/plans/${classIds["Class 9"]}/publish`).set(auth(admin)).expect(201);
   await api.delete(`/api/v2/fees/heads/${lab}`).set(auth(admin)).expect(200);
+
+  // Class 9's maths syllabus, question bank and a blueprint drawing on its first chapter
+  const mathsId = s.body.subjects.find((x: { name: string }) => x.name === "Mathematics").id as string;
+  await w.db.school(w.A.id, async (tx) => {
+    const schoolId = w.A.id;
+    const syl = await tx.syllabus.create({
+      data: { schoolId, classId: classIds["Class 9"]!, subjectId: mathsId, startsOn: new Date(`${START}-04-15T00:00:00Z`) },
+    });
+    const numbers = await tx.syllabusChapter.create({
+      data: { schoolId, syllabusId: syl.id, position: 0, unit: "Unit 1", title: "Number Systems", weeks: 2.5 },
+    });
+    await tx.syllabusTopic.createMany({
+      data: [
+        { schoolId, chapterId: numbers.id, position: 0, title: "Irrational numbers" },
+        { schoolId, chapterId: numbers.id, position: 1, title: "Laws of exponents" },
+      ],
+    });
+    await tx.syllabusChapter.create({ data: { schoolId, syllabusId: syl.id, position: 1, unit: "Unit 1", title: "Polynomials", weeks: 3 } });
+    await tx.question.createMany({
+      data: [
+        {
+          schoolId,
+          classId: classIds["Class 9"]!,
+          subjectId: mathsId,
+          chapterId: numbers.id,
+          type: "short",
+          marks: 2,
+          difficulty: "easy",
+          text: "Is the square root of 2 rational?",
+          answer: "No",
+          createdByName: "Teacher A",
+        },
+        {
+          schoolId,
+          classId: classIds["Class 9"]!,
+          subjectId: mathsId,
+          type: "mcq",
+          marks: 1,
+          difficulty: "medium",
+          text: "Pick the prime",
+          options: ["4", "6", "7"],
+          answer: "7",
+        },
+      ],
+    });
+    await tx.paperBlueprint.create({
+      data: {
+        schoolId,
+        classId: classIds["Class 9"]!,
+        subjectId: mathsId,
+        name: "Unit test",
+        minutes: 40,
+        sections: [{ title: "A", type: "short", count: 1, marks: 2 }],
+        chapterIds: [numbers.id],
+        mix: { easy: 50, medium: 50, hard: 0 },
+      },
+    });
+  });
   const maths = s.body.subjects.find((x: { name: string }) => x.name === "Mathematics").id;
   await api.put(`/api/v2/academics/sections/${sections["9 A"]}/class-teacher`).set(auth(admin)).send({ membershipId: w.m.teacherA.id }).expect(200);
   await api.put(`/api/v2/academics/sections/${sections["9 A"]}/subjects/${maths}/teacher`).set(auth(admin)).send({ membershipId: w.m.teacherA.id }).expect(200);
@@ -174,11 +232,41 @@ describe("year rollover", () => {
       ["Term 2", `${START + 1}-10-10`, [["Tuition", 12000]]],
     ]);
     const log = await api.get("/api/v2/audit?action=session.prepare").set(auth(admin));
-    expect(log.body.items[0].after).toMatchObject({ classes: 2, feePlans: 1 });
+    expect(log.body.items[0].after).toMatchObject({ classes: 2, feePlans: 1, syllabi: 1, questions: 2, blueprints: 1 });
+
+    // the syllabus, its questions and the blueprint, pointing at next year's chapters
+    const nextNine = await w.db.school(w.A.id, (tx) =>
+      tx.schoolClass.findFirstOrThrow({
+        where: { schoolId: w.A.id, sessionId: plan.to!.id, name: "Class 9" },
+        include: {
+          syllabi: { include: { chapters: { orderBy: { position: "asc" }, include: { topics: { orderBy: { position: "asc" } } } } } },
+          questions: { orderBy: { text: "asc" }, include: { chapter: true } },
+          blueprints: true,
+        },
+      }),
+    );
+    expect(nextNine.syllabi).toHaveLength(1);
+    expect(nextNine.syllabi[0]!.startsOn?.toISOString().slice(0, 10)).toBe(`${START + 1}-04-15`);
+    expect(nextNine.syllabi[0]!.chapters.map((c) => [c.unit, c.title, c.weeks, c.topics.map((t) => t.title)])).toEqual([
+      ["Unit 1", "Number Systems", 2.5, ["Irrational numbers", "Laws of exponents"]],
+      ["Unit 1", "Polynomials", 3, []],
+    ]);
+    const numbersNext = nextNine.syllabi[0]!.chapters[0]!.id;
+    expect(nextNine.questions.map((q) => [q.text, q.chapter?.id ?? null, q.options, q.answer])).toEqual([
+      ["Is the square root of 2 rational?", numbersNext, [], "No"],
+      ["Pick the prime", null, ["4", "6", "7"], "7"],
+    ]);
+    expect(nextNine.blueprints).toMatchObject([{ name: "Unit test", minutes: 40, chapterIds: [numbersNext], mix: { easy: 50, medium: 50, hard: 0 } }]);
 
     const again = await api.post("/api/v2/academics/rollover/prepare").set(auth(admin)).send({ copyTeachers: true });
     expect(again.body.nextSections).toHaveLength(4);
     expect(await w.db.school(w.A.id, (tx) => tx.feePlan.count({ where: { schoolId: w.A.id, class: { sessionId: plan.to!.id } } }))).toBe(1);
+    const counts = await w.db.school(w.A.id, async (tx) => ({
+      syllabi: await tx.syllabus.count({ where: { schoolId: w.A.id, class: { sessionId: plan.to!.id } } }),
+      questions: await tx.question.count({ where: { schoolId: w.A.id, class: { sessionId: plan.to!.id } } }),
+      blueprints: await tx.paperBlueprint.count({ where: { schoolId: w.A.id, class: { sessionId: plan.to!.id } } }),
+    }));
+    expect(counts).toEqual({ syllabi: 1, questions: 2, blueprints: 1 });
     const twice = await api.get(`/api/v2/academics/structure?sessionId=${plan.to!.id}`).set(auth(admin));
     expect(twice.body.classes[0].sections[0].subjectTeachers).toEqual(nineA.subjectTeachers);
   });

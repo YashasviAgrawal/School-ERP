@@ -135,15 +135,19 @@ function Rollover() {
 function SetUp({ plan, next, onDone }: { plan: RolloverPlan; next: string; onDone: (p: RolloverPlan) => void }) {
   const { can } = useSession();
   const canFees = can("fees.manage");
+  const canTeaching = can("syllabus.manage") || can("papers.manage");
   const [copyTeachers, setCopyTeachers] = React.useState(true);
   const [copyFees, setCopyFees] = React.useState(true);
+  const [copyTeaching, setCopyTeaching] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const withStudents = plan.sections.filter((s) => s.students.length).length;
 
   const prepare = async () => {
     setBusy(true);
     try {
-      onDone(await api.post<RolloverPlan>("/academics/rollover/prepare", { copyTeachers, copyFees: canFees && copyFees }));
+      onDone(
+        await api.post<RolloverPlan>("/academics/rollover/prepare", { copyTeachers, copyFees: canFees && copyFees, copyTeaching: canTeaching && copyTeaching }),
+      );
       toast.success(`${next} is set up`);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -173,6 +177,23 @@ function SetUp({ plan, next, onDone }: { plan: RolloverPlan; next: string; onDon
               </span>
             </span>
           </label>
+          {canTeaching && (
+            <label className="mt-3 flex max-w-xl cursor-pointer items-start gap-3 rounded-xl border p-4 transition hover:bg-muted/40">
+              <Checkbox
+                checked={copyTeaching}
+                onCheckedChange={(v) => setCopyTeaching(v === true)}
+                className="mt-0.5"
+                aria-label="Copy syllabi, question banks and paper blueprints"
+              />
+              <span>
+                <span className="block text-sm font-medium">Copy syllabi, question banks and paper blueprints</span>
+                <span className="block text-sm text-muted-foreground">
+                  Each class keeps its chapters, weeks and topics, and teachers keep their questions and blueprints for next year&apos;s papers. Pacing and the
+                  daily log start afresh.
+                </span>
+              </span>
+            </label>
+          )}
           {canFees && (
             <label className="mt-3 flex max-w-xl cursor-pointer items-start gap-3 rounded-xl border p-4 transition hover:bg-muted/40">
               <Checkbox checked={copyFees} onCheckedChange={(v) => setCopyFees(v === true)} className="mt-0.5" aria-label="Copy the fee plans as drafts" />
