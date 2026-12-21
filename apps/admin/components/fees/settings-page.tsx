@@ -237,7 +237,14 @@ function Settings() {
 
           {errors._ && <Note tone="danger">{errors._}</Note>}
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" disabled={!dirty || busy} onClick={() => (setForm(toForm(data)), setErrors({}))}>
+            <Button
+              variant="ghost"
+              disabled={!dirty || busy}
+              onClick={() => {
+                setForm(toForm(data));
+                setErrors({});
+              }}
+            >
               Undo changes
             </Button>
             <Button onClick={save} loading={busy} disabled={!dirty}>

@@ -45,7 +45,7 @@ import { NotifyService } from "../notify/notify.service";
 import { type Cell, type Column, listWorkbook } from "../people/excel";
 import { myStudent } from "../timetable/family";
 import { familyFees, firstName, parentsOf, schoolToday } from "./common";
-import { type SessionRow, type StudentDuesRow, loadDues, studentDues } from "./dues";
+import { type SessionRow, type StudentDuesRow, lateFineOf, loadDues, studentDues } from "./dues";
 import { liveProvider } from "./gateway";
 import { receiptPdf } from "./receipt-pdf";
 
@@ -737,6 +737,7 @@ export class FeesService implements OnModuleInit {
     const allHeads = await tx.feeHead.findMany({ where: { schoolId }, select: { id: true, name: true } });
     const names = new Map(allHeads.map((h) => [h.id, h.name]));
     const seesPhones = can(c.who, "guardians.view");
+    const lateFine = await lateFineOf(tx, schoolId);
     return {
       student: {
         id: st.id,
@@ -757,6 +758,7 @@ export class FeesService implements OnModuleInit {
         next: null,
       },
       arrears,
+      lateFine,
       receipts: receipts.map((r) => this.rowOf(r)),
       concessions: given.map((g) => ({
         id: g.concessionId,

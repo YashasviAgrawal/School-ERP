@@ -560,6 +560,8 @@ export const StudentFees = z.object({
   dues: StudentDues,
   /** earlier years still owing */
   arrears: z.array(z.object({ session: z.string(), due: z.number().int() })),
+  /** the school's rule, so the counter can work out the fine for a payment dated earlier */
+  lateFine: LateFineRule,
   receipts: z.array(ReceiptRow),
   concessions: z.array(z.object({ id: z.string(), name: z.string(), text: z.string(), note: z.string().nullable(), grantedByName: z.string().nullable() })),
   heads: z.array(z.object({ headId: z.string(), name: z.string(), amount: z.number().int().nullable(), note: z.string().nullable() })),
