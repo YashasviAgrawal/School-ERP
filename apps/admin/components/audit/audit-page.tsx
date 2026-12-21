@@ -14,6 +14,7 @@ import {
   FileBarChart2,
   GraduationCap,
   History,
+  IndianRupee,
   KeyRound,
   ListChecks,
   LogIn,
@@ -39,6 +40,7 @@ import {
   DOCUMENT_KINDS,
   RELATION_LABEL,
   permissionInfo,
+  rupees,
   type AuditEntryView,
   type CertificateKind,
   type AuditPage as Page,
@@ -72,6 +74,7 @@ const KINDS = [
   { v: "marks.", label: "Marks" },
   { v: "results.", label: "Results" },
   { v: "grading.", label: "Grading scale" },
+  { v: "fees.", label: "Fees" },
   { v: "school.", label: "School settings" },
   { v: "role.", label: "Roles and permissions" },
   { v: "member.", label: "Team access" },
@@ -104,6 +107,7 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   marks: { icon: PenLine, tone: "bg-warning-soft text-warning" },
   results: { icon: ClipboardCheck, tone: "bg-success-soft text-success" },
   grading: { icon: Scale, tone: "bg-muted text-foreground" },
+  fees: { icon: IndianRupee, tone: "bg-success-soft text-success" },
 };
 
 export function AuditPage() {
@@ -670,6 +674,144 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
       );
     case "grading.update":
       return <>changed the grading scale {who}</>;
+    default:
+      return feesSentence(it, who, a, b);
+  }
+}
+
+/** Fee changes, in words: money taken, cancelled or let go, and the set-up. */
+function feesSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj): React.ReactNode {
+  const money = (v: unknown) => <b className="font-semibold">{rupees(num(v))}</b>;
+  const quote = (v: unknown) => str(v) && <>: &ldquo;{str(v)}&rdquo;</>;
+  const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+  switch (it.action) {
+    case "fees.receipt":
+      return (
+        <>
+          {a.source === "online" ? (
+            <>
+              paid {money(a.amount)} online for {who}
+            </>
+          ) : (
+            <>
+              took {money(a.amount)} for {who}
+              {str(a.mode) && <> by {str(a.mode)!.toLowerCase()}</>}
+            </>
+          )}
+          {str(a.number) && <>, receipt {str(a.number)}</>}
+        </>
+      );
+    case "fees.receipt_cancel":
+      return (
+        <>
+          cancelled receipt {str(a.number) ?? ""} of {money(a.amount)} for {who}
+          {quote(a.reason)}
+        </>
+      );
+    case "fees.fine_waive":
+      return (
+        <>
+          let go of a {money(a.amount)} late fine on {who}&apos;s {str(a.instalment) ?? "fees"}
+          {quote(a.reason)}
+        </>
+      );
+    case "fees.student_heads":
+      return (
+        <>
+          changed the added fees for {who}
+          {str(a.heads) && a.heads !== "none" ? <> to {str(a.heads)}</> : <>, taking them all off</>}
+        </>
+      );
+    case "fees.student_concessions":
+      return (
+        <>
+          {a.concessions === "none" ? (
+            <>took the concessions off for {who}</>
+          ) : (
+            <>
+              gave {who} {str(a.concessions)}
+            </>
+          )}
+          {quote(a.note)}
+        </>
+      );
+    case "fees.follow_up":
+      return (
+        <>
+          noted a call with {who}&apos;s family
+          {str(a.promisedOn) && <>, who promised to pay by {shortDate.format(new Date(`${str(a.promisedOn)}T00:00:00Z`))}</>}
+          {quote(a.note)}
+        </>
+      );
+    case "fees.remind":
+      return (
+        <>
+          sent fee reminders to {n(num(a.families), "parent")} of {n(num(a.students), "student")}
+          {str(a.amount) && <>, for {str(a.amount)} in all</>}
+        </>
+      );
+    case "fees.plan_save":
+      return (
+        <>
+          saved the fee plan for {who}
+          {num(a.instalments) > 0 && (
+            <>
+              : {n(num(a.instalments), "instalment")}, {money(a.total)} in all
+            </>
+          )}
+        </>
+      );
+    case "fees.plan_publish":
+      return <>published the fee plan for {who}, so families see it</>;
+    case "fees.plan_unpublish":
+      return <>took the fee plan for {who} back to draft</>;
+    case "fees.plan_copy":
+      return (
+        <>
+          copied {who}&apos;s fee plan{str(a.to) && <> to {str(a.to)}</>}
+        </>
+      );
+    case "fees.plan_delete":
+      return <>deleted the fee plan for {who}</>;
+    case "fees.head_create":
+      return <>added the fee head {who}</>;
+    case "fees.head_update":
+      return str(b.name) && b.name !== it.subject ? (
+        <>
+          renamed the fee head <b className="font-semibold">{str(b.name)}</b> to {who}
+        </>
+      ) : (
+        <>changed the fee head {who}</>
+      );
+    case "fees.head_archive":
+      return <>archived the fee head {who}</>;
+    case "fees.head_restore":
+      return <>brought back the fee head {who}</>;
+    case "fees.head_delete":
+      return <>deleted the fee head {who}</>;
+    case "fees.concession_create":
+      return (
+        <>
+          added the concession {who}
+          {typeof a.value === "number" && <> ({a.mode === "percent" ? `${a.value}%` : rupees(a.value)} off)</>}
+        </>
+      );
+    case "fees.concession_update":
+      return <>changed the concession {who}</>;
+    case "fees.concession_archive":
+      return <>archived the concession {who}</>;
+    case "fees.concession_delete":
+      return <>deleted the concession {who}</>;
+    case "fees.settings":
+      return <>changed the fee settings</>;
+    case "fees.gateway":
+      return a.provider === "off" ? (
+        <>turned off paying fees online</>
+      ) : a.provider === "test" ? (
+        <>turned on the test payment gateway</>
+      ) : (
+        <>set up Razorpay for paying fees online{a.secretChanged === true && <>, with new keys</>}</>
+      );
     default:
       return null;
   }
