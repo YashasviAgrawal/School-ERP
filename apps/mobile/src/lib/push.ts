@@ -73,6 +73,8 @@ export function usePush(membershipId: string | null) {
       else if (typeof data?.sheetId === "string") router.push({ pathname: "/marks/[id]", params: { id: data.sheetId } });
       else if (typeof data?.examId === "string")
         router.push({ pathname: "/exams", params: typeof data.studentId === "string" ? { studentId: data.studentId } : {} });
+      else if (data?.kind === "fee_receipt" || data?.kind === "fee_reminder")
+        router.push({ pathname: "/fees", params: typeof data.studentId === "string" ? { studentId: data.studentId } : {} });
     };
     // a tap that opened the app from closed
     void Notifications.getLastNotificationResponseAsync().then((r) => r && open(r.notification.request.content.data));

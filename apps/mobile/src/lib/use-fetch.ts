@@ -43,7 +43,10 @@ export function useFetch<T>(path: string | null, query?: Query) {
     }, [load]),
   );
 
-  return { data, setData, error, refreshing, refresh: () => load(true), reload: () => load() };
+  // stable, so a screen can keep them in an effect's dependencies
+  const refresh = useCallback(() => load(true), [load]);
+  const reload = useCallback(() => load(), [load]);
+  return { data, setData, error, refreshing, refresh, reload };
 }
 
 type Page<I> = { items: I[]; nextCursor: string | null };

@@ -6,12 +6,14 @@ import {
   type MyAttendance,
   type MyChild,
   type MyExams,
+  type MyFees,
   type MyHomework,
   type MyLessonDay,
   type MySheets,
   type MyTimetable,
   type WeekEntry,
   fmtMarks,
+  rupees,
   subjectColor,
   toMinutes,
 } from "@erp/contracts";
@@ -20,6 +22,7 @@ import { type ComponentProps, type ReactNode, useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocale, useT } from "../i18n";
 import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
+import { feesLine } from "../lib/fees";
 import { clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
 import { dueWords, splitHomework } from "../lib/lessons";
 import { countdown, isFresh, splitExams } from "../lib/marks";
@@ -375,12 +378,14 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
   const tt = useFetch<MyTimetable>(ready && hasTimetable ? "/my/timetable" : null, query);
   const hw = useFetch<MyHomework>(ready && me.modules.includes("homework") ? "/my/homework" : null, query);
   const ex = useFetch<MyExams>(ready && me.modules.includes("exams") ? "/my/exams" : null, query);
-  usePull(pull, att.refresh, tt.refresh, hw.refresh, ex.refresh);
-  if (!child || !ready || (!att.data && !tt.data && !hw.data && !ex.data)) return null;
+  const fe = useFetch<MyFees>(ready && me.modules.includes("fees") ? "/my/fees" : null, query);
+  usePull(pull, att.refresh, tt.refresh, hw.refresh, ex.refresh, fe.refresh);
+  if (!child || !ready || (!att.data && !tt.data && !hw.data && !ex.data && !fe.data)) return null;
 
   const todayIso = indiaDate();
   const mark = att.data?.days.find((d) => d.date === todayIso);
-  const go = (path: "/attendance" | "/timetable" | "/homework" | "/exams") => router.push(parent ? { pathname: path, params: { studentId: child.id } } : path);
+  const go = (path: "/attendance" | "/timetable" | "/homework" | "/exams" | "/fees") =>
+    router.push(parent ? { pathname: path, params: { studentId: child.id } } : path);
 
   let attRow: ReactNode = null;
   if (att.data && att.data.student.id === child.id) {
@@ -496,7 +501,40 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
       );
   }
 
-  if (!attRow && !ttRow && !hwRow && !examRow) return null;
+  let feesRow: ReactNode = null;
+  if (fe.data && fe.data.student.id === child.id) {
+    const f = feesLine(fe.data);
+    const line =
+      f.kind === "overdue"
+        ? t("fees.homeOverdue", { amount: rupees(f.amount) })
+        : f.kind === "next"
+          ? t("fees.homeNext", { amount: rupees(f.amount), date: shortDay(f.date, locale) })
+          : f.kind === "paid"
+            ? t("fees.homePaid")
+            : null;
+    if (line)
+      feesRow = (
+        <Row
+          first={!attRow && !ttRow && !hwRow && !examRow}
+          icon="wallet"
+          tint={f.kind === "overdue" ? c.danger : c.brand}
+          soft={f.kind === "overdue" ? c.dangerSoft : c.accent}
+          title={t("fees.title")}
+          line={line}
+          label={[t("fees.title"), line].join(". ")}
+          onPress={() => go("/fees")}
+          right={
+            f.kind === "overdue" ? (
+              <Chip label={t("fees.overdue")} color={c.danger} />
+            ) : f.kind === "paid" ? (
+              <Ionicons name="checkmark-circle" size={20} color={c.success} />
+            ) : null
+          }
+        />
+      );
+  }
+
+  if (!attRow && !ttRow && !hwRow && !examRow && !feesRow) return null;
   return (
     <View style={{ gap: 10 }}>
       <SectionLabel>{t("home.today")}</SectionLabel>
@@ -505,6 +543,7 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
         {ttRow}
         {hwRow}
         {examRow}
+        {feesRow}
       </Box>
     </View>
   );

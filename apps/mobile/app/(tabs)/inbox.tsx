@@ -57,6 +57,8 @@ export default function Inbox() {
     if (n.data.noticeId) router.push({ pathname: "/notice/[id]", params: { id: n.data.noticeId } });
     else if (n.data.sheetId) router.push({ pathname: "/marks/[id]", params: { id: n.data.sheetId } });
     else if (n.data.examId) router.push({ pathname: "/exams", params: n.data.studentId ? { studentId: n.data.studentId } : {} });
+    else if (n.data.kind === "fee_receipt" || n.data.kind === "fee_reminder")
+      router.push({ pathname: "/fees", params: n.data.studentId ? { studentId: n.data.studentId } : {} });
   }
 
   return (
