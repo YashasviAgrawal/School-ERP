@@ -33,6 +33,7 @@ import { sectionOptions, StudentStatusBadge } from "./shared";
 import { DocumentsPanel } from "./student-documents";
 import { EditStudentDialog, MoveStudentDialog, StatusDialog } from "./student-edit";
 import { GuardiansPanel } from "./student-guardians";
+import { AppSignInPanel } from "./student-sign-in";
 
 export function StudentProfile({ id }: { id: string }) {
   return (
@@ -293,6 +294,7 @@ function Profile({ id }: { id: string }) {
                   ))}
                 </ul>
               </Card>
+              {canManage && <AppSignInPanel s={s} onChanged={changed} />}
               <RecordAccessPanel studentId={s.id} />
             </div>
           </div>

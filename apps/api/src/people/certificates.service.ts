@@ -25,6 +25,7 @@ import { processor } from "../jobs/processors";
 import { currentSession } from "../academics/academics.service";
 import { type CertificateDetails, certificatePdf } from "./certificate-pdf";
 import { syncParentAccess } from "./guardians";
+import { switchOffSignIn } from "./student-sign-in";
 
 export const CERTIFICATE_JOB = "certificate";
 type CertificateJob = { schoolId: string; certificateId: string };
@@ -203,6 +204,7 @@ export class CertificatesService implements OnModuleInit {
         // a place already made for next year (year rollover) goes too
         await tx.enrolment.deleteMany({ where: { schoolId, studentId: s.id, session: { status: "upcoming" } } });
         for (const g of s.guardians) await syncParentAccess(tx, schoolId, g.userId);
+        await switchOffSignIn(tx, schoolId, s.admissionNo, "student_left");
         statusChange = { before: s.status, after: "tc_issued" };
       }
       await auditBy(tx, c, {

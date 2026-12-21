@@ -78,6 +78,13 @@ export class TeamController {
   }
 
   @Permission("roles.manage")
+  @Post(":id/password")
+  @HttpCode(200)
+  setPassword(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.roles.setMemberPassword(ctx(who, req), id);
+  }
+
+  @Permission("roles.manage")
   @Post(":id/sign-out")
   @HttpCode(204)
   async signOut(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {

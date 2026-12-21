@@ -101,6 +101,15 @@ export type UpdateMember = z.infer<typeof UpdateMember>;
 export const AddMemberResult = z.object({ member: TeamMember, existingPerson: z.boolean(), passwordSet: z.boolean() });
 export type AddMemberResult = z.infer<typeof AddMemberResult>;
 
+/**
+ * A new temporary password the school set for one of its staff, shown once.
+ * Only for someone who belongs to this school alone: a person who also works
+ * at, or has children in, another school keeps their password theirs (they
+ * sign in with an SMS code and change it in Account).
+ */
+export const MemberPassword = z.object({ login: z.string(), password: z.string() });
+export type MemberPassword = z.infer<typeof MemberPassword>;
+
 export const AuditQuery = z.object({
   q: z.string().trim().max(80).optional(),
   entity: z.string().trim().max(40).optional(),
@@ -144,6 +153,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "member.role": "Changed someone's role",
   "member.status": "Changed someone's access",
   "member.sign_out": "Signed someone out on every device",
+  "member.password": "Set a new password for someone",
   "session.create": "Created an academic year",
   "session.prepare": "Set up next year",
   "session.rollover_decide": "Made year-end decisions",
@@ -167,6 +177,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "student.move": "Moved a student to another section",
   "student.status": "Marked a student as left or admitted them again",
   "student.photo": "Changed a student's photo",
+  "student.sign_in_given": "Gave a student an app sign-in",
+  "student.sign_in_password": "Set a new password for a student's app sign-in",
+  "student.sign_in_off": "Switched off a student's app sign-in",
   "student.document_add": "Added a student's document",
   "student.document_remove": "Removed a student's document",
   "student.import": "Imported students from Excel",

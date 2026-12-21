@@ -216,9 +216,19 @@ export const StudentDetail = StudentListItem.extend({
   documents: z.array(StudentDocumentView),
   /** the student's own app sign-in, if the school uses them */
   hasLogin: z.boolean(),
+  /** the student's own app sign-in: none yet, on, or switched off (by the office, or when they left) */
+  appSignIn: z.enum(["none", "on", "off"]),
   createdAt: z.string(),
 });
 export type StudentDetail = z.infer<typeof StudentDetail>;
+
+/**
+ * A student's own app sign-in, given or with a new password: what they type
+ * in the app (the school's code, their admission number, the password).
+ * The password is shown once; giving a new one signs them out everywhere.
+ */
+export const StudentAppSignIn = z.object({ schoolCode: z.string(), admissionNo: z.string(), password: z.string() });
+export type StudentAppSignIn = z.infer<typeof StudentAppSignIn>;
 
 /** A file uploaded with a ticket, now attached to something. */
 export const AttachFile = z.object({

@@ -1,8 +1,8 @@
 "use client";
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Ban, Check, Copy, LogOut, MonitorSmartphone, MoreHorizontal, RotateCcw, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
-import { formatPhone, normalizePhone, type AddMemberResult, type RoleSummary, type TeamMember } from "@erp/contracts";
+import { Ban, Check, Copy, KeyRound, LogOut, MonitorSmartphone, MoreHorizontal, RotateCcw, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { formatPhone, normalizePhone, type AddMemberResult, type MemberPassword, type RoleSummary, type TeamMember } from "@erp/contracts";
 import {
   Avatar,
   Badge,
@@ -67,7 +67,8 @@ function Team() {
   const [q, setQ] = React.useState("");
   const [adding, setAdding] = React.useState(false);
   const [changing, setChanging] = React.useState<TeamMember | null>(null);
-  const [confirm, setConfirm] = React.useState<{ member: TeamMember; kind: "suspend" | "sign_out" } | null>(null);
+  const [confirm, setConfirm] = React.useState<{ member: TeamMember; kind: "suspend" | "sign_out" | "password" } | null>(null);
+  const [issued, setIssued] = React.useState<{ member: TeamMember; result: MemberPassword } | null>(null);
 
   React.useEffect(() => {
     const t = setTimeout(() => setQ(typed.trim()), 250);
@@ -156,8 +157,10 @@ function Team() {
 
         {audience !== "staff" && (
           <div className="border-b bg-muted/30 px-5 py-2.5 text-[13px] text-muted-foreground">
-            {audience === "parent" ? "Parents" : "Students"} get app access from the admission record (Module 5). Here you can see who has signed in, and sign
-            out a lost phone.
+            {audience === "parent"
+              ? "Parents get app access when they are added to a student's record, and sign in with an SMS code to that number."
+              : "Students get their own app sign-in from App sign-in on their profile, where a forgotten password is replaced too."}{" "}
+            Here you can see who has signed in, and sign out a lost phone.
           </div>
         )}
 
@@ -252,6 +255,11 @@ function Team() {
                           <LogOut /> Sign out on every device
                         </DropdownMenuItem>
                         {audience === "staff" && (
+                          <DropdownMenuItem disabled={m.isYou} onSelect={() => setConfirm({ member: m, kind: "password" })}>
+                            <KeyRound /> Set a new password
+                          </DropdownMenuItem>
+                        )}
+                        {audience === "staff" && (
                           <>
                             <DropdownMenuSeparator />
                             {m.status === "active" ? (
@@ -307,11 +315,19 @@ function Team() {
           {confirm && (
             <>
               <DialogHeader>
-                <DialogTitle>{confirm.kind === "suspend" ? `Suspend ${confirm.member.name}?` : `Sign ${confirm.member.name} out everywhere?`}</DialogTitle>
+                <DialogTitle>
+                  {confirm.kind === "suspend"
+                    ? `Suspend ${confirm.member.name}?`
+                    : confirm.kind === "password"
+                      ? `Set a new password for ${confirm.member.name}?`
+                      : `Sign ${confirm.member.name} out everywhere?`}
+                </DialogTitle>
                 <DialogDescription>
                   {confirm.kind === "suspend"
                     ? "They are signed out at once and can't sign in to this school until you restore access. Nothing they did is deleted."
-                    : `${pluralize(confirm.member.devices, "device")} will need to sign in again. Use this for a lost or shared phone.`}
+                    : confirm.kind === "password"
+                      ? "For a forgotten password. Their old one stops working and they are signed out everywhere. You'll see a temporary password to give them, and they choose their own the next time they sign in to the admin panel."
+                      : `${pluralize(confirm.member.devices, "device")} will need to sign in again. Use this for a lost or shared phone.`}
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter className="mt-6">
@@ -319,11 +335,21 @@ function Team() {
                   Cancel
                 </Button>
                 <Button
-                  variant="destructive"
+                  variant={confirm.kind === "password" ? "default" : "destructive"}
                   onClick={async () => {
                     const { member, kind } = confirm;
                     setConfirm(null);
                     if (kind === "suspend") return update(member, { status: "suspended" }, `${member.name} is suspended`);
+                    if (kind === "password") {
+                      try {
+                        const result = await api.post<MemberPassword>(`/team/${member.membershipId}/password`);
+                        list.setData((rows) => rows?.map((r) => (r.membershipId === member.membershipId ? { ...r, devices: 0 } : r)));
+                        setIssued({ member, result });
+                      } catch (e) {
+                        toast.error(errorMessage(e));
+                      }
+                      return;
+                    }
                     try {
                       await api.post(`/team/${member.membershipId}/sign-out`);
                       list.setData((rows) => rows?.map((r) => (r.membershipId === member.membershipId ? { ...r, devices: 0 } : r)));
@@ -333,8 +359,48 @@ function Team() {
                     }
                   }}
                 >
-                  {confirm.kind === "suspend" ? "Suspend" : "Sign out"}
+                  {confirm.kind === "suspend" ? "Suspend" : confirm.kind === "password" ? "Set a new password" : "Sign out"}
                 </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(issued)} onOpenChange={(v) => !v && setIssued(null)}>
+        <DialogContent className="sm:max-w-md">
+          {issued && (
+            <>
+              <DialogHeader>
+                <div className="mb-2 flex size-11 items-center justify-center rounded-2xl bg-success-soft text-success">
+                  <KeyRound className="size-5" />
+                </div>
+                <DialogTitle>New password for {issued.member.name}</DialogTitle>
+                <DialogDescription>Give it to them in person or on WhatsApp. It is shown only now; if it&apos;s lost, set another.</DialogDescription>
+              </DialogHeader>
+              <div className="mt-5 space-y-2 rounded-xl border bg-muted/40 p-4 font-mono text-sm">
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">Sign in with</span>
+                  <span className="truncate">{issued.result.login}</span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">Password</span>
+                  <span>{issued.result.password}</span>
+                </div>
+              </div>
+              <DialogFooter className="mt-6">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(
+                      `Sign in at ${window.location.origin}\nWith: ${issued.result.login}\nPassword: ${issued.result.password}`,
+                    );
+                    toast.success("Copied");
+                  }}
+                >
+                  <Copy /> Copy
+                </Button>
+                <Button onClick={() => setIssued(null)}>Done</Button>
               </DialogFooter>
             </>
           )}

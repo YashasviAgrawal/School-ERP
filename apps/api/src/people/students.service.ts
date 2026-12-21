@@ -10,6 +10,7 @@ import {
   type MoveStudent,
   type MyChild,
   type SetStudentStatus,
+  type StudentAppSignIn,
   type StudentDetail,
   type StudentListItem,
   type StudentPage,
@@ -33,6 +34,7 @@ import { FILE_STORE, type FileStore } from "../files/store";
 import { assignedSectionIds, currentSession } from "../academics/academics.service";
 import { listWorkbook } from "./excel";
 import { currentClassLabels, linkGuardian, lookupGuardian, nextAdmissionNo, syncParentAccess } from "./guardians";
+import { giveSignIn, signInState, switchOffSignIn } from "./student-sign-in";
 
 type Query = Omit<StudentQuery, "status" | "limit"> & { status: "active" | "left" | "tc_issued" | "all"; limit: number };
 export type Admission = Omit<AdmitStudent, "guardians"> & { guardians: (Omit<GuardianInput, "phone"> & { phone: string })[] };
@@ -376,7 +378,7 @@ export class StudentsService {
         .filter((x) => x.userId === g.userId)
         .map((x) => ({ studentId: x.student.id, name: x.student.name, classLabel: labels.get(x.studentId) ?? null })),
     }));
-    const login = await tx.studentLogin.findFirst({ where: { schoolId, admissionNo: s.admissionNo }, select: { id: true } });
+    const appSignIn = await signInState(tx, schoolId, s.admissionNo);
     const primary = guardians.find((g) => g.primary) ?? null;
     return {
       id: s.id,
@@ -412,7 +414,8 @@ export class StudentsService {
         size: d.file.size,
         createdAt: d.createdAt.toISOString(),
       })),
-      hasLogin: Boolean(login),
+      hasLogin: appSignIn === "on",
+      appSignIn,
       createdAt: s.createdAt.toISOString(),
     };
   }
@@ -549,6 +552,7 @@ export class StudentsService {
         if (e) await tx.enrolment.update({ where: { id: e.id }, data: { status: "left" } });
         // a place already made for next year (year rollover) goes too
         await tx.enrolment.deleteMany({ where: { schoolId, studentId: s.id, session: { status: "upcoming" } } });
+        await switchOffSignIn(tx, schoolId, s.admissionNo, "student_left");
       } else {
         if (s.status === "active") return this.detail(tx, c, s.id);
         if (e) await this.checkRoom(tx, schoolId, e.section, sectionLabel(e.section.class.name, e.section.name));
@@ -565,6 +569,25 @@ export class StudentsService {
         before: { status: s.status },
         after: input.status === "left" ? { status: "left", leftOn: input.leftOn, reason: input.reason } : { status: "active" },
       });
+      return this.detail(tx, c, s.id);
+    });
+  }
+
+  /* ------------------------------------------------------- app sign-in */
+
+  /** The student's own app sign-in: given, or a new password (shown once). */
+  giveSignIn(c: SchoolCtx, id: string): Promise<StudentAppSignIn> {
+    return this.run(c, async (tx) => giveSignIn(tx, c, await this.findStudent(tx, c, id)));
+  }
+
+  /** Switch the student's own sign-in off (their parents' access is unchanged). */
+  switchOffSignIn(c: SchoolCtx, id: string): Promise<StudentDetail> {
+    return this.run(c, async (tx) => {
+      const s = await this.findStudent(tx, c, id);
+      if (!(await switchOffSignIn(tx, c.who.schoolId, s.admissionNo, "switched_off_by_school"))) {
+        throw Errors.validation(`${s.name} has no app sign-in switched on.`);
+      }
+      await auditBy(tx, c, { action: "student.sign_in_off", entity: "student", entityId: s.id, subject: s.name, after: { admissionNo: s.admissionNo } });
       return this.detail(tx, c, s.id);
     });
   }

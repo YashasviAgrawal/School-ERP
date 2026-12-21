@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query, Req, StreamableFile } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Put, Query, Req, StreamableFile } from "@nestjs/common";
 import type { Request } from "express";
 import {
   AddDocument,
@@ -99,6 +99,19 @@ export class StudentsController {
   @Put(":id/status")
   status(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Body(new ZodPipe(SetStudentStatus)) body: SetStudentStatus) {
     return this.students.setStatus(schoolCtx(who, req), id, body);
+  }
+
+  @Permission("students.manage")
+  @Post(":id/app-sign-in")
+  @HttpCode(200)
+  giveSignIn(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.students.giveSignIn(schoolCtx(who, req), id);
+  }
+
+  @Permission("students.manage")
+  @Delete(":id/app-sign-in")
+  switchOffSignIn(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.students.switchOffSignIn(schoolCtx(who, req), id);
   }
 
   @Permission("students.manage")

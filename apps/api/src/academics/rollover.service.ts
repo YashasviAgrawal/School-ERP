@@ -13,6 +13,7 @@ import { AppError, Errors } from "../common/errors";
 import { type SchoolCtx, auditBy, isoDay } from "../common/school-ctx";
 import { DB, type Db, type Tx } from "../db/db.module";
 import { syncParentAccess } from "../people/guardians";
+import { switchOffSignIn } from "../people/student-sign-in";
 import { currentSession } from "./academics.service";
 
 type Year = { id: string; name: string; startsOn: Date; endsOn: Date; status: "upcoming" | "current" | "closed" };
@@ -334,6 +335,7 @@ export class RolloverService {
         for (const e of leaving) {
           const reason = e.section.classId === lastClass?.id ? `Completed ${e.section.class.name}` : `Left at the end of ${from.name}`;
           await tx.student.update({ where: { id: e.studentId }, data: { status: "left", leftOn: from.endsOn, leftReason: reason } });
+          await switchOffSignIn(tx, schoolId, e.student.admissionNo, "student_left");
           for (const g of e.student.guardians) parents.add(g.userId);
         }
         // next year's roll numbers, in name order in each section

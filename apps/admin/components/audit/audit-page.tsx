@@ -337,6 +337,8 @@ function sentence(it: AuditEntryView): React.ReactNode {
       return a.status === "suspended" ? <>suspended {who}</> : <>restored access for {who}</>;
     case "member.sign_out":
       return <>signed {who} out on every device</>;
+    case "member.password":
+      return <>set a new password for {who}</>;
     default: {
       const people = schoolSentence(it, who, a, asObj(it.before));
       if (people) return people;
@@ -379,6 +381,12 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
       return a.status === "active" ? <>admitted {who} again</> : <>marked {who} as having left</>;
     case "student.photo":
       return a.photo === false ? <>removed {who}&apos;s photo</> : <>changed {who}&apos;s photo</>;
+    case "student.sign_in_given":
+      return <>gave {who} their own app sign-in</>;
+    case "student.sign_in_password":
+      return <>set a new app password for {who}</>;
+    case "student.sign_in_off":
+      return <>switched off {who}&apos;s app sign-in</>;
     case "student.document_add": {
       const kind = DOCUMENT_KINDS[a.kind as keyof typeof DOCUMENT_KINDS];
       return (

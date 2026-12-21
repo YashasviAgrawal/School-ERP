@@ -2,6 +2,8 @@ import { HttpStatus, Inject, Injectable } from "@nestjs/common";
 import {
   type AddMemberResult,
   type AuditEntryView,
+  formatPhone,
+  type MemberPassword,
   type AuditPage,
   type CreateRole,
   type GrantScope,
@@ -17,6 +19,7 @@ import { audit, hashPassword } from "@erp/db";
 import { AppError, Errors } from "../common/errors";
 import { DB, type Db, type Tx } from "../db/db.module";
 import type { SchoolAccess } from "../auth/access";
+import { temporaryPassword } from "../console/temp-password";
 
 export type Ctx = { who: SchoolAccess; ip: string | null; requestId: string | null };
 
@@ -340,6 +343,35 @@ export class RolesService {
       const m = await this.findMember(tx, c.who.schoolId, id);
       const r = await tx.refreshToken.updateMany({ where: { schoolId: c.who.schoolId, membershipId: m.id, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "signed_out_by_admin" } });
       await this.log(tx, c, { action: "member.sign_out", entity: "membership", entityId: m.id, subject: m.user.name, after: { devices: r.count } });
+    });
+  }
+
+  /**
+   * A forgotten password: a new temporary one, shown once to the admin, which
+   * the person replaces at their next sign-in to the admin panel. Only for
+   * staff who belong to this school alone (a person who also uses another
+   * school keeps their password theirs: they sign in with an SMS code and
+   * change it in Account), never your own, and it ends all their sign-ins.
+   */
+  async setMemberPassword(c: Ctx, id: string): Promise<MemberPassword> {
+    const m = await this.run(c, (tx) => this.findMember(tx, c.who.schoolId, id));
+    if (m.role.audience !== "staff") throw Errors.validation("Students' and parents' sign-in is managed from their admission record.");
+    if (m.userId === c.who.userId) throw Errors.validation("Change your own password in Account.");
+    const elsewhere = await this.db.user(m.userId, (tx) => tx.membership.count({ where: { userId: m.userId, schoolId: { not: c.who.schoolId } } }));
+    if (elsewhere > 0) {
+      throw new AppError(
+        "USES_ANOTHER_SCHOOL",
+        `${m.user.name} also uses another school, so their password is theirs to change. ${m.user.phone ? "They can sign in with an SMS code to their mobile number and choose a new one in Account." : "Their account has no mobile number for an SMS code, so ask support to help."}`,
+        HttpStatus.CONFLICT,
+      );
+    }
+    const password = temporaryPassword();
+    const passwordHash = await hashPassword(password);
+    return this.run(c, async (tx) => {
+      await tx.user.update({ where: { id: m.userId }, data: { passwordHash, mustChangePassword: true } });
+      const r = await tx.refreshToken.updateMany({ where: { schoolId: c.who.schoolId, userId: m.userId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "password_set_by_admin" } });
+      await this.log(tx, c, { action: "member.password", entity: "membership", entityId: m.id, subject: m.user.name, after: { devices: r.count } });
+      return { login: m.user.email ?? formatPhone(m.user.phone), password };
     });
   }
 

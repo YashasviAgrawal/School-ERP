@@ -105,6 +105,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/team": { kind: "school", probe: { method: "POST", path: "/api/v2/team", body: { name: "Intruder", phone: "9876500000", roleId: "{role}" } } },
   "PATCH /api/v2/team/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/team/{member}", body: { status: "suspended" } } },
   "POST /api/v2/team/:id/sign-out": { kind: "school", probe: { method: "POST", path: "/api/v2/team/{member}/sign-out" } },
+  "POST /api/v2/team/:id/password": { kind: "school", probe: { method: "POST", path: "/api/v2/team/{member}/password" } },
   "GET /api/v2/audit": { kind: "school", probe: { method: "GET", path: "/api/v2/audit?actorId={user}", expect: "no-leak" } },
   "GET /api/v2/audit/platform-visits": { kind: "school", probe: { method: "GET", path: "/api/v2/audit/platform-visits", expect: "no-leak" } },
 
@@ -152,6 +153,8 @@ export const ROUTES: Record<string, RouteRule> = {
   "PATCH /api/v2/students/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/students/{student}", body: { name: "Taken Over" } } },
   "PUT /api/v2/students/:id/section": { kind: "school", probe: { method: "PUT", path: "/api/v2/students/{student}/section", body: { sectionId: "{section}" } } },
   "PUT /api/v2/students/:id/status": { kind: "school", probe: { method: "PUT", path: "/api/v2/students/{student}/status", body: { status: "left", leftOn: "2026-12-01", reason: "Taken over" } } },
+  "POST /api/v2/students/:id/app-sign-in": { kind: "school", probe: { method: "POST", path: "/api/v2/students/{student}/app-sign-in" } },
+  "DELETE /api/v2/students/:id/app-sign-in": { kind: "school", probe: { method: "DELETE", path: "/api/v2/students/{student}/app-sign-in" } },
   "POST /api/v2/students/:id/guardians": {
     kind: "school",
     probe: { method: "POST", path: "/api/v2/students/{student}/guardians", body: { name: "Intruder Parent", phone: "9876500002", relation: "guardian" } },
