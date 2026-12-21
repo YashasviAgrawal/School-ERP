@@ -40,7 +40,7 @@ describe("schema rules (fail when a new table breaks them)", () => {
     const { rows } = await c.query(
       `select c.relname || '.' || p.polname as name, p.polcmd as cmd, pg_get_expr(p.polqual, p.polrelid) as qual
        from pg_policy p join pg_class c on c.oid = p.polrelid
-       where c.relname = any($1) and p.polname not in ('school_isolation', 'report_read_all')`,
+       where c.relname = any($1) and p.polname not in ('school_isolation', 'report_read_all', 'backup_read_all')`,
       [schoolTables],
     );
     expect(rows.filter((r) => !ALLOWED.has(r.name)).map((r) => r.name)).toEqual([]);

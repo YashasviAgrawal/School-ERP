@@ -1,0 +1,6 @@
+# The backup container's schedule (busybox crond, India time). Output goes to
+# the container's log.
+# nightly backup at 02:30
+30 2 * * * /usr/local/bin/backup.sh >> /proc/1/fd/1 2>&1
+# the restore drill at 04:00 on the 1st of January, April, July and October, when staging is set
+0 4 1 1,4,7,10 * [ -z "$RESTORE_ADMIN_URL" ] || /usr/local/bin/restore-check.sh latest >> /proc/1/fd/1 2>&1

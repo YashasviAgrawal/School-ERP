@@ -71,3 +71,15 @@ COPY --from=build --chown=node:node /repo/apps/console/public ./apps/console/pub
 USER node
 EXPOSE 3001
 CMD ["node", "apps/console/server.js"]
+
+# ---- nightly backup and the quarterly restore drill (infra/backup) ---------
+# Its own small image: the Postgres 16 client (pg_dump must not be older than
+# the server), the AWS CLI for the second-region bucket, and busybox crond.
+FROM postgres:16-alpine AS backup
+RUN apk add --no-cache aws-cli curl tzdata
+ENV TZ=Asia/Kolkata BACKUP_DIR=/backups
+COPY --chmod=755 infra/backup/backup.sh infra/backup/restore-check.sh /usr/local/bin/
+COPY infra/backup/crontab /etc/crontabs/root
+VOLUME /backups
+ENTRYPOINT []
+CMD ["crond", "-f", "-l", "8"]

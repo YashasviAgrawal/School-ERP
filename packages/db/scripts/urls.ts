@@ -10,3 +10,5 @@ export const ownerUrl = () => process.env.DATABASE_OWNER_URL ?? "postgresql://er
 export const appUrl = () => process.env.DATABASE_URL ?? "postgresql://erp_app:erp_app_dev@localhost:5432/erp";
 /** The read-only role for all-schools reports. */
 export const reportUrl = () => process.env.DATABASE_REPORT_URL ?? "postgresql://erp_report:erp_report_dev@localhost:5432/erp";
+/** The backup role: reads every row of every table (pg_read_all_data and its own policy), writes nothing. */
+export const backupUrl = () => process.env.DATABASE_BACKUP_URL ?? "postgresql://erp_backup:erp_backup_dev@localhost:5432/erp";

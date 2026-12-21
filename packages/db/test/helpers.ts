@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
-import { appUrl, ownerUrl, reportUrl } from "../scripts/urls";
+import { appUrl, backupUrl, ownerUrl, reportUrl } from "../scripts/urls";
 
-export { appUrl, ownerUrl, reportUrl };
+export { appUrl, backupUrl, ownerUrl, reportUrl };
 
 export async function connect(url: string) {
   const c = new Client({ connectionString: url });

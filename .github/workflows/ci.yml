@@ -50,6 +50,15 @@ jobs:
         run: pnpm db:migrate
       - name: Seed (plans and demo schools)
         run: pnpm db:seed
+      - name: Backup and restore drill (infra/backup)
+        env:
+          BACKUP_DATABASE_URL: postgresql://erp_backup:erp_backup_dev@localhost:5432/erp
+          BACKUP_DIR: ${{ runner.temp }}/backups
+          RESTORE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          shellcheck infra/backup/*.sh infra/deploy/*.sh
+          sh infra/backup/backup.sh
+          sh infra/backup/restore-check.sh "$(ls "$BACKUP_DIR"/erp-*.dump)"
       - run: pnpm turbo run typecheck lint
       - run: pnpm turbo run test
       - run: pnpm turbo run build
@@ -69,9 +78,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: Build api, worker, admin and console images
+      - name: Build api, worker, admin, console and backup images
         run: |
-          for t in migrate api worker admin console; do
+          for t in migrate api worker admin console backup; do
             docker buildx build -f infra/docker/Dockerfile --target "$t" -t "school-erp-$t:ci" --load .
           done
       - name: Nginx config is valid

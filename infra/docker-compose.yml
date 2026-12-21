@@ -92,6 +92,21 @@ services:
     depends_on: [api]
     restart: unless-stopped
 
+  # the nightly backup (and, with RESTORE_ADMIN_URL, the quarterly restore
+  # drill); started with: docker compose --profile ops up -d backup
+  backup:
+    build: { <<: *build, target: backup }
+    profiles: [ops]
+    environment:
+      BACKUP_DATABASE_URL: postgresql://erp_backup:${ERP_BACKUP_PASSWORD:-erp_backup_dev}@postgres:5432/erp
+      BACKUP_S3_URI: ${BACKUP_S3_URI:-}
+      BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+      RESTORE_ADMIN_URL: ${RESTORE_ADMIN_URL:-}
+    volumes: [backups:/backups]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
   nginx:
     image: nginx:1.27-alpine
     ports: ["${HTTP_PORT:-8080}:80"]
@@ -105,3 +120,4 @@ volumes:
   pgdata:
   redisdata:
   files:
+  backups:
