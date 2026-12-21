@@ -1,0 +1,163 @@
+# One copy of the platform on the server, from the images in Amazon ECR:
+# production, or staging next to it on the same machine. infra/deploy/deploy.sh
+# runs it as project erp-<stack>:
+#
+#   STACK=production docker compose -p erp-production -f stack.yml \
+#     --env-file /srv/school-erp/production.env --env-file /srv/school-erp/production.tags up -d
+#
+#   <stack>.env       settings for this file (registry, database owner URL, backups)
+#   <stack>.app.env   settings the API and worker read (DATABASE_URL, JWT_SECRET, SMS...)
+#   <stack>.tags      which build of each part runs; deploy.sh writes it
+#
+# Production uses RDS; staging (COMPOSE_PROFILES=local-db) has its own Postgres
+# here. Both keep Redis in a container. The edge (edge.yml) reaches the API and
+# panels as <stack>-api, <stack>-admin and <stack>-console on the erp-edge network.
+
+# JSON lines to CloudWatch Logs, one group per stack (deploy.sh keeps them 30 days)
+x-logging: &logging
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION:?set AWS_REGION in the stack's .env}
+    awslogs-group: /school-erp/${STACK:?}
+    awslogs-create-group: "true"
+    tag: "{{.Name}}"
+
+x-app: &app
+  env_file: ["${ERP_HOME:-/srv/school-erp}/${STACK:?}.app.env"]
+  logging: *logging
+  restart: unless-stopped
+
+services:
+  # migrations and row-level security, as the owner role; deploy.sh runs it before restarting the API
+  migrate:
+    image: ${ECR_REGISTRY:?}/school-erp/migrate:${SERVER_TAG:?run deploy.sh with every part the first time}
+    environment:
+      DATABASE_OWNER_URL: ${DATABASE_OWNER_URL:?set DATABASE_OWNER_URL in the stack's .env}
+    depends_on:
+      postgres: { condition: service_healthy, required: false }
+    logging: *logging
+    restart: "no"
+    profiles: [migrate]
+
+  # the console's first super admin on a new database (deploy.sh <stack> first-admin); it
+  # prints a temporary password and authenticator key, so its output skips CloudWatch
+  first-admin:
+    image: ${ECR_REGISTRY}/school-erp/migrate:${SERVER_TAG}
+    entrypoint: ["pnpm", "--silent", "--filter", "@erp/db", "run", "first-admin"]
+    env_file: ["${ERP_HOME:-/srv/school-erp}/${STACK:?}.app.env"]
+    environment:
+      DATABASE_OWNER_URL: ${DATABASE_OWNER_URL}
+    depends_on:
+      postgres: { condition: service_healthy, required: false }
+    logging: { driver: none }
+    restart: "no"
+    profiles: [first-admin]
+
+  api:
+    <<: *app
+    image: ${ECR_REGISTRY}/school-erp/api:${SERVER_TAG}
+    environment: &server-env
+      NODE_ENV: production
+      APP_VERSION: ${SERVER_TAG}
+      REDIS_URL: redis://redis:6379
+      STORAGE_DIR: /data/files
+    volumes: [files:/data/files]
+    depends_on:
+      redis: { condition: service_healthy }
+      postgres: { condition: service_healthy, required: false }
+    networks:
+      default: {}
+      edge: { aliases: ["${STACK}-api"] }
+
+  worker:
+    <<: *app
+    image: ${ECR_REGISTRY}/school-erp/worker:${SERVER_TAG}
+    environment: *server-env
+    volumes: [files:/data/files]
+    depends_on:
+      redis: { condition: service_healthy }
+      postgres: { condition: service_healthy, required: false }
+
+  admin:
+    image: ${ECR_REGISTRY}/school-erp/admin:${ADMIN_TAG:?}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+    restart: unless-stopped
+    networks:
+      default: {}
+      edge: { aliases: ["${STACK}-admin"] }
+
+  console:
+    image: ${ECR_REGISTRY}/school-erp/console:${CONSOLE_TAG:?}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3001/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+    restart: unless-stopped
+    networks:
+      default: {}
+      edge: { aliases: ["${STACK}-console"] }
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    logging: *logging
+    restart: unless-stopped
+
+  # staging only: its own database on this machine (production uses RDS)
+  postgres:
+    image: postgres:16-alpine
+    profiles: [local-db]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../postgres/init.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d erp"]
+      interval: 5s
+      retries: 10
+    logging: *logging
+    restart: unless-stopped
+
+  # production: the nightly backup to the second-region bucket.
+  # staging: the quarterly restore drill of production's latest backup into
+  # this stack's Postgres. Which one runs depends on the settings given.
+  backup:
+    image: ${ECR_REGISTRY}/school-erp/backup:${BACKUP_TAG:?}
+    profiles: [ops]
+    environment:
+      BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:-}
+      BACKUP_S3_URI: ${BACKUP_S3_URI:-}
+      BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+      RESTORE_ADMIN_URL: ${RESTORE_ADMIN_URL:-}
+      RESTORE_HEARTBEAT_URL: ${RESTORE_HEARTBEAT_URL:-}
+    volumes: [backups:/backups]
+    depends_on:
+      postgres: { condition: service_healthy, required: false }
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  edge:
+    name: erp-edge
+    external: true
+
+volumes:
+  files:
+  redisdata:
+  pgdata:
+  backups:

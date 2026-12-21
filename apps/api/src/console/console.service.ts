@@ -609,6 +609,18 @@ export class ConsoleService {
     return key ? this.store.signDownload(key, { inline: true, expiresInSec: 3600 }) : null;
   }
 
+  /** Every school's own domain (archived schools left out), for the edge server that issues their certificates. */
+  async customDomains(): Promise<string[]> {
+    const rows = await this.db.platform((tx) =>
+      tx.school.findMany({
+        where: { status: { not: "archived" }, customDomain: { not: null } },
+        select: { customDomain: true },
+        orderBy: { customDomain: "asc" },
+      }),
+    );
+    return rows.flatMap((r) => (r.customDomain ? [r.customDomain] : []));
+  }
+
   /** The school an admin panel address belongs to (its <slug> subdomain or custom domain), for the sign-in screen. */
   async schoolForHost(host: string): Promise<SchoolBrief | null> {
     const h = host.trim().toLowerCase().replace(/:\d+$/, "");

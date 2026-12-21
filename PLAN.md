@@ -245,7 +245,7 @@ Acceptance: a parent pays online and gets the receipt; the counter collects with
 - [x] Sentry hooks (API, admin, mobile) tagged with `school_id` and role — behind `SENTRY_DSN` (API 500s and worker jobs on their last try; the admin panel and console behind `NEXT_PUBLIC_SENTRY_DSN`; the app behind `EXPO_PUBLIC_SENTRY_DSN`, with source maps uploaded by store builds; errors only, never the person)
 - [x] Structured JSON logs with request id and `school_id`
 - [x] `/api/v2/health` for the uptime check
-- [ ] Backups runbook: RDS PITR 14 days, nightly `pg_dump` to a second region (90 days), quarterly restore drill, one-school export
-- [ ] Deploy: Docker images, compose on one EC2 with Nginx + Let's Encrypt, GitHub Actions deploy by SSH; 50+ schools path documented
-- [ ] Porting playbook for moving the live VPS ERP (`/api/v2` proxy, shared JWT, module order)
+- [x] Backups runbook: RDS PITR 14 days, nightly `pg_dump` to a second region (90 days), quarterly restore drill, one-school export — `infra/backup/` (dump as the read-only `erp_backup` role, row counts checked, checksum, upload; the drill restores the latest into staging and compares), `docs/operations.md` section 4
+- [x] Deploy: Docker images, compose on one EC2 with Nginx + Let's Encrypt, GitHub Actions deploy by SSH; 50+ schools path documented — `.github/workflows/deploy.yml` (only changed parts, staging then production), `infra/deploy/` (production and staging stacks, the edge with a wildcard certificate and automatic ones for schools' own domains, `deploy.sh` with health wait and rollback), `docs/operations.md`
+- [x] Porting playbook for moving the live VPS ERP (`/api/v2` proxy, shared JWT, module order) — `docs/porting.md`
 - [x] DPDP: privacy notice on first parent login, staff access log, data export and deletion on request

@@ -1,0 +1,59 @@
+# The edge: Nginx on ports 80 and 443 in front of every stack on this server,
+# and the certificates job (edge/certs.sh). deploy.sh runs it as project erp-edge:
+#
+#   docker compose -p erp-edge -f edge.yml --env-file /srv/school-erp/edge.env up -d
+#
+# The stacks (stack.yml) join the erp-edge network, where this Nginx finds
+# them by name. Folders, not single files, are mounted, so a deploy that
+# replaces a file is seen inside the containers.
+name: erp-edge
+
+x-logging: &logging
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION:?set AWS_REGION in edge.env}
+    awslogs-group: /school-erp/edge
+    awslogs-create-group: "true"
+    tag: "{{.Name}}"
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?set BASE_DOMAIN in edge.env}
+      # only this is filled into the template; Nginx's own $variables are left alone
+      NGINX_ENVSUBST_FILTER: BASE_DOMAIN
+    volumes:
+      - ./edge:/etc/nginx/templates:ro
+      - ../nginx:/etc/nginx/snippets:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme:/var/www/certbot:ro
+    networks: [edge]
+    logging: *logging
+    restart: unless-stopped
+
+  certs:
+    image: certbot/dns-route53:${CERTBOT_VERSION:-latest}
+    entrypoint: ["/bin/sh", "/edge/certs.sh"]
+    environment:
+      BASE_DOMAIN: ${BASE_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in edge.env}
+      EDGE_TOKEN: ${EDGE_TOKEN:-}
+      ACME_SERVER: ${ACME_SERVER:-}
+    volumes:
+      - ./edge:/edge:ro
+      - letsencrypt:/etc/letsencrypt
+      - acme:/var/www/certbot
+    networks: [edge]
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  edge:
+    name: erp-edge
+    external: true
+
+volumes:
+  letsencrypt:
+  acme:

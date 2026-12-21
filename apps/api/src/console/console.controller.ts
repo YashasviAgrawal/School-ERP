@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Module, Param, Patch, Post, Put, Query, Redirect, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Inject, Module, Param, Patch, Post, Put, Query, Redirect, Req } from "@nestjs/common";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import type { Request } from "express";
 import { z } from "zod";
@@ -17,6 +18,7 @@ import {
   UpdateSchool,
 } from "@erp/contracts";
 import { Errors } from "../common/errors";
+import { env } from "../config/env";
 import { ZodPipe } from "../common/zod.pipe";
 import type { PlatformAccess, SchoolAccess } from "../auth/access";
 import { Member, Permission, PlatformOnly, PlatformUser, Public } from "../auth/decorators";
@@ -283,6 +285,27 @@ export class ConsoleTeamController {
   }
 }
 
+const digest = (v: string) => createHash("sha256").update(v).digest();
+
+/**
+ * For the edge server on the same machine (infra/deploy/edge): the schools' own
+ * domains, so it can issue their certificates as soon as one is set in the
+ * console. It needs the EDGE_TOKEN header, answers 404 without it (or when
+ * EDGE_TOKEN isn't set), and the edge Nginx never forwards /api/v2/internal.
+ */
+@Public()
+@Controller("internal")
+export class EdgeDomainsController {
+  constructor(private readonly console: ConsoleService) {}
+
+  @Get("custom-domains")
+  async customDomains(@Headers("x-edge-token") token: string | undefined) {
+    const want = env().EDGE_TOKEN;
+    if (!want || !token || !timingSafeEqual(digest(token), digest(want))) throw Errors.notFound("Page");
+    return { domains: await this.console.customDomains() };
+  }
+}
+
 /** The school's side of Lock 1: every platform visit, with who and why. */
 @Controller("audit")
 export class PlatformVisitsController {
@@ -301,7 +324,14 @@ export class PlatformVisitsController {
 }
 
 @Module({
-  controllers: [ConsoleSchoolsController, ConsolePlansController, ConsoleTeamController, PlatformVisitsController, PublicSchoolsController],
+  controllers: [
+    ConsoleSchoolsController,
+    ConsolePlansController,
+    ConsoleTeamController,
+    PlatformVisitsController,
+    PublicSchoolsController,
+    EdgeDomainsController,
+  ],
   providers: [ConsoleService, TeamService, ExportService, SchoolVisitGuard],
 })
 export class ConsoleModule {}

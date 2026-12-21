@@ -23,6 +23,7 @@
     "migrate": "prisma migrate deploy && tsx scripts/rls.ts",
     "migrate:dev": "prisma migrate dev && tsx scripts/rls.ts",
     "seed": "tsx scripts/seed.ts",
+    "first-admin": "tsx scripts/first-admin.ts",
     "reset": "prisma migrate reset --force && tsx scripts/rls.ts && tsx scripts/seed.ts",
     "dev": "prisma generate && tsc -p tsconfig.json --watch --preserveWatchOutput"
   },

@@ -44,6 +44,8 @@ export const RESERVED_SLUGS = [
   "support",
   "docs",
   "login",
+  // staging runs at <slug>.staging.<domain>
+  "staging",
 ];
 
 export const Hex = z

@@ -93,6 +93,8 @@ const Env = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   /** error reports to Sentry (API and worker), tagged with the school and role; unset: off */
   SENTRY_DSN: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()),
+  /** the edge server's token for the list of schools' own domains (it issues their certificates); unset: the list is off */
+  EDGE_TOKEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(32).optional()),
 });
 
 export type Env = z.infer<typeof Env>;

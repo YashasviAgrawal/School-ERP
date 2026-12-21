@@ -56,7 +56,7 @@ jobs:
           BACKUP_DIR: ${{ runner.temp }}/backups
           RESTORE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: |
-          shellcheck infra/backup/*.sh infra/deploy/*.sh
+          shellcheck infra/backup/*.sh infra/deploy/*.sh infra/deploy/edge/*.sh
           sh infra/backup/backup.sh
           sh infra/backup/restore-check.sh "$(ls "$BACKUP_DIR"/erp-*.dump)"
       - run: pnpm turbo run typecheck lint
@@ -91,3 +91,17 @@ jobs:
             nginx:1.27-alpine nginx -t
       - name: Compose file is valid
         run: FILES_SIGNING_KEY=ci-only-0123456789abcdef0123456789abcdef JWT_SECRET=ci-only-jwt-0123456789abcdef0123456789 SECRETS_KEY=$(openssl rand -hex 32) docker compose -f infra/docker-compose.yml config --quiet
+      - name: Edge Nginx config is valid (infra/deploy/edge)
+        run: |
+          docker run --rm -e BASE_DOMAIN=yourerp.in -e NGINX_ENVSUBST_FILTER=BASE_DOMAIN \
+            -v "$PWD/infra/deploy/edge:/etc/nginx/templates:ro" -v "$PWD/infra/nginx:/etc/nginx/snippets:ro" \
+            nginx:1.27-alpine nginx -t
+      - name: Production compose files are valid (infra/deploy)
+        run: |
+          d="$(mktemp -d)"
+          sed 's#^DATABASE_OWNER_URL=$#DATABASE_OWNER_URL=postgresql://ci#' infra/deploy/stack.env.example >"$d/production.env"
+          cp infra/deploy/stack.app.env.example "$d/production.app.env"
+          printf 'SERVER_TAG=ci\nADMIN_TAG=ci\nCONSOLE_TAG=ci\nBACKUP_TAG=ci\n' >"$d/production.tags"
+          sed 's#^ACME_EMAIL=$#ACME_EMAIL=ci@example.com#' infra/deploy/edge.env.example >"$d/edge.env"
+          ERP_HOME="$d" STACK=production docker compose -f infra/deploy/stack.yml --env-file "$d/production.env" --env-file "$d/production.tags" config --quiet
+          docker compose -f infra/deploy/edge.yml --env-file "$d/edge.env" config --quiet

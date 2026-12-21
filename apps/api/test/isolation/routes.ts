@@ -37,6 +37,7 @@ const signIn = (why: string): RouteRule => ({ kind: "public", why });
 
 export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/health": { kind: "public", why: "Uptime check: dependency states only." },
+  "GET /api/v2/internal/custom-domains": { kind: "public", why: "The edge server's list of schools' own domains, for their certificates: needs EDGE_TOKEN, answers 404 without it, and the edge never forwards /api/v2/internal." },
   "GET /api/v2/public/schools/by-host": { kind: "public", why: "The school an admin panel address belongs to: name, code, colour and logo, which its sign-in screen shows anyway." },
   "GET /api/v2/public/schools/:schoolId/logo": { kind: "brand", why: "The school's logo, shown on its sign-in screens before anyone signs in." },
   "PUT /api/v2/files/local/:token": { kind: "signed-link", why: "Local stand-in for an S3 presigned upload: one key, one size, one type, 10 minutes." },
