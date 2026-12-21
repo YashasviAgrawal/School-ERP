@@ -67,6 +67,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       "expo-router",
       "expo-secure-store",
+      // the app lock: Face ID on an iPhone needs a reason shown the first time (fingerprints need none)
+      ["expo-local-authentication", { faceIDPermission: `Open ${brand.appName} with Face ID instead of your app PIN.` }],
       "expo-localization",
       // pushes: Android's small icon is tinted in the school's colour
       ["expo-notifications", { color: brand.colors.brand, ...(asset("notification-icon.png") ? { icon: asset("notification-icon.png") } : {}) }],

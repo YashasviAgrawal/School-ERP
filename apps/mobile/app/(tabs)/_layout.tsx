@@ -2,10 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 import type { ColorValue } from "react-native";
+import { LockOffer } from "../../src/components/lock";
 import { PrivacyGate } from "../../src/components/privacy-notice";
 import { Offline, Splash } from "../../src/components/session-states";
 import { useT } from "../../src/i18n";
 import { TABS, homeKind } from "../../src/lib/home-features";
+import { useAppLock } from "../../src/lib/lock";
 import { usePush } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
 import { useUnread } from "../../src/lib/unread";
@@ -30,6 +32,7 @@ export default function TabsLayout() {
   const t = useT();
   const signedIn = state.status === "signed_in";
   const unread = useUnread(signedIn);
+  const lock = useAppLock();
   // no push sign-up until a parent has accepted the privacy notice
   usePush(me && !me.privacyNeeded ? me.membershipId : null);
 
@@ -38,6 +41,8 @@ export default function TabsLayout() {
   if (!me) return <Redirect href="/" />;
   // a parent reads and accepts the privacy notice before anything else
   if (me.privacyNeeded) return <PrivacyGate />;
+  // then, once after signing in on this phone: lock the app with a PIN?
+  if (lock.ready && !lock.rec && lock.offeredTo !== me.user.id) return <LockOffer />;
 
   const kind = homeKind(me);
   const shown = new Set(TABS[kind].filter((k) => k !== "notices" || me.modules.includes("notices")));

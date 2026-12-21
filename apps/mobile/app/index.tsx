@@ -7,6 +7,7 @@ import { Offline, Splash } from "../src/components/session-states";
 import { Note } from "../src/components/ui";
 import { setLocale, useLocale, useT } from "../src/i18n";
 import { brand } from "../src/lib/brand";
+import { useAppLock } from "../src/lib/lock";
 import { ROLES } from "../src/lib/roles";
 import { useSession } from "../src/lib/session";
 import { font, useTheme } from "../src/theme";
@@ -17,6 +18,7 @@ export default function Welcome() {
   const t = useT();
   const locale = useLocale();
   const { state } = useSession();
+  const { ended } = useAppLock();
   if (state.status === "loading") return <Splash />;
   if (state.status === "offline") return <Offline />;
   if (state.status === "signed_in") return <Redirect href="/home" />;
@@ -41,7 +43,11 @@ export default function Welcome() {
           <Text style={[font.body, { color: c.mutedForeground, textAlign: "center", maxWidth: 300 }]}>{t("welcome.tagline")}</Text>
         </View>
 
-        {state.reason === "expired" ? <Note tone="info">{t("welcome.expired")}</Note> : null}
+        {ended ? (
+          <Note tone={ended === "tries" ? "warning" : "info"}>{t(ended === "tries" ? "lock.endedTries" : "lock.endedForgot")}</Note>
+        ) : state.reason === "expired" ? (
+          <Note tone="info">{t("welcome.expired")}</Note>
+        ) : null}
 
         <View style={{ gap: 12 }}>
           {ROLES.map((r) => (

@@ -10,6 +10,7 @@ import { Avatar, Button, Note, RolePill, Screen, Segmented } from "../../src/com
 import { setLocale, useLocale, useT, type Locale } from "../../src/i18n";
 import { errorMessage } from "../../src/lib/api";
 import { brand } from "../../src/lib/brand";
+import { useAppLock } from "../../src/lib/lock";
 import { forgetPushDevice } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
 import { clearUnread } from "../../src/lib/unread";
@@ -28,6 +29,7 @@ function AccountFor({ me }: { me: Me }) {
   const t = useT();
   const locale = useLocale();
   const { signOut, signOutEverywhere } = useSession();
+  const lock = useAppLock();
   const [switching, setSwitching] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<"out" | "everywhere" | null>(null);
@@ -91,6 +93,21 @@ function AccountFor({ me }: { me: Me }) {
           title={t("account.notifications")}
           hint={t("account.notificationsHint")}
           onPress={() => router.push("/settings/notifications")}
+        />
+        <Row
+          icon="lock-closed-outline"
+          title={t("account.lock")}
+          hint={t(
+            lock.rec
+              ? lock.rec.biometrics && lock.bio
+                ? lock.bio === "face"
+                  ? "account.lockOnFace"
+                  : "account.lockOnFingerprint"
+                : "account.lockOn"
+              : "account.lockOff",
+          )}
+          onPress={() => router.push("/settings/lock")}
+          divider
         />
         {me.role.audience === "parent" ? (
           <Row icon="shield-checkmark-outline" title={t("account.privacy")} hint={t("account.privacyHint")} onPress={() => router.push("/privacy")} divider />
