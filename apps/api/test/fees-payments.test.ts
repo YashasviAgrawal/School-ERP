@@ -8,6 +8,7 @@ import { todayIn } from "@erp/contracts";
 import { createDb } from "@erp/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { REDIS } from "../src/common/redis.module";
+import { FeesService } from "../src/fees/fees.service";
 import { PaymentsService } from "../src/fees/payments.service";
 import { RecoveryService } from "../src/fees/recovery.service";
 import { WHATSAPP_SENDER, type ConsoleWhatsAppSender } from "../src/notify/channels";
@@ -360,9 +361,17 @@ describe("paying with Razorpay", () => {
         },
       });
     });
+    // and a receipt still waiting for its PDF a while after it was written (its job was lost) is queued again
+    const lost = await w.db.school(w.A.id, async (tx) => {
+      const r = await tx.feeReceipt.findFirstOrThrow({ where: { schoolId: w.A.id, studentId: aarav, status: "paid" }, select: { id: true } });
+      await tx.feeReceipt.update({ where: { id: r.id }, data: { fileStatus: "queued", createdAt: new Date(Date.now() - 10 * 60_000) } });
+      return r.id;
+    });
     const out = await app.get(PaymentsService).reconcile();
     expect(out.expired).toBeGreaterThanOrEqual(1);
+    expect(out.receipts).toBeGreaterThanOrEqual(1);
     expect((await statusOf(stale.id)).status).toBe("expired");
+    expect(await app.get(FeesService).render(w.A.id, lost)).toEqual({ ready: true });
     const mine = await api.get("/api/v2/my/fees").set(auth(parent));
     expect(mine.body.dues.totals).toMatchObject({ payable: 40000, paid: 40000, due: 0 });
   });

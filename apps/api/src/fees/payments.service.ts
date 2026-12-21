@@ -354,7 +354,9 @@ export class PaymentsService implements OnModuleInit {
 
   /**
    * Every few minutes: payments still open are checked with the gateway, and
-   * those past their time with nothing paid are closed.
+   * those past their time with nothing paid are closed. Receipts still waiting
+   * for their PDF a while after they were written (the job was lost, or the
+   * demo seed wrote them) are queued again.
    */
   async reconcile() {
     const open = await this.report.query<{ school_id: string; id: string; provider: string; provider_order_id: string | null; expired: boolean }>(
@@ -379,7 +381,13 @@ export class PaymentsService implements OnModuleInit {
         this.log.warn(`school ${o.school_id}: order ${o.id} not reconciled: ${(e as Error).message}`);
       }
     }
-    return { checked: open.length, paid, expired };
+    const waiting = await this.report.query<{ school_id: string; id: string }>(
+      `select school_id, id from fee_receipts
+        where file_status = 'queued' and created_at < now() - interval '2 minutes'
+        order by created_at limit 200`,
+    );
+    for (const r of waiting) await this.fees.queuePdf(r.school_id, r.id);
+    return { checked: open.length, paid, expired, receipts: waiting.length };
   }
 
   // -------------------------------------------------------------------------

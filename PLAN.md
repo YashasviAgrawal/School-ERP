@@ -230,13 +230,13 @@ Acceptance: half-yearly marks entered, published, report card PDF downloaded by 
 
 ### Module 10 — Fees & fee recovery
 **Plan refs:** Phase 4 "fee structures, collection, receipts, online payment, the recovery analytics you designed, and WhatsApp and SMS reminders"; permissions `fees.collect`, `fees.waive`.
-- [ ] Fee heads, structures per class and session, instalments, concessions, late fine
-- [ ] Counter collection (cash, cheque, UPI, card), numbered receipts as PDFs in the worker, cancel with reason, fine waiver (`fees.waive`, audited)
-- [ ] Online payment in the app: Razorpay with the school's own keys (money settles to the school), webhook, reconcile job; test gateway for development
-- [ ] Fee recovery analytics for the principal: collected vs due, ageing buckets, class-wise and defaulter lists, trend
-- [ ] Reminders through the worker: before due and when overdue, by WhatsApp and SMS templates, with a per-family limit
-- [ ] Parent app: dues, pay, receipts
-Acceptance: a parent pays online and gets the receipt; the counter collects with a PDF receipt; the recovery dashboard and a WhatsApp reminder run.
+- [x] Fee heads, structures per class and session, instalments, concessions, late fine
+- [x] Counter collection (cash, cheque, UPI, card), numbered receipts as PDFs in the worker, cancel with reason, fine waiver (`fees.waive`, audited)
+- [x] Online payment in the app: Razorpay with the school's own keys (money settles to the school), webhook, reconcile job; test gateway for development
+- [x] Fee recovery analytics for the principal: collected vs due, ageing buckets, class-wise and defaulter lists, trend
+- [x] Reminders through the worker: before due and when overdue, by WhatsApp and SMS templates, with a per-family limit
+- [x] Parent app: dues, pay, receipts
+Acceptance: a parent pays online and gets the receipt; the counter collects with a PDF receipt; the recovery dashboard and a WhatsApp reminder run. ✅ Checked on 2026-12-21 (see PROGRESS.md): Aarav's father paid the overdue October–December quarter (₹12,000) in the app through the test gateway, came back to "Payment received", opened receipt R/2026-27/00108 as a PDF and got it on WhatsApp; the accountant took Kunal Jain's quarter in cash at the counter and printed receipt R/2026-27/00109; the principal's recovery dashboard showed 83.3% of what has fallen due collected, 19 families behind and the month-by-month chart; and a reminder from the dues list reached Kavya Choudhary's father on WhatsApp.
 
 ---
 

@@ -134,6 +134,8 @@ describe("console: setting up a school", () => {
     expect(items.details.done && items.brand.done && items.plan.done && items.admin.done).toBe(true);
     expect(items["admin-signed-in"].done).toBe(false);
     expect(items.classes).toMatchObject({ done: false, upcoming: null });
+    // the plan has fees: nothing published yet
+    expect(items.fees).toMatchObject({ done: false, upcoming: null });
     const year = await w.db.school(schoolId, (tx) => tx.academicSession.findMany({ where: { schoolId } }));
     expect(year.map((y) => y.status)).toEqual(["current"]);
     const user = await w.db.platform((tx) => tx.user.findUniqueOrThrow({ where: { email: adminEmail } }));

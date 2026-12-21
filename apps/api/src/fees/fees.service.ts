@@ -227,7 +227,8 @@ export class FeesService implements OnModuleInit {
       });
   }
 
-  private queuePdf(schoolId: string, receiptId: string) {
+  /** Queue a receipt's PDF; also used by the reconcile job for receipts whose job was lost. */
+  queuePdf(schoolId: string, receiptId: string) {
     return this.jobs.add("pdf", RECEIPT_JOB, { schoolId, receiptId } satisfies ReceiptJob, { jobId: `fee-receipt-${receiptId}-${Date.now()}` });
   }
 

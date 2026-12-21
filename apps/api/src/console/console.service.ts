@@ -37,7 +37,7 @@ import { FilesService } from "../files/files.service";
 import { FILE_STORE, type FileStore } from "../files/store";
 
 /** The current year's classes and sections, for the set-up checklist. */
-type YearCounts = { year: string; classes: number; sections: number };
+type YearCounts = { year: string; classes: number; sections: number; fee_plans: number };
 
 /** The console user acting, and where the request came from (for the logs). */
 export type Actor = { who: PlatformAccess; ip: string | null; requestId: string | null };
@@ -207,7 +207,9 @@ export class ConsoleService {
       `select y.name as year,
               (select count(*)::int from classes c where c.school_id = y.school_id and c.session_id = y.id) as classes,
               (select count(*)::int from sections x join classes c on c.school_id = x.school_id and c.id = x.class_id
-                where x.school_id = y.school_id and c.session_id = y.id) as sections
+                where x.school_id = y.school_id and c.session_id = y.id) as sections,
+              (select count(*)::int from fee_plans p join classes c on c.school_id = p.school_id and c.id = p.class_id
+                where p.school_id = y.school_id and c.session_id = y.id and p.status = 'published') as fee_plans
          from academic_sessions y
         where y.school_id = $1 and y.status = 'current'`,
       [s.id],
@@ -283,7 +285,18 @@ export class ConsoleService {
           ? `${counts.students} ${counts.students === 1 ? "student" : "students"}, ${counts.parents} ${counts.parents === 1 ? "parent" : "parents"}`
           : "Added in Students, or imported from the Excel template.",
       ),
-      item("fees", "Fee structure", false, "Fee heads and instalments for the year.", "Module 10"),
+      ...(s.plan?.modules.some((m) => m.module === "fees")
+        ? [
+            item(
+              "fees",
+              "Fee structure",
+              Boolean(year?.fee_plans),
+              year?.fee_plans
+                ? `Fees published for ${year.fee_plans} of ${year.classes} ${year.classes === 1 ? "class" : "classes"} in ${year.year}`
+                : "The accounts office sets the fee heads and each class's instalments in Fees, and publishes them.",
+            ),
+          ]
+        : []),
       item("live", "Live", s.status === "active", s.status === "active" ? "The school is live." : "Switch from trial to live when they are ready."),
     ];
   }

@@ -96,6 +96,8 @@ function StudentFeesView({ id }: { id: string }) {
   const t = dues.totals;
   const back = can("fees.view") || can("fees.collect") ? { href: "/fees", label: "Fees" } : { href: "/fee-recovery/dues", label: "Dues & defaulters" };
   const paidPct = t.payable ? Math.min(100, Math.round((t.paid / t.payable) * 100)) : 0;
+  // the next instalment still to fall due (an overdue one is in the Overdue tile)
+  const coming = dues.instalments.find((i) => i.status === "due");
 
   return (
     <div className="pb-10">
@@ -178,7 +180,13 @@ function StudentFeesView({ id }: { id: string }) {
             <p className="text-[13px] font-medium text-muted-foreground">Still to pay</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{rupees(t.due)}</p>
             <p className="mt-1 truncate text-xs text-muted-foreground">
-              {dues.next ? `Next: ${dues.next.name}, ${rupees(dues.next.amount)} by ${shortDay(dues.next.dueOn)}` : t.payable ? "All paid for the year" : "–"}
+              {coming
+                ? `Next: ${coming.name}, ${rupees(coming.balance + coming.fine.owed)} by ${shortDay(coming.dueOn)}`
+                : t.due > 0
+                  ? "Nothing more falls due this year"
+                  : t.payable
+                    ? "All paid for the year"
+                    : "–"}
             </p>
           </Card>
         </div>
@@ -361,7 +369,7 @@ function StudentFeesView({ id }: { id: string }) {
                         <span className="tabular-nums">{rupees(w.amount)}</span>
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        {w.reason} · {w.byName}, {timeAgo(w.createdAt).toLowerCase()}
+                        {w.reason} · {w.byName}, {ago(w.createdAt)}
                       </span>
                     </li>
                   ))}
@@ -522,6 +530,12 @@ function SideCard({ icon: Icon, title, action, children }: { icon: typeof Users;
 }
 
 /** Calls noted by the office and reminders sent, newest first. */
+/** "yesterday", "3 days ago" or the date, to follow a name. */
+function ago(iso: string) {
+  const s = timeAgo(iso);
+  return /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+}
+
 function Timeline({ fees }: { fees: StudentFees }) {
   const items = [
     ...fees.followUps.map((f) => ({ at: f.createdAt, kind: "note" as const, f })),
@@ -546,7 +560,7 @@ function Timeline({ fees }: { fees: StudentFees }) {
               <>
                 <p>{it.f.note}</p>
                 <p className="text-xs text-muted-foreground">
-                  {it.f.byName}, {timeAgo(it.f.createdAt).toLowerCase()}
+                  {it.f.byName}, {ago(it.f.createdAt)}
                   {it.f.promisedOn && (
                     <span className={cn("ml-1 font-medium", it.f.promisedOn < fees.today ? "text-danger" : "text-primary")}>
                       · promised to pay by {shortDay(it.f.promisedOn)}
@@ -562,7 +576,7 @@ function Timeline({ fees }: { fees: StudentFees }) {
                 </p>
                 <p className="text-xs text-muted-foreground">
                   To {pluralize(it.r.sentTo, "parent")}
-                  {it.r.byName ? ` by ${it.r.byName}` : ", sent automatically"}, {timeAgo(it.r.createdAt).toLowerCase()}
+                  {it.r.byName ? ` by ${it.r.byName}` : ", sent automatically"}, {ago(it.r.createdAt)}
                 </p>
               </>
             )}

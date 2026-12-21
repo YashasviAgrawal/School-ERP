@@ -21,6 +21,7 @@ import { DEV_SECRETS_KEY, encryptSecret, hashPassword } from "../src/crypto";
 import { ensureCurrentSession } from "../src/academics";
 import { ensureDefaultRoles } from "../src/roles";
 import { seedExams } from "./seed-exams";
+import { seedFees } from "./seed-fees";
 import { ownerUrl } from "./urls";
 
 /**
@@ -1238,6 +1239,7 @@ async function main() {
   await seedTimetable();
   await seedSyllabus();
   await seedExams();
+  await seedFees();
 }
 
 main().catch((e: unknown) => {

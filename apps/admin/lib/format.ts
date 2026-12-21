@@ -20,7 +20,8 @@ export function timeAgo(iso: string | null | undefined, now = Date.now()) {
   if (secs < 3600) return `${Math.floor(secs / 60)} min ago`;
   if (secs < 86_400) return `${Math.floor(secs / 3600)} h ago`;
   if (indiaDay(new Date(now - 86_400_000)) === indiaDay(iso)) return "Yesterday";
-  if (secs < 7 * 86_400) return `${Math.floor(secs / 86_400)} days ago`;
+  // counted in calendar days, so two days back never reads "1 days ago"
+  if (secs < 7 * 86_400) return `${Math.round((Date.parse(indiaDay(new Date(now))) - Date.parse(indiaDay(iso))) / 86_400_000)} days ago`;
   return formatDate(iso);
 }
 
