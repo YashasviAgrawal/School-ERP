@@ -47,6 +47,7 @@ import { env } from "../config/env";
 import { disposition } from "../files/store";
 import { NoticesModule } from "../notices/notices.controller";
 import { XLSX } from "../people/excel";
+import { RecordAccessService } from "../privacy/access-log.service";
 import { FeesService } from "./fees.service";
 import { messagePage, newNonce, payCsp, payPage } from "./pay-page";
 import { PaymentsService } from "./payments.service";
@@ -210,12 +211,18 @@ export class FeeSetupController {
 /** A student's fees, the counter, receipts and who owes what. */
 @Controller("fees")
 export class FeesController {
-  constructor(private readonly fees: FeesService) {}
+  constructor(
+    private readonly fees: FeesService,
+    private readonly access: RecordAccessService,
+  ) {}
 
   @Permission("fees.view", "recovery.view")
   @Get("students/:id")
-  student(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
-    return this.fees.studentFees(schoolCtx(who, req), id);
+  async student(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    const c = schoolCtx(who, req);
+    const fees = await this.fees.studentFees(c, id);
+    await this.access.record(c, id, "fees");
+    return fees;
   }
 
   @Permission("fees.manage")

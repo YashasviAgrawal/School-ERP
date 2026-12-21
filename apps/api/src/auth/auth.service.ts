@@ -23,6 +23,7 @@ import { OTP_COOLDOWN_SECONDS, SignInLimits } from "./limits";
 import { type Issued, SessionService } from "./sessions";
 import { verifyTotp } from "./totp";
 import { logoUrl, readBrand } from "../platform/brand";
+import { mustAcceptPrivacy } from "../privacy/consent";
 
 export type Meta = { ip: string | null; device: string | null; requestId?: string | null };
 /** What a successful sign-in hands the controller: the body, plus the refresh token for the cookie or the app. */
@@ -261,11 +262,12 @@ export class AuthService {
   }
 
   async me(who: SchoolAccess): Promise<Me> {
-    const [{ user, school, role }, memberships] = await Promise.all([
+    const [{ user, school, role, privacyNeeded }, memberships] = await Promise.all([
       this.db.school(who.schoolId, async (tx) => ({
         user: await tx.user.findUniqueOrThrow({ where: { id: who.userId }, select: { id: true, name: true, email: true, phone: true, passwordHash: true, mustChangePassword: true } }),
         school: await tx.school.findUniqueOrThrow({ where: { id: who.schoolId }, select: { id: true, name: true, code: true, slug: true, brand: true } }),
         role: await tx.role.findUniqueOrThrow({ where: { schoolId_id: { schoolId: who.schoolId, id: who.roleId } }, select: { color: true } }),
+        privacyNeeded: await mustAcceptPrivacy(tx, who),
       })),
       this.db.user(who.userId, (tx) => tx.membership.count({ where: { userId: who.userId, status: "active" } })),
     ]);
@@ -277,6 +279,7 @@ export class AuthService {
       permissions: who.permissions as Record<string, "all" | "assigned">,
       modules: who.modules,
       otherMemberships: Math.max(0, memberships - 1),
+      privacyNeeded,
     };
   }
 

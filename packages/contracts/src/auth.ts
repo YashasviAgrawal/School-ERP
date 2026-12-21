@@ -149,6 +149,8 @@ export const Me = z.object({
   modules: z.array(z.string()),
   /** other schools or roles this person can switch to */
   otherMemberships: z.number().int(),
+  /** a parent who hasn't accepted the current privacy notice: the app shows it before anything else */
+  privacyNeeded: z.boolean(),
 });
 export type Me = z.infer<typeof Me>;
 

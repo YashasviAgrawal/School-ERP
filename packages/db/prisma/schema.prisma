@@ -63,24 +63,26 @@ enum SchoolStatus {
 }
 
 model School {
-  id           String       @id @default(uuid(7)) @db.Uuid
+  id             String       @id @default(uuid(7)) @db.Uuid
   /// what people type in the common app ("STANTHONY")
-  code         String       @unique
+  code           String       @unique
   /// the admin panel lives at <slug>.<ADMIN_BASE_DOMAIN>
-  slug         String       @unique
-  name         String
-  board        String?
-  timezone     String       @default("Asia/Kolkata")
-  status       SchoolStatus @default(trial)
-  planId       String?      @map("plan_id") @db.Uuid
-  customDomain String?      @unique @map("custom_domain")
+  slug           String       @unique
+  name           String
+  board          String?
+  timezone       String       @default("Asia/Kolkata")
+  status         SchoolStatus @default(trial)
+  planId         String?      @map("plan_id") @db.Uuid
+  customDomain   String?      @unique @map("custom_domain")
   /// logo, colours and app name: { "color": "#4338ca", "logoKey": "...", "appName": "..." }
-  brand        Json         @default("{}")
+  brand          Json         @default("{}")
   /// which channels carry each kind of message besides the app: { "notice": { "sms": "no_app", "whatsapp": "never" }, … }
-  notify       Json         @default("{}")
-  address      Json?
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  notify         Json         @default("{}")
+  address        Json?
+  /// who families contact about their data, named in the privacy notice: { "name": "...", "phone": "...", "email": "..." }
+  privacyContact Json?        @map("privacy_contact")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   plan           Plan?               @relation(fields: [planId], references: [id])
   auditLog       AuditLog[]
@@ -103,6 +105,7 @@ model School {
   feeHeads       FeeHead[]
   feeConcessions FeeConcession[]
   feeSettings    FeeSettings?
+  consents       PrivacyConsent[]
 
   @@map("schools")
 }
@@ -189,6 +192,9 @@ model User {
   notifications  Notification[]
   notifyPrefs    NotificationPref[]
   noticeReceipts NoticeReceipt[]
+  consents       PrivacyConsent[]
+  dataRequests   DataRequest[]
+  recordViews    RecordAccess[]
 
   @@map("users")
 }
@@ -322,6 +328,7 @@ model File {
   papers        GeneratedPaper[]     @relation("PaperFile")
   paperKeys     GeneratedPaper[]     @relation("PaperKeyFile")
   feeReceipts   FeeReceipt[]         @relation("FeeReceiptFile")
+  dataCopies    DataRequest[]        @relation("DataCopyFile")
 
   @@unique([schoolId, id])
   @@unique([schoolId, key])
@@ -679,6 +686,8 @@ model Student {
   leftOn         DateTime?     @map("left_on") @db.Date
   leftReason     String?       @map("left_reason")
   photoFileId    String?       @map("photo_file_id") @db.Uuid
+  /// set when the family's request to delete their data was carried out: personal details are gone, records the law needs stay
+  erasedAt       DateTime?     @map("erased_at") @db.Timestamptz(3)
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -698,6 +707,8 @@ model Student {
   feeOrders    FeeOrder[]
   feeReminders FeeReminder[]
   followUps    FeeFollowUp[]
+  accessLog    RecordAccess[]
+  dataRequests DataRequest[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, admissionNo])
@@ -2095,4 +2106,104 @@ model FeeFollowUp {
   @@unique([schoolId, id])
   @@index([schoolId, studentId, createdAt(sort: Desc)])
   @@map("fee_follow_ups")
+}
+
+// ---------------------------------------------------------------------------
+// Privacy (DPDP Act 2023): consent, who opened a child's record, families' requests
+// ---------------------------------------------------------------------------
+
+/// A parent's acceptance of the school's privacy notice: which version, when and from where.
+model PrivacyConsent {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  schoolId   String   @map("school_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  version    String
+  acceptedAt DateTime @default(now()) @map("accepted_at") @db.Timestamptz(3)
+  ip         String?
+  device     String?
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, userId, version])
+  @@map("privacy_consents")
+}
+
+/// A member of staff opening a child's record (profile, documents, fees,
+/// marks, report card). Views within ten minutes of the same thing by the
+/// same person are one row.
+model RecordAccess {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  /// the person and their role as they were then
+  actorName String   @map("actor_name")
+  roleName  String   @map("role_name")
+  /// profile, documents, fees, marks, report_card
+  area      String
+  ip        String?
+  requestId String?  @map("request_id")
+  at        DateTime @default(now()) @db.Timestamptz(3)
+
+  student Student @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId, at(sort: Desc)])
+  @@index([schoolId, userId, at(sort: Desc)])
+  @@index([schoolId, at(sort: Desc)])
+  @@map("record_access_log")
+}
+
+enum DataRequestKind {
+  copy
+  correct
+  erase
+
+  @@map("data_request_kind")
+}
+
+enum DataRequestStatus {
+  open
+  /// a copy being made by the worker
+  working
+  done
+  declined
+
+  @@map("data_request_status")
+}
+
+/// A family asking the school for a copy of their child's data, a
+/// correction, or deletion, and the school's answer.
+model DataRequest {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  schoolId      String            @map("school_id") @db.Uuid
+  studentId     String            @map("student_id") @db.Uuid
+  kind          DataRequestKind
+  status        DataRequestStatus @default(open)
+  requestedById String            @map("requested_by_id") @db.Uuid
+  /// what to correct, or why they ask
+  details       String?
+  /// the school's answer, shown to the family
+  reply         String?
+  handledByName String?           @map("handled_by_name")
+  handledAt     DateTime?         @map("handled_at") @db.Timestamptz(3)
+  /// the copy (a ZIP) for a copy request
+  fileId        String?           @map("file_id") @db.Uuid
+  expiresAt     DateTime?         @map("expires_at") @db.Timestamptz(3)
+  error         String?
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  student     Student @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  requestedBy User    @relation(fields: [requestedById], references: [id], onDelete: Cascade)
+  file        File?   @relation("DataCopyFile", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, status, createdAt(sort: Desc)])
+  @@index([schoolId, studentId])
+  @@index([schoolId, requestedById])
+  @@map("data_requests")
 }

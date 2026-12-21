@@ -148,7 +148,10 @@ beforeAll(async () => {
         expiresAt: new Date(Date.now() + 30 * 60_000),
       },
     });
+    // a request from B's family to delete their child's data, still open
+    const dataRequest = await tx.dataRequest.create({ data: { schoolId: w.B.id, studentId: student.id, kind: "erase", requestedById: w.people.parent.id } });
     return {
+      dataRequest: dataRequest.id,
       feeHead: feeHead.id,
       feeInstalment: feeInstalment.id,
       feeConcession: feeConcession.id,
@@ -198,8 +201,8 @@ afterAll(async () => {
 
 const schoolRoutes = Object.entries(ROUTES).filter(([, r]) => r.kind === "school") as [string, { kind: "school"; probe: Probe }][];
 
-/** Values a probe may send that aren't School B ids (so they may come back in an answer). */
-const fillOnly = (): Record<string, string> => ({ guardianPhone: w.people.parent.phone! });
+/** Values a probe may send that aren't School B ids (so they may come back in an answer): the parent is in both schools. */
+const fillOnly = (): Record<string, string> => ({ guardianPhone: w.people.parent.phone!, parentUser: w.people.parent.id });
 
 function fill(text: string) {
   const values = { ...fillOnly(), ...ids };

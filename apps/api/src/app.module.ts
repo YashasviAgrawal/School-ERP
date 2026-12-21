@@ -25,6 +25,8 @@ import { TimetableModule } from "./timetable/timetable.controller";
 import { SyllabusModule } from "./syllabus/syllabus.controller";
 import { ExamsModule } from "./exams/exams.controller";
 import { FeesModule } from "./fees/fees.controller";
+import { AccessLogModule } from "./privacy/access-log.service";
+import { PrivacyModule } from "./privacy/privacy.controller";
 
 @Module({
   imports: [
@@ -71,6 +73,8 @@ import { FeesModule } from "./fees/fees.controller";
     SyllabusModule,
     ExamsModule,
     FeesModule,
+    AccessLogModule,
+    PrivacyModule,
     JobsModule,
     FilesModule,
     HealthModule,

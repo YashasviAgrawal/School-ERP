@@ -31,6 +31,7 @@ import { ZodPipe } from "../common/zod.pipe";
 import { FilesService } from "../files/files.service";
 import { disposition } from "../files/store";
 import { CertificatesController } from "./certificates.controller";
+import { RecordAccessService } from "../privacy/access-log.service";
 import { CertificatesService } from "./certificates.service";
 import { XLSX } from "./excel";
 import { ImportService } from "./import.service";
@@ -41,7 +42,10 @@ const LookupQuery = z.object({ phone: Phone });
 
 @Controller("students")
 export class StudentsController {
-  constructor(private readonly students: StudentsService) {}
+  constructor(
+    private readonly students: StudentsService,
+    private readonly access: RecordAccessService,
+  ) {}
 
   @Permission("students.view")
   @Get()
@@ -72,8 +76,11 @@ export class StudentsController {
 
   @Permission("students.view")
   @Get(":id")
-  get(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
-    return this.students.get(schoolCtx(who, req), id);
+  async get(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    const c = schoolCtx(who, req);
+    const student = await this.students.get(c, id);
+    await this.access.record(c, student.id, "profile");
+    return student;
   }
 
   @Permission("students.manage")
@@ -149,8 +156,11 @@ export class StudentsController {
 
   @Permission("students.manage")
   @Get(":id/documents/:docId/url")
-  documentUrl(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Param("docId") docId: string) {
-    return this.students.documentUrl(schoolCtx(who, req), id, docId);
+  async documentUrl(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Param("docId") docId: string) {
+    const c = schoolCtx(who, req);
+    const link = await this.students.documentUrl(c, id, docId);
+    await this.access.record(c, id, "documents");
+    return link;
   }
 }
 

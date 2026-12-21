@@ -25,11 +25,12 @@ export const PERMISSION_GROUPS = [
     key: "school",
     module: "core",
     name: "School and access",
-    description: "School profile, roles and who can do what, and the audit log.",
+    description: "School profile, roles and who can do what, the audit log and privacy requests.",
     permissions: [
       { key: "settings.manage", label: "Change school settings", description: "School profile, logo, colours and academic year." },
       { key: "roles.manage", label: "Manage roles and team access", description: "Create roles, choose their permissions and give people roles." },
       { key: "audit.view", label: "See the audit log", description: "Who changed what, and when, with the before and after." },
+      { key: "privacy.manage", label: "Handle privacy requests", description: "Families' requests for a copy of their data, a correction or deletion, and who opened a child's record." },
     ],
   },
   {
@@ -237,6 +238,7 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
     editable: true,
     grants: all([
       "audit.view",
+      "privacy.manage",
       "students.view",
       "guardians.view",
       "staff.view",

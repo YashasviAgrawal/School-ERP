@@ -44,6 +44,8 @@ export async function startWorker() {
   await platform.upsertJobScheduler("attendance-alerts", { every: 60_000 }, { name: "attendance-alerts", data: {} });
   // finished school exports are deleted after their keep date (03:17 India time)
   await platform.upsertJobScheduler("expire-exports", { pattern: "17 3 * * *", tz: "Asia/Kolkata" }, { name: "expire-exports", data: {} });
+  // families' data copies are deleted after their keep date (03:23 India time)
+  await platform.upsertJobScheduler("expire-data-copies", { pattern: "23 3 * * *", tz: "Asia/Kolkata" }, { name: "expire-data-copies", data: {} });
   // online payments whose confirmation never arrived are checked with the gateway; stale ones close
   await platform.upsertJobScheduler("fee-orders-reconcile", { every: 5 * 60_000 }, { name: "fee-orders-reconcile", data: {} });
   // fee reminders before a due date and while overdue, once a day (10:13 India time)

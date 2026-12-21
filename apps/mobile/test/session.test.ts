@@ -9,6 +9,7 @@ const me = (name = "Sunita Verma") => ({
   permissions: {},
   modules: ["attendance"],
   otherMemberships: 0,
+  privacyNeeded: false,
 });
 
 function memoryStore(initial: string | null = null) {

@@ -13,6 +13,7 @@ import { letterheadOf } from "../files/pdf-kit";
 import { FILE_STORE, type FileStore } from "../files/store";
 import { JobsService } from "../jobs/jobs.service";
 import { processor } from "../jobs/processors";
+import { RecordAccessService } from "../privacy/access-log.service";
 import { teachingOf } from "../syllabus/teaching";
 import { myStudent } from "../timetable/family";
 import { type ReportCardData, reportCardPdf } from "./report-card-pdf";
@@ -41,6 +42,7 @@ export class ReportCardsService implements OnModuleInit {
     @Inject(DB) private readonly db: Db,
     @Inject(FILE_STORE) private readonly store: FileStore,
     private readonly jobs: JobsService,
+    private readonly access: RecordAccessService,
   ) {}
 
   onModuleInit() {
@@ -213,6 +215,7 @@ export class ReportCardsService implements OnModuleInit {
       const r = await this.card(tx, c.who.schoolId, id);
       const visible = await this.visibleSections(tx, c, r.exam.sessionId);
       if (visible && !visible.includes(r.sectionId)) throw Errors.notFound("Report card");
+      await this.access.record(c, r.studentId, "report_card", tx);
       return r;
     });
     return this.link(r);
