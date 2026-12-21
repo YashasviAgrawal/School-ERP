@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 import type { ColorValue } from "react-native";
+import { PrivacyGate } from "../../src/components/privacy-notice";
 import { Offline, Splash } from "../../src/components/session-states";
 import { useT } from "../../src/i18n";
 import { TABS, homeKind } from "../../src/lib/home-features";
@@ -29,11 +30,14 @@ export default function TabsLayout() {
   const t = useT();
   const signedIn = state.status === "signed_in";
   const unread = useUnread(signedIn);
-  usePush(me?.membershipId ?? null);
+  // no push sign-up until a parent has accepted the privacy notice
+  usePush(me && !me.privacyNeeded ? me.membershipId : null);
 
   if (state.status === "loading") return <Splash />;
   if (state.status === "offline") return <Offline />;
   if (!me) return <Redirect href="/" />;
+  // a parent reads and accepts the privacy notice before anything else
+  if (me.privacyNeeded) return <PrivacyGate />;
 
   const kind = homeKind(me);
   const shown = new Set(TABS[kind].filter((k) => k !== "notices" || me.modules.includes("notices")));

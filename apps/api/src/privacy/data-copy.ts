@@ -1,6 +1,7 @@
 import { createWriteStream } from "node:fs";
 import type { Readable } from "node:stream";
 import {
+  GENDER_LABEL,
   ATTENDANCE_LABEL,
   type AttendanceStatus,
   CERTIFICATE_LABEL,
@@ -54,7 +55,7 @@ export async function gatherCopy(tx: Tx, schoolId: string, studentId: string, re
       ["Name", s.name],
       ["Admission number", s.admissionNo],
       ["Date of birth", isoDay(s.dateOfBirth)],
-      ["Gender", s.gender],
+      ["Gender", s.gender ? GENDER_LABEL[s.gender] : null],
       ["Admitted on", isoDay(s.admissionDate)],
       ["Blood group", s.bloodGroup],
       ["Category", s.category],

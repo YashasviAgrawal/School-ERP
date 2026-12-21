@@ -241,11 +241,11 @@ Acceptance: a parent pays online and gets the receipt; the counter collects with
 ---
 
 ## 4. Cross-cutting checklist
-- [ ] Cross-school test suite in CI covering every route (Lock 3)
+- [x] Cross-school test suite in CI covering every route (Lock 3)
 - [ ] Sentry hooks (API, admin, mobile) tagged with `school_id` and role — behind `SENTRY_DSN`
-- [ ] Structured JSON logs with request id and `school_id`
-- [ ] `/api/v2/health` for the uptime check
+- [x] Structured JSON logs with request id and `school_id`
+- [x] `/api/v2/health` for the uptime check
 - [ ] Backups runbook: RDS PITR 14 days, nightly `pg_dump` to a second region (90 days), quarterly restore drill, one-school export
 - [ ] Deploy: Docker images, compose on one EC2 with Nginx + Let's Encrypt, GitHub Actions deploy by SSH; 50+ schools path documented
 - [ ] Porting playbook for moving the live VPS ERP (`/api/v2` proxy, shared JWT, module order)
-- [ ] DPDP: privacy notice on first parent login, staff access log, data export and deletion on request
+- [x] DPDP: privacy notice on first parent login, staff access log, data export and deletion on request

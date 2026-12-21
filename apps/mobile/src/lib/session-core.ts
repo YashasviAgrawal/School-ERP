@@ -128,6 +128,11 @@ export function createSession(o: SessionOptions) {
       return started;
     },
 
+    /** The person changed on the server (the privacy notice accepted, say): show the fresh details. */
+    setMe(me: Me) {
+      if (state.status === "signed_in") set({ status: "signed_in", me });
+    },
+
     /** Try again after "offline". */
     async retry() {
       set({ status: "loading" });

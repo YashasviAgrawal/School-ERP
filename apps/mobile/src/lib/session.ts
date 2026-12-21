@@ -25,5 +25,6 @@ export function useSession() {
     signOutEverywhere: session.signOutEverywhere.bind(session),
     switchTo: session.switchTo.bind(session),
     retry: session.retry.bind(session),
+    setMe: session.setMe.bind(session),
   };
 }

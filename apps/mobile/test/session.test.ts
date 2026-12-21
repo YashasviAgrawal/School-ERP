@@ -181,6 +181,20 @@ describe("app session", () => {
     expect(s.getState()).toMatchObject({ status: "signed_in", me: { user: { name: "At the other school" } } });
   });
 
+  it("takes fresh details from the server, and only while signed in", async () => {
+    const store = memoryStore();
+    const { fetch } = fakeApi({});
+    const s = make(store, fetch);
+    s.setMe(me("Too early"));
+    expect(s.getState().status).toBe("loading");
+    await s.signedIn({ status: "signed_in", tokens: tokens(1), me: { ...me(), privacyNeeded: true } });
+    let told = 0;
+    s.subscribe(() => told++);
+    s.setMe(me("After the notice"));
+    expect(told).toBe(1);
+    expect(s.getState()).toMatchObject({ status: "signed_in", me: { privacyNeeded: false, user: { name: "After the notice" } } });
+  });
+
   it("on the web build, leaves the refresh token to the httpOnly cookie", async () => {
     const store = memoryStore();
     const { fetch, calls } = fakeApi({ "/auth/refresh": () => json(200, { tokens: { ...tokens(1), refreshToken: undefined }, me: me() }) });

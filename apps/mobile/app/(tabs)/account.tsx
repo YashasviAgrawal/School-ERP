@@ -92,6 +92,9 @@ function AccountFor({ me }: { me: Me }) {
           hint={t("account.notificationsHint")}
           onPress={() => router.push("/settings/notifications")}
         />
+        {me.role.audience === "parent" ? (
+          <Row icon="shield-checkmark-outline" title={t("account.privacy")} hint={t("account.privacyHint")} onPress={() => router.push("/privacy")} divider />
+        ) : null}
         {me.otherMemberships > 0 ? (
           <Row icon="swap-horizontal" title={t("account.switch", { n: me.otherMemberships + 1 })} onPress={() => setSwitching(true)} divider />
         ) : null}
