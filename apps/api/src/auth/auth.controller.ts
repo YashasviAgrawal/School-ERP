@@ -214,8 +214,18 @@ export class AuthController {
   @Throttle(SIGN_IN_LIMIT)
   @Put("password")
   @HttpCode(204)
-  async changePassword(@Member() who: SchoolAccess, @Body(new ZodPipe(ChangePassword)) body: { current?: string; next: string }, @Req() req: Request) {
+  async changePassword(@Member() who: SchoolAccess, @Body(new ZodPipe(ChangePassword)) body: { current?: string; code?: string; next: string }, @Req() req: Request) {
     await this.auth.changePassword(who, body, meta(req));
+  }
+
+  /** A code by SMS to the person's own mobile, to set a new password without the forgotten one. */
+  @TemporaryPasswordOk()
+  @SignedIn()
+  @Throttle(SIGN_IN_LIMIT)
+  @Post("password/code")
+  @HttpCode(200)
+  requestPasswordCode(@Member() who: SchoolAccess): Promise<OtpSent> {
+    return this.auth.requestPasswordCode(who);
   }
 }
 

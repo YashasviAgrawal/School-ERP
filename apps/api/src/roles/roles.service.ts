@@ -356,12 +356,12 @@ export class RolesService {
   async setMemberPassword(c: Ctx, id: string): Promise<MemberPassword> {
     const m = await this.run(c, (tx) => this.findMember(tx, c.who.schoolId, id));
     if (m.role.audience !== "staff") throw Errors.validation("Students' and parents' sign-in is managed from their admission record.");
-    if (m.userId === c.who.userId) throw Errors.validation("Change your own password in Account.");
+    if (m.userId === c.who.userId) throw Errors.validation("Change your own password in My profile.");
     const elsewhere = await this.db.user(m.userId, (tx) => tx.membership.count({ where: { userId: m.userId, schoolId: { not: c.who.schoolId } } }));
     if (elsewhere > 0) {
       throw new AppError(
         "USES_ANOTHER_SCHOOL",
-        `${m.user.name} also uses another school, so their password is theirs to change. ${m.user.phone ? "They can sign in with an SMS code to their mobile number and choose a new one in Account." : "Their account has no mobile number for an SMS code, so ask support to help."}`,
+        `${m.user.name} also uses another school, so their password is theirs to change. ${m.user.phone ? "They can sign in with an SMS code to their mobile number, then set a new one in My profile with a code instead of the old password." : "Their account has no mobile number for an SMS code, so ask support to help."}`,
         HttpStatus.CONFLICT,
       );
     }

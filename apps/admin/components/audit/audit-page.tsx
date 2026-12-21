@@ -310,7 +310,7 @@ function sentence(it: AuditEntryView): React.ReactNode {
     case "auth.sign_in":
       return <>signed in {typeof a.method === "string" ? (METHODS[a.method] ?? "") : ""}</>;
     case "auth.password_changed":
-      return "changed their password";
+      return a.with === "sms_code" ? "set a new password with an SMS code (forgot the old one)" : "changed their password";
     case "auth.password_set":
       return "set a password";
     case "role.create":

@@ -2,6 +2,10 @@ import type { INestApplication } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatPhone, todayIn } from "@erp/contracts";
 import { hashPassword } from "@erp/db";
+import type { Redis } from "ioredis";
+import { REDIS } from "../src/common/redis.module";
+import { env } from "../src/config/env";
+import { ConsoleSmsSender, SMS_SENDER } from "../src/notify/sms";
 import { startApp } from "./app";
 import { PASSWORD, client, signIn, world, type World } from "./world";
 
@@ -14,6 +18,7 @@ let app: INestApplication;
 let w: World;
 let api: ReturnType<typeof client>;
 let admin: string;
+let sms: ConsoleSmsSender;
 
 const auth = (t: string) => ({ authorization: `Bearer ${t}` });
 const audit = (action: string) => api.get(`/api/v2/audit?action=${action}`).set(auth(admin));
@@ -22,6 +27,7 @@ beforeAll(async () => {
   app = await startApp();
   w = await world();
   api = client(app);
+  sms = app.get(SMS_SENDER);
   admin = (await signIn(app, w.people.adminA.email!)).accessToken;
 });
 afterAll(async () => {
@@ -63,7 +69,7 @@ describe("a new password for a member of staff", () => {
   it("refuses your own password (Account), parents and students, and teachers without the permission", async () => {
     const own = await api.post(`/api/v2/team/${w.m.adminA.id}/password`).set(auth(admin));
     expect(own.status).toBe(422);
-    expect(own.body.error.message).toBe("Change your own password in Account.");
+    expect(own.body.error.message).toBe("Change your own password in My profile.");
     for (const m of [w.m.parentA.id, w.m.studentA.id]) {
       const res = await api.post(`/api/v2/team/${m}/password`).set(auth(admin));
       expect(res.status).toBe(422);
@@ -83,6 +89,68 @@ describe("a new password for a member of staff", () => {
     expect(res.body.error.message).toMatch(/^Accountant B also uses another school/);
     const still = await api.post("/api/v2/auth/password").send({ identifier: w.people.accountantB.email, password: PASSWORD, surface: "admin", client: "app" });
     expect(still.status).toBe(200);
+  });
+});
+
+describe("a forgotten password of your own", () => {
+  const codeFor = (phone: string) => /(\d{6})/.exec(sms.lastTo(phone)?.text ?? "")?.[1];
+
+  it("is replaced with a code by SMS to your own mobile in place of the old password", async () => {
+    const phone = w.people.teacherA.phone!;
+    const me = await signIn(app, phone);
+    const other = await signIn(app, phone);
+    const sent = await api.post("/api/v2/auth/password/code").set(auth(me.accessToken)).send({});
+    expect(sent.status).toBe(200);
+    expect(sent.body).toEqual({ sent: true, resendIn: 30, expiresIn: 300 });
+    expect(sms.lastTo(phone)!.dltTemplateId).toBe(env().SMS_DLT_OTP_TEMPLATE_ID);
+    const code = codeFor(phone)!;
+
+    const without = await api.put("/api/v2/auth/password").set(auth(me.accessToken)).send({ next: "NewSecret123" });
+    expect(without.status).toBe(422);
+    expect(without.body.error.code).toBe("WRONG_PASSWORD");
+    const wrong = await api
+      .put("/api/v2/auth/password")
+      .set(auth(me.accessToken))
+      .send({ code: code === "000000" ? "111111" : "000000", next: "NewSecret123" });
+    expect(wrong.status).toBe(401);
+    expect(wrong.body.error.code).toBe("WRONG_CODE");
+
+    const ok = await api.put("/api/v2/auth/password").set(auth(me.accessToken)).send({ code, next: "NewSecret123" });
+    expect(ok.status).toBe(204);
+    const reused = await api.put("/api/v2/auth/password").set(auth(me.accessToken)).send({ code, next: "Another123" });
+    expect(reused.status).toBe(401);
+
+    const old = await api.post("/api/v2/auth/password").send({ identifier: phone, password: PASSWORD, surface: "app", client: "app" });
+    expect(old.status).toBe(401);
+    const fresh = await api.post("/api/v2/auth/password").send({ identifier: phone, password: "NewSecret123", surface: "app", client: "app" });
+    expect(fresh.status).toBe(200);
+    // the other device signs in again; this one stays
+    expect((await api.post("/api/v2/auth/refresh").send({ refreshToken: other.refreshToken })).status).toBe(401);
+    expect((await api.post("/api/v2/auth/refresh").send({ refreshToken: me.refreshToken })).status).toBe(200);
+
+    const log = await audit("auth.password_changed");
+    expect(log.body.items[0]).toMatchObject({ action: "auth.password_changed", after: { with: "sms_code" } });
+
+    const passwordHash = await hashPassword(PASSWORD);
+    await w.db.platform((tx) => tx.user.update({ where: { id: w.people.teacherA.id }, data: { passwordHash } }));
+    await app.get<Redis>(REDIS).del(`erp:auth:otp:cool:${phone}`, `erp:auth:otp:hour:${phone}`);
+  });
+
+  it("needs a mobile number on the account, and waits between codes", async () => {
+    const noPhone = (await signIn(app, w.people.adminB.email!)).accessToken;
+    const res = await api.post("/api/v2/auth/password/code").set(auth(noPhone)).send({});
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe("NO_MOBILE");
+
+    const phone = w.people.teacherA.phone!;
+    const teacher = (await signIn(app, phone)).accessToken;
+    expect((await api.post("/api/v2/auth/password/code").set(auth(teacher)).send({})).status).toBe(200);
+    const again = await api.post("/api/v2/auth/password/code").set(auth(teacher)).send({});
+    expect(again.status).toBe(429);
+    expect(again.body.error.details.resendIn).toBeGreaterThan(0);
+    await app.get<Redis>(REDIS).del(`erp:auth:otp:cool:${phone}`, `erp:auth:otp:hour:${phone}`);
+
+    expect((await api.post("/api/v2/auth/password/code").send({})).status).toBe(401);
   });
 });
 

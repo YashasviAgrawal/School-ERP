@@ -77,20 +77,58 @@ export class AuthService {
       throw new AppError("RATE_LIMITED", `Please wait ${wait} seconds before asking for another code.`, HttpStatus.TOO_MANY_REQUESTS, { resendIn: wait });
     }
     const user = await this.db.platform((tx) => tx.user.findUnique({ where: { phone: input.phone }, select: { id: true, active: true } }));
-    if (user?.active && (await this.choices(user.id, input.surface)).length > 0) {
-      const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-      await this.db.platform(async (tx) => {
-        await tx.otpCode.updateMany({ where: { phone: input.phone, consumedAt: null }, data: { consumedAt: new Date() } });
-        await tx.otpCode.create({ data: { phone: input.phone, codeHash: this.codeHash(input.phone, code), expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000) } });
-      });
-      await this.sms.send({
-        to: input.phone,
-        text: `${code} is your School ERP sign-in code. It works for ${OTP_MINUTES} minutes. Do not share it with anyone.`,
-        dltTemplateId: env().SMS_DLT_OTP_TEMPLATE_ID,
-        senderId: env().SMS_SENDER_ID,
-      });
-    }
+    if (user?.active && (await this.choices(user.id, input.surface)).length > 0) await this.sendCode(input.phone);
     return { sent: true, resendIn: OTP_COOLDOWN_SECONDS, expiresIn: OTP_MINUTES * 60 };
+  }
+
+  /**
+   * A code to the signed-in person's own mobile, to set a new password when
+   * they've forgotten the current one (they may have signed in with a code).
+   * The same code and SMS template as signing in, under the same limits.
+   */
+  async requestPasswordCode(who: SchoolAccess): Promise<OtpSent> {
+    const user = await this.db.platform((tx) => tx.user.findUniqueOrThrow({ where: { id: who.userId }, select: { phone: true } }));
+    if (!user.phone) {
+      throw new AppError("NO_MOBILE", "Your account has no mobile number for a code. Ask the school admin to set a new password for you.", HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+    const wait = await this.limits.otpSend(user.phone);
+    if (wait > 0) {
+      throw new AppError("RATE_LIMITED", `Please wait ${wait} seconds before asking for another code.`, HttpStatus.TOO_MANY_REQUESTS, { resendIn: wait });
+    }
+    await this.sendCode(user.phone);
+    return { sent: true, resendIn: OTP_COOLDOWN_SECONDS, expiresIn: OTP_MINUTES * 60 };
+  }
+
+  private async sendCode(phone: string) {
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    await this.db.platform(async (tx) => {
+      await tx.otpCode.updateMany({ where: { phone, consumedAt: null }, data: { consumedAt: new Date() } });
+      await tx.otpCode.create({ data: { phone, codeHash: this.codeHash(phone, code), expiresAt: new Date(Date.now() + OTP_MINUTES * 60_000) } });
+    });
+    await this.sms.send({
+      to: phone,
+      text: `${code} is your School ERP sign-in code. It works for ${OTP_MINUTES} minutes. Do not share it with anyone.`,
+      dltTemplateId: env().SMS_DLT_OTP_TEMPLATE_ID,
+      senderId: env().SMS_SENDER_ID,
+    });
+  }
+
+  /** Uses up the number's latest code if it matches; a wrong one counts against it. */
+  private consumeCode(phone: string, code: string): Promise<boolean> {
+    return this.db.platform(async (tx) => {
+      const otp = await tx.otpCode.findFirst({
+        where: { phone, consumedAt: null, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: "desc" },
+      });
+      if (!otp || otp.attempts >= OTP_TRIES) return false;
+      if (otp.codeHash !== this.codeHash(phone, code)) {
+        const attempts = otp.attempts + 1;
+        await tx.otpCode.update({ where: { id: otp.id }, data: { attempts, consumedAt: attempts >= OTP_TRIES ? new Date() : null } });
+        return false;
+      }
+      await tx.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } });
+      return true;
+    });
   }
 
   private codeHash(phone: string, code: string) {
@@ -99,20 +137,9 @@ export class AuthService {
 
   async verifyOtp(input: { phone: string; code: string; surface: Surface; client: ClientKind; school?: string }, meta: Meta): Promise<SignedIn> {
     await this.limits.assertOpen("otp", input.phone);
-    const result = await this.db.platform(async (tx) => {
-      const otp = await tx.otpCode.findFirst({
-        where: { phone: input.phone, consumedAt: null, expiresAt: { gt: new Date() } },
-        orderBy: { createdAt: "desc" },
-      });
-      if (!otp || otp.attempts >= OTP_TRIES) return null;
-      if (otp.codeHash !== this.codeHash(input.phone, input.code)) {
-        const attempts = otp.attempts + 1;
-        await tx.otpCode.update({ where: { id: otp.id }, data: { attempts, consumedAt: attempts >= OTP_TRIES ? new Date() : null } });
-        return null;
-      }
-      await tx.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } });
-      return tx.user.findUnique({ where: { phone: input.phone }, select: { id: true, active: true } });
-    });
+    const result = (await this.consumeCode(input.phone, input.code))
+      ? await this.db.platform((tx) => tx.user.findUnique({ where: { phone: input.phone }, select: { id: true, active: true } }))
+      : null;
     if (!result?.active) {
       await this.limits.fail("otp", input.phone);
       throw wrongCode();
@@ -350,9 +377,19 @@ export class AuthService {
     });
   }
 
-  async changePassword(who: SchoolAccess, input: { current?: string; next: string }, meta: Meta) {
-    const user = await this.db.platform((tx) => tx.user.findUniqueOrThrow({ where: { id: who.userId }, select: { passwordHash: true } }));
-    if (user.passwordHash) {
+  async changePassword(who: SchoolAccess, input: { current?: string; code?: string; next: string }, meta: Meta) {
+    const user = await this.db.platform((tx) => tx.user.findUniqueOrThrow({ where: { id: who.userId }, select: { passwordHash: true, phone: true } }));
+    const byCode = Boolean(user.passwordHash && input.code !== undefined);
+    if (byCode) {
+      // a forgotten password: a code to their own mobile proves it's them, as it does at sign-in
+      if (!user.phone) throw wrongCode();
+      await this.limits.assertOpen("otp", user.phone);
+      if (!(await this.consumeCode(user.phone, input.code!))) {
+        await this.limits.fail("otp", user.phone);
+        throw wrongCode();
+      }
+      await this.limits.clear("otp", user.phone);
+    } else if (user.passwordHash) {
       if (!input.current || !(await verifyPassword(input.current, user.passwordHash))) {
         throw new AppError("WRONG_PASSWORD", "Your current password isn't right.", HttpStatus.UNPROCESSABLE_ENTITY);
       }
@@ -371,6 +408,7 @@ export class AuthService {
           action: user.passwordHash ? "auth.password_changed" : "auth.password_set",
           entity: "user",
           entityId: who.userId,
+          after: byCode ? { with: "sms_code" } : undefined,
           actorId: who.userId,
           ip: meta.ip,
           requestId: meta.requestId,

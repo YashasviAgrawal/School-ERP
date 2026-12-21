@@ -172,7 +172,16 @@ export type SignInResult = z.infer<typeof SignInResult>;
 export const RefreshResult = z.object({ tokens: SessionTokens, me: Me });
 export type RefreshResult = z.infer<typeof RefreshResult>;
 
-export const ChangePassword = z.object({ current: z.string().max(128).optional(), next: NewPassword });
+/** `code`: a code sent by SMS to the person's own mobile, in place of a forgotten current password. */
+export const ChangePassword = z.object({
+  current: z.string().max(128).optional(),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Enter the 6-digit code.")
+    .optional(),
+  next: NewPassword,
+});
 export type ChangePassword = z.input<typeof ChangePassword>;
 
 export const DeviceSession = z.object({

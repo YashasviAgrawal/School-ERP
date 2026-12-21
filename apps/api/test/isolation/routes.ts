@@ -61,6 +61,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/auth/devices": { kind: "self", why: "The person's devices in the token's school." },
   "POST /api/v2/auth/sign-out-everywhere": { kind: "self", why: "The person's devices in the token's school." },
   "PUT /api/v2/auth/password": { kind: "self", why: "The person's own password." },
+  "POST /api/v2/auth/password/code": { kind: "self", why: "A code to the person's own mobile, never a number from the body." },
   "DELETE /api/v2/auth/devices/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/auth/devices/{device}" } },
 
   "GET /api/v2/platform/auth/me": { kind: "platform", why: "The console user of the token." },

@@ -2,7 +2,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, KeyRound, Laptop, LogOut, Mail, Phone, School, Smartphone } from "lucide-react";
-import { formatPhone, NewPassword, type DeviceSession } from "@erp/contracts";
+import { formatPhone, NewPassword, type DeviceSession, type OtpSent } from "@erp/contracts";
 import {
   Avatar,
   Badge,
@@ -29,6 +29,7 @@ import { timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { Note, RoleBadge } from "../bits";
+import { OtpInput } from "../otp-input";
 
 export function AccountPage() {
   const { me } = useSession();
@@ -61,7 +62,7 @@ export function AccountPage() {
           <p className="border-t px-6 py-3 text-xs text-muted-foreground">To change your name, email or mobile number, ask your school admin.</p>
         </Card>
 
-        <PasswordCard hasPassword={me.user.hasPassword} onChanged={() => void devices.reload()} />
+        <PasswordCard hasPassword={me.user.hasPassword} phone={me.user.phone} onChanged={() => void devices.reload()} />
 
         <DevicesCard devices={devices} />
       </div>
@@ -81,24 +82,53 @@ function Detail({ icon: Icon, label, value }: { icon: typeof Mail; label: string
   );
 }
 
-function PasswordCard({ hasPassword, onChanged }: { hasPassword: boolean; onChanged: () => void }) {
+function PasswordCard({ hasPassword, phone, onChanged }: { hasPassword: boolean; phone: string | null; onChanged: () => void }) {
   const session = useSession();
   const [v, setV] = React.useState({ current: "", next: "", again: "" });
   const [show, setShow] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // forgot the current password: a code to their own mobile instead
+  const [byCode, setByCode] = React.useState(false);
+  const [code, setCode] = React.useState("");
+  const [sending, setSending] = React.useState(false);
+  const [wait, setWait] = React.useState(0);
+  React.useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const sendCode = async () => {
+    setSending(true);
+    setError(null);
+    try {
+      const r = await api.post<OtpSent>("/auth/password/code", {});
+      setByCode(true);
+      setCode("");
+      setWait(r.resendIn);
+      toast.success(`Code sent to ${formatPhone(phone)}`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSending(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (hasPassword && !v.current) return setError("Enter your current password.");
+    if (hasPassword && byCode && code.length !== 6) return setError("Enter the 6-digit code from the SMS.");
+    if (hasPassword && !byCode && !v.current) return setError("Enter your current password.");
     const check = NewPassword.safeParse(v.next);
     if (!check.success) return setError(check.error.issues[0]?.message ?? "Choose another password.");
     if (v.next !== v.again) return setError("The two new passwords don't match.");
     setBusy(true);
     setError(null);
     try {
-      await api.put("/auth/password", { current: hasPassword ? v.current : undefined, next: v.next });
+      await api.put("/auth/password", hasPassword && byCode ? { code, next: v.next } : { current: hasPassword ? v.current : undefined, next: v.next });
       setV({ current: "", next: "", again: "" });
+      setByCode(false);
+      setCode("");
       toast.success(hasPassword ? "Password changed. Your other devices are signed out." : "Password set. You can now sign in with it.");
       await session.reload();
       onChanged();
@@ -124,10 +154,46 @@ function PasswordCard({ hasPassword, onChanged }: { hasPassword: boolean; onChan
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid items-start gap-4 sm:grid-cols-2" noValidate>
-          {hasPassword && (
-            <Field label="Current password" className="sm:col-span-2">
+          {hasPassword && !byCode && (
+            <Field
+              label="Current password"
+              className="sm:col-span-2"
+              hint={
+                phone ? (
+                  <button type="button" className="font-medium text-primary hover:underline disabled:opacity-60" onClick={() => void sendCode()} disabled={sending}>
+                    {sending ? "Sending a code…" : `Forgot it? Get a code by SMS to ${formatPhone(phone)} instead`}
+                  </button>
+                ) : (
+                  "Forgot it? Ask the school admin to set a new password for you (Team access)."
+                )
+              }
+            >
               <Input type={type} value={v.current} onChange={(e) => setV({ ...v, current: e.target.value })} autoComplete="current-password" className="sm:max-w-[calc(50%-0.5rem)]" />
             </Field>
+          )}
+          {hasPassword && byCode && (
+            <div className="space-y-2 sm:col-span-2">
+              <div className="text-sm font-medium">Code sent to {formatPhone(phone)}</div>
+              <div className="max-w-xs">
+                <OtpInput value={code} onChange={setCode} />
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <button type="button" className="font-medium text-primary hover:underline disabled:text-muted-foreground disabled:no-underline" onClick={() => void sendCode()} disabled={wait > 0 || sending}>
+                  {wait > 0 ? `Send again in ${wait} s` : "Send again"}
+                </button>
+                <button
+                  type="button"
+                  className="font-medium hover:underline"
+                  onClick={() => {
+                    setByCode(false);
+                    setCode("");
+                    setError(null);
+                  }}
+                >
+                  Use my current password instead
+                </button>
+              </div>
+            </div>
           )}
           <Field label="New password" hint="8 or more characters, with letters and a number.">
             <Input type={type} value={v.next} onChange={(e) => setV({ ...v, next: e.target.value })} autoComplete="new-password" />
