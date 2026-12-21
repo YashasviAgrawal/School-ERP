@@ -472,14 +472,15 @@ export class RolloverService {
           await switchOffSignIn(tx, schoolId, e.student.admissionNo, "student_left");
           for (const g of e.student.guardians) parents.add(g.userId);
         }
-        // next year's roll numbers, in name order in each section
+        // next year's roll numbers, in name order in each section (the promoted and those admitted ahead
+        // together), after any a section already has
         const placed = await tx.enrolment.findMany({ where: { schoolId, sessionId: to.id }, include: { student: { select: { name: true } } } });
         const bySection = new Map<string, typeof placed>();
         for (const e of placed) bySection.set(e.sectionId, [...(bySection.get(e.sectionId) ?? []), e]);
         for (const list of bySection.values()) {
-          if (list.some((e) => e.rollNo != null)) continue;
-          const sorted = list.sort((a, b) => a.student.name.localeCompare(b.student.name));
-          for (const [i, e] of sorted.entries()) await tx.enrolment.update({ where: { id: e.id }, data: { rollNo: i + 1 } });
+          const from = Math.max(0, ...list.map((e) => e.rollNo ?? 0));
+          const sorted = list.filter((e) => e.rollNo == null).sort((a, b) => a.student.name.localeCompare(b.student.name));
+          for (const [i, e] of sorted.entries()) await tx.enrolment.update({ where: { id: e.id }, data: { rollNo: from + i + 1 } });
         }
         await tx.academicSession.update({ where: { id: from.id }, data: { status: "closed" } });
         await tx.academicSession.update({ where: { id: to.id }, data: { status: "current" } });

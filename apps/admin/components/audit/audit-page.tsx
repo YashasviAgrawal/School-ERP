@@ -403,6 +403,7 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
         <>
           admitted {who}
           {cls && <> into {cls}</>}
+          {str(a.year) && <> for {str(a.year)}</>}
           {str(a.admissionNo) && <> as {str(a.admissionNo)}</>}
         </>
       );
@@ -413,6 +414,7 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
         <>
           moved {who}
           {cls && <> to {cls}</>}
+          {str(a.year) && <> for {str(a.year)}</>}
         </>
       );
     case "student.status":

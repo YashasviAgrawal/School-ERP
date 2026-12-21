@@ -171,6 +171,10 @@ function Profile({ id }: { id: string }) {
                   {s.classLabel}
                   {s.rollNo !== null ? ` · Roll ${s.rollNo}` : ""}
                 </Badge>
+              ) : s.joining ? (
+                <Badge tone="info" className="text-[13px]">
+                  Joins {s.joining.classLabel} in {s.joining.year}
+                </Badge>
               ) : (
                 <span>Not in a section this year</span>
               )}

@@ -261,7 +261,13 @@ const RELATION: Record<string, Key> = { Father: "relation.father", Mother: "rela
 
 function Kid({ k, kind, color, onColor, t }: { k: MyChild; kind: "parent" | "student"; color: string; onColor: string; t: T }) {
   const { radius } = useTheme();
-  const classLine = k.classLabel ? (k.rollNo ? t("home.classRoll", { class: k.classLabel, roll: k.rollNo }) : k.classLabel) : t("home.noClass");
+  const classLine = k.classLabel
+    ? k.rollNo
+      ? t("home.classRoll", { class: k.classLabel, roll: k.rollNo })
+      : k.classLabel
+    : k.joining
+      ? t("home.joins", { class: k.joining.classLabel, year: k.joining.year })
+      : t("home.noClass");
   return (
     <View accessible accessibilityLabel={`${k.name}. ${classLine}`} style={[styles.hero, { backgroundColor: color, borderRadius: radius["2xl"] }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>

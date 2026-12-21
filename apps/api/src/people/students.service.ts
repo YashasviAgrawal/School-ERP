@@ -90,9 +90,15 @@ export class StudentsService {
       const schoolId = c.who.schoolId;
       if (c.who.audience === "staff") return [];
       const year = await currentSession(tx, schoolId);
+      const upcoming = await tx.academicSession.findMany({ where: { schoolId, status: "upcoming" }, select: { id: true } });
+      const years: string[] = [year.id, ...upcoming.map((y) => y.id)];
       const include = {
         photo: { select: { key: true } },
-        enrolments: { where: { sessionId: year.id }, include: { section: { include: { class: { select: { name: true } } } } } },
+        // this year's class, or next year's for a child admitted ahead
+        enrolments: {
+          where: { sessionId: { in: years } },
+          include: { session: { select: { name: true, status: true } }, section: { include: { class: { select: { name: true } } } } },
+        },
       } as const;
       type Row = Prisma.StudentGetPayload<{ include: typeof include }>;
       let rows: { s: Row; relation: string | null }[];
@@ -110,7 +116,9 @@ export class StudentsService {
       }
       return Promise.all(
         rows.map(async ({ s, relation }) => {
-          const e = s.enrolments.find((x) => x.status !== "left") ?? null;
+          // still in class until the year-end, even when decided to leave then
+          const e = s.enrolments.find((x) => x.sessionId === year.id && (x.status !== "left" || s.status === "active")) ?? null;
+          const ahead = s.enrolments.some((x) => x.sessionId === year.id) ? null : s.enrolments.find((x) => x.session.status === "upcoming");
           return {
             id: s.id,
             name: s.name,
@@ -119,6 +127,7 @@ export class StudentsService {
             rollNo: e?.rollNo ?? null,
             photoUrl: await this.photoUrl(s.photo),
             relation,
+            joining: ahead ? { year: ahead.session.name, classLabel: sectionLabel(ahead.section.class.name, ahead.section.name) } : null,
           };
         }),
       );
@@ -139,13 +148,28 @@ export class StudentsService {
   }
 
   /** A section of the current year that can take students. */
-  private async openSection(tx: Tx, schoolId: string, sectionId: string) {
+  /**
+   * A section of this year, or (with `ahead`) of next year once it is set up
+   * before the year-end: a student joining next year is admitted into it
+   * now. `ahead` in the answer says which.
+   */
+  private async openSection(tx: Tx, schoolId: string, sectionId: string, ahead = false) {
     if (!UUID.test(sectionId)) throw Errors.notFound("Section");
-    const year = await currentSession(tx, schoolId);
-    const s = await tx.section.findFirst({ where: { id: sectionId, schoolId }, include: { class: true } });
+    const current = await currentSession(tx, schoolId);
+    const s = await tx.section.findFirst({ where: { id: sectionId, schoolId }, include: { class: { include: { session: true } } } });
     if (!s) throw Errors.notFound("Section");
-    if (s.class.sessionId !== year.id) throw Errors.validation(`Pick a section of ${year.name}.`);
-    return { section: s, year, label: sectionLabel(s.class.name, s.name) };
+    const year = s.class.session;
+    const next = ahead && year.status === "upcoming" && year.startsOn > current.startsOn;
+    if (year.id !== current.id && !next) throw Errors.validation(`Pick a section of ${current.name}${ahead ? " or next year" : ""}.`);
+    return { section: s, year, current, label: sectionLabel(s.class.name, s.name), ahead: next };
+  }
+
+  /** Next year's roll numbers are given when this year closes, in name order with everyone promoted. */
+  private noRollAhead(rollNo: number | null | undefined, year: { name: string }, current: { name: string }) {
+    if (rollNo)
+      throw Errors.validation(`Roll numbers for ${year.name} are given when ${current.name} closes, in name order.`, [
+        { path: "rollNo", message: "Given at the year-end." },
+      ]);
   }
 
   private async rollNoFor(tx: Tx, schoolId: string, sectionId: string, wanted: number | null | undefined, exceptStudentId?: string) {
@@ -354,6 +378,7 @@ export class StudentsService {
         status: e.status,
       }));
     const now = enrolments.find((e) => e.sessionId === year.id) ?? null;
+    const ahead = now ? null : s.enrolments.find((e) => e.session.status === "upcoming");
     const phones = can(c.who, "guardians.view");
     // each guardian's other children here, for "also parent of…"
     const siblings = await tx.studentGuardian.findMany({
@@ -403,6 +428,7 @@ export class StudentsService {
       leftOn: isoDay(s.leftOn),
       leftReason: s.leftReason,
       enrolments,
+      joining: ahead ? { year: ahead.session.name, classLabel: sectionLabel(ahead.section.class.name, ahead.section.name) } : null,
       guardians,
       // admission papers (birth certificate, Aadhaar…) are for the office, not every teacher
       documents: (can(c.who, "students.manage") ? s.documents : []).map((d) => ({
@@ -433,8 +459,9 @@ export class StudentsService {
    */
   async admitIn(tx: Tx, c: SchoolCtx, input: Admission, opts: { audit?: boolean } = {}) {
     const schoolId = c.who.schoolId;
-    const { section, year, label } = await this.openSection(tx, schoolId, input.sectionId);
+    const { section, year, current, label, ahead } = await this.openSection(tx, schoolId, input.sectionId, true);
     if (year.status === "closed") throw Errors.conflict("YEAR_CLOSED", `${year.name} is closed.`);
+    if (ahead) this.noRollAhead(input.rollNo, year, current);
     await this.checkRoom(tx, schoolId, section, label);
     const phones = input.guardians.map((g) => g.phone);
     if (new Set(phones).size !== phones.length) throw Errors.validation("Two guardians have the same mobile number.");
@@ -443,7 +470,7 @@ export class StudentsService {
       const clash = await tx.student.findFirst({ where: { schoolId, admissionNo }, select: { name: true } });
       if (clash) throw Errors.conflict("ADMISSION_NO_TAKEN", `Admission number ${admissionNo} is ${clash.name}'s.`);
     } else admissionNo = await nextAdmissionNo(tx, schoolId, year.startsOn.toISOString().slice(0, 4));
-    const rollNo = await this.rollNoFor(tx, schoolId, section.id, input.rollNo);
+    const rollNo = ahead ? null : await this.rollNoFor(tx, schoolId, section.id, input.rollNo);
     const s = await tx.student.create({
       data: {
         schoolId,
@@ -474,7 +501,7 @@ export class StudentsService {
         entity: "student",
         entityId: s.id,
         subject: s.name,
-        after: { admissionNo, class: label, rollNo, guardians: added },
+        after: { admissionNo, class: label, rollNo, guardians: added, ...(ahead ? { year: year.name } : {}) },
       });
     }
     return { id: s.id, name: s.name, admissionNo, sectionId: section.id, newAccounts };
@@ -514,17 +541,41 @@ export class StudentsService {
     });
   }
 
-  /** Into another section of the current year (a new roll number there unless one is given). */
+  /**
+   * Into another section of the current year (a new roll number there unless
+   * one is given). A student joining next year moves between next year's
+   * sections, or into this year to start now (their place next year then
+   * goes: it is decided at the year-end like everyone's).
+   */
   move(c: SchoolCtx, id: string, input: MoveStudent): Promise<StudentDetail> {
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
       const s = await this.findStudent(tx, c, id);
       if (s.status !== "active") throw Errors.validation(`${s.name} has left. Re-admit them first.`);
-      const { section, year, label } = await this.openSection(tx, schoolId, input.sectionId);
+      const { section, year, current, label, ahead } = await this.openSection(tx, schoolId, input.sectionId, true);
+      const thisYear = await tx.enrolment.findFirst({ where: { schoolId, studentId: s.id, sessionId: current.id } });
+      if (ahead) {
+        if (thisYear) throw Errors.validation(`${s.name} is studying in ${current.name}. Their class in ${year.name} is decided in Year-end promotion.`);
+        this.noRollAhead(input.rollNo, year, current);
+      }
       const e = await tx.enrolment.findFirst({ where: { schoolId, studentId: s.id, sessionId: year.id }, include: { section: { include: { class: true } } } });
       if (e && e.sectionId === section.id && (!input.rollNo || input.rollNo === e.rollNo)) return this.detail(tx, c, s.id);
       if (!e || e.sectionId !== section.id) await this.checkRoom(tx, schoolId, section, label);
-      const rollNo = e?.sectionId === section.id && !input.rollNo ? e.rollNo : await this.rollNoFor(tx, schoolId, section.id, input.rollNo, s.id);
+      const rollNo = ahead
+        ? null
+        : e?.sectionId === section.id && !input.rollNo
+          ? e.rollNo
+          : await this.rollNoFor(tx, schoolId, section.id, input.rollNo, s.id);
+      // joining this year after all: next year's place is decided at the year-end
+      const leaving =
+        !ahead && !thisYear
+          ? await tx.enrolment.findFirst({
+              where: { schoolId, studentId: s.id, session: { status: "upcoming" } },
+              include: { section: { include: { class: true } } },
+            })
+          : null;
+      if (leaving) await tx.enrolment.delete({ where: { id: leaving.id } });
+      const was = e ?? leaving;
       if (e) await tx.enrolment.update({ where: { id: e.id }, data: { sectionId: section.id, rollNo } });
       else await tx.enrolment.create({ data: { schoolId, studentId: s.id, sessionId: year.id, sectionId: section.id, rollNo } });
       await auditBy(tx, c, {
@@ -532,8 +583,8 @@ export class StudentsService {
         entity: "student",
         entityId: s.id,
         subject: s.name,
-        before: e ? { class: sectionLabel(e.section.class.name, e.section.name), rollNo: e.rollNo } : null,
-        after: { class: label, rollNo },
+        before: was ? { class: sectionLabel(was.section.class.name, was.section.name), rollNo: was.rollNo } : null,
+        after: { class: label, rollNo, ...(ahead ? { year: year.name } : {}) },
       });
       return this.detail(tx, c, s.id);
     });

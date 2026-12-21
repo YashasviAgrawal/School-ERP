@@ -212,6 +212,8 @@ export const StudentDetail = StudentListItem.extend({
   leftReason: z.string().nullable(),
   /** every year, newest first */
   enrolments: z.array(EnrolmentView),
+  /** admitted ahead into next year (set up before the year-end), with no class this year */
+  joining: z.object({ year: z.string(), classLabel: z.string() }).nullable(),
   guardians: z.array(GuardianView),
   documents: z.array(StudentDocumentView),
   /** the student's own app sign-in, if the school uses them */
@@ -360,5 +362,7 @@ export const MyChild = z.object({
   photoUrl: z.string().nullable(),
   /** how this parent is related ("Father"); null for the student themselves */
   relation: z.string().nullable(),
+  /** admitted into next year ahead of its start: the class they join, and the year */
+  joining: z.object({ year: z.string(), classLabel: z.string() }).nullable(),
 });
 export type MyChild = z.infer<typeof MyChild>;

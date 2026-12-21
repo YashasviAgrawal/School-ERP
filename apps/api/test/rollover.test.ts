@@ -1,7 +1,10 @@
 import type { INestApplication } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { academicYearOf, todayIn } from "@erp/contracts";
+import type { Redis } from "ioredis";
 import { aYearOn } from "../src/academics/rollover.service";
+import { REDIS } from "../src/common/redis.module";
+import { ConsoleSmsSender, SMS_SENDER } from "../src/notify/sms";
 import { startApp } from "./app";
 import { client, signIn, world, type World } from "./world";
 
@@ -27,6 +30,7 @@ const sections: Record<string, string> = {};
 const kids: Record<string, string> = {};
 const parents: Record<string, string> = {};
 const classIds: Record<string, string> = {};
+let shared = "";
 const START = Number(THIS_YEAR.startsOn.slice(0, 4));
 type Plan = {
   from: { id: string; name: string };
@@ -136,7 +140,7 @@ beforeAll(async () => {
   await api.put(`/api/v2/academics/sections/${sections["9 A"]}/class-teacher`).set(auth(admin)).send({ membershipId: w.m.teacherA.id }).expect(200);
   await api.put(`/api/v2/academics/sections/${sections["9 A"]}/subjects/${maths}/teacher`).set(auth(admin)).send({ membershipId: w.m.teacherA.id }).expect(200);
 
-  const shared = mobile();
+  shared = mobile();
   const admit = async (name: string, section: string, phone = mobile()) => {
     const r = await api
       .post("/api/v2/students")
@@ -335,6 +339,66 @@ describe("year rollover", () => {
     expect(list.body.total).toBe(6);
   });
 
+  it("admits a student into next year ahead of the close: no class this year, a roll number at the close", async () => {
+    const next = (label: string) => plan.nextSections.find((s) => s.label === label)!.sectionId;
+    const body = { name: "Aaron Kapur", sectionId: next("10 A"), guardians: [{ name: "Asha Rao Parent", phone: shared, relation: "father" }] };
+    const withRoll = await api
+      .post("/api/v2/students")
+      .set(auth(admin))
+      .send({ ...body, rollNo: 7 });
+    expect(withRoll.status).toBe(422);
+    expect(withRoll.body.error.message).toBe(`Roll numbers for ${NEXT_YEAR} are given when ${THIS_YEAR.name} closes, in name order.`);
+    const res = await api.post("/api/v2/students").set(auth(admin)).send(body);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body).toMatchObject({ classLabel: null, rollNo: null, joining: { year: NEXT_YEAR, classLabel: "10 A" } });
+    expect(res.body.admissionNo).toContain(String(START + 1));
+    kids["Aaron Kapur"] = res.body.id;
+
+    // moved between next year's sections; this year's students are placed there only by a decision
+    const moved = await api
+      .put(`/api/v2/students/${kids["Aaron Kapur"]}/section`)
+      .set(auth(admin))
+      .send({ sectionId: next("9 B") });
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+    expect(moved.body.joining).toEqual({ year: NEXT_YEAR, classLabel: "9 B" });
+    await api
+      .put(`/api/v2/students/${kids["Aaron Kapur"]}/section`)
+      .set(auth(admin))
+      .send({ sectionId: next("10 A") })
+      .expect(200);
+    const asha = await api
+      .put(`/api/v2/students/${kids["Asha Rao"]}/section`)
+      .set(auth(admin))
+      .send({ sectionId: next("9 B") });
+    expect(asha.status).toBe(422);
+    expect(asha.body.error.message).toBe(`Asha Rao is studying in ${THIS_YEAR.name}. Their class in ${NEXT_YEAR} is decided in Year-end promotion.`);
+
+    // this year's list is as it was; next year's has them, with the decisions
+    expect((await api.get("/api/v2/students").set(auth(admin))).body.total).toBe(6);
+    const ahead = await api.get(`/api/v2/students?sessionId=${plan.to!.id}&limit=50`).set(auth(admin));
+    expect(ahead.body.items.map((s: { name: string; classLabel: string; rollNo: number | null }) => [s.name, s.classLabel, s.rollNo])).toContainEqual([
+      "Aaron Kapur",
+      "10 A",
+      null,
+    ]);
+    const log = await api.get("/api/v2/audit?action=student.admit").set(auth(admin));
+    expect(log.body.items[0]).toMatchObject({ subject: "Aaron Kapur", after: { class: "10 A", rollNo: null, year: NEXT_YEAR } });
+
+    // the family sees the child joining next year, beside the one studying now
+    const sms = app.get<ConsoleSmsSender>(SMS_SENDER);
+    const phone = (await w.db.platform((tx) => tx.user.findUniqueOrThrow({ where: { id: parents["Asha Rao"] } }))).phone!;
+    await app.get<Redis>(REDIS).del(`erp:auth:otp:cool:${phone}`, `erp:auth:otp:hour:${phone}`);
+    await api.post("/api/v2/auth/otp/request").send({ phone }).expect(200);
+    const code = /(\d{6})/.exec(sms.lastTo(phone)!.text)![1];
+    const parent = (await api.post("/api/v2/auth/otp/verify").send({ phone, code, client: "app", school: w.A.code })).body.tokens.accessToken;
+    const children = await api.get("/api/v2/my/children").set(auth(parent));
+    expect(children.body.map((c: { name: string; classLabel: string | null; joining: unknown }) => [c.name, c.classLabel, c.joining])).toEqual([
+      ["Aaron Kapur", null, { year: NEXT_YEAR, classLabel: "10 A" }],
+      ["Asha Rao", "9 A", null],
+      ["Farhan Rao", "10 A", null],
+    ]);
+  });
+
   it("closes the year: next year is current, leavers have left, parents keep access only through children still here", async () => {
     const res = await api.post("/api/v2/academics/rollover/close").set(auth(admin));
     expect(res.status, JSON.stringify(res.body)).toBe(201);
@@ -347,12 +411,15 @@ describe("year rollover", () => {
     });
 
     const list = await api.get("/api/v2/students?limit=50").set(auth(admin));
+    // Aaron, admitted ahead, takes his place in name order with those promoted
     expect(list.body.items.map((s: { name: string; classLabel: string; rollNo: number }) => [s.name, s.classLabel, s.rollNo])).toEqual([
-      ["Asha Rao", "10 A", 1],
-      ["Bala Iyer", "10 A", 2],
-      ["Chetan Das", "10 A", 3],
-      ["Dev Sen", "10 A", 4],
+      ["Aaron Kapur", "10 A", 1],
+      ["Asha Rao", "10 A", 2],
+      ["Bala Iyer", "10 A", 3],
+      ["Chetan Das", "10 A", 4],
+      ["Dev Sen", "10 A", 5],
     ]);
+    expect((await api.get(`/api/v2/students/${kids["Aaron Kapur"]}`).set(auth(admin))).body).toMatchObject({ classLabel: "10 A", rollNo: 1, joining: null });
     const esha = await api.get(`/api/v2/students/${kids["Esha Roy"]}`).set(auth(admin));
     expect(esha.body).toMatchObject({ status: "left", leftOn: THIS_YEAR.endsOn, leftReason: "Completed Class 10" });
     const access = async (name: string) =>
@@ -378,7 +445,7 @@ describe("year rollover", () => {
     const old = await api.post("/api/v2/academics/classes").set(auth(admin)).send({ name: "Class 11", sessionId: res.body.closed.id });
     expect(old.status).toBe(409);
     const after = await api.get("/api/v2/academics/rollover").set(auth(admin));
-    expect(after.body).toMatchObject({ from: { name: NEXT_YEAR }, to: null, counts: { students: 4, pending: 4 } });
+    expect(after.body).toMatchObject({ from: { name: NEXT_YEAR }, to: null, counts: { students: 5, pending: 5 } });
 
     const log = await api.get("/api/v2/audit?action=session.rollover").set(auth(admin));
     expect(log.body.items[0]).toMatchObject({ subject: NEXT_YEAR, after: { current: NEXT_YEAR, promoted: 4, left: 2 } });

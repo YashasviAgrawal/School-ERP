@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowRightLeft, ChevronRight, Download, FileSpreadsheet, GraduationCap, Search, UserPlus, X } from "lucide-react";
-import { RELATION_LABEL, formatPhone, type StudentListItem, type StudentPage, type Structure } from "@erp/contracts";
+import { RELATION_LABEL, formatPhone, type SessionView, type StudentListItem, type StudentPage, type Structure } from "@erp/contracts";
 import {
   Avatar,
   Badge,
@@ -28,6 +28,9 @@ import {
   THead,
   TR,
   Table,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   cn,
   pluralize,
   toast,
@@ -64,6 +67,8 @@ function Students() {
   const { can } = useSession();
   const canManage = can("students.manage");
 
+  // ?year= shows next year (set up ahead of the year-end): students admitted ahead, and those placed there
+  const yearId = params.get("year") ?? "";
   const classId = params.get("classId") ?? "";
   const sectionId = params.get("sectionId") ?? "";
   const status = (STATUSES.some((s) => s.v === params.get("status")) ? params.get("status") : "active") as StatusFilter;
@@ -97,7 +102,7 @@ function Students() {
   }, [q, params, setParam]);
 
   // a new filter starts from the first page with nothing picked
-  const filterKey = `${classId}|${sectionId}|${status}|${q}`;
+  const filterKey = `${yearId}|${classId}|${sectionId}|${status}|${q}`;
   const [lastKey, setLastKey] = React.useState(filterKey);
   if (lastKey !== filterKey) {
     setLastKey(filterKey);
@@ -105,10 +110,14 @@ function Students() {
     setPicked(new Set());
   }
 
-  const structure = useApi<Structure>("/academics/structure");
+  const years = useApi<SessionView[]>("/academics/sessions");
+  const open = (years.data ?? []).filter((y) => y.status !== "closed").sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  const current = open.find((y) => y.status === "current");
+  const structure = useApi<Structure>("/academics/structure", yearId ? { sessionId: yearId } : undefined);
+  const ahead = structure.data?.session.status === "upcoming";
   const sections = sectionOptions(structure.data);
   const classSections = sections.filter((s) => !classId || s.classId === classId);
-  const filters = { classId: classId || undefined, sectionId: sectionId || undefined, status, q: q || undefined };
+  const filters = { sessionId: yearId || undefined, classId: classId || undefined, sectionId: sectionId || undefined, status, q: q || undefined };
   const list = useApi<StudentPage>("/students", { ...filters, limit });
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
@@ -144,7 +153,7 @@ function Students() {
         description={
           structure.data ? (
             <>
-              {list.data ? `${total.toLocaleString("en-IN")} ${status === "active" ? "studying" : "students"}` : "Students"} in{" "}
+              {list.data ? `${total.toLocaleString("en-IN")} ${ahead ? "joining" : status === "active" ? "studying" : "students"}` : "Students"} in{" "}
               <span className="font-medium text-foreground">{structure.data.session.name}</span>, in class, section and roll order.
             </>
           ) : (
@@ -156,7 +165,7 @@ function Students() {
             <Button variant="outline" onClick={() => void exportList()} loading={exporting && picked.size === 0} disabled={!total}>
               <Download /> Export
             </Button>
-            {can("students.import") && (
+            {can("students.import") && !ahead && (
               <Button variant="outline" asChild>
                 <Link href="/imports?kind=students">
                   <FileSpreadsheet /> Import from Excel
@@ -165,7 +174,7 @@ function Students() {
             )}
             {canManage && (
               <Button asChild>
-                <Link href="/students/new">
+                <Link href={ahead ? `/students/new?year=${structure.data?.session.id}` : "/students/new"}>
                   <UserPlus /> Admit a student
                 </Link>
               </Button>
@@ -173,6 +182,30 @@ function Students() {
           </>
         }
       />
+
+      {open.length > 1 && (
+        <Tabs
+          value={structure.data?.session.id ?? (yearId || current?.id || "")}
+          onValueChange={(id) => setParam({ year: id === current?.id ? "" : id, classId: "", sectionId: "" })}
+          className="mb-4"
+        >
+          <TabsList>
+            {open.map((y) => (
+              <TabsTrigger key={y.id} value={y.id}>
+                {y.name}
+                <span className="font-normal text-muted-foreground">{y.status === "current" ? "this year" : "next year"}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      )}
+
+      {ahead && structure.data && (
+        <Note title={`Joining in ${structure.data.session.name}`} className="mb-4">
+          Students admitted ahead for next year, and this year&apos;s students as Year-end promotion places them. They move into these classes, and get their
+          roll numbers in name order, when {current?.name ?? "this year"} closes.
+        </Note>
+      )}
 
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
@@ -230,9 +263,13 @@ function Students() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={GraduationCap}
-            title={filtered ? "No students match" : "No students yet"}
+            title={filtered ? "No students match" : ahead ? `No one joining in ${structure.data?.session.name ?? "next year"} yet` : "No students yet"}
             description={
-              filtered ? "Try another name or number, or clear the filters." : "Admit students one by one, or bring in the whole school from an Excel sheet."
+              filtered
+                ? "Try another name or number, or clear the filters."
+                : ahead
+                  ? "Admit students who start next year here. This year's students appear as you decide in Year-end promotion."
+                  : "Admit students one by one, or bring in the whole school from an Excel sheet."
             }
             action={
               filtered ? (
@@ -240,14 +277,14 @@ function Students() {
                   variant="outline"
                   onClick={() => {
                     setTyped("");
-                    router.replace(pathname);
+                    router.replace(yearId ? `${pathname}?year=${yearId}` : pathname);
                   }}
                 >
                   Clear filters
                 </Button>
               ) : canManage ? (
                 <div className="flex gap-2">
-                  {can("students.import") && (
+                  {can("students.import") && !ahead && (
                     <Button variant="outline" asChild>
                       <Link href="/imports?kind=students">
                         <FileSpreadsheet /> Import from Excel
@@ -255,7 +292,7 @@ function Students() {
                     </Button>
                   )}
                   <Button asChild>
-                    <Link href="/students/new">
+                    <Link href={ahead ? `/students/new?year=${structure.data?.session.id}` : "/students/new"}>
                       <UserPlus /> Admit a student
                     </Link>
                   </Button>

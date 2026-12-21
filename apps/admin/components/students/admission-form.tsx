@@ -11,6 +11,7 @@ import {
   todayIn,
   type Gender,
   type GuardianLookup,
+  type SessionView,
   type StudentDetail,
   type Structure,
 } from "@erp/contracts";
@@ -66,7 +67,15 @@ const empty = (sectionId: string): Draft => ({
 function Admission() {
   const router = useRouter();
   const params = useSearchParams();
-  const structure = useApi<Structure>("/academics/structure");
+  // this year, or next year once it is set up (?year= picks it): a student joining in April is admitted ahead
+  const years = useApi<SessionView[]>("/academics/sessions");
+  const current = years.data?.find((y) => y.status === "current");
+  const next = years.data
+    ?.filter((y) => y.status === "upcoming" && current && y.startsOn > current.startsOn)
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0];
+  const [yearId, setYearId] = React.useState<string | null>(params.get("year"));
+  const structure = useApi<Structure>("/academics/structure", yearId ? { sessionId: yearId } : undefined);
+  const ahead = structure.data?.session.status === "upcoming";
   const sections = sectionOptions(structure.data);
   const [d, setD] = React.useState<Draft>(() => empty(params.get("sectionId") ?? ""));
   const [guardians, setGuardians] = React.useState<GuardianDraft[]>(() => [newGuardian("father", true), newGuardian("mother")]);
@@ -102,7 +111,7 @@ function Admission() {
   );
   const body = {
     sectionId: d.sectionId,
-    rollNo: d.rollNo ? Number(d.rollNo) : undefined,
+    rollNo: d.rollNo && !ahead ? Number(d.rollNo) : undefined,
     admissionNo: orUndef(d.admissionNo),
     name: d.name,
     gender: d.gender || undefined,
@@ -159,7 +168,11 @@ function Admission() {
       <PageHeader
         eyebrow="People"
         title="Admit a student"
-        description={`Into the ${structure.data?.session.name ?? ""} school year. Parents sign in to the app with the mobile numbers given here.`}
+        description={
+          ahead
+            ? `Into ${structure.data?.session.name ?? "next year"}, ahead of its start. They join their class when ${current?.name ?? "this year"} closes; parents can sign in to the app with the mobile numbers given here from today.`
+            : `Into the ${structure.data?.session.name ?? ""} school year. Parents sign in to the app with the mobile numbers given here.`
+        }
       />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
@@ -170,6 +183,36 @@ function Admission() {
               <CardDescription className="mt-1">Numbers left blank are given automatically, the next in each series.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 pt-0 sm:grid-cols-3">
+              {current && next && (
+                <Field label="Joining in" className="sm:col-span-3">
+                  <div className="inline-flex w-fit rounded-lg bg-muted p-1" role="radiogroup" aria-label="Joining in">
+                    {[
+                      { y: current, id: null, note: "this year" },
+                      { y: next, id: next.id, note: "next year" },
+                    ].map((o) => (
+                      <button
+                        key={o.y.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={(yearId ?? null) === o.id || (o.id === null && yearId === current.id)}
+                        onClick={() => {
+                          setYearId(o.id);
+                          setD((x) => ({ ...x, sectionId: "", rollNo: "" }));
+                          edited();
+                        }}
+                        className={cn(
+                          "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition",
+                          (yearId ?? null) === o.id || (o.id === null && yearId === current.id)
+                            ? "bg-card text-foreground shadow-soft"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {o.y.name} <span className="font-normal text-muted-foreground">{o.note}</span>
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+              )}
               <Field label="Class and section" required error={errors.sectionId} className="sm:col-span-3 lg:col-span-1">
                 <SectionSelect
                   sections={sections}
@@ -179,15 +222,21 @@ function Admission() {
                   aria-label="Class and section"
                 />
               </Field>
-              <Field label="Roll number" error={errors.rollNo} hint={section ? "Blank: the next in the section" : undefined}>
-                <Input
-                  value={d.rollNo}
-                  onChange={(e) => set("rollNo", e.target.value.replace(/\D/g, "").slice(0, 3))}
-                  inputMode="numeric"
-                  placeholder="Next"
-                  aria-label="Roll number"
-                />
-              </Field>
+              {ahead ? (
+                <Field label="Roll number" hint={`Given when ${current?.name ?? "this year"} closes, in name order`}>
+                  <Input value="" disabled placeholder="At the year-end" aria-label="Roll number" />
+                </Field>
+              ) : (
+                <Field label="Roll number" error={errors.rollNo} hint={section ? "Blank: the next in the section" : undefined}>
+                  <Input
+                    value={d.rollNo}
+                    onChange={(e) => set("rollNo", e.target.value.replace(/\D/g, "").slice(0, 3))}
+                    inputMode="numeric"
+                    placeholder="Next"
+                    aria-label="Roll number"
+                  />
+                </Field>
+              )}
               <Field label="Admission number" error={errors.admissionNo} hint="Blank: the next number">
                 <Input
                   value={d.admissionNo}
@@ -337,7 +386,9 @@ function Admission() {
             <h3 className="text-sm font-semibold">What happens next</h3>
             <ol className="mt-3 space-y-3 text-[13px] text-muted-foreground">
               {[
-                "The child gets an admission number and a roll number in the section.",
+                ahead
+                  ? `The child gets an admission number now, and a roll number when ${current?.name ?? "this year"} closes.`
+                  : "The child gets an admission number and a roll number in the section.",
                 "Each parent's mobile number becomes their sign-in to the app; nothing to set up.",
                 "Upload the birth certificate and other papers from the child's profile.",
               ].map((t, i) => (
@@ -387,8 +438,9 @@ function Admitted({ s, onAgain }: { s: StudentDetail; onAgain: () => void }) {
           </div>
           <h1 className="mt-5 text-xl font-semibold tracking-tight">{s.name} is admitted</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {s.classLabel ? `In ${s.classLabel}` : ""}
-            {s.rollNo ? `, roll number ${s.rollNo}` : ""}.
+            {s.joining
+              ? `Joins ${s.joining.classLabel} in ${s.joining.year}, with a roll number given at the year-end.`
+              : `${s.classLabel ? `In ${s.classLabel}` : ""}${s.rollNo ? `, roll number ${s.rollNo}` : ""}.`}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-px border-y bg-border text-left">
