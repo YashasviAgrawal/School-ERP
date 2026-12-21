@@ -1,6 +1,7 @@
 import type { INestApplication } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { academicYearOf, todayIn } from "@erp/contracts";
+import { aYearOn } from "../src/academics/rollover.service";
 import { startApp } from "./app";
 import { client, signIn, world, type World } from "./world";
 
@@ -25,6 +26,8 @@ const mobile = () => {
 const sections: Record<string, string> = {};
 const kids: Record<string, string> = {};
 const parents: Record<string, string> = {};
+const classIds: Record<string, string> = {};
+const START = Number(THIS_YEAR.startsOn.slice(0, 4));
 type Plan = {
   from: { id: string; name: string };
   to: { id: string; name: string; classes: number } | null;
@@ -51,6 +54,26 @@ beforeAll(async () => {
     .send({ classes: ["Class 9", "Class 10"], sections: ["A", "B"], subjects: ["English", "Mathematics"] });
   const s = await api.get("/api/v2/academics/structure").set(auth(admin));
   for (const k of s.body.classes) for (const x of k.sections) sections[`${k.name.replace("Class ", "")} ${x.name}`] = x.id;
+  for (const k of s.body.classes) classIds[k.name] = k.id;
+
+  // Class 9's fees this year, with a fee that is archived before the year ends
+  const head = async (name: string) =>
+    (await api.post("/api/v2/fees/heads").set(auth(admin)).send({ name }).expect(201)).body.find((h: { name: string }) => h.name === name).id as string;
+  const tuition = await head("Tuition");
+  const lab = await head("Lab");
+  await api
+    .put(`/api/v2/fees/plans/${classIds["Class 9"]}`)
+    .set(auth(admin))
+    .send({
+      note: "As agreed with the PTA",
+      instalments: [
+        { name: "Term 1", dueOn: `${START}-04-10`, amounts: { [tuition]: 12000, [lab]: 1500 } },
+        { name: "Term 2", dueOn: `${START}-10-10`, amounts: { [tuition]: 12000 } },
+      ],
+    })
+    .expect(200);
+  await api.post(`/api/v2/fees/plans/${classIds["Class 9"]}/publish`).set(auth(admin)).expect(201);
+  await api.delete(`/api/v2/fees/heads/${lab}`).set(auth(admin)).expect(200);
   const maths = s.body.subjects.find((x: { name: string }) => x.name === "Mathematics").id;
   await api.put(`/api/v2/academics/sections/${sections["9 A"]}/class-teacher`).set(auth(admin)).send({ membershipId: w.m.teacherA.id }).expect(200);
   await api.put(`/api/v2/academics/sections/${sections["9 A"]}/subjects/${maths}/teacher`).set(auth(admin)).send({ membershipId: w.m.teacherA.id }).expect(200);
@@ -77,6 +100,25 @@ afterAll(async () => {
   await w?.db.platform((tx) => tx.user.deleteMany({ where: { phone: { in: made } } }));
   await w?.cleanup();
   await app?.close();
+});
+
+describe("a year on, for next year's fee dates", () => {
+  const year = { startsOn: new Date("2027-04-01T00:00:00Z"), endsOn: new Date("2028-03-31T00:00:00Z") };
+  const on = (d: string) =>
+    aYearOn(new Date(`${d}T00:00:00Z`), year)
+      .toISOString()
+      .slice(0, 10);
+  it("keeps the day, moves 29 February to 1 March, and stays inside next year", () => {
+    expect(on("2026-04-10")).toBe("2027-04-10");
+    expect(on("2027-02-28")).toBe("2028-02-28");
+    expect(
+      aYearOn(new Date("2028-02-29T00:00:00Z"), { startsOn: new Date("2028-04-01T00:00:00Z"), endsOn: new Date("2029-03-31T00:00:00Z") })
+        .toISOString()
+        .slice(0, 10),
+    ).toBe("2029-03-01");
+    expect(on("2026-03-15")).toBe("2027-04-01");
+    expect(on("2027-06-01")).toBe("2028-03-31");
+  });
 });
 
 describe("year rollover", () => {
@@ -118,8 +160,25 @@ describe("year rollover", () => {
     expect(Object.keys(nineA.subjectTeachers)).toHaveLength(1);
     expect(next.body.classes[0].subjects.map((s: { name: string }) => s.name)).toEqual(["English", "Mathematics"]);
 
+    // Class 9's fee plan comes along as a draft, a year on, without the archived fee; Class 10 had none
+    const plans = await w.db.school(w.A.id, (tx) =>
+      tx.feePlan.findMany({
+        where: { schoolId: w.A.id, class: { sessionId: plan.to!.id } },
+        include: { class: { select: { name: true } }, instalments: { orderBy: { position: "asc" }, include: { amounts: { include: { head: true } } } } },
+      }),
+    );
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({ status: "draft", note: "As agreed with the PTA", publishedAt: null, class: { name: "Class 9" } });
+    expect(plans[0]!.instalments.map((i) => [i.name, i.dueOn.toISOString().slice(0, 10), i.amounts.map((a) => [a.head.name, a.amount])])).toEqual([
+      ["Term 1", `${START + 1}-04-10`, [["Tuition", 12000]]],
+      ["Term 2", `${START + 1}-10-10`, [["Tuition", 12000]]],
+    ]);
+    const log = await api.get("/api/v2/audit?action=session.prepare").set(auth(admin));
+    expect(log.body.items[0].after).toMatchObject({ classes: 2, feePlans: 1 });
+
     const again = await api.post("/api/v2/academics/rollover/prepare").set(auth(admin)).send({ copyTeachers: true });
     expect(again.body.nextSections).toHaveLength(4);
+    expect(await w.db.school(w.A.id, (tx) => tx.feePlan.count({ where: { schoolId: w.A.id, class: { sessionId: plan.to!.id } } }))).toBe(1);
     const twice = await api.get(`/api/v2/academics/structure?sessionId=${plan.to!.id}`).set(auth(admin));
     expect(twice.body.classes[0].sections[0].subjectTeachers).toEqual(nineA.subjectTeachers);
   });
@@ -235,5 +294,31 @@ describe("year rollover", () => {
 
     const log = await api.get("/api/v2/audit?action=session.rollover").set(auth(admin));
     expect(log.body.items[0]).toMatchObject({ subject: NEXT_YEAR, after: { current: NEXT_YEAR, promoted: 4, left: 2 } });
+  });
+
+  it("starts the new year with last year's fee plans as drafts for the accounts office, and nothing due yet", async () => {
+    const list = await api.get("/api/v2/fees/plans").set(auth(admin));
+    expect(list.status).toBe(200);
+    expect(list.body.session.name).toBe(NEXT_YEAR);
+    expect(
+      list.body.plans.map((p: { class: { name: string }; status: string; instalments: number; total: number }) => [
+        p.class.name,
+        p.status,
+        p.instalments,
+        p.total,
+      ]),
+    ).toEqual([
+      ["Class 9", "draft", 2, 24000],
+      ["Class 10", "none", 0, 0],
+    ]);
+    // its page in Fees: the draft with next year's dates, ready to check and publish
+    const nine = list.body.plans.find((p: { class: { name: string } }) => p.class.name === "Class 9").class.id;
+    const page = await api.get(`/api/v2/fees/plans/${nine}`).set(auth(admin));
+    expect(page.body).toMatchObject({ status: "draft", note: "As agreed with the PTA", publishedAt: null });
+    expect(page.body.instalments.map((x: { name: string; dueOn: string }) => [x.name, x.dueOn])).toEqual([
+      ["Term 1", `${START + 1}-04-10`],
+      ["Term 2", `${START + 1}-10-10`],
+    ]);
+    expect((await api.post(`/api/v2/fees/plans/${nine}/publish`).set(auth(admin))).status).toBe(201);
   });
 });

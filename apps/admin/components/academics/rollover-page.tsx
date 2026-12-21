@@ -5,6 +5,7 @@ import { ArrowRight, Check, ChevronDown, CircleDashed, GraduationCap, LogOut, Pa
 import { type RolloverAction, type RolloverPlan, type RolloverResult, type RolloverSection, type RolloverStudent } from "@erp/contracts";
 import { Badge, Button, Card, Checkbox, PageHeader, Progress, Select, Skeleton, Tooltip, cn, pluralize, toast } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ConfirmDialog } from "../confirm";
@@ -132,14 +133,17 @@ function Rollover() {
 /* --------------------------------------------------------- 1. set up */
 
 function SetUp({ plan, next, onDone }: { plan: RolloverPlan; next: string; onDone: (p: RolloverPlan) => void }) {
+  const { can } = useSession();
+  const canFees = can("fees.manage");
   const [copyTeachers, setCopyTeachers] = React.useState(true);
+  const [copyFees, setCopyFees] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const withStudents = plan.sections.filter((s) => s.students.length).length;
 
   const prepare = async () => {
     setBusy(true);
     try {
-      onDone(await api.post<RolloverPlan>("/academics/rollover/prepare", { copyTeachers }));
+      onDone(await api.post<RolloverPlan>("/academics/rollover/prepare", { copyTeachers, copyFees: canFees && copyFees }));
       toast.success(`${next} is set up`);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -169,6 +173,18 @@ function SetUp({ plan, next, onDone }: { plan: RolloverPlan; next: string; onDon
               </span>
             </span>
           </label>
+          {canFees && (
+            <label className="mt-3 flex max-w-xl cursor-pointer items-start gap-3 rounded-xl border p-4 transition hover:bg-muted/40">
+              <Checkbox checked={copyFees} onCheckedChange={(v) => setCopyFees(v === true)} className="mt-0.5" aria-label="Copy the fee plans as drafts" />
+              <span>
+                <span className="block text-sm font-medium">Copy the fee plans as drafts</span>
+                <span className="block text-sm text-muted-foreground">
+                  Each class starts {next} with this year&apos;s instalments and amounts, due a year later. Families see nothing until the accounts office
+                  checks them in Fees and publishes them.
+                </span>
+              </span>
+            </label>
+          )}
           <Button className="mt-6" onClick={() => void prepare()} loading={busy}>
             Set up {next} <ArrowRight />
           </Button>

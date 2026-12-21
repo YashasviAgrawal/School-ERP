@@ -495,6 +495,7 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
         <>
           set up {who}
           {str(a.from) && <> from {str(a.from)}</>}
+          {typeof a.feePlans === "number" && a.feePlans > 0 && <>, with {a.feePlans === 1 ? "1 fee plan" : `${a.feePlans} fee plans`} as drafts</>}
         </>
       );
     case "session.rollover_decide":

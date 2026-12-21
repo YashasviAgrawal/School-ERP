@@ -9,6 +9,7 @@ import {
   academicYearOf,
   sectionLabel,
 } from "@erp/contracts";
+import { can } from "../auth/access";
 import { AppError, Errors } from "../common/errors";
 import { type SchoolCtx, auditBy, isoDay } from "../common/school-ctx";
 import { DB, type Db, type Tx } from "../db/db.module";
@@ -17,6 +18,15 @@ import { switchOffSignIn } from "../people/student-sign-in";
 import { currentSession } from "./academics.service";
 
 type Year = { id: string; name: string; startsOn: Date; endsOn: Date; status: "upcoming" | "current" | "closed" };
+
+/** The same day a year later (29 February becomes 1 March), kept inside next year's dates. */
+export function aYearOn(day: Date, to: { startsOn: Date; endsOn: Date }): Date {
+  const d = new Date(day);
+  d.setUTCFullYear(d.getUTCFullYear() + 1);
+  if (d < to.startsOn) return new Date(to.startsOn);
+  if (d > to.endsOn) return new Date(to.endsOn);
+  return d;
+}
 type Ref = { sectionId: string; label: string };
 
 /**
@@ -140,8 +150,12 @@ export class RolloverService {
 
   /* ------------------------------------------------------------- step 1 */
 
-  /** Make next year (if needed) and copy this year's classes, sections, subjects and, if wanted, teachers into it. Anything already there is kept. */
-  prepare(c: SchoolCtx, input: { copyTeachers: boolean }): Promise<RolloverPlan> {
+  /**
+   * Make next year (if needed) and copy this year's classes, sections, subjects and, if wanted, teachers and
+   * fee plans into it (fee plans as drafts, a year on, for the accounts office to check and publish). Anything
+   * already there is kept.
+   */
+  prepare(c: SchoolCtx, input: { copyTeachers: boolean; copyFees: boolean }): Promise<RolloverPlan> {
     return this.run(
       c,
       async (tx) => {
@@ -156,13 +170,23 @@ export class RolloverService {
             data: { schoolId, name: y.name, startsOn: new Date(`${y.startsOn}T00:00:00Z`), endsOn: new Date(`${y.endsOn}T00:00:00Z`), status: "upcoming" },
           });
         }
+        const copyFees = input.copyFees && can(c.who, "fees.manage");
         const classes = await tx.schoolClass.findMany({
           where: { schoolId, sessionId: from.id },
-          include: { sections: { include: { assignments: { include: { membership: { select: { status: true } } } } } }, subjects: true },
+          include: {
+            sections: { include: { assignments: { include: { membership: { select: { status: true } } } } } },
+            subjects: true,
+            feePlan: {
+              include: { instalments: { orderBy: { position: "asc" }, include: { amounts: { include: { head: { select: { archivedAt: true } } } } } } },
+            },
+          },
         });
         if (!classes.length) throw Errors.validation(`${from.name} has no classes to copy. Set up classes first.`);
-        const existing = await tx.schoolClass.findMany({ where: { schoolId, sessionId: to.id }, include: { sections: true, subjects: true } });
-        const copied = { classes: 0, sections: 0, subjects: 0, teachers: 0 };
+        const existing = await tx.schoolClass.findMany({
+          where: { schoolId, sessionId: to.id },
+          include: { sections: true, subjects: true, feePlan: { select: { id: true } } },
+        });
+        const copied = { classes: 0, sections: 0, subjects: 0, teachers: 0, feePlans: 0 };
         for (const k of classes) {
           let target = existing.find((x) => x.name.toLowerCase() === k.name.toLowerCase());
           if (!target) {
@@ -170,8 +194,21 @@ export class RolloverService {
               ...(await tx.schoolClass.create({ data: { schoolId, sessionId: to.id, name: k.name, position: k.position } })),
               sections: [],
               subjects: [],
+              feePlan: null,
             };
             copied.classes++;
+          }
+          if (copyFees && k.feePlan && !target.feePlan) {
+            // a draft for next year: the same instalments and amounts, due a year later (archived fees left out)
+            const plan = await tx.feePlan.create({ data: { schoolId, classId: target.id, status: "draft", note: k.feePlan.note } });
+            for (const [position, i] of k.feePlan.instalments.entries()) {
+              const row = await tx.feeInstalment.create({ data: { schoolId, planId: plan.id, name: i.name, dueOn: aYearOn(i.dueOn, to), position } });
+              const amounts = i.amounts.filter((a) => !a.head.archivedAt && a.amount > 0);
+              if (amounts.length) {
+                await tx.feeAmount.createMany({ data: amounts.map((a) => ({ schoolId, instalmentId: row.id, headId: a.headId, amount: a.amount })) });
+              }
+            }
+            copied.feePlans++;
           }
           for (const cs of k.subjects) {
             if (target.subjects.some((x) => x.subjectId === cs.subjectId)) continue;
