@@ -47,6 +47,8 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/auth/password": signIn("Password sign-in; the school comes from the person's memberships, never the body (a school hint only narrows them)."),
   "POST /api/v2/auth/otp/request": signIn("Sends a code; the same answer for any number."),
   "POST /api/v2/auth/otp/verify": signIn("Code sign-in; memberships as for passwords."),
+  "POST /api/v2/auth/code/verify": signIn("The admin panel's second step: the signed step token names the person; the code goes to their own mobile."),
+  "POST /api/v2/auth/code/resend": signIn("Another second-step code, to the step token's person only, under the code limits."),
   "POST /api/v2/auth/student": signIn("Student sign-in; the admission number is looked up inside the named school only."),
   "POST /api/v2/auth/select": signIn("The picked membership must be one the signed selection token lists."),
   "POST /api/v2/auth/refresh": signIn("The refresh token names its school and is checked against that school's rows."),

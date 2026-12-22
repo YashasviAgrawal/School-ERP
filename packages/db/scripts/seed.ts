@@ -63,6 +63,8 @@ const SCHOOLS = [
     status: "active",
     brand: { color: "#1d4ed8", appName: "St. Anthony's" },
     address: { line1: "Civil Lines", city: "Jaipur", state: "Rajasthan", pincode: "302006" },
+    // the demo signs in with a password alone here; Green Valley shows the code after it
+    signInCode: false,
   },
   {
     code: "GREENVALLEY",
@@ -73,6 +75,7 @@ const SCHOOLS = [
     status: "trial",
     brand: { color: "#15803d", appName: "Green Valley" },
     address: { line1: "Malviya Nagar", city: "Jaipur", state: "Rajasthan", pincode: "302017" },
+    signInCode: true,
   },
 ];
 
@@ -1213,11 +1216,11 @@ async function main() {
     }
     for (const s of SCHOOLS) {
       await db.query(
-        `insert into schools (id, code, slug, name, board, plan_id, status, brand, address, updated_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+        `insert into schools (id, code, slug, name, board, plan_id, status, brand, address, sign_in_code, updated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
          on conflict (code) do update set slug = excluded.slug, name = excluded.name, board = excluded.board, plan_id = excluded.plan_id,
-           status = excluded.status, brand = excluded.brand, address = excluded.address, updated_at = now()`,
-        [randomUUID(), s.code, s.slug, s.name, s.board, planIds.get(s.plan), s.status, JSON.stringify(s.brand), JSON.stringify(s.address)],
+           status = excluded.status, brand = excluded.brand, address = excluded.address, sign_in_code = excluded.sign_in_code, updated_at = now()`,
+        [randomUUID(), s.code, s.slug, s.name, s.board, planIds.get(s.plan), s.status, JSON.stringify(s.brand), JSON.stringify(s.address), s.signInCode],
       );
     }
     await db.query("commit");

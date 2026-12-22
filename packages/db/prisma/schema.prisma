@@ -85,6 +85,8 @@ model School {
   privacyContact Json?        @map("privacy_contact")
   /// the admin panel signs staff out after this many minutes without use (15, 30, 60, 120 or 240)
   idleMinutes    Int          @default(30) @map("idle_minutes")
+  /// the admin panel asks for a code by SMS after the password (computers can be trusted for 30 days)
+  signInCode     Boolean      @default(false) @map("sign_in_code")
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -185,6 +187,8 @@ model User {
   mustChangePassword Boolean   @default(false) @map("must_change_password")
   active             Boolean   @default(true)
   lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
+  /// "Sign out everywhere": computers trusted for the sign-in code before this time are forgotten
+  trustResetAt       DateTime? @map("trust_reset_at") @db.Timestamptz(3)
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 

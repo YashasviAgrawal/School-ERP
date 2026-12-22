@@ -22,12 +22,14 @@ import { signJwt, verifyJwt } from "./jwt";
 import { OTP_COOLDOWN_SECONDS, SignInLimits } from "./limits";
 import { type Issued, SessionService } from "./sessions";
 import { verifyTotp } from "./totp";
+import { phoneEnding, readStep, stepToken, trustToken, trusted } from "./sign-in-code";
 import { logoUrl, readBrand } from "../platform/brand";
 import { mustAcceptPrivacy } from "../privacy/consent";
 
-export type Meta = { ip: string | null; device: string | null; requestId?: string | null };
-/** What a successful sign-in hands the controller: the body, plus the refresh token for the cookie or the app. */
-export type SignedIn = { body: SignInResult; issued?: Issued };
+/** `trust`: the browser's trusted-computer token (cookie), which skips the admin panel's sign-in code. */
+export type Meta = { ip: string | null; device: string | null; requestId?: string | null; trust?: string };
+/** What a successful sign-in hands the controller: the body, the refresh token for the cookie or the app, and a new trusted-computer token. */
+export type SignedIn = { body: SignInResult; issued?: Issued; trust?: { token: string; expires: Date } };
 
 const OTP_MINUTES = 5;
 const OTP_TRIES = 5;
@@ -35,6 +37,7 @@ const SELECT_MINUTES = 10;
 
 const wrongPassword = (what: string) => new AppError("WRONG_PASSWORD", `That ${what} and password don't match.`, HttpStatus.UNAUTHORIZED);
 const wrongCode = () => new AppError("WRONG_CODE", "That code is wrong or has expired. Ask for a new one.", HttpStatus.UNAUTHORIZED);
+const stepExpired = () => new AppError("SELECTION_EXPIRED", "That took too long. Please sign in again.", HttpStatus.UNAUTHORIZED);
 
 function brief(s: { id: string; name: string; code: string; slug: string; brand: unknown }): SchoolBrief {
   const brand = readBrand(s.brand);
@@ -67,7 +70,68 @@ export class AuthService {
       throw wrongPassword(where.email ? "email" : "mobile number");
     }
     await this.limits.clear("pw", key);
-    return this.afterIdentity(user.id, "password", input, meta);
+    const next = await this.secondStep(user, input, meta);
+    if ("ask" in next) return next.ask;
+    return this.afterIdentity(user.id, next.method, input, meta);
+  }
+
+  /**
+   * The admin panel's second step. After a right password, when any of the
+   * person's schools asks for it, a code goes by SMS to their mobile; a
+   * trusted browser skips it, and so does a person with no mobile (the
+   * school's Team access page lists them).
+   */
+  private async secondStep(
+    user: { id: string; phone: string | null; passwordHash: string | null; trustResetAt: Date | null },
+    input: { surface: Surface; school?: string },
+    meta: Meta,
+  ): Promise<{ ask: SignedIn } | { method: string }> {
+    if (input.surface !== "admin") return { method: "password" };
+    const open = (await this.choices(user.id, "admin", input.school)).filter((c) => !c.paused);
+    if (open.length === 0) return { method: "password" };
+    const asking = await this.db.platform((tx) => tx.school.count({ where: { id: { in: open.map((c) => c.school.id) }, signInCode: true } }));
+    if (asking === 0) return { method: "password" };
+    if (!user.phone) return { method: "password_no_mobile" };
+    if (trusted(meta.trust, user)) return { method: "password_trusted" };
+    // a code sent moments ago still works: no second SMS inside the cooldown
+    const wait = await this.limits.otpSend(user.phone);
+    if (wait === 0) await this.sendCode(user.phone);
+    const step = stepToken({ userId: user.id, surface: "admin", school: input.school });
+    return {
+      ask: {
+        body: { status: "code", stepToken: step.token, expiresAt: step.expiresAt, phoneEnding: phoneEnding(user.phone), resendIn: wait || OTP_COOLDOWN_SECONDS, expiresIn: OTP_MINUTES * 60 },
+      },
+    };
+  }
+
+  /** The second step's code: then on as after any sign-in (the school list, or straight in). */
+  async verifySignInCode(input: { stepToken: string; code: string; trust: boolean; client: ClientKind }, meta: Meta): Promise<SignedIn> {
+    const step = readStep(input.stepToken);
+    if (!step) throw stepExpired();
+    const user = await this.db.platform((tx) => tx.user.findUnique({ where: { id: step.userId } }));
+    if (!user?.active || !user.phone) throw stepExpired();
+    await this.limits.assertOpen("otp", user.phone);
+    if (!(await this.consumeCode(user.phone, input.code))) {
+      await this.limits.fail("otp", user.phone);
+      throw wrongCode();
+    }
+    await this.limits.clear("otp", user.phone);
+    const out = await this.afterIdentity(user.id, "password_code", { surface: step.surface, client: input.client, school: step.school }, meta);
+    return input.trust && input.client === "web" ? { ...out, trust: trustToken(user) } : out;
+  }
+
+  /** Another code for the second step, under the same limits as any code. */
+  async resendSignInCode(input: { stepToken: string }): Promise<OtpSent> {
+    const step = readStep(input.stepToken);
+    if (!step) throw stepExpired();
+    const user = await this.db.platform((tx) => tx.user.findUnique({ where: { id: step.userId }, select: { active: true, phone: true } }));
+    if (!user?.active || !user.phone) throw stepExpired();
+    const wait = await this.limits.otpSend(user.phone);
+    if (wait > 0) {
+      throw new AppError("RATE_LIMITED", `Please wait ${wait} seconds before asking for another code.`, HttpStatus.TOO_MANY_REQUESTS, { resendIn: wait });
+    }
+    await this.sendCode(user.phone);
+    return { sent: true, resendIn: OTP_COOLDOWN_SECONDS, expiresIn: OTP_MINUTES * 60 };
   }
 
   /** Send a sign-in code. The answer is the same whether or not the number is registered. */
@@ -349,6 +413,8 @@ export class AuthService {
         data: { revokedAt: new Date(), revokedReason: "signed_out_everywhere" },
       }),
     );
+    // and every computer trusted for the sign-in code forgets it
+    await this.db.platform((tx) => tx.user.update({ where: { id: who.userId }, data: { trustResetAt: new Date() } }));
   }
 
   /** The devices signed in as this person in this school (the newest token of each sign-in). */

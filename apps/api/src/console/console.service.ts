@@ -458,6 +458,8 @@ export class ConsoleService {
               planId: plan.id,
               status: input.status,
               brand: { color: input.brand.color, ...(input.brand.appName ? { appName: input.brand.appName } : {}) },
+              // the admin panel's second sign-in step, as the design asks; the school can change it in Team access
+              signInCode: true,
             },
           });
           // its first academic year, so the school can set up classes straight away

@@ -33,7 +33,7 @@ describe("signing staff out when idle", () => {
   it("starts at 30 minutes, on the setting and on the profile", async () => {
     const res = await api.get("/api/v2/team/sign-in-settings").set(auth(adminA));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ idleMinutes: 30 });
+    expect(res.body).toMatchObject({ idleMinutes: 30 });
     const me = await api.get("/api/v2/auth/me").set(auth(teacher));
     expect(me.body.idleMinutes).toBe(30);
   });
@@ -41,12 +41,12 @@ describe("signing staff out when idle", () => {
   it("is changed by whoever manages team access, for their own school only, and logged", async () => {
     const res = await api.put("/api/v2/team/sign-in-settings").set(auth(adminA)).send({ idleMinutes: 60 });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ idleMinutes: 60 });
+    expect(res.body).toMatchObject({ idleMinutes: 60 });
 
     expect((await api.get("/api/v2/auth/me").set(auth(adminA))).body.idleMinutes).toBe(60);
     expect((await api.get("/api/v2/auth/me").set(auth(teacher))).body.idleMinutes).toBe(60);
     // the other school keeps its own
-    expect((await api.get("/api/v2/team/sign-in-settings").set(auth(adminB))).body).toEqual({ idleMinutes: 30 });
+    expect((await api.get("/api/v2/team/sign-in-settings").set(auth(adminB))).body).toMatchObject({ idleMinutes: 30 });
 
     const log = await api.get("/api/v2/audit?action=team.idle").set(auth(adminA));
     expect(log.body.items).toHaveLength(1);

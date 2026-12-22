@@ -17,7 +17,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { formatPhone, normalizePhone, type MembershipChoice, type OtpSent, type SignInResult } from "@erp/contracts";
-import { Button, Field, Input, Tabs, TabsContent, TabsList, TabsTrigger, brandStyle, cn } from "@erp/ui";
+import { Button, Checkbox, Field, Input, Tabs, TabsContent, TabsList, TabsTrigger, brandStyle, cn } from "@erp/ui";
 import { LogoMark, SchoolMark } from "@erp/ui/shell";
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -25,7 +25,11 @@ import { SchoolHintContext, useSchoolHint } from "@/lib/school-hint";
 import { Note, RoleBadge } from "./bits";
 import { OtpInput } from "./otp-input";
 
-type Step = { kind: "form" } | { kind: "code"; phone: string; resendAt: number } | { kind: "choose"; selectionToken: string; choices: MembershipChoice[] };
+type Step =
+  | { kind: "form" }
+  | { kind: "code"; phone: string; resendAt: number }
+  | { kind: "second"; stepToken: string; phoneEnding: string; resendAt: number }
+  | { kind: "choose"; selectionToken: string; choices: MembershipChoice[] };
 
 const DEV = process.env.NODE_ENV !== "production";
 const DEMO = [
@@ -56,6 +60,7 @@ export function SignIn() {
 
   const finish = (r: SignInResult) => {
     if (r.status === "choose") return setStep({ kind: "choose", selectionToken: r.selectionToken, choices: r.choices });
+    if (r.status === "code") return setStep({ kind: "second", stepToken: r.stepToken, phoneEnding: r.phoneEnding, resendAt: Date.now() + r.resendIn * 1000 });
     session.signedIn(r);
     router.replace(next);
   };
@@ -84,6 +89,8 @@ export function SignIn() {
 
             {step.kind === "choose" ? (
               <Choose step={step} onDone={finish} onBack={() => setStep({ kind: "form" })} />
+            ) : step.kind === "second" ? (
+              <SecondStep step={step} onDone={finish} onResent={(resendAt) => setStep({ ...step, resendAt })} onBack={() => setStep({ kind: "form" })} />
             ) : step.kind === "code" ? (
               <EnterCode step={step} onDone={finish} onResent={(resendAt) => setStep({ ...step, resendAt })} onBack={() => setStep({ kind: "form" })} />
             ) : (
@@ -350,6 +357,106 @@ function EnterCode({
           </button>
         )}
       </div>
+      {DEV && (
+        <p className="mt-6 rounded-lg bg-muted/50 px-3 py-2 text-center text-xs text-muted-foreground">
+          Development: the code is printed in the API&apos;s log.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- second step */
+
+/** After a right password, when the school asks for it: the code sent to the person's own mobile. */
+function SecondStep({
+  step,
+  onDone,
+  onResent,
+  onBack,
+}: {
+  step: Extract<Step, { kind: "second" }>;
+  onDone: (r: SignInResult) => void;
+  onResent: (resendAt: number) => void;
+  onBack: () => void;
+}) {
+  const [code, setCode] = React.useState("");
+  const [trust, setTrust] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const wait = useCountdown(step.resendAt);
+
+  const verify = async (value: string) => {
+    if (value.length !== 6) return setError("Enter the 6-digit code.");
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await api.post<SignInResult>("/auth/code/verify", { stepToken: step.stepToken, code: value, trust, client: "web" }));
+    } catch (err) {
+      setError(errorMessage(err));
+      setCode("");
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    setError(null);
+    try {
+      const r = await api.post<OtpSent>("/auth/code/resend", { stepToken: step.stepToken });
+      onResent(Date.now() + r.resendIn * 1000);
+      setNotice("A new code is on its way.");
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  return (
+    <div>
+      <BackLink onClick={onBack}>Back to sign in</BackLink>
+      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <Smartphone className="size-5" />
+      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">Check your phone</h1>
+      <p className="mt-1.5 text-sm text-muted-foreground">
+        Your school asks for a second step. We sent a 6-digit code by SMS to your mobile ending in{" "}
+        <span className="font-medium tabular-nums text-foreground">{step.phoneEnding}</span>. It works for 5 minutes.
+      </p>
+      <form
+        className="mt-7 space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void verify(code);
+        }}
+      >
+        <OtpInput value={code} onChange={setCode} onComplete={(v) => void verify(v)} disabled={busy} invalid={Boolean(error)} />
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card px-3.5 py-3 text-sm">
+          <Checkbox checked={trust} onCheckedChange={(v) => setTrust(v === true)} className="mt-0.5" aria-describedby="trust-hint" />
+          <span>
+            <span className="font-medium">Don&apos;t ask again on this computer for 30 days</span>
+            <span id="trust-hint" className="mt-0.5 block text-xs text-muted-foreground">
+              Only on a computer that is yours. Not in the staff room or a cyber café.
+            </span>
+          </span>
+        </label>
+        {error && <Note tone="danger">{error}</Note>}
+        {notice && !error && <Note tone="success">{notice}</Note>}
+        <Button type="submit" size="lg" className="w-full" loading={busy}>
+          Sign in
+        </Button>
+      </form>
+      <div className="mt-4 text-center text-sm text-muted-foreground">
+        {wait > 0 ? (
+          <>
+            Didn&apos;t get it? You can ask again in <span className="tabular-nums font-medium text-foreground">0:{String(wait).padStart(2, "0")}</span>
+          </>
+        ) : (
+          <button type="button" onClick={() => void resend()} className="font-medium text-primary hover:underline">
+            Send a new code
+          </button>
+        )}
+      </div>
+      <p className="mt-4 text-center text-xs text-muted-foreground">Changed your number? Ask the school admin to update it on your staff profile.</p>
       {DEV && (
         <p className="mt-6 rounded-lg bg-muted/50 px-3 py-2 text-center text-xs text-muted-foreground">
           Development: the code is printed in the API&apos;s log.

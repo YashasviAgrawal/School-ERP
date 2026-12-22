@@ -402,6 +402,8 @@ function sentence(it: AuditEntryView): React.ReactNode {
       );
     case "school.plan":
       return typeof a.plan === "string" ? <>moved the school to the {a.plan} plan</> : "changed the school's plan";
+    case "team.sign_in_code":
+      return a.signInCode ? "turned on the code after the password for the admin panel" : "turned off the code after the password for the admin panel";
     case "team.idle": {
       const was = asObj(it.before).idleMinutes;
       return (
@@ -964,7 +966,15 @@ const holidayDates = (from: string, to: string | null) => {
   return to && to !== from ? `${f} to ${shortDate.format(new Date(`${to}T00:00:00Z`))}` : f;
 };
 
-const METHODS: Record<string, string> = { password: "with a password", otp: "with an SMS code", student: "as a student", switch: "by switching school" };
+const METHODS: Record<string, string> = {
+  password: "with a password",
+  password_code: "with a password and an SMS code",
+  password_trusted: "with a password, on a computer trusted for the code",
+  password_no_mobile: "with a password alone (no mobile number for the code)",
+  otp: "with an SMS code",
+  student: "as a student",
+  switch: "by switching school",
+};
 
 function Entry({ it }: { it: AuditEntryView }) {
   const [open, setOpen] = React.useState(false);

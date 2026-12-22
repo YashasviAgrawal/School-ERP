@@ -155,6 +155,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "member.status": "Changed someone's access",
   "member.sign_out": "Signed someone out on every device",
   "member.password": "Set a new password for someone",
+  "team.sign_in_code": "Changed the sign-in code setting",
   "team.idle": "Changed how long staff stay signed in without use",
   "session.create": "Created an academic year",
   "session.prepare": "Set up next year",
@@ -276,5 +277,17 @@ export const SignInSettings = z.object({
     .number()
     .int()
     .refine((n): n is IdleMinutes => (IDLE_MINUTES as readonly number[]).includes(n), "Choose 15, 30, 60, 120 or 240 minutes."),
+  /** the admin panel asks for a code by SMS after the password */
+  signInCode: z.boolean(),
 });
 export type SignInSettings = z.infer<typeof SignInSettings>;
+
+/** Change one setting or both. */
+export const UpdateSignInSettings = SignInSettings.partial().refine((s) => s.idleMinutes !== undefined || s.signInCode !== undefined, "Nothing to change.");
+export type UpdateSignInSettings = z.infer<typeof UpdateSignInSettings>;
+
+/** The settings, and the staff on the panel with no mobile number: they can't get the code, so they sign in with the password alone. */
+export const SignInSettingsView = SignInSettings.extend({
+  withoutMobile: z.object({ count: z.number().int(), names: z.array(z.string()) }),
+});
+export type SignInSettingsView = z.infer<typeof SignInSettingsView>;

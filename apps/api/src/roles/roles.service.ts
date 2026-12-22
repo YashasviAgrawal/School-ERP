@@ -13,6 +13,8 @@ import {
   type RoleDetail,
   type RoleSummary,
   type SignInSettings,
+  type SignInSettingsView,
+  type UpdateSignInSettings,
   type TeamMember,
   type UpdateRole,
 } from "@erp/contracts";
@@ -342,22 +344,41 @@ export class RolesService {
     });
   }
 
-  /** How long the admin panel waits, without use, before signing staff out. */
-  signInSettings(c: Ctx): Promise<SignInSettings> {
-    return this.run(c, async (tx) => {
-      const school = await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { idleMinutes: true } });
-      return { idleMinutes: school.idleMinutes as SignInSettings["idleMinutes"] };
-    });
+  /**
+   * How long the admin panel waits, without use, before signing staff out;
+   * whether it asks for a code after the password; and the staff with no
+   * mobile number, who can't get the code and sign in with the password alone.
+   */
+  signInSettings(c: Ctx): Promise<SignInSettingsView> {
+    return this.run(c, (tx) => this.signInView(tx, c.who.schoolId));
   }
 
-  async setSignInSettings(c: Ctx, input: SignInSettings): Promise<SignInSettings> {
+  private async signInView(tx: Tx, schoolId: string): Promise<SignInSettingsView> {
+    const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { idleMinutes: true, signInCode: true } });
+    const noMobile = await tx.membership.findMany({
+      where: { schoolId, status: "active", role: { audience: "staff" }, user: { phone: null, active: true } },
+      select: { user: { select: { name: true } } },
+      orderBy: { user: { name: "asc" } },
+    });
+    return {
+      idleMinutes: school.idleMinutes as SignInSettings["idleMinutes"],
+      signInCode: school.signInCode,
+      withoutMobile: { count: noMobile.length, names: noMobile.slice(0, 5).map((m) => m.user.name) },
+    };
+  }
+
+  async setSignInSettings(c: Ctx, input: UpdateSignInSettings): Promise<SignInSettingsView> {
     return this.run(c, async (tx) => {
-      const before = await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { idleMinutes: true } });
-      if (before.idleMinutes !== input.idleMinutes) {
+      const before = await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { idleMinutes: true, signInCode: true } });
+      if (input.idleMinutes !== undefined && before.idleMinutes !== input.idleMinutes) {
         await tx.school.update({ where: { id: c.who.schoolId }, data: { idleMinutes: input.idleMinutes } });
         await this.log(tx, c, { action: "team.idle", entity: "school", entityId: c.who.schoolId, subject: "Signing out when idle", before: { idleMinutes: before.idleMinutes }, after: { idleMinutes: input.idleMinutes } });
       }
-      return { idleMinutes: input.idleMinutes };
+      if (input.signInCode !== undefined && before.signInCode !== input.signInCode) {
+        await tx.school.update({ where: { id: c.who.schoolId }, data: { signInCode: input.signInCode } });
+        await this.log(tx, c, { action: "team.sign_in_code", entity: "school", entityId: c.who.schoolId, subject: "Code after the password", before: { signInCode: before.signInCode }, after: { signInCode: input.signInCode } });
+      }
+      return this.signInView(tx, c.who.schoolId);
     });
   }
 

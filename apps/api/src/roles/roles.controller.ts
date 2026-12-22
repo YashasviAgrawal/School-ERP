@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { AddMember, AuditQuery, CreateRole, RoleGrants, SignInSettings, TeamQuery, UpdateMember, UpdateRole } from "@erp/contracts";
+import { AddMember, AuditQuery, CreateRole, RoleGrants, TeamQuery, UpdateSignInSettings, UpdateMember, UpdateRole } from "@erp/contracts";
 import { ZodPipe } from "../common/zod.pipe";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission } from "../auth/decorators";
@@ -74,7 +74,7 @@ export class TeamController {
 
   @Permission("roles.manage")
   @Put("sign-in-settings")
-  setSignInSettings(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(SignInSettings)) body: SignInSettings) {
+  setSignInSettings(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(UpdateSignInSettings)) body: UpdateSignInSettings) {
     return this.roles.setSignInSettings(ctx(who, req), body);
   }
 

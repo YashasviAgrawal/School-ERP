@@ -94,6 +94,21 @@ export const StudentSignIn = z.object({
 });
 export type StudentSignIn = z.input<typeof StudentSignIn>;
 
+/** The code from the second step; `trust` keeps this browser from being asked again for 30 days. */
+export const VerifySignInCode = z.object({
+  stepToken: z.string().min(10),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Enter the 6-digit code."),
+  trust: z.boolean().default(false),
+  client: ClientKind.default("web"),
+  device: SignInCommon.device,
+});
+export type VerifySignInCode = z.input<typeof VerifySignInCode>;
+export const ResendSignInCode = z.object({ stepToken: z.string().min(10) });
+export type ResendSignInCode = z.input<typeof ResendSignInCode>;
+
 export const SelectMembership = z.object({ selectionToken: z.string().min(10), membershipId: z.uuid(), client: ClientKind.default("web"), device: SignInCommon.device });
 export type SelectMembership = z.input<typeof SelectMembership>;
 
@@ -165,9 +180,24 @@ export const SessionTokens = z.object({
 });
 export type SessionTokens = z.infer<typeof SessionTokens>;
 
+/**
+ * The admin panel's second step, when one of the person's schools asks for
+ * it: a 6-digit code by SMS to their mobile (only its last digits are shown).
+ */
+export const SignInCodeStep = z.object({
+  status: z.literal("code"),
+  stepToken: z.string(),
+  expiresAt: z.string(),
+  phoneEnding: z.string(),
+  resendIn: z.number().int(),
+  expiresIn: z.number().int(),
+});
+export type SignInCodeStep = z.infer<typeof SignInCodeStep>;
+
 export const SignInResult = z.discriminatedUnion("status", [
   z.object({ status: z.literal("signed_in"), tokens: SessionTokens, me: Me }),
   z.object({ status: z.literal("choose"), selectionToken: z.string(), expiresAt: z.string(), choices: z.array(MembershipChoice) }),
+  SignInCodeStep,
 ]);
 export type SignInResult = z.infer<typeof SignInResult>;
 

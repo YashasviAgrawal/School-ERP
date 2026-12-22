@@ -16,8 +16,10 @@ import {
   PlatformSignIn,
   RefreshRequest,
   SelectMembership,
+  ResendSignInCode,
   StudentSignIn,
   SwitchMembership,
+  VerifySignInCode,
 } from "@erp/contracts";
 import { env } from "../config/env";
 import { AppError } from "../common/errors";
@@ -26,6 +28,7 @@ import type { PlatformAccess, SchoolAccess } from "./access";
 import { AuthService, type Meta } from "./auth.service";
 import { Member, PlatformOnly, PlatformUser, Public, SignedIn, TemporaryPasswordOk } from "./decorators";
 import type { Issued } from "./sessions";
+import { TRUST_COOKIE } from "./sign-in-code";
 
 /** The web keeps its refresh token here: httpOnly, first-party (same origin through the proxy). */
 export const SCHOOL_COOKIE = "erp_rt";
@@ -39,7 +42,12 @@ const SIGN_IN_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 const secure = () => env().COOKIE_SECURE ?? env().NODE_ENV === "production";
 
 function meta(req: Request, device?: string): Meta {
-  return { ip: req.ip ?? null, device: device ?? deviceName(req.headers["user-agent"]), requestId: typeof (req as { id?: unknown }).id === "string" ? (req as { id: string }).id : null };
+  return {
+    ip: req.ip ?? null,
+    device: device ?? deviceName(req.headers["user-agent"]),
+    requestId: typeof (req as { id?: unknown }).id === "string" ? (req as { id: string }).id : null,
+    trust: (req.cookies as Record<string, string> | undefined)?.[TRUST_COOKIE],
+  };
 }
 
 /** "Chrome on Windows", "Safari on iPhone"… from the User-Agent. */
@@ -75,8 +83,9 @@ function refreshToken(req: Request, cookie: string, bodyToken?: string): { token
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  private send(res: Response, out: { body: unknown; issued?: Issued }, client: ClientKind) {
+  private send(res: Response, out: { body: unknown; issued?: Issued; trust?: { token: string; expires: Date } }, client: ClientKind) {
     if (out.issued && client === "web") setCookie(res, SCHOOL_COOKIE, SCHOOL_COOKIE_PATH, out.issued);
+    if (out.trust && client === "web") res.cookie(TRUST_COOKIE, out.trust.token, { httpOnly: true, sameSite: "lax", secure: secure(), path: SCHOOL_COOKIE_PATH, expires: out.trust.expires });
     return out.body;
   }
 
@@ -106,6 +115,27 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     return this.send(res, await this.auth.verifyOtp(body, meta(req, body.device)), body.client);
+  }
+
+  /** The admin panel's second step: the code sent after the password. */
+  @Public()
+  @Throttle(SIGN_IN_LIMIT)
+  @Post("code/verify")
+  @HttpCode(200)
+  async verifySignInCode(
+    @Body(new ZodPipe(VerifySignInCode)) body: { stepToken: string; code: string; trust: boolean; client: ClientKind; device?: string },
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.send(res, await this.auth.verifySignInCode(body, meta(req, body.device)), body.client);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post("code/resend")
+  @HttpCode(200)
+  resendSignInCode(@Body(new ZodPipe(ResendSignInCode)) body: { stepToken: string }): Promise<OtpSent> {
+    return this.auth.resendSignInCode(body);
   }
 
   @Public()
@@ -163,6 +193,7 @@ export class AuthController {
   async signOutEverywhere(@Member() who: SchoolAccess, @Res({ passthrough: true }) res: Response) {
     await this.auth.signOutEverywhere(who);
     clearCookie(res, SCHOOL_COOKIE, SCHOOL_COOKIE_PATH);
+    clearCookie(res, TRUST_COOKIE, SCHOOL_COOKIE_PATH);
   }
 
   @TemporaryPasswordOk()

@@ -1,7 +1,22 @@
 "use client";
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Ban, Check, Clock3, Copy, KeyRound, LogOut, MonitorSmartphone, MoreHorizontal, RotateCcw, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
+import {
+  Ban,
+  Check,
+  Clock3,
+  Copy,
+  KeyRound,
+  LogOut,
+  MessageSquareLock,
+  MonitorSmartphone,
+  MoreHorizontal,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import {
   IDLE_MINUTES,
   formatPhone,
@@ -11,6 +26,7 @@ import {
   type MemberPassword,
   type RoleSummary,
   type SignInSettings,
+  type SignInSettingsView,
   type TeamMember,
 } from "@erp/contracts";
 import {
@@ -34,6 +50,7 @@ import {
   Input,
   PageHeader,
   Select,
+  Switch,
   TBody,
   TD,
   TH,
@@ -299,6 +316,7 @@ function Team() {
       </Card>
 
       <IdleCard />
+      <CodeCard />
 
       <AddPersonDialog
         open={adding}
@@ -462,7 +480,7 @@ function IdleCard() {
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <Select value={String(value)} onChange={(e) => setDraft(Number(e.target.value))} aria-labelledby="idle-title" className="w-44">
+        <Select value={String(value)} onChange={(e) => setDraft(Number(e.target.value))} aria-labelledby="idle-title" className="w-56">
           {IDLE_MINUTES.map((n) => (
             <option key={n} value={n}>
               After {idleLabel(n)}
@@ -474,6 +492,62 @@ function IdleCard() {
           Save
         </Button>
       </div>
+    </Card>
+  );
+}
+
+/** The admin panel's second sign-in step: a code by SMS after the password. */
+function CodeCard() {
+  const { data, setData } = useApi<SignInSettingsView>("/team/sign-in-settings");
+  const [busy, setBusy] = React.useState(false);
+
+  const change = async (on: boolean) => {
+    setBusy(true);
+    try {
+      setData(await api.put<SignInSettingsView>("/team/sign-in-settings", { signInCode: on }));
+      toast.success(on ? "Staff now enter a code after their password" : "The code after the password is off", {
+        description: on ? "From their next sign-in. Each person can trust their own computer for 30 days." : undefined,
+      });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const missing = data?.withoutMobile;
+  return (
+    <Card className="mt-4 p-5">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <MessageSquareLock className="size-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 id="code-title" className="text-sm font-semibold">
+            Code after the password
+          </h2>
+          <p id="code-about" className="mt-0.5 text-sm text-muted-foreground">
+            Staff who sign in to this panel with a password also enter a 6-digit code sent by SMS to their mobile, so a password alone isn&apos;t enough. Each
+            person can trust their own computer for 30 days. The app is not affected.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-sm font-medium tabular-nums">{data ? (data.signInCode ? "On" : "Off") : ""}</span>
+          <Switch
+            checked={data?.signInCode ?? false}
+            disabled={!data || busy}
+            onCheckedChange={(v) => void change(v)}
+            aria-labelledby="code-title"
+            aria-describedby="code-about"
+          />
+        </div>
+      </div>
+      {data?.signInCode && missing && missing.count > 0 && (
+        <Note tone="warning" className="mt-4" title={`${pluralize(missing.count, "person has", "people have")} no mobile number`}>
+          They can&apos;t get the code, so they still sign in with the password alone: {missing.names.join(", ")}
+          {missing.count > missing.names.length ? ` and ${missing.count - missing.names.length} more` : ""}. Add a mobile number to their staff profile.
+        </Note>
+      )}
     </Card>
   );
 }

@@ -295,7 +295,7 @@ function DevicesCard({ devices }: { devices: ReturnType<typeof useApi<DeviceSess
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Sign out everywhere?</DialogTitle>
-            <DialogDescription>Every device signed in as you at this school, including this one, will need to sign in again.</DialogDescription>
+            <DialogDescription>Every device signed in as you at this school, including this one, will need to sign in again. Computers you trusted for the sign-in code will ask for it again.</DialogDescription>
           </DialogHeader>
           <DialogFooter className="mt-6">
             <Button variant="ghost" onClick={() => setEverywhere(false)}>
