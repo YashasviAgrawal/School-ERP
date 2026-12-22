@@ -1,11 +1,15 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { ChevronRight, CircleCheck, Clock, LogOut, Phone, Search, Smartphone, UserRoundX, Users } from "lucide-react";
+import { ChevronRight, CircleCheck, Clock, History, LogOut, Phone, Search, Smartphone, UserRoundX, Users } from "lucide-react";
 import {
+  LEAVER_DAYS,
   PARENT_APP_LABEL,
   RELATION_LABEL,
   formatPhone,
+  leaverDaysLabel,
+  type LeaverDays,
+  type LeaverSettings,
   normalizePhone,
   type OtpSent,
   type ParentApp,
@@ -28,6 +32,7 @@ import {
   Field,
   Input,
   PageHeader,
+  Select,
   Sheet,
   SheetContent,
   SheetDescription,
@@ -143,6 +148,8 @@ function Parents() {
         </Note>
       )}
 
+      <LeaverCard onChanged={list.reload} />
+
       <Card className="mt-6 overflow-hidden">
         <div className="border-b p-4">
           <div className="relative max-w-md">
@@ -209,6 +216,65 @@ function Parents() {
 
       <ParentSheet userId={open} onClose={() => setOpen(null)} onChanged={list.reload} />
     </div>
+  );
+}
+
+/* ------------------------------------------------- after a child leaves */
+
+/** How long the parents of a child who left can still see past records in the app (the design's leavers rule). */
+function LeaverCard({ onChanged }: { onChanged: () => void }) {
+  const session = useSession();
+  const canEdit = session.can("students.manage");
+  const { data, setData } = useApi<LeaverSettings>("/parents/leavers");
+  const [saving, setSaving] = React.useState(false);
+  if (!data) return null;
+
+  const change = async (days: LeaverDays) => {
+    setSaving(true);
+    try {
+      const next = await api.put<LeaverSettings>("/parents/leavers", { days });
+      setData(next);
+      onChanged();
+      toast.success(days === 0 ? "Parents lose access when a child leaves" : `Parents keep past records for ${leaverDaysLabel(days)}`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="mt-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <History className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">After a child leaves</div>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          {data.days === 0
+            ? "Parents lose the app the day their child leaves, unless another child of theirs still studies here."
+            : `Parents can still see past attendance, results and fee receipts for ${leaverDaysLabel(data.days)} after the leaving date. Nothing new reaches them.`}
+          {data.inWindow > 0 && ` Right now that covers ${pluralize(data.inWindow, "child", "children")} who left.`}
+        </p>
+      </div>
+      {canEdit ? (
+        <Select
+          aria-label="How long parents keep access"
+          value={String(data.days)}
+          disabled={saving}
+          onChange={(e) => void change(Number(e.target.value) as LeaverDays)}
+          className="h-9 w-full sm:w-48"
+        >
+          {LEAVER_DAYS.map((d) => (
+            <option key={d} value={d}>
+              {d === 0 ? "No access after leaving" : `For ${leaverDaysLabel(d)}`}
+            </option>
+          ))}
+        </Select>
+      ) : (
+        <Badge tone="outline">{data.days === 0 ? "No access after leaving" : `For ${leaverDaysLabel(data.days)}`}</Badge>
+      )}
+    </Card>
   );
 }
 

@@ -66,7 +66,8 @@ function ParentRequests({ me }: { me: Me }) {
   const { c } = useTheme();
   const kids = useChildren(me.membershipId);
   const child = kids.picked;
-  const q = useFetch<MyRequests>(child ? "/my/requests" : null, child ? { studentId: child.id } : undefined);
+  // a child who has left: nothing to ask the school through the app
+  const q = useFetch<MyRequests>(child && !child.left ? "/my/requests" : null, child ? { studentId: child.id } : undefined);
   const d = q.data && child && q.data.student.id === child.id ? q.data : null;
   const { open, closed } = splitRequests(d?.items ?? []);
   const name = child ? firstName(child.name) : "";
@@ -94,7 +95,9 @@ function ParentRequests({ me }: { me: Me }) {
         </ScrollView>
       ) : null}
 
-      {q.error && !d ? (
+      {child?.left ? (
+        <Note tone="info">{t("left.requests", { name })}</Note>
+      ) : q.error && !d ? (
         <View style={{ gap: 12 }}>
           <Note tone="danger">{q.error}</Note>
           <Button label={t("common.tryAgain")} variant="secondary" onPress={() => void q.reload()} />

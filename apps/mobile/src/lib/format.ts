@@ -127,6 +127,12 @@ export function shortDay(date: string, locale: "en" | "hi" = "en") {
   return `${weekday(((d.getUTCDay() + 6) % 7) + 1, locale, true)}, ${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]}`;
 }
 
+/** "10 Dec 2026" for a YYYY-MM-DD date. */
+export function fullDate(date: string, locale: "en" | "hi" = "en") {
+  const d = new Date(`${date}T00:00:00Z`);
+  return `${d.getUTCDate()} ${MONTHS[locale][d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
 /** A date's parts for a calendar tile: { day: "21", month: "Jan", weekday: "Thu" }. */
 export function dayParts(date: string, locale: "en" | "hi" = "en") {
   const d = new Date(`${date}T00:00:00Z`);

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { MyChild } from "@erp/contracts";
 import { api } from "./api";
 import { prefs } from "./prefs";
@@ -48,4 +48,21 @@ export function useChildren(membershipId: string | null) {
     error: fresh && s.error,
     retry: () => membershipId && void load(membershipId),
   };
+}
+
+/**
+ * The child a family screen shows (the one named in the link, else the one
+ * picked) and the school year on screen: null is the year the app opens on,
+ * or a past year from the child's list (read-only, from the design's year
+ * picker).
+ */
+export function useFamilyYear(membershipId: string | null, studentId?: string) {
+  const kids = useChildren(membershipId);
+  const child = (studentId ? kids.list?.find((k) => k.id === studentId) : kids.picked) ?? null;
+  const [year, setYear] = useState<string | null>(null);
+  const years = child?.years ?? [];
+  // the year expected on screen, to skip an answer for the year picked before
+  const want = year ?? years[0]?.id ?? null;
+  const isShown = (session: { id: string } | null | undefined) => !want || !session || session.id === want;
+  return { child, years, year, setYear, isShown };
 }

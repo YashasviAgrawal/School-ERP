@@ -47,6 +47,7 @@ import {
   RELATION_LABEL,
   SCHOOL_STATUS_LABEL,
   idleLabel,
+  leaverDaysLabel,
   permissionInfo,
   rupees,
   type AuditEntryView,
@@ -531,6 +532,15 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
           {num(a.devices) > 0 && <>, which signed out {plural(num(a.devices), "phone", "phones")}</>}
         </>
       );
+    case "guardian.leavers": {
+      const keep = (d: unknown) => (num(d) === 0 ? "no time" : leaverDaysLabel(num(d)));
+      return (
+        <>
+          set how long parents keep past records after a child leaves to {keep(a.days)}
+          {b.days !== undefined && <> (was {keep(b.days)})</>}
+        </>
+      );
+    }
     case "guardian.sign_out":
       return (
         <>

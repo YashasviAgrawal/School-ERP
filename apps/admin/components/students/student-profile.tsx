@@ -243,7 +243,10 @@ function Profile({ id }: { id: string }) {
           title={s.status === "tc_issued" ? "Transfer certificate issued" : "Left the school"}
         >
           {s.leftOn ? `Last day ${formatDate(s.leftOn)}` : ""}
-          {s.leftReason ? `: ${s.leftReason}` : ""}. Parents with no other child here can no longer use the app.
+          {s.leftReason ? `: ${s.leftReason}` : ""}.{" "}
+          {s.parentsSeeUntil
+            ? `Parents can see past records in the app until ${formatDate(s.parentsSeeUntil)}, and nothing new reaches them. After that, parents with no other child here lose the app.`
+            : "Parents with no other child here can no longer use the app."}
         </Note>
       )}
 

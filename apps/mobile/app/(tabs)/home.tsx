@@ -10,9 +10,9 @@ import { NoticeRow } from "../../src/components/notice-row";
 import { SwitchSchool } from "../../src/components/switch-school";
 import { ComingUp, FamilyToday, RequestsCard, StaffToday, TeacherToday } from "../../src/components/today";
 import { Avatar, Note, RolePill } from "../../src/components/ui";
-import { useT, type Key, type T } from "../../src/i18n";
+import { useLocale, useT, type Key, type T } from "../../src/i18n";
 import { pickChild, useChildren } from "../../src/lib/children";
-import { firstName, greetingKey } from "../../src/lib/format";
+import { firstName, fullDate, greetingKey } from "../../src/lib/format";
 import { canWriteNotices, homeKind, seesRequests, upcomingFeatures } from "../../src/lib/home-features";
 import { useSession } from "../../src/lib/session";
 import { refreshUnread } from "../../src/lib/unread";
@@ -269,6 +269,11 @@ function ChildCard({
               >
                 <Avatar name={k.name} color={on ? color : c.mutedForeground} size={24} />
                 <Text style={[font.small, { fontWeight: "600", color: on ? c.background : c.foreground }]}>{firstName(k.name)}</Text>
+                {k.left ? (
+                  <View style={[styles.leftTag, { backgroundColor: on ? "rgba(255,255,255,0.18)" : c.muted }]}>
+                    <Text style={{ fontSize: 11, fontWeight: "600", color: on ? c.background : c.mutedForeground }}>{t("left.tag")}</Text>
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}
@@ -280,7 +285,7 @@ function ChildCard({
         color={color}
         onColor={onColor}
         t={t}
-        onCorrect={corrections ? () => router.push({ pathname: "/request-new", params: { studentId: picked.id, kind: "profile" } }) : undefined}
+        onCorrect={corrections && !picked.left ? () => router.push({ pathname: "/request-new", params: { studentId: picked.id, kind: "profile" } }) : undefined}
       />
     </View>
   );
@@ -304,13 +309,18 @@ function Kid({
   onCorrect?: () => void;
 }) {
   const { radius } = useTheme();
-  const classLine = k.classLabel
-    ? k.rollNo
-      ? t("home.classRoll", { class: k.classLabel, roll: k.rollNo })
-      : k.classLabel
-    : k.joining
-      ? t("home.joins", { class: k.joining.classLabel, year: k.joining.year })
-      : t("home.noClass");
+  const locale = useLocale();
+  const classLine = k.left
+    ? k.classLabel
+      ? t("left.class", { class: k.classLabel })
+      : t("left.tag")
+    : k.classLabel
+      ? k.rollNo
+        ? t("home.classRoll", { class: k.classLabel, roll: k.rollNo })
+        : k.classLabel
+      : k.joining
+        ? t("home.joins", { class: k.joining.classLabel, year: k.joining.year })
+        : t("home.noClass");
   return (
     <View accessible accessibilityLabel={`${k.name}. ${classLine}`} style={[styles.hero, { backgroundColor: color, borderRadius: radius["2xl"] }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -331,7 +341,13 @@ function Kid({
         <Ionicons name="id-card-outline" size={15} color={onColor} style={{ opacity: 0.85 }} />
         <Text style={[font.small, { color: onColor, opacity: 0.85 }]}>{t("home.admissionNo", { no: k.admissionNo })}</Text>
       </View>
-      {kind === "parent" ? <Text style={[font.small, { color: onColor, opacity: 0.85 }]}>{t("home.childMore", { name: firstName(k.name) })}</Text> : null}
+      {k.left ? (
+        <Text style={[font.small, { color: onColor, fontWeight: "600" }]}>
+          {t("left.hero", { on: fullDate(k.left.on, locale), until: fullDate(k.left.until, locale) })}
+        </Text>
+      ) : kind === "parent" ? (
+        <Text style={[font.small, { color: onColor, opacity: 0.85 }]}>{t("home.childMore", { name: firstName(k.name) })}</Text>
+      ) : null}
       {onCorrect ? (
         <Pressable
           accessibilityRole="link"
@@ -356,6 +372,7 @@ const styles = StyleSheet.create({
   heroIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginBottom: 2 },
   kidAvatar: { borderWidth: 2, borderRadius: 30, padding: 2 },
   kidFoot: { flexDirection: "row", alignItems: "center", gap: 6, borderTopWidth: 1, paddingTop: 10, marginTop: 2 },
+  leftTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
   kidChip: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 4, paddingRight: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
   write: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderWidth: 1 },
   writeIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },

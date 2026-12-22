@@ -519,7 +519,8 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
   const { c } = useTheme();
   const parent = me.role.audience === "parent";
   const query = parent && child ? { studentId: child.id } : undefined;
-  const ready = Boolean(child?.classLabel);
+  // a child who has left has past records only (below), nothing for today
+  const ready = Boolean(child?.classLabel) && !child?.left;
   const hasAttendance = me.modules.includes("attendance");
   const hasTimetable = me.modules.includes("timetable");
   const att = useFetch<MyAttendance>(ready && hasAttendance ? "/my/attendance" : null, query);
@@ -528,6 +529,7 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
   const ex = useFetch<MyExams>(ready && me.modules.includes("exams") ? "/my/exams" : null, query);
   const fe = useFetch<MyFees>(ready && me.modules.includes("fees") ? "/my/fees" : null, query);
   usePull(pull, att.refresh, tt.refresh, hw.refresh, ex.refresh, fe.refresh);
+  if (child?.left) return <PastRecords me={me} child={child} />;
   if (!child || !ready || (!att.data && !tt.data && !hw.data && !ex.data && !fe.data)) return null;
 
   const todayIso = indiaDate();
@@ -716,6 +718,39 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
   );
 }
 
+/**
+ * What a family still sees for a child who has left, until the school's
+ * window closes: attendance, results and fees from their years here, and
+ * the privacy page to ask for a copy. Nothing new (the timetable, the diary,
+ * the calendar, requests).
+ */
+function PastRecords({ me, child }: { me: Me; child: MyChild }) {
+  const t = useT();
+  const { c } = useTheme();
+  const parent = me.role.audience === "parent";
+  const go = (path: "/attendance" | "/exams" | "/fees") => router.push(parent ? { pathname: path, params: { studentId: child.id } } : path);
+  const rows: { key: string; icon: IconName; tint: string; soft: string; title: string; onPress: () => void }[] = [];
+  if (me.modules.includes("attendance"))
+    rows.push({ key: "att", icon: "calendar", tint: c.brand, soft: c.accent, title: t("left.attendance"), onPress: () => go("/attendance") });
+  if (me.modules.includes("exams"))
+    rows.push({ key: "exams", icon: "ribbon", tint: c.success, soft: c.successSoft, title: t("left.exams"), onPress: () => go("/exams") });
+  if (me.modules.includes("fees"))
+    rows.push({ key: "fees", icon: "wallet", tint: c.warning, soft: c.warningSoft, title: t("left.fees"), onPress: () => go("/fees") });
+  if (parent)
+    rows.push({ key: "privacy", icon: "shield-checkmark", tint: c.info, soft: c.infoSoft, title: t("left.privacy"), onPress: () => router.push("/privacy") });
+  if (!rows.length) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <SectionLabel>{t("left.records")}</SectionLabel>
+      <Box padded={false}>
+        {rows.map(({ key, ...r }, i) => (
+          <Row key={key} first={i === 0} {...r} label={r.title} />
+        ))}
+      </Box>
+    </View>
+  );
+}
+
 /* ------------------------------------------------------------- calendar */
 
 /**
@@ -733,7 +768,7 @@ export function ComingUp({ me, child, pull }: { me: Me; child: MyChild | null; p
   const today = indiaDate();
   const range = { from: today, to: addDays(today, 30) };
   const staffSees = Boolean(me.permissions["calendar.view"] || me.permissions["calendar.manage"]);
-  const path = family ? (child?.classLabel ? "/my/calendar" : null) : staffSees ? "/calendar" : null;
+  const path = family ? (child?.classLabel && !child.left ? "/my/calendar" : null) : staffSees ? "/calendar" : null;
   const q = useFetch<MyCalendar | CalendarView>(path, parent && child ? { ...range, studentId: child.id } : range);
   usePull(pull, q.refresh);
   if (!path || !q.data) return null;

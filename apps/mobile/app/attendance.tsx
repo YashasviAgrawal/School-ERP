@@ -5,10 +5,13 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Box, Chip, SectionLabel } from "../src/components/kit";
 import { BackButton, Button, Note, Screen } from "../src/components/ui";
+import { LeftNote, PastYearNote, YearPicker } from "../src/components/year-picker";
 import { useLocale, useT } from "../src/i18n";
 import { STATUSES, STATUS_KEY, STATUS_LETTER, statusColor, statusSoft } from "../src/lib/attendance";
-import { dayTitle, indiaDate, monthTitle, shiftMonth, weekday } from "../src/lib/format";
+import { useFamilyYear } from "../src/lib/children";
+import { dayTitle, firstName, indiaDate, monthTitle, shiftMonth, weekday } from "../src/lib/format";
 import { periodsText } from "../src/lib/periods";
+import { useSession } from "../src/lib/session";
 import { useFetch } from "../src/lib/use-fetch";
 import { font, useTheme } from "../src/theme";
 
@@ -22,9 +25,16 @@ export default function AttendanceScreen() {
   const t = useT();
   const locale = useLocale();
   const { c, radius } = useTheme();
+  const { me } = useSession();
+  // the year on screen: this one, or a past one from the picker
+  const fy = useFamilyYear(me?.membershipId ?? null, studentId);
   const [month, setMonth] = useState<string | null>(null);
-  const q = useFetch<MyAttendance>("/my/attendance", { studentId, month: month ?? undefined });
-  const d = q.data && (!month || q.data.month === month) ? q.data : null;
+  const q = useFetch<MyAttendance>("/my/attendance", { studentId, month: month ?? undefined, year: fy.year ?? undefined });
+  const d = q.data && (!month || q.data.month === month) && fy.isShown(q.data.session) ? q.data : null;
+  const pickYear = (id: string | null) => {
+    setMonth(null);
+    fy.setYear(id);
+  };
   const today = indiaDate();
   // the month on screen: the one picked, or the one the school opened on
   const shown = month ?? q.data?.month ?? today.slice(0, 7);
@@ -44,6 +54,8 @@ export default function AttendanceScreen() {
           </Text>
         ) : null}
       </View>
+      <YearPicker years={fy.years} value={fy.year} onChange={pickYear} />
+      {fy.year ? <PastYearNote name={fy.child ? firstName(fy.child.name) : ""} /> : <LeftNote child={fy.child} />}
 
       {q.error && !q.data ? (
         <View style={{ gap: 12 }}>

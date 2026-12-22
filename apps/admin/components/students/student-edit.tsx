@@ -1,9 +1,22 @@
 "use client";
 import * as React from "react";
-import { BLOOD_GROUPS, CATEGORIES, GENDER_LABEL, SetStudentStatus, UpdateStudent, todayIn, type Gender, type StudentDetail } from "@erp/contracts";
+import {
+  BLOOD_GROUPS,
+  CATEGORIES,
+  GENDER_LABEL,
+  SetStudentStatus,
+  UpdateStudent,
+  leaverDaysLabel,
+  todayIn,
+  type Gender,
+  type LeaverSettings,
+  type StudentDetail,
+} from "@erp/contracts";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, Input, Select, Textarea, toast } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
 import { apiFieldErrors, check, orNull, type FieldErrors } from "@/lib/forms";
+import { useSession } from "@/lib/session";
+import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { SectionSelect, type SectionOption } from "./shared";
 
@@ -246,6 +259,9 @@ export function StatusDialog({
   onSaved: (s: StudentDetail) => void;
 }) {
   const leaving = s.status === "active";
+  const { can } = useSession();
+  // how long the parents keep past records, from the Parents page setting
+  const keepDays = useApi<LeaverSettings>(open && leaving && can("guardians.view") ? "/parents/leavers" : null).data?.days;
   const [leftOn, setLeftOn] = React.useState(todayIn());
   const [reason, setReason] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -285,7 +301,11 @@ export function StatusDialog({
           <DialogTitle>{leaving ? `${s.name} is leaving` : `Admit ${s.name} again`}</DialogTitle>
           <DialogDescription>
             {leaving
-              ? "They leave this year's registers and lists. Parents with no other child here lose access to the app. Use a transfer certificate instead if the family asks for one."
+              ? `They leave this year's registers and lists. ${
+                  keepDays === 0
+                    ? "Parents with no other child here lose access to the app."
+                    : `Their parents can still see past records in the app for ${keepDays ? leaverDaysLabel(keepDays) : "the time set on the Parents page"}, then lose it unless another child of theirs studies here.`
+                } Use a transfer certificate instead if the family asks for one.`
               : `Back in ${s.classLabel ?? "their section"} with the same admission number. Parents get access to the app again.`}
           </DialogDescription>
         </DialogHeader>

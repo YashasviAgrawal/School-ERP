@@ -119,7 +119,7 @@ describe("leavers' parents", () => {
     expect(odd.body.error.message).toBe("days: Pick how long parents keep access.");
     expect((await settings(180)).body).toEqual({ days: 180, inWindow: 0 });
     const log = await w.db.school(w.A.id, (tx) =>
-      tx.auditLog.findFirstOrThrow({ where: { schoolId: w.A.id, action: "parents.leavers" }, orderBy: { createdAt: "desc" } }),
+      tx.auditLog.findFirstOrThrow({ where: { schoolId: w.A.id, action: "guardian.leavers" }, orderBy: { createdAt: "desc" } }),
     );
     expect([log.before, log.after]).toEqual([{ days: 90 }, { days: 180 }]);
     expect((await settings(90)).body.days).toBe(90);
@@ -243,6 +243,8 @@ describe("leavers' parents", () => {
       session: { name: y.last, current: false },
       student: { section: "5 A" },
     });
-    expect((await api.get(`/api/v2/my/fees?studentId=${kids.Kiran}&year=${past.id}`).set(auth(vikram))).body.session).toMatchObject({ id: past.id });
+    const fees = await api.get(`/api/v2/my/fees?studentId=${kids.Kiran}&year=${past.id}`).set(auth(vikram));
+    expect(fees.body.session).toMatchObject({ id: past.id });
+    expect(fees.body.online.enabled).toBe(false);
   });
 });

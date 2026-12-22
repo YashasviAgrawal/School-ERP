@@ -6,11 +6,14 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, Chip, Empty, SectionLabel, TextButton } from "../src/components/kit";
 import { BackButton, Button, Note } from "../src/components/ui";
+import { LeftNote, PastYearNote, YearPicker } from "../src/components/year-picker";
 import { useLocale, useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
-import { clockLabel, dayParts, indiaDate, shortDay } from "../src/lib/format";
+import { useFamilyYear } from "../src/lib/children";
+import { clockLabel, dayParts, firstName, indiaDate, shortDay } from "../src/lib/format";
 import { type Upcoming, byExam, countdown, resultsFirst, splitExams, splitTests, testMark } from "../src/lib/marks";
 import { openFetched } from "../src/lib/open-file";
+import { useSession } from "../src/lib/session";
 import { useFetch } from "../src/lib/use-fetch";
 import { font, useTheme } from "../src/theme";
 
@@ -27,8 +30,11 @@ export default function ExamsScreen() {
   const { studentId } = useLocalSearchParams<{ studentId?: string }>();
   const t = useT();
   const { c } = useTheme();
-  const q = useFetch<MyExams>("/my/exams", { studentId });
-  const d = q.data;
+  const { me } = useSession();
+  // the year on screen: this one, or a past one from the picker
+  const fy = useFamilyYear(me?.membershipId ?? null, studentId);
+  const q = useFetch<MyExams>("/my/exams", { studentId, year: fy.year ?? undefined });
+  const d = q.data && fy.isShown(q.data.session) ? q.data : null;
   const split = d ? splitExams(d.exams, d.today) : null;
   const tests = d ? splitTests(d.tests, d.today) : null;
   // the latest results open, the earlier ones folded
@@ -134,6 +140,8 @@ export default function ExamsScreen() {
             </Text>
           ) : null}
         </View>
+        <YearPicker years={fy.years} value={fy.year} onChange={fy.setYear} />
+        {fy.year ? <PastYearNote name={fy.child ? firstName(fy.child.name) : ""} /> : <LeftNote child={fy.child} />}
 
         {q.error && !d ? (
           <View style={{ gap: 12 }}>

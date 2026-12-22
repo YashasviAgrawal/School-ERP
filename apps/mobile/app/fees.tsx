@@ -7,10 +7,12 @@ import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, Scrol
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, Chip, Empty, SectionLabel, TextButton } from "../src/components/kit";
 import { BackButton, Button, Note } from "../src/components/ui";
+import { LeftNote, PastYearNote, YearPicker } from "../src/components/year-picker";
 import { type Key, useLocale, useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
+import { useFamilyYear } from "../src/lib/children";
 import { defaultPick, owedOn, paidWithFines, pickTotal, togglePick, unpaid } from "../src/lib/fees";
-import { shortDay, timeLabel } from "../src/lib/format";
+import { firstName, shortDay, timeLabel } from "../src/lib/format";
 import { openFetched } from "../src/lib/open-file";
 import { useSession } from "../src/lib/session";
 import { useFetch } from "../src/lib/use-fetch";
@@ -30,8 +32,10 @@ export default function FeesScreen() {
   const { c } = useTheme();
   const { me } = useSession();
   const parent = me?.role.audience === "parent";
-  const q = useFetch<MyFees>("/my/fees", { studentId: params.studentId });
-  const d = q.data;
+  // the year on screen: this one, or a past one from the picker
+  const fy = useFamilyYear(me?.membershipId ?? null, params.studentId);
+  const q = useFetch<MyFees>("/my/fees", { studentId: params.studentId, year: fy.year ?? undefined });
+  const d = q.data && fy.isShown(q.data.session) ? q.data : null;
 
   // the payment under way: started here, or come back to from the payment page
   const [order, setOrder] = useState<OrderView | null>(null);
@@ -85,6 +89,8 @@ export default function FeesScreen() {
             <Text style={[font.body, { color: c.mutedForeground }]}>{[d.student.name, d.student.section, d.session.name].filter(Boolean).join(" · ")}</Text>
           ) : null}
         </View>
+        <YearPicker years={fy.years} value={fy.year} onChange={fy.setYear} />
+        {fy.year ? <PastYearNote name={fy.child ? firstName(fy.child.name) : ""} /> : <LeftNote child={fy.child} />}
 
         {q.error && !d ? (
           <View style={{ gap: 12 }}>
@@ -103,7 +109,7 @@ export default function FeesScreen() {
             {orderError ? <Note tone="danger">{orderError}</Note> : null}
             {!order && d.pending ? <PendingNote fees={d} onCheck={() => void q.reload()} /> : null}
             <Summary fees={d} />
-            {d.dues.totals.due > 0 && order?.status !== "created" ? (
+            {d.dues.totals.due > 0 && order?.status !== "created" && !fy.year ? (
               <PayCard
                 fees={d}
                 parent={parent}
@@ -206,7 +212,7 @@ function PayCard({ fees, parent, onStarted }: { fees: MyFees; parent: boolean; o
   const total = pickTotal(fees.dues, picked);
 
   if (!parent) return <Note tone="info">{t("fees.studentNote")}</Note>;
-  if (!fees.online.enabled) return <Note tone="info">{t("fees.payAtOffice")}</Note>;
+  if (!fees.online.enabled) return <Note tone="info">{fees.leftOn ? t("left.pay", { name: firstName(fees.student.name) }) : t("fees.payAtOffice")}</Note>;
 
   async function pay() {
     if (!picked.length) return setError(t("fees.pickOne"));

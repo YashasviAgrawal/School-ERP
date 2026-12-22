@@ -57,7 +57,7 @@ export class LeaversService implements OnModuleInit {
       });
       for (const p of parents) await syncParentAccess(tx, schoolId, p.userId);
       await auditBy(tx, c, {
-        action: "parents.leavers",
+        action: "guardian.leavers",
         entity: "school",
         entityId: schoolId,
         subject: "Parents of students who left",

@@ -1067,7 +1067,7 @@ export class FeesService implements OnModuleInit {
     familyFees(c);
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
-      const { session, child: me } = await familyYear(tx, c, studentId, year);
+      const { session, child: me, year: shown } = await familyYear(tx, c, studentId, year);
       const today = await schoolToday(tx, schoolId);
       const [row, receipts, settings, pending] = await Promise.all([
         studentDues(tx, schoolId, session, me.id, today),
@@ -1107,7 +1107,8 @@ export class FeesService implements OnModuleInit {
           status: r.status,
           ready: r.fileStatus === "ready",
         })),
-        online: { enabled: provider !== "off" && !me.left, provider },
+        // paying in the app is for this year's fees, and not once the child has left
+        online: { enabled: provider !== "off" && !me.left && shown.current, provider },
         pending: pending ? { id: pending.id, amount: pending.amount, createdAt: pending.createdAt.toISOString() } : null,
         lateFine: lateFineText(fine.success ? fine.data : NO_LATE_FINE),
       };
