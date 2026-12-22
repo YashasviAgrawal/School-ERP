@@ -189,6 +189,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "guardian.add": "Added a parent",
   "guardian.update": "Changed a parent's details",
   "guardian.remove": "Removed a parent",
+  "guardian.phone": "Changed a parent's mobile number",
+  "guardian.sign_out": "Signed a parent out of the app",
   "staff.add": "Added a member of staff",
   "staff.update": "Edited a staff profile",
   "staff.photo": "Changed a staff photo",

@@ -163,6 +163,29 @@ export class AuthService {
     return { sent: true, resendIn: OTP_COOLDOWN_SECONDS, expiresIn: OTP_MINUTES * 60 };
   }
 
+  /**
+   * A code to a number someone is about to be given (a parent's new mobile,
+   * typed in by the school office): the same code, SMS and limits as signing in.
+   */
+  async sendNumberCode(phone: string): Promise<OtpSent> {
+    const wait = await this.limits.otpSend(phone);
+    if (wait > 0) {
+      throw new AppError("RATE_LIMITED", `Please wait ${wait} seconds before asking for another code.`, HttpStatus.TOO_MANY_REQUESTS, { resendIn: wait });
+    }
+    await this.sendCode(phone);
+    return { sent: true, resendIn: OTP_COOLDOWN_SECONDS, expiresIn: OTP_MINUTES * 60 };
+  }
+
+  /** Uses up the number's code if it matches, under the wrong-code lock; refuses otherwise. */
+  async checkNumberCode(phone: string, code: string): Promise<void> {
+    await this.limits.assertOpen("otp", phone);
+    if (!(await this.consumeCode(phone, code))) {
+      await this.limits.fail("otp", phone);
+      throw wrongCode();
+    }
+    await this.limits.clear("otp", phone);
+  }
+
   private async sendCode(phone: string) {
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
     await this.db.platform(async (tx) => {

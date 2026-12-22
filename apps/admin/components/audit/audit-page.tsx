@@ -504,6 +504,20 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
         </>
       );
     }
+    case "guardian.phone":
+      return (
+        <>
+          changed {who}&apos;s mobile number{str(b.phoneEnding) && <> from one ending {str(b.phoneEnding)}</>} to one ending{" "}
+          {str(a.phoneEnding) ?? "in new digits"}
+          {num(a.devices) > 0 && <>, which signed out {plural(num(a.devices), "phone", "phones")}</>}
+        </>
+      );
+    case "guardian.sign_out":
+      return (
+        <>
+          signed {who} out of the app{num(a.devices) > 0 && <> on {plural(num(a.devices), "phone", "phones")}</>}
+        </>
+      );
     case "staff.add":
       return (
         <>

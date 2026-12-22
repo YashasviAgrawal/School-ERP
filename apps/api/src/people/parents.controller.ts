@@ -1,0 +1,57 @@
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from "@nestjs/common";
+import type { Request } from "express";
+import { ChangeParentNumber, ParentNumberCode, ParentQuery } from "@erp/contracts";
+import type { z } from "zod";
+import type { SchoolAccess } from "../auth/access";
+import { Member, Permission } from "../auth/decorators";
+import { schoolCtx } from "../common/school-ctx";
+import { ZodPipe } from "../common/zod.pipe";
+import { ParentsService } from "./parents.service";
+
+/** People > Parents. Seeing them needs "See parents' phone numbers"; changing a number or signing someone out, "Admit and edit students". */
+@Controller("parents")
+export class ParentsController {
+  constructor(private readonly parents: ParentsService) {}
+
+  @Permission("guardians.view")
+  @Get()
+  list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(ParentQuery)) q: z.output<typeof ParentQuery>) {
+    return this.parents.list(schoolCtx(who, req), q);
+  }
+
+  @Permission("guardians.view")
+  @Get(":userId")
+  detail(@Member() who: SchoolAccess, @Req() req: Request, @Param("userId") userId: string) {
+    return this.parents.detail(schoolCtx(who, req), userId);
+  }
+
+  @Permission("students.manage")
+  @Post(":userId/number-code")
+  @HttpCode(200)
+  numberCode(
+    @Member() who: SchoolAccess,
+    @Req() req: Request,
+    @Param("userId") userId: string,
+    @Body(new ZodPipe(ParentNumberCode)) body: z.output<typeof ParentNumberCode>,
+  ) {
+    return this.parents.numberCode(schoolCtx(who, req), userId, body.phone);
+  }
+
+  @Permission("students.manage")
+  @Put(":userId/phone")
+  changeNumber(
+    @Member() who: SchoolAccess,
+    @Req() req: Request,
+    @Param("userId") userId: string,
+    @Body(new ZodPipe(ChangeParentNumber)) body: z.output<typeof ChangeParentNumber>,
+  ) {
+    return this.parents.changeNumber(schoolCtx(who, req), userId, body);
+  }
+
+  @Permission("students.manage")
+  @Post(":userId/sign-out")
+  @HttpCode(200)
+  signOut(@Member() who: SchoolAccess, @Req() req: Request, @Param("userId") userId: string) {
+    return this.parents.signOut(schoolCtx(who, req), userId);
+  }
+}
