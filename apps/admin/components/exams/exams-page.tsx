@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarDays, CircleCheck, ClipboardCheck, FileBarChart2, PenLine, Plus, Scale, Send, Undo2 } from "lucide-react";
+import { ArrowRight, CalendarDays, CircleCheck, ClipboardCheck, ClipboardPen, FileBarChart2, PenLine, Plus, Scale, Send, Undo2 } from "lucide-react";
 import { ExamBody, type ExamSummary, type MySheets, type SheetItem } from "@erp/contracts";
 import {
   Badge,
@@ -65,6 +65,13 @@ function Exams() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            {(can("tests.manage") || seesExams || hasSheets) && (
+              <Button asChild variant="outline">
+                <Link href="/exams/tests">
+                  <ClipboardPen className="size-4" /> Class tests
+                </Link>
+              </Button>
+            )}
             {seesExams && (
               <Button asChild variant="outline">
                 <Link href="/exams/grading">
@@ -241,7 +248,7 @@ function MyWork({ mine, error, reload }: { mine: MySheets | undefined; error: un
           <p className="font-medium">No marks waiting for you</p>
           <p className="text-sm text-muted-foreground">
             {next
-              ? `Next: ${next.section.label} ${next.subject.name} in ${next.exam.name}, ${onDay(next.date, mine.today)}. Marks can be entered from the day of the paper.`
+              ? `Next: ${next.section.label} ${next.subject.name} in ${next.exam.name}, ${onDay(next.date, mine.today)}. Marks can be entered from the day it is written.`
               : "Every sheet you enter is in. Checked sheets go out when the principal publishes the results."}
           </p>
         </div>
@@ -295,7 +302,7 @@ function SheetList({
                     {s.section.label} · {s.subject.name}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {s.exam.name} · written {onDay(s.date, today)}
+                    {s.kind === "test" ? `${s.exam.name} (class test)` : s.exam.name} · written {onDay(s.date, today)}
                   </p>
                 </div>
                 {s.returnNote ? (

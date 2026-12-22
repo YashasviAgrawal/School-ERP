@@ -367,6 +367,41 @@ describe("who releases the marks", () => {
   });
 });
 
+describe("a change of rule", () => {
+  it("doesn't strand marks already submitted: whoever publishes results sends them", async () => {
+    expect((await api.put("/api/v2/tests/settings").set(auth(admin)).send({ results: "office" })).status).toBe(200);
+    const t = await set({ sectionId: sections["6 B"], subjectId: subjects.Mathematics, name: "Unit test 5", date: today(), maxMarks: 10 });
+    const id = t.body.sheet.id;
+    expect((await enter(id, [{ studentId: students["Riya Gupta"], value: 6 }], true)).body.status).toBe("submitted");
+    // the school goes back to the teacher sending marks: this sheet would be out already
+    expect((await api.put("/api/v2/tests/settings").set(auth(admin)).send({ results: "teacher" })).status).toBe(200);
+    expect((await sheet(id, principal)).body.can.publish).toBe(true);
+    const out = await api.post(`/api/v2/marks/sheets/${id}/publish`).set(auth(principal));
+    expect(out.status, JSON.stringify(out.body)).toBe(201);
+    expect(out.body.status).toBe("published");
+  });
+
+  it("waits for the check when the school checks first", async () => {
+    expect((await api.put("/api/v2/tests/settings").set(auth(admin)).send({ results: "checked" })).status).toBe(200);
+    const t = await set({ sectionId: sections["6 A"], subjectId: subjects.Science, name: "Quiz 2", date: today(), maxMarks: 10 });
+    const id = t.body.sheet.id;
+    await enter(
+      id,
+      [
+        { studentId: students["Aarav Gupta"], value: 8 },
+        { studentId: students["Ishaan Rao"], value: 5 },
+      ],
+      true,
+    );
+    expect((await sheet(id, principal)).body.can).toMatchObject({ check: true, publish: false });
+    const early = await api.post(`/api/v2/marks/sheets/${id}/publish`).set(auth(principal));
+    expect(early.status).toBe(409);
+    expect(early.body.error.code).toBe("NOT_CHECKED");
+    expect((await api.post(`/api/v2/marks/sheets/${id}/check`).set(auth(principal))).body.status).toBe("published");
+    expect((await api.put("/api/v2/tests/settings").set(auth(admin)).send({ results: "teacher" })).status).toBe(200);
+  });
+});
+
 describe("the list", () => {
   it("shows each person the tests of the sections and subjects they teach, the office everything", async () => {
     const p = await set({ sectionId: sections["6 B"], subjectId: subjects.English, name: "Grammar", date: addDays(today(), 6), maxMarks: 15 }, principal);
@@ -377,20 +412,22 @@ describe("the list", () => {
         .sort();
     // Teacher A: all of 6 A, and 6 B's maths only
     expect(await names(teacher)).toEqual([
+      "6 A Quiz 2",
       "6 A Reading",
       "6 A Spelling test",
       "6 A Unit test 1",
       "6 A Unit test 2 (fractions)",
       "6 B Unit test 3",
       "6 B Unit test 4",
+      "6 B Unit test 5",
     ]);
     // Teacher B, 6 B's class teacher: every 6 B test
-    expect(await names(teacherB)).toEqual(["6 B Grammar", "6 B Unit test 3", "6 B Unit test 4"]);
-    expect((await names(admin)).length).toBe(7);
+    expect(await names(teacherB)).toEqual(["6 B Grammar", "6 B Unit test 3", "6 B Unit test 4", "6 B Unit test 5"]);
+    expect((await names(admin)).length).toBe(9);
     expect(await names(admin, `?sectionId=${sections["6 B"]}&status=upcoming`)).toEqual(["6 B Grammar"]);
-    expect(await names(admin, "?q=unit&status=published")).toEqual(["6 A Unit test 2 (fractions)", "6 B Unit test 3", "6 B Unit test 4"]);
+    expect(await names(admin, "?q=unit&status=published")).toEqual(["6 A Unit test 2 (fractions)", "6 B Unit test 3", "6 B Unit test 4", "6 B Unit test 5"]);
     const all = await api.get("/api/v2/tests").set(auth(admin));
-    expect(all.body.counts).toEqual({ upcoming: 3, marks: 1, published: 3 });
+    expect(all.body.counts).toEqual({ upcoming: 3, marks: 1, published: 5 });
     // Teacher A can't change the principal's 6 B English test, and doesn't see it
     expect((await api.get(`/api/v2/tests/${p.body.id}`).set(auth(teacher))).status).toBe(404);
     expect((await api.get("/api/v2/tests").set(auth(parent))).status).toBe(403);
@@ -400,8 +437,8 @@ describe("the list", () => {
     const one = await api.get("/api/v2/tests?limit=2").set(auth(admin));
     expect(one.body.items).toHaveLength(2);
     expect(one.body.nextCursor).toBe("2");
-    const two = await api.get(`/api/v2/tests?limit=5&cursor=${one.body.nextCursor}`).set(auth(admin));
-    expect(two.body.items).toHaveLength(5);
+    const two = await api.get(`/api/v2/tests?limit=7&cursor=${one.body.nextCursor}`).set(auth(admin));
+    expect(two.body.items).toHaveLength(7);
     expect(two.body.nextCursor).toBeNull();
   });
 });

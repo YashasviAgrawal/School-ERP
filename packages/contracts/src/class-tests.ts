@@ -93,3 +93,13 @@ export type TestTargets = z.infer<typeof TestTargets>;
 
 export const TestSettings = z.object({ results: TestResults });
 export type TestSettings = z.infer<typeof TestSettings>;
+
+/** Names to start from when setting a test. */
+export const TEST_NAMES = ["Unit test 1", "Unit test 2", "Unit test 3", "Class test", "Quiz", "Spelling test"] as const;
+
+/** Who sends a class test's marks to families (the school's choice), in words. */
+export const TEST_RESULTS_INFO: Record<TestResults, { label: string; hint: string }> = {
+  teacher: { label: "The teacher", hint: "Marks go to families as soon as the teacher submits them." },
+  checked: { label: "After a check", hint: "The class teacher or the principal checks the marks, and they go out when checked." },
+  office: { label: "The office", hint: "The teacher submits, then someone who publishes results sends them to families." },
+};

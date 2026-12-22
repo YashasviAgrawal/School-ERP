@@ -97,6 +97,7 @@ const KINDS = [
   { v: "homework.", label: "Homework" },
   { v: "exam.", label: "Exams and date sheets" },
   { v: "marks.", label: "Marks" },
+  { v: "tests.", label: "Class tests" },
   { v: "results.", label: "Results" },
   { v: "grading.", label: "Grading scale" },
   { v: "fees.", label: "Fees" },
@@ -791,6 +792,42 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
       );
     case "grading.update":
       return <>changed the grading scale {who}</>;
+    case "tests.create":
+      return (
+        <>
+          set the class test {who}
+          {str(a.date) && <> for {shortDate.format(new Date(`${str(a.date)}T00:00:00Z`))}</>}
+          {num(a.maxMarks) > 0 && <>, out of {num(a.maxMarks)}</>}
+        </>
+      );
+    case "tests.update": {
+      const day = (v: unknown) => (str(v) ? shortDate.format(new Date(`${str(v)}T00:00:00Z`)) : "none");
+      const parts = [
+        ...("name" in a ? [`renamed from ${str(b.name)}`] : []),
+        ...("date" in a ? [`moved from ${day(b.date)} to ${day(a.date)}`] : []),
+        ...("maxMarks" in a ? [`out of ${num(a.maxMarks)} (was ${num(b.maxMarks)})`] : []),
+        ...("passMarks" in a ? [a.passMarks == null ? "no pass mark" : `pass mark ${num(a.passMarks)}`] : []),
+        ...("syllabus" in a ? ["what it covers changed"] : []),
+      ];
+      return (
+        <>
+          changed the class test {who}
+          {parts.length > 0 && <>: {parts.join(", ")}</>}
+        </>
+      );
+    }
+    case "tests.remove":
+      return <>removed the class test {who}</>;
+    case "tests.publish":
+      return (
+        <>
+          sent the marks of {who} to families
+          {num(a.students) > 0 && <> of {plural(num(a.students), "student")}</>}
+          {typeof a.average === "number" && <> (class average {num(a.average)})</>}
+        </>
+      );
+    case "tests.settings":
+      return <>changed class tests so that {str(a.results) ?? "marks go out another way"}</>;
     default:
       return feesSentence(it, who, a, b) ?? requestSentence(it, who, a) ?? privacySentence(it, who, a);
   }

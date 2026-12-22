@@ -2,7 +2,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ClipboardCheck, Lock, Save, Send, Undo2 } from "lucide-react";
-import { FLAG_LABEL, ReturnSheet, gradeFor, percentOf, type GradingScaleView, type MarkFlag, type MarkSheetView, type SheetStatus } from "@erp/contracts";
+import {
+  FLAG_LABEL,
+  ReturnSheet,
+  gradeFor,
+  percentOf,
+  type GradingScaleView,
+  type MarkFlag,
+  type MarkSheetView,
+  type SheetStatus,
+  type TestResults,
+} from "@erp/contracts";
 import {
   Badge,
   Button,
@@ -57,6 +67,7 @@ function Sheet({ id }: { id: string }) {
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [busy, setBusy] = React.useState<null | "save" | "check">(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const [publishing, setPublishing] = React.useState(false);
   const [returning, setReturning] = React.useState(false);
   const boxes = React.useRef<(HTMLInputElement | null)[]>([]);
 
@@ -99,6 +110,10 @@ function Sheet({ id }: { id: string }) {
   const filled = parsed.filter((p) => p !== "bad" && (p.value != null || p.flag)).length;
   const editing = v.can.edit;
   const published = v.status === "published";
+  const test = v.kind === "test";
+  // a class test's submit sends the marks out when the school leaves it to the teacher
+  const submitSends = test && v.release === "teacher";
+  const checkSends = test && v.release === "checked";
 
   // live figures from the boxes as typed
   const counted = parsed.filter((p): p is Entry => p !== "bad" && p.flag !== "exempt" && (p.value != null || p.flag === "absent"));
@@ -132,7 +147,7 @@ function Sheet({ id }: { id: string }) {
     try {
       setData(await api.put<MarkSheetView>(`/marks/sheets/${v.id}`, body(false)));
       setErrors({});
-      toast.success(published ? "Marks changed: report cards are being made again" : "Marks saved");
+      toast.success(published ? (test ? "Marks changed: families see the new marks" : "Marks changed: report cards are being made again") : "Marks saved");
     } catch (e) {
       const f = apiFieldErrors(e);
       if (f) setErrors(f);
@@ -146,7 +161,7 @@ function Sheet({ id }: { id: string }) {
     try {
       setData(await api.put<MarkSheetView>(`/marks/sheets/${v.id}`, body(true)));
       setErrors({});
-      toast.success("Submitted for checking");
+      toast.success(submitSends ? "The marks are out: each family sees their child's mark" : "Submitted for checking");
     } catch (e) {
       const f = apiFieldErrors(e);
       if (f) setErrors(f);
@@ -158,7 +173,7 @@ function Sheet({ id }: { id: string }) {
     setBusy("check");
     try {
       setData(await api.post<MarkSheetView>(`/marks/sheets/${v.id}/check`, {}));
-      toast.success("Marked as checked");
+      toast.success(checkSends ? "Checked: the marks are out to families" : "Marked as checked");
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -208,14 +223,15 @@ function Sheet({ id }: { id: string }) {
     <div className="pb-24">
       <PageHeader
         eyebrow={
-          <Link href={`/exams/${v.exam.id}`} className="inline-flex items-center gap-1 hover:underline">
-            <ChevronLeft className="size-3.5" /> {v.exam.name}
+          <Link href={test ? "/exams/tests" : `/exams/${v.exam.id}`} className="inline-flex items-center gap-1 hover:underline">
+            <ChevronLeft className="size-3.5" /> {test ? "Class tests" : v.exam.name}
           </Link>
         }
-        title={`${v.section.label} · ${v.subject.name}`}
+        title={test ? `${v.exam.name}: ${v.section.label} · ${v.subject.name}` : `${v.section.label} · ${v.subject.name}`}
         description={
           <>
-            Written {shortDay(v.paper.date)} · out of {marks(v.paper.maxMarks)}
+            {test ? "Class test, " : "Written "}
+            {shortDay(v.paper.date)} · out of {marks(v.paper.maxMarks)}
             {v.paper.passMarks != null ? `, pass ${marks(v.paper.passMarks)}` : ""}
             {v.teacher ? ` · ${v.teacher}` : ""}
             {v.paper.syllabus ? ` · ${v.paper.syllabus}` : ""}
@@ -225,6 +241,11 @@ function Sheet({ id }: { id: string }) {
       />
 
       <Steps v={v} />
+      {test && v.status !== "published" && v.release && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Send className="size-3.5" /> {RELEASE_LINE[v.release]}
+        </p>
+      )}
 
       <div className="mt-6 space-y-4">
         {v.status === "open" && v.returnNote && (
@@ -234,8 +255,9 @@ function Sheet({ id }: { id: string }) {
         )}
         {published && editing && (
           <Note tone="warning" title="The results are out">
-            A mark you change here reaches the family&apos;s app at once, the class&apos;s report cards are made again, and each change is in the audit log with
-            the before and after.
+            {test
+              ? "A mark you change here reaches the family's app at once, and each change is in the audit log with the before and after."
+              : "A mark you change here reaches the family's app at once, the class's report cards are made again, and each change is in the audit log with the before and after."}
           </Note>
         )}
         {v.lockedBecause && (
@@ -357,7 +379,7 @@ function Sheet({ id }: { id: string }) {
         </Card>
       </div>
 
-      {(editing || v.can.check || v.can.reopen) && (
+      {(editing || v.can.check || v.can.reopen || v.can.publish) && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 lg:left-64">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <p className="text-sm text-muted-foreground">
@@ -368,8 +390,10 @@ function Sheet({ id }: { id: string }) {
                     ? "Changes reach families when saved"
                     : `${filled} of ${v.rows.length} entered`
                 : v.can.check
-                  ? `Submitted by ${v.submitted?.by ?? "the teacher"}. Look the marks over, then mark them as checked.`
-                  : "Checked. Send it back if a mark needs changing."}
+                  ? `Submitted by ${v.submitted?.by ?? "the teacher"}. Look the marks over, then ${checkSends ? "check them to send them to families" : "mark them as checked"}.`
+                  : v.can.publish
+                    ? `${v.status === "checked" ? "Checked" : `Submitted by ${v.submitted?.by ?? "the teacher"}`}. Publish to send each family their child's mark.`
+                    : "Checked. Send it back if a mark needs changing."}
             </p>
             <div className="flex flex-wrap gap-2">
               {v.can.reopen && (
@@ -378,8 +402,13 @@ function Sheet({ id }: { id: string }) {
                 </Button>
               )}
               {v.can.check && (
-                <Button onClick={markChecked} loading={busy === "check"} disabled={busy !== null}>
-                  <ClipboardCheck className="size-4" /> Mark as checked
+                <Button variant={v.can.publish ? "outline" : "default"} onClick={markChecked} loading={busy === "check"} disabled={busy !== null}>
+                  <ClipboardCheck className="size-4" /> {checkSends ? "Check and send to families" : "Mark as checked"}
+                </Button>
+              )}
+              {v.can.publish && (
+                <Button onClick={() => setPublishing(true)} disabled={busy !== null}>
+                  <Send className="size-4" /> Publish to families
                 </Button>
               )}
               {editing && (
@@ -396,7 +425,7 @@ function Sheet({ id }: { id: string }) {
                   }}
                   disabled={busy !== null}
                 >
-                  <Send className="size-4" /> Submit for checking
+                  <Send className="size-4" /> {submitSends ? "Send to families" : "Submit for checking"}
                 </Button>
               )}
             </div>
@@ -408,20 +437,48 @@ function Sheet({ id }: { id: string }) {
         open={submitting}
         onOpenChange={setSubmitting}
         tone="default"
-        title="Submit for checking?"
+        title={submitSends ? "Send the marks to families?" : "Submit for checking?"}
         description={
           filled < v.rows.length ? (
             <>
               {pluralize(v.rows.length - filled, "student")} {v.rows.length - filled === 1 ? "has" : "have"} no mark yet. Every student needs marks, or AB
-              (absent) or EX (exempt), before the sheet can be submitted.
+              (absent) or EX (exempt), before the sheet can be {submitSends ? "sent" : "submitted"}.
             </>
+          ) : submitSends ? (
+            <>
+              Each family sees their child&apos;s mark and the class average in the app at once. A mark can be changed later only by someone allowed to change
+              marks after they are out.
+            </>
+          ) : checkSends ? (
+            <>
+              The class teacher or the principal checks the marks next, and they go to families when checked. You can change them again only if the sheet is
+              sent back.
+            </>
+          ) : test ? (
+            <>The office sends the marks to families next. You can change them again only if the sheet is sent back.</>
           ) : (
             <>The class teacher or the principal checks the marks next. You can change them again only if the sheet is sent back.</>
           )
         }
-        confirmLabel="Submit"
+        confirmLabel={submitSends ? "Send to families" : "Submit"}
         disabled={filled < v.rows.length}
         onConfirm={submit}
+      />
+      <ConfirmDialog
+        open={publishing}
+        onOpenChange={setPublishing}
+        tone="default"
+        title="Send the marks to families?"
+        description={
+          <>
+            Each family in {v.section.label} sees their child&apos;s {v.subject.name} mark in {v.exam.name}, with the class average ({marks(v.stats.average)}).
+          </>
+        }
+        confirmLabel="Publish to families"
+        onConfirm={async () => {
+          setData(await api.post<MarkSheetView>(`/marks/sheets/${v.id}/publish`, {}));
+          toast.success("The marks are out to families");
+        }}
       />
       <SendBack open={returning} onOpenChange={setReturning} sheet={v} onDone={setData} />
     </div>
@@ -439,19 +496,43 @@ const STEPS: { status: SheetStatus; label: string }[] = [
   { status: "published", label: "Results out" },
 ];
 
+const RELEASE_LINE: Record<TestResults, string> = {
+  teacher: "The marks go to families when the teacher sends them.",
+  checked: "The marks go to families when the class teacher or the principal checks them.",
+  office: "The marks go to families when the office publishes them, after the teacher submits.",
+};
+
+/** A class test's steps, as the school releases its marks. */
+function stepsOf(v: MarkSheetView) {
+  if (v.kind !== "test") return STEPS;
+  const out = { status: "published" as const, label: "Out to families" };
+  if (v.release === "teacher") return [STEPS[0]!, out];
+  if (v.release === "checked") return [STEPS[0]!, STEPS[1]!, out];
+  return [...STEPS.slice(0, 3), out];
+}
+
 /** Where the sheet is: entered, submitted, checked, out, with who and when. */
 function Steps({ v }: { v: MarkSheetView }) {
-  const at = STEPS.findIndex((s) => s.status === v.status);
-  const notes: (string | null)[] = [
-    v.teacher ? `By ${v.teacher}` : null,
-    v.submitted ? `${v.submitted.by ?? "Someone"}, ${when(v.submitted.at)}` : null,
-    v.checked ? `${v.checked.by ?? "Someone"}, ${when(v.checked.at)}` : null,
-    v.publishedAt ? when(v.publishedAt) : null,
-  ];
+  const steps = stepsOf(v);
+  const at = Math.max(
+    0,
+    steps.findIndex((s) => s.status === v.status),
+  );
+  const note: Record<SheetStatus, string | null> = {
+    open: v.teacher ? `By ${v.teacher}` : null,
+    submitted: v.submitted ? `${v.submitted.by ?? "Someone"}, ${when(v.submitted.at)}` : null,
+    checked: v.checked ? `${v.checked.by ?? "Someone"}, ${when(v.checked.at)}` : null,
+    published: v.publishedAt
+      ? v.kind === "test" && v.checked
+        ? `Checked by ${v.checked.by ?? "someone"}, ${when(v.publishedAt)}`
+        : when(v.publishedAt)
+      : null,
+  };
+  const notes = steps.map((s) => note[s.status]);
   return (
     <Card className="p-4 sm:p-5">
-      <ol className="grid gap-4 sm:grid-cols-4">
-        {STEPS.map((s, i) => {
+      <ol className={cn("grid gap-4", steps.length === 4 ? "sm:grid-cols-4" : steps.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+        {steps.map((s, i) => {
           const done = i < at || (i === at && s.status !== "open") || v.status === "published";
           const here = i === at;
           return (

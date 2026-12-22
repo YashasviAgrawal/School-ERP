@@ -680,8 +680,10 @@ export class ExamsService {
     const editPublished = can(c.who, "marks.edit_published");
     const edit = (s.status === "open" && enter && date <= today) || (s.status === "published" && editPublished && (enter || this.seesAll(c)));
     const mineSubmitted = s.submittedBy === c.who.membershipId;
-    // a class test the office releases: "Publish results" once it is submitted (checking it first is up to them)
-    const publish = release === "office" && (s.status === "submitted" || s.status === "checked") && can(c.who, "marks.publish");
+    // the office releases a test's marks; and anyone who publishes results releases marks the school's rule
+    // would already have sent out (a sheet left waiting when the school changed the rule)
+    const waiting = release === "checked" ? s.status === "checked" : s.status === "submitted" || s.status === "checked";
+    const publish = !!release && waiting && can(c.who, "marks.publish");
     const what = a.kind === "test" ? "test" : "paper";
     let lockedBecause: string | null = null;
     if (!edit) {
@@ -872,12 +874,9 @@ export class ExamsService {
       if (view.kind !== "test") throw Errors.conflict("EXAM_SHEET", "An exam's results go out a class at a time, from the exam's results.");
       if (view.status === "published") throw Errors.conflict("RESULTS_OUT", "These marks are already out.");
       if (!view.can.publish) {
-        if (view.release !== "office")
-          throw Errors.conflict(
-            "NOT_THE_OFFICE",
-            view.release === "teacher" ? "The teacher releases this test's marks." : "Checking these marks releases them.",
-          );
         if (view.status === "open") throw Errors.conflict("SHEET_NOT_SUBMITTED", "The teacher hasn't submitted these marks yet.");
+        if (view.release === "checked" && view.status === "submitted")
+          throw Errors.conflict("NOT_CHECKED", "The school sends a test's marks out when they are checked: check them instead.");
         throw Errors.forbidden("publish these marks");
       }
       const ids = await this.releaseTest(tx, c, view.id);
