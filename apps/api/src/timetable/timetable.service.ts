@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  type CoverEntry,
   type BellScheduleView,
   type BellSetup,
   type Clash,
@@ -587,6 +588,7 @@ export class TimetableService {
         const me = await tx.membership.findFirstOrThrow({ where: { id: c.who.membershipId, schoolId }, select: { user: { select: { name: true } } } });
         const week = await this.weekOf(tx, schoolId, { membershipId: c.who.membershipId, name: me.user.name });
         const closed = cal.holidays.find((h) => h.startsOn <= cal.today && cal.today <= h.endsOn && !h.classIds.length);
+        const { covers, awayToday } = await this.coverToday(tx, schoolId, cal, c.who.membershipId, week.entries);
         return {
           kind: "teacher",
           title: me.user.name,
@@ -596,6 +598,8 @@ export class TimetableService {
           rows: [],
           entries: week.entries,
           closedToday: closed?.title ?? (week.days.includes(todayDay) ? null : `${DAY_NAMES[todayDay - 1]} is not a school day`),
+          covers,
+          awayToday,
         };
       }
       const child = await myStudent(tx, c, cal.session.id, studentId);
@@ -612,8 +616,55 @@ export class TimetableService {
         rows: wing?.rows ?? [],
         entries: this.entries(cal, slots),
         closedToday: today.state === "holiday" || today.state === "off" ? today.reason : null,
+        covers: [],
+        awayToday: null,
       };
     });
+  }
+
+  /** A teacher's cover today: what they take for absent colleagues, and, if they are away, how much of their day is covered. */
+  private async coverToday(tx: Tx, schoolId: string, cal: SchoolCalendar, membershipId: string, entries: WeekEntry[]) {
+    const on = dayDate(cal.today)!;
+    const todayDay = dayOfWeek(cal.today);
+    const [rows, away] = await Promise.all([
+      tx.periodCover.findMany({
+        where: { schoolId, coverId: membershipId, date: on },
+        select: {
+          sectionId: true,
+          periodNo: true,
+          section: { select: { name: true, classId: true, class: { select: { name: true } } } },
+          absence: { select: { membership: { select: { user: { select: { name: true } } } } } },
+        },
+      }),
+      tx.staffAbsence.findFirst({
+        where: { schoolId, membershipId, date: on },
+        select: { reason: true, _count: { select: { covers: { where: { periodNo: { gt: 0 } } } } } },
+      }),
+    ]);
+    const slots = rows.length
+      ? await tx.timetableSlot.findMany({
+          where: { schoolId, day: todayDay, OR: rows.map((r) => ({ sectionId: r.sectionId, periodNo: r.periodNo })) },
+          select: { sectionId: true, periodNo: true, label: true, subject: { select: { name: true } } },
+        })
+      : [];
+    const covers: CoverEntry[] = rows
+      .map((r) => {
+        const slot = slots.find((x) => x.sectionId === r.sectionId && x.periodNo === r.periodNo);
+        const t = r.periodNo ? window(cal.wingOf(r.section.classId), r.periodNo) : null;
+        return {
+          periodNo: r.periodNo,
+          starts: t ? toHhmm(t.start) : null,
+          ends: t ? toHhmm(t.end) : null,
+          section: { id: r.sectionId, label: sectionLabel(r.section.class.name, r.section.name) },
+          subject: slot?.subject?.name ?? null,
+          label: slot?.label ?? null,
+          for: r.absence.membership.user.name,
+        };
+      })
+      .filter((x) => x.periodNo === 0 || x.starts)
+      .sort((a, b) => (a.starts ?? "").localeCompare(b.starts ?? ""));
+    const mine = entries.filter((e) => e.day === todayDay).length;
+    return { covers, awayToday: away ? { reason: away.reason, covered: away._count.covers, periods: mine } : null };
   }
 
   // -------------------------------------------------------------------------

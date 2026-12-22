@@ -27,6 +27,7 @@ import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school
 import { DB, type Db, REPORT_DB, type ReportDb, type Tx } from "../db/db.module";
 import { FilesService } from "../files/files.service";
 import { processor } from "../jobs/processors";
+import { coversPeriod } from "../cover/cover.service";
 import { NotifyService } from "../notify/notify.service";
 import { type SchoolCalendar, addDays, loadCalendar } from "../timetable/calendar";
 import { myStudent } from "../timetable/family";
@@ -112,8 +113,18 @@ export class LessonsService implements OnModuleInit {
     return { id: s.id, classId: s.classId, label: sectionLabel(s.class.name, s.name) };
   }
 
-  /** The section, if this member may write its log or homework (in the subject, when given). */
-  private async writable(tx: Tx, c: SchoolCtx, cal: SchoolCalendar, sectionId: string, subjectId: string | null): Promise<Section> {
+  /**
+   * The section, if this member may write its log or homework (in the subject, when given).
+   * A period of a day (at) may also be logged by the colleague covering it that day.
+   */
+  private async writable(
+    tx: Tx,
+    c: SchoolCtx,
+    cal: SchoolCalendar,
+    sectionId: string,
+    subjectId: string | null,
+    at?: { date: string; periodNo?: number | null },
+  ): Promise<Section> {
     const s = await this.section(tx, c.who.schoolId, cal.session.id, sectionId);
     if (subjectId) {
       if (!UUID.test(subjectId)) throw Errors.notFound("Subject");
@@ -122,8 +133,9 @@ export class LessonsService implements OnModuleInit {
     }
     if (this.allSections(c)) return s;
     const mine = await teachingOf(tx, c.who.schoolId, cal.session.id, c.who.membershipId);
-    if (!teaches(mine, s.id, subjectId)) throw Errors.notFound("Section");
-    return s;
+    if (teaches(mine, s.id, subjectId)) return s;
+    if (at?.periodNo && (await coversPeriod(tx, c.who.schoolId, c.who.membershipId, s.id, at.date, at.periodNo))) return s;
+    throw Errors.notFound("Section");
   }
 
   private checkDay(cal: SchoolCalendar, s: Section, date: string) {
@@ -267,12 +279,19 @@ export class LessonsService implements OnModuleInit {
   private async periodsOn(tx: Tx, c: SchoolCtx, cal: SchoolCalendar, date: string, opts: { membershipId?: string; sectionId?: string }) {
     const schoolId = c.who.schoolId;
     const day = dayOfWeek(date);
+    // a teacher away that day: who takes each period (a teacher's own day includes what they cover)
+    const covers = await tx.periodCover.findMany({
+      where: { schoolId, date: dayDate(date)!, periodNo: { gt: 0 }, ...(opts.sectionId ? { sectionId: opts.sectionId } : {}) },
+      select: { sectionId: true, periodNo: true, coverId: true, cover: { select: { user: { select: { name: true } } } } },
+    });
+    const coverOf = new Map(covers.map((x) => [`${x.sectionId}:${x.periodNo}`, x]));
+    const covering = opts.membershipId ? covers.filter((x) => x.coverId === opts.membershipId) : [];
     const slots = await tx.timetableSlot.findMany({
       where: {
         schoolId,
         day,
         section: { class: { sessionId: cal.session.id } },
-        ...(opts.membershipId ? { membershipId: opts.membershipId } : {}),
+        ...(opts.membershipId ? { OR: [{ membershipId: opts.membershipId }, ...covering.map((x) => ({ sectionId: x.sectionId, periodNo: x.periodNo }))] } : {}),
         ...(opts.sectionId ? { sectionId: opts.sectionId } : {}),
       },
       include: {
@@ -301,10 +320,15 @@ export class LessonsService implements OnModuleInit {
       const time = cal.wingOf(s.section.classId)?.times.get(s.periodNo);
       if (!time) continue;
       const l = logOf.get(`${s.sectionId}:${s.periodNo}`);
+      const cover = coverOf.get(`${s.sectionId}:${s.periodNo}`);
       const mayWrite =
-        can(c.who, "homework.post") && (this.allSections(c) || s.membershipId === c.who.membershipId || (!!mine && teaches(mine, s.sectionId, s.subjectId)));
+        can(c.who, "homework.post") &&
+        (this.allSections(c) ||
+          cover?.coverId === c.who.membershipId ||
+          (!cover && (s.membershipId === c.who.membershipId || (!!mine && teaches(mine, s.sectionId, s.subjectId)))));
       out.push({
-        membershipId: s.membershipId,
+        // who teaches it that day: the colleague covering, or the timetable's teacher
+        membershipId: cover?.coverId ?? s.membershipId,
         section: { id: s.section.id, label: sectionLabel(s.section.class.name, s.section.name) },
         subject: s.subject,
         label: s.label,
@@ -316,6 +340,7 @@ export class LessonsService implements OnModuleInit {
           ? { id: l.id, topics: l.topics.length, finished: l.topics.filter((t) => t.finished).length, homework: l.homework.length > 0, teacher: l.teacherName }
           : null,
         canLog: mayWrite && date <= cal.today && (!!s.subjectId || !!l),
+        cover: cover ? { teacher: cover.cover.user.name, mine: cover.coverId === c.who.membershipId } : null,
       });
     }
     return out.sort((a, b) => a.starts.localeCompare(b.starts) || a.section.label.localeCompare(b.section.label, "en", { numeric: true }));
@@ -343,7 +368,8 @@ export class LessonsService implements OnModuleInit {
                 ? "Not a school day"
                 : null;
       }
-      const subjectPeriods = periods.filter((p) => p.subject);
+      // a period covered by a colleague is theirs to log
+      const subjectPeriods = periods.filter((p) => p.subject && !(p.cover && !p.cover.mine));
       const teaches = await tx.teacherAssignment.findMany({
         where: {
           schoolId,
@@ -387,7 +413,13 @@ export class LessonsService implements OnModuleInit {
       const byTeacher = new Map<string, LessonDayReview["teachers"][number]>();
       for (const p of periods) {
         const key = p.membershipId ?? "none";
-        const t = byTeacher.get(key) ?? { membershipId: p.membershipId, name: p.teacher ?? "No teacher set", periods: 0, logged: 0, missing: [] };
+        const t = byTeacher.get(key) ?? {
+          membershipId: p.membershipId,
+          name: p.cover?.teacher ?? p.teacher ?? "No teacher set",
+          periods: 0,
+          logged: 0,
+          missing: [],
+        };
         t.periods += 1;
         if (p.log) t.logged += 1;
         else if (day <= cal.today) {
@@ -433,7 +465,7 @@ export class LessonsService implements OnModuleInit {
       }
       let canLog = true;
       try {
-        await this.writable(tx, c, cal, s.id, subjectId);
+        await this.writable(tx, c, cal, s.id, subjectId, { date: q.date, periodNo: q.periodNo });
         this.checkDay(cal, s, q.date);
         if (existing && existing.membershipId !== c.who.membershipId && !this.allSections(c)) canLog = false;
       } catch (e) {
@@ -488,7 +520,7 @@ export class LessonsService implements OnModuleInit {
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
       const cal = await loadCalendar(tx, schoolId);
-      const s = await this.writable(tx, c, cal, input.sectionId, input.subjectId);
+      const s = await this.writable(tx, c, cal, input.sectionId, input.subjectId, { date: input.date, periodNo: input.periodNo });
       this.checkDay(cal, s, input.date);
       const existing = id
         ? await tx.lessonLog.findFirst({ where: { id: UUID.test(id) ? id : undefined, schoolId } })

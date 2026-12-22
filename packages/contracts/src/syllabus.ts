@@ -375,6 +375,8 @@ export const DayPeriod = z.object({
   log: z.object({ id: z.uuid(), topics: z.number().int(), finished: z.number().int(), homework: z.boolean(), teacher: z.string() }).nullable(),
   /** the signed-in person may write or change this period's log */
   canLog: z.boolean(),
+  /** its teacher is away that day: who takes it ("teacher" stays the timetable's) */
+  cover: z.object({ teacher: z.string(), mine: z.boolean() }).nullable().default(null),
 });
 export type DayPeriod = z.infer<typeof DayPeriod>;
 

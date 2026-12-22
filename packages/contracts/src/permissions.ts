@@ -93,7 +93,11 @@ export const PERMISSION_GROUPS = [
     permissions: [
       { key: "timetable.view", label: "See timetables" },
       { key: "timetable.manage", label: "Build the timetable and the holiday list" },
-      { key: "timetable.substitute", label: "Arrange substitute teachers" },
+      {
+        key: "timetable.substitute",
+        label: "Arrange substitute teachers",
+        description: "Mark a teacher away for a day and give their periods, and their class's register, to free colleagues.",
+      },
     ],
   },
   {

@@ -32,13 +32,15 @@ import { FILE_STORE, type FileStore } from "../files/store";
 import { processor } from "../jobs/processors";
 import { NotifyService } from "../notify/notify.service";
 import { listWorkbook } from "../people/excel";
+import { registersCovered } from "../cover/cover.service";
 import { type SchoolCalendar, type Session, addDays, loadCalendar } from "../timetable/calendar";
 import { myStudent } from "../timetable/family";
 
 /** Every minute: tell parents of absences that have settled for a few minutes. */
 export const ABSENCE_ALERTS_JOB = "attendance-alerts";
 
-type SectionInfo = { id: string; classId: string; label: string; classTeacher: string | null; classTeacherIds: string[] };
+/** coverIds: who marks it today for an absent class teacher */
+type SectionInfo = { id: string; classId: string; label: string; classTeacher: string | null; classTeacherIds: string[]; coverIds: string[] };
 type Pupil = { id: string; name: string; admissionNo: string; rollNo: number | null; photoKey: string | null };
 type Mark = { status: AttendanceStatus; note: string | null };
 
@@ -102,16 +104,30 @@ export class AttendanceService implements OnModuleInit {
   // Who may see and mark which registers
   // -------------------------------------------------------------------------
 
-  /** null: every section; otherwise the sections this member teaches. */
-  private async readable(tx: Tx, c: SchoolCtx): Promise<string[] | null> {
-    if (scopeOf(c.who, "attendance.view") === "all" || scopeOf(c.who, "attendance.mark") === "all" || can(c.who, "attendance.edit_past")) return null;
-    return assignedSectionIds(tx, c.who.schoolId, c.who.membershipId);
+  private async schoolToday(tx: Tx, schoolId: string) {
+    const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { timezone: true } });
+    return todayIn(school.timezone);
   }
 
-  /** Today's register: anyone who marks every class, or this section's class teacher. */
+  /** null: every section; otherwise the sections this member teaches, and any register they mark today as cover. */
+  private async readable(tx: Tx, c: SchoolCtx): Promise<string[] | null> {
+    if (scopeOf(c.who, "attendance.view") === "all" || scopeOf(c.who, "attendance.mark") === "all" || can(c.who, "attendance.edit_past")) return null;
+    const [taught, covered] = await Promise.all([
+      assignedSectionIds(tx, c.who.schoolId, c.who.membershipId),
+      registersCovered(tx, c.who.schoolId, c.who.membershipId, await this.schoolToday(tx, c.who.schoolId)),
+    ]);
+    return [...new Set([...taught, ...covered])];
+  }
+
+  /** Today's register: anyone who marks every class, this section's class teacher, or the colleague covering for them today. */
   private marksToday(c: SchoolCtx, s: SectionInfo) {
     const scope = scopeOf(c.who, "attendance.mark");
-    return scope === "all" || (scope === "assigned" && s.classTeacherIds.includes(c.who.membershipId)) || can(c.who, "attendance.edit_past");
+    return (
+      scope === "all" ||
+      (scope === "assigned" && s.classTeacherIds.includes(c.who.membershipId)) ||
+      s.coverIds.includes(c.who.membershipId) ||
+      can(c.who, "attendance.edit_past")
+    );
   }
 
   private mayEdit(c: SchoolCtx, s: SectionInfo, cal: SchoolCalendar, date: string) {
@@ -121,11 +137,13 @@ export class AttendanceService implements OnModuleInit {
 
   private async section(tx: Tx, c: SchoolCtx, session: Session, id: string): Promise<SectionInfo> {
     if (!UUID.test(id)) throw Errors.notFound("Section");
+    const today = await this.schoolToday(tx, c.who.schoolId);
     const s = await tx.section.findFirst({
       where: { id, schoolId: c.who.schoolId, class: { sessionId: session.id } },
       include: {
         class: { select: { name: true } },
         assignments: { where: { kind: "class_teacher" }, include: { membership: { select: { id: true, user: { select: { name: true } } } } } },
+        covers: { where: { periodNo: 0, date: dayDate(today)! }, select: { coverId: true } },
       },
     });
     const allowed = await this.readable(tx, c);
@@ -136,6 +154,7 @@ export class AttendanceService implements OnModuleInit {
       label: sectionLabel(s.class.name, s.name),
       classTeacher: s.assignments[0]?.membership.user.name ?? null,
       classTeacherIds: s.assignments.map((a) => a.membership.id),
+      coverIds: s.covers.map((x) => x.coverId),
     };
   }
 
@@ -511,6 +530,7 @@ export class AttendanceService implements OnModuleInit {
         include: {
           class: { select: { name: true, position: true } },
           assignments: { where: { kind: "class_teacher" }, include: { membership: { select: { id: true, user: { select: { name: true } } } } } },
+          covers: { where: { periodNo: 0, date: dayDate(cal.today)! }, select: { coverId: true } },
         },
         orderBy: [{ class: { position: "asc" } }, { name: "asc" }],
       });
@@ -539,6 +559,7 @@ export class AttendanceService implements OnModuleInit {
             label: sectionLabel(s.class.name, s.name),
             classTeacher: s.assignments[0]?.membership.user.name ?? null,
             classTeacherIds: s.assignments.map((a) => a.membership.id),
+            coverIds: on === cal.today ? s.covers.map((x) => x.coverId) : [],
           },
         ]),
       );

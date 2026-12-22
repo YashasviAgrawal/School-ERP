@@ -76,6 +76,11 @@ beforeAll(async () => {
     const holiday = await tx.holiday.create({
       data: { schoolId: w.B.id, sessionId: session.id, title: "B's holiday", startsOn: new Date("2026-12-24"), endsOn: new Date("2026-12-24") },
     });
+    // B's admin away for a day, their period given to B's accountant
+    const absence = await tx.staffAbsence.create({ data: { schoolId: w.B.id, membershipId: w.m.adminB.id, date: new Date("2026-12-28"), reason: "B's reason" } });
+    await tx.periodCover.create({
+      data: { schoolId: w.B.id, absenceId: absence.id, date: new Date("2026-12-28"), sectionId: section.id, periodNo: 1, coverId: w.m.accountantB.id },
+    });
     const calendarEvent = await tx.calendarEvent.create({
       data: { schoolId: w.B.id, sessionId: session.id, kind: "ptm", title: "B's meeting", startsOn: new Date("2026-12-26"), endsOn: new Date("2026-12-26"), audience: "classes", classIds: [k.id] },
     });
@@ -186,6 +191,7 @@ beforeAll(async () => {
       wing: wing.id,
       holiday: holiday.id,
       calendarEvent: calendarEvent.id,
+      absence: absence.id,
       notice: notice.id,
       notification: notification.id,
       session: session.id,
@@ -310,6 +316,9 @@ describe("lock 3: School A asks for School B's records", () => {
     expect(slots.map((x) => [x.day, x.periodNo, x.subjectId])).toEqual([[1, 1, ids.subject]]);
     const holiday = await w.db.school(w.B.id, (tx) => tx.holiday.findFirst({ where: { id: ids.holiday } }));
     expect(holiday).toMatchObject({ title: "B's holiday" });
+    const away = await w.db.school(w.B.id, (tx) => tx.staffAbsence.findFirst({ where: { id: ids.absence }, include: { covers: true } }));
+    expect(away).toMatchObject({ reason: "B's reason" });
+    expect(away?.covers.map((x) => [x.periodNo, x.coverId])).toEqual([[1, ids.member]]);
     const ev = await w.db.school(w.B.id, (tx) => tx.calendarEvent.findFirst({ where: { id: ids.calendarEvent } }));
     expect(ev).toMatchObject({ title: "B's meeting", kind: "ptm", classIds: [ids.class] });
     const register = await w.db.school(w.B.id, (tx) => tx.attendanceDay.findFirst({ where: { id: ids.attendanceDay }, include: { records: true } }));

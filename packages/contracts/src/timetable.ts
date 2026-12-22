@@ -206,6 +206,19 @@ export const TeacherWeek = z.object({
 });
 export type TeacherWeek = z.infer<typeof TeacherWeek>;
 
+/** A period a teacher takes today for an absent colleague (period 0: the register). */
+export const CoverEntry = z.object({
+  periodNo: z.number().int(),
+  starts: Hhmm.nullable(),
+  ends: Hhmm.nullable(),
+  section: z.object({ id: z.uuid(), label: z.string() }),
+  subject: z.string().nullable(),
+  label: z.string().nullable(),
+  /** the absent teacher */
+  for: z.string(),
+});
+export type CoverEntry = z.infer<typeof CoverEntry>;
+
 /** The app's timetable: a student's section (with the bell rows) or a teacher's week. */
 export const MyTimetable = z.object({
   kind: z.enum(["section", "teacher"]),
@@ -218,6 +231,10 @@ export const MyTimetable = z.object({
   entries: z.array(WeekEntry),
   /** today is a holiday or not a school day: why */
   closedToday: z.string().nullable(),
+  /** a teacher: what they take today for absent colleagues */
+  covers: z.array(CoverEntry).default([]),
+  /** a teacher marked away today: how many of their periods are covered */
+  awayToday: z.object({ reason: z.string().nullable(), covered: z.number().int(), periods: z.number().int() }).nullable().default(null),
 });
 export type MyTimetable = z.infer<typeof MyTimetable>;
 

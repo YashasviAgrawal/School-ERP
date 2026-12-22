@@ -440,6 +440,8 @@ model Membership {
   refreshTokens RefreshToken[]
   assignments   TeacherAssignment[]
   timetable     TimetableSlot[]
+  absences      StaffAbsence[]      @relation("away")
+  covering      PeriodCover[]       @relation("covering")
   lessonLogs    LessonLog[]
   homework      Homework[]
   staffProfile  StaffProfile?
@@ -586,6 +588,7 @@ model Section {
   assignments TeacherAssignment[]
   enrolments  Enrolment[]
   timetable   TimetableSlot[]
+  covers      PeriodCover[]
   attendance  AttendanceDay[]
   lessonLogs  LessonLog[]
   homework    Homework[]
@@ -1188,6 +1191,52 @@ model TimetableSlot {
   @@unique([schoolId, sectionId, day, periodNo])
   @@index([schoolId, membershipId])
   @@map("timetable_slots")
+}
+
+/// A teacher away for a school day: their periods (and their class's register) go to colleagues for the day.
+model StaffAbsence {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  membershipId  String   @map("membership_id") @db.Uuid
+  date          DateTime @db.Date
+  /// "Unwell", "On leave", "Training"; free text
+  reason        String?
+  /// who marked them away, kept as they were
+  createdByName String?  @map("created_by_name")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  membership Membership    @relation("away", fields: [schoolId, membershipId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  covers     PeriodCover[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, membershipId, date])
+  @@index([schoolId, date])
+  @@map("staff_absences")
+}
+
+/// One of an absent teacher's periods given to a colleague for the day. Period 0 is the section's register.
+model PeriodCover {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  absenceId String   @map("absence_id") @db.Uuid
+  date      DateTime @db.Date
+  sectionId String   @map("section_id") @db.Uuid
+  /// the timetable period; 0 for the morning register
+  periodNo  Int      @map("period_no")
+  /// the colleague who takes it (a staff membership)
+  coverId   String   @map("cover_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  absence StaffAbsence @relation(fields: [schoolId, absenceId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  section Section      @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  cover   Membership   @relation("covering", fields: [schoolId, coverId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sectionId, date, periodNo])
+  @@index([schoolId, coverId, date])
+  @@index([schoolId, absenceId])
+  @@map("period_covers")
 }
 
 /// A day or run of days the school (or some classes) is closed: no register is marked.

@@ -25,6 +25,7 @@ import { seedFees } from "./seed-fees";
 import { seedRequests } from "./seed-requests";
 import { seedTests } from "./seed-tests";
 import { seedCalendar } from "./seed-calendar";
+import { seedCover } from "./seed-cover";
 import { ownerUrl } from "./urls";
 
 /**
@@ -1249,6 +1250,7 @@ async function main() {
   await seedRequests();
   await seedTests();
   await seedCalendar();
+  await seedCover();
 }
 
 main().catch((e: unknown) => {

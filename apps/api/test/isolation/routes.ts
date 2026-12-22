@@ -304,6 +304,14 @@ export const ROUTES: Record<string, RouteRule> = {
     probe: { method: "PATCH", path: "/api/v2/calendar/events/{calendarEvent}", body: { kind: "event", title: "Taken over", startsOn: "2026-12-28", endsOn: "2026-12-28" } },
   },
   "DELETE /api/v2/calendar/events/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/calendar/events/{calendarEvent}?notify=true" } },
+  // cover for an absent teacher
+  "GET /api/v2/cover": { kind: "school", probe: { method: "GET", path: "/api/v2/cover?date=2026-12-28", expect: "no-leak" } },
+  "POST /api/v2/cover/absences": { kind: "school", probe: { method: "POST", path: "/api/v2/cover/absences", body: { date: "2026-12-28", membershipId: "{member}" } } },
+  "PUT /api/v2/cover/absences/:id": {
+    kind: "school",
+    probe: { method: "PUT", path: "/api/v2/cover/absences/{absence}", body: { covers: [{ sectionId: "{section}", periodNo: 1, coverId: "{member}" }] } },
+  },
+  "DELETE /api/v2/cover/absences/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/cover/absences/{absence}" } },
   // attendance (Module 7)
   "GET /api/v2/attendance/today": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/today?date=2026-12-15", expect: "no-leak" } },
   "GET /api/v2/attendance/sections/:id/month": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/month?month=2026-12" } },
