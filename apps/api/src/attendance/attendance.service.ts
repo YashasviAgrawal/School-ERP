@@ -3,7 +3,9 @@ import {
   ABSENCE_ALERT_GRACE_MIN,
   ATTENDANCE_LABEL,
   ATTENDANCE_LETTER,
+  ATTENDANCE_SHORT_OF,
   type Absentee,
+  type AttendanceReport,
   type AttendanceStatus,
   type AttendanceToday,
   type Counts,
@@ -14,6 +16,7 @@ import {
   type MyAttendance,
   type Register,
   type RegisterStudent,
+  type ReportSection,
   SaveRegister,
   type SectionDay,
   type SectionMonth,
@@ -777,6 +780,185 @@ export class AttendanceService implements OnModuleInit {
         note: `${m.section.label}, ${monthName(month)}: P present, A absent, L late, LV on leave, H holiday, - not a school day. ${m.markedDays} of ${m.schoolDays} school days marked. Late counts as attended; leave is left out of the percentage.`,
       });
       return { data, fileName: `Attendance ${m.section.label} ${monthName(month)}.xlsx` };
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // The school's month (the design's attendance "Reports")
+  // -------------------------------------------------------------------------
+
+  /** Every section the person may read, for a month: its school days, registers marked, percentage and students short; then the students short, lowest first. */
+  monthReport(c: SchoolCtx, month: string): Promise<AttendanceReport> {
+    this.checkMonth(month);
+    return this.run(c, (tx) => this.monthReportIn(tx, c, month));
+  }
+
+  private async monthReportIn(tx: Tx, c: SchoolCtx, month: string): Promise<AttendanceReport> {
+    const schoolId = c.who.schoolId;
+    const session = await currentSession(tx, schoolId);
+    const cal = await loadCalendar(tx, schoolId, session);
+    const allowed = await this.readable(tx, c);
+    const sections = await tx.section.findMany({
+      where: { schoolId, class: { sessionId: session.id }, ...(allowed ? { id: { in: allowed } } : {}) },
+      include: {
+        class: { select: { name: true } },
+        assignments: { where: { kind: "class_teacher" }, select: { membership: { select: { user: { select: { name: true } } } } } },
+      },
+      orderBy: [{ class: { position: "asc" } }, { name: "asc" }],
+    });
+    const ids = sections.map((s) => s.id);
+    const range = { gte: dayDate(`${month}-01`)!, lte: dayDate(lastOfMonth(month))! };
+    const [days, records, sizes] = await Promise.all([
+      tx.attendanceDay.findMany({
+        where: { schoolId, sectionId: { in: ids }, date: range },
+        select: { sectionId: true, date: true, present: true, absent: true, late: true, leave: true },
+      }),
+      tx.attendanceRecord.findMany({
+        where: { schoolId, sectionId: { in: ids }, date: range },
+        select: { studentId: true, sectionId: true, date: true, status: true },
+      }),
+      tx.enrolment.groupBy({
+        by: ["sectionId"],
+        where: { schoolId, sessionId: session.id, sectionId: { in: ids }, status: { not: "left" }, student: { status: "active" } },
+        _count: { _all: true },
+      }),
+    ]);
+    const sizeOf = new Map(sizes.map((g) => [g.sectionId, g._count._all]));
+    // each section's school days this month up to today (its wing's calendar)
+    const openOf = new Map(
+      sections.map((s) => [
+        s.id,
+        new Set(
+          this.monthDays(cal, s.classId, month)
+            .filter((d) => d.state === "open")
+            .map((d) => d.date),
+        ),
+      ]),
+    );
+    const daysOf = new Map<string, typeof days>();
+    for (const d of days) daysOf.set(d.sectionId, [...(daysOf.get(d.sectionId) ?? []), d]);
+    // each student's marks on their section's school days
+    const marksOf = new Map<string, { sectionId: string; statuses: AttendanceStatus[] }>();
+    for (const r of records) {
+      if (!openOf.get(r.sectionId)?.has(isoDay(r.date)!)) continue;
+      const m = marksOf.get(r.studentId) ?? { sectionId: r.sectionId, statuses: [] };
+      m.sectionId = r.sectionId;
+      m.statuses.push(r.status);
+      marksOf.set(r.studentId, m);
+    }
+    const tallies = [...marksOf.entries()].map(([studentId, m]) => ({ studentId, sectionId: m.sectionId, ...tally(m.statuses) }));
+    const shortRows = tallies
+      .map((t) => ({ ...t, percent: attendancePercent(t) }))
+      .filter((t): t is typeof t & { percent: number } => t.percent !== null && t.percent < ATTENDANCE_SHORT_OF);
+    const people = shortRows.length
+      ? await tx.student.findMany({
+          where: { schoolId, id: { in: shortRows.map((t) => t.studentId) }, status: "active" },
+          select: { id: true, name: true, admissionNo: true },
+        })
+      : [];
+    const personOf = new Map(people.map((p) => [p.id, p]));
+    const labelOf = new Map(sections.map((s) => [s.id, sectionLabel(s.class.name, s.name)]));
+
+    const totals = { ...zero(), percent: null as number | null, registers: 0, marked: 0, short: 0 };
+    const rows = sections.map((s): ReportSection => {
+      const open = openOf.get(s.id)!;
+      const students = sizeOf.get(s.id) ?? 0;
+      const marked = (daysOf.get(s.id) ?? []).filter((d) => open.has(isoDay(d.date)!));
+      const counts = zero();
+      for (const d of marked) for (const k of ["present", "absent", "late", "leave"] as const) counts[k] += d[k];
+      counts.total = counts.present + counts.absent + counts.late + counts.leave;
+      for (const k of ["present", "absent", "late", "leave", "total"] as const) totals[k] += counts[k];
+      // an empty section has no registers to mark
+      if (students > 0 || marked.length > 0) {
+        totals.registers += open.size;
+        totals.marked += marked.length;
+      }
+      const short = shortRows.filter((t) => t.sectionId === s.id && personOf.has(t.studentId)).length;
+      return {
+        section: { id: s.id, label: labelOf.get(s.id)! },
+        classTeacher: s.assignments[0]?.membership.user.name ?? null,
+        students,
+        schoolDays: open.size,
+        markedDays: marked.length,
+        counts,
+        percent: attendancePercent(counts),
+        short,
+      };
+    });
+    const short = shortRows
+      .filter((t) => personOf.has(t.studentId))
+      .map((t) => ({
+        studentId: t.studentId,
+        name: personOf.get(t.studentId)!.name,
+        admissionNo: personOf.get(t.studentId)!.admissionNo,
+        section: labelOf.get(t.sectionId)!,
+        sectionId: t.sectionId,
+        present: t.present,
+        absent: t.absent,
+        late: t.late,
+        leave: t.leave,
+        percent: t.percent,
+      }))
+      .sort((a, b) => a.percent - b.percent || a.section.localeCompare(b.section, "en", { numeric: true }) || a.name.localeCompare(b.name));
+    totals.percent = attendancePercent(totals);
+    totals.short = short.length;
+    return { month, today: cal.today, shortOf: ATTENDANCE_SHORT_OF, totals, sections: rows, short };
+  }
+
+  /** The school's month as a spreadsheet: a sheet of sections and a sheet of the students short. */
+  exportReport(c: SchoolCtx, month: string) {
+    this.checkMonth(month);
+    return this.run(c, async (tx) => {
+      const r = await this.monthReportIn(tx, c, month);
+      const school = await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true } });
+      const data = await listWorkbook({
+        sheet: `Sections ${month}`,
+        school: school.name,
+        columns: [
+          { header: "Section", width: 10 },
+          { header: "Class teacher", width: 24 },
+          { header: "Students", width: 10, type: "number" as const },
+          { header: "School days", width: 12, type: "number" as const },
+          { header: "Days marked", width: 12, type: "number" as const },
+          { header: "Present", width: 9, type: "number" as const },
+          { header: "Absent", width: 9, type: "number" as const },
+          { header: "Late", width: 7, type: "number" as const },
+          { header: "Leave", width: 8, type: "number" as const },
+          { header: "Attendance %", width: 14, type: "number" as const },
+          { header: `Below ${r.shortOf}%`, width: 11, type: "number" as const },
+        ],
+        rows: r.sections.map((s) => [
+          s.section.label,
+          s.classTeacher,
+          s.students,
+          s.schoolDays,
+          s.markedDays,
+          s.counts.present,
+          s.counts.absent,
+          s.counts.late,
+          s.counts.leave,
+          s.percent,
+          s.short,
+        ]),
+        note: `${monthName(month)}: ${r.totals.marked} of ${r.totals.registers} registers marked, ${r.totals.percent ?? "-"}% attendance. Late counts as attended; leave is left out of the percentage.`,
+        more: [
+          {
+            sheet: `Below ${r.shortOf}%`,
+            columns: [
+              { header: "Admission no.", width: 14 },
+              { header: "Name", width: 26 },
+              { header: "Section", width: 10 },
+              { header: "Present", width: 9, type: "number" as const },
+              { header: "Absent", width: 9, type: "number" as const },
+              { header: "Late", width: 7, type: "number" as const },
+              { header: "Leave", width: 8, type: "number" as const },
+              { header: "Attendance %", width: 14, type: "number" as const },
+            ],
+            rows: r.short.map((st) => [st.admissionNo, st.name, st.section, st.present, st.absent, st.late, st.leave, st.percent]),
+          },
+        ],
+      });
+      return { data, fileName: `Attendance report ${monthName(month)}.xlsx` };
     });
   }
 

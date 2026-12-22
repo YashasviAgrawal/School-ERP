@@ -13,7 +13,7 @@ type Query = { q?: string; app: "all" | ParentApp; cursor?: string; limit: numbe
 type Membership = { id: string; status: string; lastSeenAt: Date | null };
 
 /**
- * People > Parents: one row per person who is a parent or guardian of a
+ * Students > Parents: one row per person who is a parent or guardian of a
  * student here, with their children and how they use the app. A teacher
  * whose grant is for their own sections sees the parents of those students
  * only. The school can change a parent's mobile number, confirmed by a code

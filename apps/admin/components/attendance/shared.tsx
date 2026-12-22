@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { ATTENDANCE_LABEL, type AttendanceStatus, type Counts } from "@erp/contracts";
+import { ATTENDANCE_LABEL, ATTENDANCE_SHORT_OF, type AttendanceStatus, type Counts } from "@erp/contracts";
 import { Button, Tooltip, cn } from "@erp/ui";
 
 /** The same colours for a mark everywhere: green present, red absent, amber late, blue on leave. */
@@ -19,8 +19,8 @@ export const MARK: Record<AttendanceStatus, { label: string; letter: string; chi
 };
 export const LETTER_STATUS: Record<string, AttendanceStatus> = { P: "present", A: "absent", L: "late", LV: "leave" };
 
-/** Below this a student is short of the attendance most boards ask for. */
-export const SHORT_OF = 75;
+/** Below this a student is short of the attendance most boards ask for (the API's line too). */
+export const SHORT_OF = ATTENDANCE_SHORT_OF;
 
 export function addDays(date: string, n: number) {
   const d = new Date(`${date}T00:00:00Z`);

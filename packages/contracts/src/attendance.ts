@@ -169,6 +169,57 @@ export const SectionMonth = z.object({
 });
 export type SectionMonth = z.infer<typeof SectionMonth>;
 
+/** Below this attendance a student is short (the usual board rule), shown in red and listed on the report. */
+export const ATTENDANCE_SHORT_OF = 75;
+
+/** One section's month on the school-wide report. */
+export const ReportSection = z.object({
+  section: z.object({ id: z.uuid(), label: z.string() }),
+  classTeacher: z.string().nullable(),
+  /** on the roll now */
+  students: z.number().int(),
+  /** school days in the month up to today, and how many were marked */
+  schoolDays: z.number().int(),
+  markedDays: z.number().int(),
+  counts: Counts,
+  percent: z.number().nullable(),
+  /** students below the line */
+  short: z.number().int(),
+});
+export type ReportSection = z.infer<typeof ReportSection>;
+
+export const ShortStudent = z.object({
+  studentId: z.uuid(),
+  name: z.string(),
+  admissionNo: z.string(),
+  section: z.string(),
+  sectionId: z.uuid(),
+  present: z.number().int(),
+  absent: z.number().int(),
+  late: z.number().int(),
+  leave: z.number().int(),
+  percent: z.number(),
+});
+export type ShortStudent = z.infer<typeof ShortStudent>;
+
+/** The design's attendance "Reports" in the admin panel: the whole school's month, section by section, and who is short. */
+export const AttendanceReport = z.object({
+  month: Month,
+  today: IsoDate,
+  shortOf: z.number().int(),
+  totals: Counts.extend({
+    percent: z.number().nullable(),
+    /** registers due in the month so far (open school days times sections with students) and those marked */
+    registers: z.number().int(),
+    marked: z.number().int(),
+    short: z.number().int(),
+  }),
+  sections: z.array(ReportSection),
+  /** lowest first */
+  short: z.array(ShortStudent),
+});
+export type AttendanceReport = z.infer<typeof AttendanceReport>;
+
 /** A child's month for the app: each day's mark and why a day had none. */
 export const MyAttendance = z.object({
   student: z.object({ id: z.uuid(), name: z.string(), section: z.string() }),

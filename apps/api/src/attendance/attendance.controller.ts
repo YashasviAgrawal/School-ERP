@@ -40,6 +40,20 @@ export class AttendanceController {
     return this.attendance.today(schoolCtx(who, req), q.date);
   }
 
+  /** The school's month, section by section, and the students short (the design's attendance "Reports"). */
+  @Permission("attendance.view", "attendance.mark", "attendance.edit_past")
+  @Get("report")
+  report(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(MonthQuery)) q: z.infer<typeof MonthQuery>) {
+    return this.attendance.monthReport(schoolCtx(who, req), q.month);
+  }
+
+  @Permission("attendance.view", "attendance.mark", "attendance.edit_past")
+  @Get("report/export")
+  async exportReport(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(MonthQuery)) q: z.infer<typeof MonthQuery>) {
+    const f = await this.attendance.exportReport(schoolCtx(who, req), q.month);
+    return new StreamableFile(f.data, { type: XLSX, disposition: disposition(f.fileName), length: f.data.length });
+  }
+
   @Permission("attendance.view", "attendance.mark", "attendance.edit_past")
   @Get("sections/:id/month")
   month(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Query(new ZodPipe(MonthQuery)) q: z.infer<typeof MonthQuery>) {

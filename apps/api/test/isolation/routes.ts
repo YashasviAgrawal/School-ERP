@@ -323,6 +323,8 @@ export const ROUTES: Record<string, RouteRule> = {
   "DELETE /api/v2/cover/absences/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/cover/absences/{absence}" } },
   // attendance (Module 7)
   "GET /api/v2/attendance/today": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/today?date=2026-12-15", expect: "no-leak" } },
+  "GET /api/v2/attendance/report": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/report?month=2026-12", expect: "no-leak" } },
+  "GET /api/v2/attendance/report/export": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/report/export?month=2026-12", expect: "no-leak" } },
   "GET /api/v2/attendance/sections/:id/month": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/month?month=2026-12" } },
   "GET /api/v2/attendance/sections/:id/month/export": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/month/export?month=2026-12" } },
   "GET /api/v2/attendance/sections/:id/:date": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/2026-12-15" } },

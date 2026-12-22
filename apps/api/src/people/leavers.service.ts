@@ -9,7 +9,7 @@ import { leaverRule } from "./leavers";
 export const LEAVER_ACCESS_JOB = "leaver-access";
 
 /**
- * People > Parents > leavers: how long parents of a child who has left keep
+ * Students > Parents > leavers: how long parents of a child who has left keep
  * read-only access, and the hourly sweep that closes a parent's sign-in at
  * the school once the window has passed for every child of theirs here.
  */

@@ -200,21 +200,26 @@ function cellValue(v: Cell, type: Column["type"]) {
 }
 
 /** One sheet of a list: coloured header, filters, frozen header row, real dates. */
-export async function listWorkbook(opts: { sheet: string; columns: Column[]; rows: Cell[][]; note?: string; school?: string }) {
+type ListSheet = { sheet: string; columns: Column[]; rows: Cell[][]; note?: string };
+
+/** A list as a spreadsheet: a styled header row, typed cells, a note under it; `more` adds further sheets the same way. */
+export async function listWorkbook(opts: ListSheet & { school?: string; more?: ListSheet[] }) {
   const wb = new ExcelJS.Workbook();
   wb.creator = opts.school ?? "School ERP";
   wb.created = new Date();
-  const ws = wb.addWorksheet(opts.sheet.slice(0, 31));
-  ws.columns = opts.columns.map((c) => ({ header: c.header, width: c.width ?? Math.max(10, c.header.length + 4) }));
-  styleHeader(ws, opts.columns.length);
-  for (const r of opts.rows) ws.addRow(opts.columns.map((c, i) => cellValue(r[i], c.type)));
-  opts.columns.forEach((c, i) => {
-    if (c.type === "date") ws.getColumn(i + 1).numFmt = "dd/mm/yyyy";
-    if (c.type === "datetime") ws.getColumn(i + 1).numFmt = "dd/mm/yyyy hh:mm";
-  });
-  if (opts.note) {
-    ws.addRow([]);
-    ws.addRow([opts.note]).font = { italic: true, color: { argb: "FF64748B" } };
+  for (const sheet of [opts, ...(opts.more ?? [])]) {
+    const ws = wb.addWorksheet(sheet.sheet.slice(0, 31));
+    ws.columns = sheet.columns.map((c) => ({ header: c.header, width: c.width ?? Math.max(10, c.header.length + 4) }));
+    styleHeader(ws, sheet.columns.length);
+    for (const r of sheet.rows) ws.addRow(sheet.columns.map((c, i) => cellValue(r[i], c.type)));
+    sheet.columns.forEach((c, i) => {
+      if (c.type === "date") ws.getColumn(i + 1).numFmt = "dd/mm/yyyy";
+      if (c.type === "datetime") ws.getColumn(i + 1).numFmt = "dd/mm/yyyy hh:mm";
+    });
+    if (sheet.note) {
+      ws.addRow([]);
+      ws.addRow([sheet.note]).font = { italic: true, color: { argb: "FF64748B" } };
+    }
   }
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

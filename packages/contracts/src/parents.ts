@@ -3,7 +3,7 @@ import { Phone } from "./auth";
 import { GuardianRelation, StudentStatus } from "./people";
 
 /*
- * People > Parents: every parent and guardian of the school's students, one
+ * Students > Parents: every parent and guardian of the school's students, one
  * row per person (one mobile number across all their children), with how
  * they use the app here. The design's edge case "Parent changes mobile
  * number": the school updates it, the new number is confirmed with a code,

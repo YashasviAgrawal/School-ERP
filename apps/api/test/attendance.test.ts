@@ -359,6 +359,68 @@ describe("months", () => {
     expect((await api.get(`/api/v2/attendance/sections/${sections["6 A"]}/month?month=2026-13`).set(auth(admin))).status).toBe(422);
   });
 
+  it("add up to the school's month: each section's registers and percentage, and the students below 75%", async () => {
+    const r = await api.get(`/api/v2/attendance/report?month=${month()}`).set(auth(admin));
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({ month: month(), today: today(), shortOf: 75 });
+    type Sec = {
+      section: { id: string; label: string };
+      classTeacher: string | null;
+      students: number;
+      schoolDays: number;
+      markedDays: number;
+      percent: number | null;
+      short: number;
+    };
+    const secs = r.body.sections as Sec[];
+    expect(secs.map((s) => s.section.label)).toEqual(["1 A", "1 B", "6 A", "6 B"]);
+    const sixA = secs.find((s) => s.section.label === "6 A")!;
+    // the same figures as the section's own month
+    const m = (await api.get(`/api/v2/attendance/sections/${sections["6 A"]}/month?month=${month()}`).set(auth(admin))).body;
+    expect(sixA).toMatchObject({ classTeacher: w.people.teacherA.name, students: 3, schoolDays: m.schoolDays, markedDays: m.markedDays, percent: m.percent });
+    // Riya was absent today: below the line, with her admission number; Aarav and Kabir were present
+    type Short = { name: string; admissionNo: string; section: string; percent: number };
+    const short = r.body.short as Short[];
+    expect(short.map((x) => x.name)).toContain("Riya Gupta");
+    expect(short.find((x) => x.name === "Riya Gupta")).toMatchObject({ admissionNo: riyaNo, section: "6 A" });
+    expect(short.every((x) => x.percent < 75)).toBe(true);
+    expect(short.map((x) => x.percent)).toEqual([...short.map((x) => x.percent)].sort((a, b) => a - b));
+    expect(sixA.short).toBe(short.filter((x) => x.section === "6 A").length);
+    expect(r.body.totals.short).toBe(short.length);
+    // registers due: school days of every section with students on the roll
+    expect(r.body.totals.registers).toBe(secs.filter((s) => s.students > 0 || s.markedDays > 0).reduce((n, s) => n + s.schoolDays, 0));
+    expect(r.body.totals.marked).toBe(secs.reduce((n, s) => n + s.markedDays, 0));
+
+    // a teacher sees only the sections they teach; families never
+    const t = await api.get(`/api/v2/attendance/report?month=${month()}`).set(auth(teacher));
+    expect(t.status).toBe(200);
+    expect((t.body.sections as Sec[]).map((s) => s.section.label)).toEqual(["6 A", "6 B"]);
+    expect((await api.get(`/api/v2/attendance/report?month=${month()}`).set(auth(parent))).status).toBe(403);
+    // School B's plan has no attendance: refused before anything is read
+    expect((await api.get(`/api/v2/attendance/report?month=${month()}`).set(auth(adminB))).status).toBe(403);
+    expect((await api.get("/api/v2/attendance/report?month=2026-13").set(auth(admin))).status).toBe(422);
+
+    // the spreadsheet: a sheet of sections, a sheet of the students short
+    const x = await api
+      .get(`/api/v2/attendance/report/export?month=${month()}`)
+      .set(auth(admin))
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(x.status).toBe(200);
+    expect(x.headers["content-disposition"]).toContain("Attendance report");
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(x.body as never);
+    expect(wb.worksheets.map((ws) => ws.name)).toEqual([`Sections ${month()}`, "Below 75%"]);
+    expect(wb.worksheets[0]!.getRow(4).getCell(1).text).toBe("6 A");
+    expect(wb.worksheets[0]!.getRow(4).getCell(2).text).toBe(w.people.teacherA.name);
+    const shortRows = [2, 3, 4, 5].map((n) => wb.worksheets[1]!.getRow(n).getCell(2).text);
+    expect(shortRows).toContain("Riya Gupta");
+  });
+
   it("show a child's month in the app: a parent's children, a student's own", async () => {
     const first = await api.get("/api/v2/my/attendance").set(auth(parent));
     expect(first.status, JSON.stringify(first.body)).toBe(200);

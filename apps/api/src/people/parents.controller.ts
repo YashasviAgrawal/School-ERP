@@ -9,7 +9,7 @@ import { ZodPipe } from "../common/zod.pipe";
 import { LeaversService } from "./leavers.service";
 import { ParentsService } from "./parents.service";
 
-/** People > Parents. Seeing them needs "See parents' phone numbers"; changing a number, signing someone out or how long leavers' parents keep access, "Admit and edit students". */
+/** Students > Parents. Seeing them needs "See parents' phone numbers"; changing a number, signing someone out or how long leavers' parents keep access, "Admit and edit students". */
 @Controller("parents")
 export class ParentsController {
   constructor(
