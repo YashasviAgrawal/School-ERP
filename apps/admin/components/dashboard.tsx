@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { AlarmClock, ArrowRight, History, MessageSquareText, ShieldCheck, Sparkles, UserCog, UserRound, type LucideIcon } from "lucide-react";
+import { AlarmClock, ArrowRight, History, MessageSquareText, Search, ShieldCheck, Sparkles, UserCog, UserRound, type LucideIcon } from "lucide-react";
 import { PageHeader, cn, firstName, pluralize } from "@erp/ui";
-import { RoadmapGrid } from "@erp/ui/shell";
+import { RoadmapGrid, openShellSearch } from "@erp/ui/shell";
 import type { Permission, RequestList } from "@erp/contracts";
 import { Status } from "@/components/status";
 import { greeting } from "@/lib/format";
@@ -36,6 +36,8 @@ export function Dashboard() {
           </span>
         }
       />
+
+      <FindSomeone />
 
       {can("requests.handle") && me.modules.includes("requests") && <PendingRequests />}
 
@@ -98,6 +100,30 @@ export function Dashboard() {
 }
 
 /** Requests from parents waiting for an answer, with how many are past the school's reminder. */
+/** The design's "search by name, admission number or mobile": opens the search box (Ctrl/⌘ K), which looks people up as you type. */
+function FindSomeone() {
+  const { can } = useSession();
+  const who = [can("students.view") && "student", can("guardians.view") && "parent", can("staff.view") && "staff member"].filter(Boolean) as string[];
+  if (who.length === 0) return null;
+  const list = who.length === 1 ? who[0] : `${who.slice(0, -1).join(", ")} or ${who.at(-1)}`;
+  return (
+    <button
+      type="button"
+      onClick={openShellSearch}
+      className="flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3.5 text-left shadow-soft transition hover:border-primary/40 hover:shadow-lifted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+        <Search className="size-4.5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">Find a {list}</span>
+        <span className="block truncate text-[13px] text-muted-foreground">By name, admission number or mobile number</span>
+      </span>
+      <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground sm:inline">Ctrl K</kbd>
+    </button>
+  );
+}
+
 function PendingRequests() {
   const { data } = useApi<RequestList>("/requests", { status: "open", limit: 1 });
   if (!data) return null;

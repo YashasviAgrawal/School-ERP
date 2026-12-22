@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import { useTheme } from "next-themes";
-import { ChevronRight, ChevronsUpDown, LogOut, Menu, Monitor, Moon, Search, Sun, UserRound } from "lucide-react";
+import { ChevronRight, ChevronsUpDown, Loader2, LogOut, Menu, Monitor, Moon, Search, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { Avatar } from "../components/misc";
 import { Button } from "../components/button";
 import { Dialog, DialogContent, DialogTitle, Sheet, SheetContent, SheetTitle } from "../components/dialog";
@@ -20,6 +20,15 @@ import { brandStyle, cn } from "../lib/utils";
 import { activeItem, breadcrumbs, visibleNav, type NavGroup } from "./nav";
 
 export type ShellUser = { name: string; email?: string | null; roleLabel: string; photoUrl?: string | null };
+
+/** A record found by the search box (a student, a parent, a staff member…), shown above the pages. */
+export type SearchHit = { href: string; label: string; hint?: string; badge?: string; icon?: LucideIcon };
+export type SearchHitGroup = { label: string; items: SearchHit[] };
+
+/** Open the search box from anywhere on the page (a dashboard's "Find someone", for example). */
+export function openShellSearch() {
+  window.dispatchEvent(new Event("erp:open-search"));
+}
 
 export type AppShellProps = {
   /** the block at the top of the sidebar: a school's mark and name, or the product wordmark */
@@ -38,6 +47,8 @@ export type AppShellProps = {
   profileHref?: string;
   onSignOut?: () => void;
   searchPlaceholder?: string;
+  /** records to look up as the person types (2+ characters), each group already limited to what they may see */
+  searchRecords?: (query: string) => Promise<SearchHitGroup[]>;
   children: React.ReactNode;
 };
 
@@ -98,31 +109,109 @@ function CommandPalette({
   open,
   onOpenChange,
   placeholder,
+  searchRecords,
 }: {
   nav: NavGroup[];
   open: boolean;
   onOpenChange: (v: boolean) => void;
   placeholder: string;
+  searchRecords?: (query: string) => Promise<SearchHitGroup[]>;
 }) {
-  const router = useRouter();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent hideClose className="max-w-xl overflow-hidden p-0">
         <DialogTitle className="sr-only">Search</DialogTitle>
+        {/* mounted only while open, so each search starts empty */}
+        <PaletteBody nav={nav} onOpenChange={onOpenChange} placeholder={placeholder} searchRecords={searchRecords} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PaletteBody({
+  nav,
+  onOpenChange,
+  placeholder,
+  searchRecords,
+}: {
+  nav: NavGroup[];
+  onOpenChange: (v: boolean) => void;
+  placeholder: string;
+  searchRecords?: (query: string) => Promise<SearchHitGroup[]>;
+}) {
+  const router = useRouter();
+  const [query, setQuery] = React.useState("");
+  const [found, setFound] = React.useState<{ query: string; groups: SearchHitGroup[] } | null>(null);
+  const q = query.trim();
+  const active = Boolean(searchRecords) && q.length >= 2;
+
+  // look records up a moment after the typing stops; a later query wins
+  React.useEffect(() => {
+    if (!searchRecords || q.length < 2) return;
+    let stale = false;
+    const t = setTimeout(() => {
+      searchRecords(q)
+        .then((groups) => !stale && setFound({ query: q, groups: groups.filter((g) => g.items.length > 0) }))
+        .catch(() => !stale && setFound({ query: q, groups: [] }));
+    }, 220);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+  }, [q, searchRecords]);
+
+  const looking = active && found?.query !== q;
+  const groups = active && found?.query === q ? found.groups : [];
+  return (
+    <>
         <Command filter={scorePage} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-muted-foreground">
           <div className="flex items-center gap-2 border-b px-4">
             <Search className="size-4 text-muted-foreground" />
             <Command.Input
               autoFocus
+              value={query}
+              onValueChange={setQuery}
               placeholder={placeholder}
               className="h-13 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
             />
+            {looking && <Loader2 aria-label="Searching" className="size-4 animate-spin text-muted-foreground" />}
             <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">ESC</kbd>
           </div>
           <Command.List className="max-h-[60vh] overflow-y-auto p-2">
             <Command.Empty className="py-10 text-center text-sm text-muted-foreground">
-              No matches. Try a page name like “attendance”.
+              {looking
+                ? "Searching…"
+                : searchRecords
+                  ? "No matches. Try a page name, or a name, admission number or mobile number."
+                  : "No matches. Try a page name like “attendance”."}
             </Command.Empty>
+            {groups.map((g) => (
+              <Command.Group key={`found-${g.label}`} heading={g.label}>
+                {g.items.map((item) => {
+                  const Icon = item.icon ?? UserRound;
+                  return (
+                    <Command.Item
+                      key={item.href}
+                      value={`found:${item.href}`}
+                      // already matched on the server (a name, a number, a mobile): rank it with the best pages
+                      keywords={[q, item.label]}
+                      onSelect={() => {
+                        onOpenChange(false);
+                        router.push(item.href);
+                      }}
+                      className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm data-[selected=true]:bg-muted"
+                    >
+                      <Icon className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {item.label}
+                        {item.hint && <span className="ml-2 text-xs text-muted-foreground">{item.hint}</span>}
+                      </span>
+                      {item.badge && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{item.badge}</span>}
+                    </Command.Item>
+                  );
+                })}
+              </Command.Group>
+            ))}
             {nav.map((g) => (
               <Command.Group key={g.label || "main"} heading={g.label || "General"}>
                 {g.items.map((item) => (
@@ -145,8 +234,7 @@ function CommandPalette({
             ))}
           </Command.List>
         </Command>
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }
 
@@ -224,6 +312,7 @@ export function AppShell({
   profileHref,
   onSignOut,
   searchPlaceholder = "Search pages…",
+  searchRecords,
   children,
 }: AppShellProps) {
   const nav = React.useMemo(() => visibleNav(fullNav, grants, modules), [fullNav, grants, modules]);
@@ -237,8 +326,13 @@ export function AppShell({
         setPaletteOpen((v) => !v);
       }
     };
+    const onAsk = () => setPaletteOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("erp:open-search", onAsk);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("erp:open-search", onAsk);
+    };
   }, []);
 
   return (
@@ -322,7 +416,7 @@ export function AppShell({
         {banner}
         <main className="mx-auto w-full max-w-[1400px] animate-fade-in px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
-      <CommandPalette nav={nav} open={paletteOpen} onOpenChange={setPaletteOpen} placeholder={searchPlaceholder} />
+      <CommandPalette nav={nav} open={paletteOpen} onOpenChange={setPaletteOpen} placeholder={searchPlaceholder} searchRecords={searchRecords} />
     </div>
   );
 }

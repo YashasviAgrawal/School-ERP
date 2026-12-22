@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, CircleCheck, Clock, History, LogOut, Phone, Search, Smartphone, UserRoundX, Users } from "lucide-react";
 import {
   LEAVER_DAYS,
@@ -80,6 +81,19 @@ function Parents() {
   const [q, setQ] = React.useState("");
   const [limit, setLimit] = React.useState(PAGE);
   const [open, setOpen] = React.useState<string | null>(null);
+  // ?open= from the search box opens that parent
+  const router = useRouter();
+  const pathname = usePathname();
+  const asked = useSearchParams().get("open");
+  const [dismissed, setDismissed] = React.useState<string | null>(null);
+  const shown = open ?? (asked && asked !== dismissed ? asked : null);
+  const close = () => {
+    setOpen(null);
+    if (asked) {
+      setDismissed(asked);
+      router.replace(pathname, { scroll: false });
+    }
+  };
 
   // search after a short pause in typing
   React.useEffect(() => {
@@ -214,7 +228,7 @@ function Parents() {
         )}
       </Card>
 
-      <ParentSheet userId={open} onClose={() => setOpen(null)} onChanged={list.reload} />
+      <ParentSheet userId={shown} onClose={close} onChanged={list.reload} />
     </div>
   );
 }

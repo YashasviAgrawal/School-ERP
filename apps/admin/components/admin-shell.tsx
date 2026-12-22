@@ -8,6 +8,7 @@ import { AppShell, IdleSignOut, LogoMark, SchoolMark } from "@erp/ui/shell";
 import { api, errorMessage } from "@/lib/api";
 import { useRequireSession, useSession } from "@/lib/session";
 import { ADMIN_NAV } from "@/lib/nav";
+import { recordSearch } from "@/lib/search";
 import { RoleBadge } from "./bits";
 import { ChooseOwnPassword } from "./account/choose-password";
 
@@ -19,6 +20,9 @@ import { ChooseOwnPassword } from "./account/choose-password";
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const s = useRequireSession();
   const router = useRouter();
+  const signedIn = s.state.status === "signed_in" ? s.state.me : null;
+  // names, admission numbers and mobiles, from the lists this person's role opens
+  const searchRecords = React.useMemo(() => (signedIn ? recordSearch(signedIn) : undefined), [signedIn]);
 
   if (s.state.status === "offline") return <Offline />;
   if (s.state.status !== "signed_in") return <ShellSkeleton />;
@@ -61,7 +65,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           await s.signOut();
           router.replace("/sign-in");
         }}
-        searchPlaceholder="Search pages…"
+        searchPlaceholder={searchRecords ? "Search pages, names, admission no. or mobile…" : "Search pages…"}
+        searchRecords={searchRecords}
         footer={
           <span className="flex items-center gap-1.5">
             <LogoMark className="size-4" /> School ERP · {me.school.code}
