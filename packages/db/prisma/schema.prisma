@@ -95,6 +95,8 @@ model School {
   requestKinds   String[]     @default(["leave", "meeting", "query", "certificate", "profile"]) @map("request_kinds")
   /// a request still open this many hours after it was raised reminds whoever handles it (once); null: no reminders
   requestRemind  Int?         @default(48) @map("request_remind_hours")
+  /// who releases a class test's marks to families: "teacher" (the teacher, once every mark is in), "checked" (the class teacher or principal checks them, and that releases them) or "office" (whoever publishes results)
+  testResults    String       @default("teacher") @map("test_results")
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -532,6 +534,7 @@ model AcademicSession {
   feeReceipts    FeeReceipt[]
   feeOrders      FeeOrder[]
   requests       ParentRequest[]
+  classTests     ClassTest[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -588,6 +591,7 @@ model Section {
   markSheets  MarkSheet[]
   reportCards ReportCard[]
   requests    ParentRequest[]
+  classTests  ClassTest[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, classId, name])
@@ -620,6 +624,7 @@ model Subject {
   lessonLogs  LessonLog[]
   homework    Homework[]
   examPapers  ExamPaper[]
+  classTests  ClassTest[]
   questions   Question[]
   blueprints  PaperBlueprint[]
 
@@ -1580,11 +1585,45 @@ model ExamPaper {
   @@map("exam_papers")
 }
 
-/// A section's marks for one paper, as they go from the teacher to the checker to families.
+/// A class test a teacher sets for one section and subject ("Unit test 1"): when, out of how much and what it covers.
+/// Its marks are a mark sheet, entered like an exam paper's; the school's "test results" setting decides who releases them.
+model ClassTest {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  sessionId     String   @map("session_id") @db.Uuid
+  sectionId     String   @map("section_id") @db.Uuid
+  subjectId     String   @map("subject_id") @db.Uuid
+  name          String
+  date          DateTime @db.Date
+  maxMarks      Float    @map("max_marks")
+  passMarks     Float?   @map("pass_marks")
+  /// what it covers ("Fractions: chapters 2 and 3")
+  syllabus      String?
+  /// the membership and name of whoever set it, kept as they were
+  createdBy     String?  @map("created_by") @db.Uuid
+  createdByName String?  @map("created_by_name")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  section Section         @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  subject Subject         @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  sheet   MarkSheet?
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sectionId, subjectId, name])
+  @@index([schoolId, sectionId, date])
+  @@map("class_tests")
+}
+
+/// A section's marks for one exam paper or one class test, as they go from the teacher to the checker to families.
 model MarkSheet {
   id              String          @id @default(uuid(7)) @db.Uuid
   schoolId        String          @map("school_id") @db.Uuid
-  paperId         String          @map("paper_id") @db.Uuid
+  /// an exam paper's sheet (one per section)…
+  paperId         String?         @map("paper_id") @db.Uuid
+  /// …or a class test's (exactly one of the two)
+  testId          String?         @map("test_id") @db.Uuid
   sectionId       String          @map("section_id") @db.Uuid
   status          MarkSheetStatus @default(open)
   /// memberships and names, kept as they were
@@ -1599,12 +1638,14 @@ model MarkSheet {
   publishedAt     DateTime?       @map("published_at") @db.Timestamptz(3)
   updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  paper   ExamPaper @relation(fields: [schoolId, paperId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
-  section Section   @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  paper   ExamPaper? @relation(fields: [schoolId, paperId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  test    ClassTest? @relation(fields: [schoolId, testId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  section Section    @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
   marks   Mark[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, paperId, sectionId])
+  @@unique([schoolId, testId])
   @@index([schoolId, sectionId])
   @@map("mark_sheets")
 }

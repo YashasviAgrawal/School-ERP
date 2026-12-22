@@ -23,6 +23,7 @@ import { ensureDefaultRoles } from "../src/roles";
 import { seedExams } from "./seed-exams";
 import { seedFees } from "./seed-fees";
 import { seedRequests } from "./seed-requests";
+import { seedTests } from "./seed-tests";
 import { ownerUrl } from "./urls";
 
 /**
@@ -1245,6 +1246,7 @@ async function main() {
   await seedExams();
   await seedFees();
   await seedRequests();
+  await seedTests();
 }
 
 main().catch((e: unknown) => {

@@ -98,21 +98,35 @@ export async function gatherCopy(tx: Tx, schoolId: string, studentId: string, re
   const out = new Set(released.map((r) => `${r.examId}:${r.classId}`));
   const marks = await tx.mark.findMany({
     where: { schoolId, studentId },
-    include: { sheet: { include: { paper: { include: { exam: { select: { name: true } }, subject: { select: { name: true } } } } } } },
+    include: {
+      sheet: {
+        include: {
+          paper: { include: { exam: { select: { name: true } }, subject: { select: { name: true } } } },
+          test: { include: { subject: { select: { name: true } } } },
+        },
+      },
+    },
+  });
+  // an exam paper's or a class test's mark, once families could see it
+  const shown = marks.flatMap((m) => {
+    const p = m.sheet.paper;
+    const t = m.sheet.test;
+    if (p && out.has(`${p.examId}:${p.classId}`)) return [{ m, exam: p.exam.name, subject: p.subject.name, date: p.date, max: p.maxMarks }];
+    if (t && m.sheet.status === "published") return [{ m, exam: `${t.name} (class test)`, subject: t.subject.name, date: t.date, max: t.maxMarks }];
+    return [];
   });
   sheets.push({
     name: "marks.csv",
     rows: [
       ["Exam", "Subject", "Date", "Marks", "Out of"],
-      ...marks
-        .filter((m) => out.has(`${m.sheet.paper.examId}:${m.sheet.paper.classId}`))
-        .sort((a, b) => a.sheet.paper.date.getTime() - b.sheet.paper.date.getTime())
-        .map((m) => [
-          m.sheet.paper.exam.name,
-          m.sheet.paper.subject.name,
-          isoDay(m.sheet.paper.date),
+      ...shown
+        .sort((a, b) => a.date.getTime() - b.date.getTime())
+        .map(({ m, exam, subject, date, max }) => [
+          exam,
+          subject,
+          isoDay(date),
           m.flag === "absent" ? "Absent" : m.flag === "exempt" ? "Exempt" : m.value,
-          m.sheet.paper.maxMarks,
+          max,
         ]),
     ],
   });

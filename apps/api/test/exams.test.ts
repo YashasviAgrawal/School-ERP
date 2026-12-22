@@ -307,7 +307,7 @@ describe("mark sheets", () => {
     const hyA = await sheetOf(exams.hy, "6 A", "Mathematics");
     const view = (await api.get(`/api/v2/marks/sheets/${hyA}`).set(auth(teacher))).body as Sheet;
     expect(view.rows.map((r) => r.student.name)).toEqual(["Aarav Gupta", "Kavya Singh"]);
-    expect(view.can).toEqual({ edit: true, submit: true, check: false, reopen: false });
+    expect(view.can).toEqual({ edit: true, submit: true, check: false, reopen: false, publish: false });
     // Teacher A doesn't teach English: they can't see its sheet; Teacher B sees maths as 6 A's class teacher but can't change it
     expect((await api.get(`/api/v2/marks/sheets/${await sheetOf(exams.hy, "6 A", "English")}`).set(auth(teacher))).status).toBe(404);
     const asB = (await api.get(`/api/v2/marks/sheets/${hyA}`).set(auth(teacherB))).body as Sheet & { lockedBecause: string };

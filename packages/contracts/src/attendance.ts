@@ -162,7 +162,14 @@ export type SectionMonth = z.infer<typeof SectionMonth>;
 export const MyAttendance = z.object({
   student: z.object({ id: z.uuid(), name: z.string(), section: z.string() }),
   month: Month,
-  days: z.array(MonthDay.extend({ status: AttendanceStatus.nullable(), note: z.string().nullable() })),
+  days: z.array(
+    MonthDay.extend({
+      status: AttendanceStatus.nullable(),
+      note: z.string().nullable(),
+      /** the section's class tests and the papers of sent date sheets on that day (where the school has exams) */
+      events: z.array(z.object({ kind: z.enum(["test", "exam"]), title: z.string() })),
+    }),
+  ),
   summary: Counts.extend({ percent: z.number().nullable() }),
   year: Counts.extend({ percent: z.number().nullable() }),
   /** the first and last months of the year, for the month picker */

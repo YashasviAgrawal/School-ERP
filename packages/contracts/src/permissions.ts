@@ -132,6 +132,12 @@ export const PERMISSION_GROUPS = [
     description: "Exam terms, schedules and marks entry.",
     permissions: [
       { key: "exams.manage", label: "Set up exams and schedules" },
+      {
+        key: "tests.manage",
+        label: "Set class tests",
+        description: "Own classes only: the subjects someone teaches, and any subject of the sections they are class teacher of. Everyone: any section.",
+        assignable: true,
+      },
       { key: "marks.enter", label: "Enter marks", assignable: true },
       { key: "marks.verify", label: "Check marks before they are published", assignable: true },
       { key: "marks.publish", label: "Publish results to parents" },
@@ -265,6 +271,7 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
       "homework.monitor",
       "notices.send_school",
       "requests.handle",
+      "tests.manage",
       "marks.verify",
       "marks.publish",
       "reportcards.view",
@@ -320,6 +327,7 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
         "homework.post",
         "notices.send_own",
         "requests.handle",
+        "tests.manage",
         "marks.enter",
         "marks.verify",
         "reportcards.view",

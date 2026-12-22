@@ -13,14 +13,18 @@ import {
   type MyExam,
   type MyExams,
   type MySheets,
+  type MyTest,
   type PaperView,
   type SaveMarks,
   type Score,
   type SheetCounts,
   type SheetItem,
   type SheetStatus,
+  TestResults,
   fmtMarks,
   gradeFor,
+  passedPaper,
+  scorePercent,
   sectionLabel,
   sheetStats,
   todayIn,
@@ -36,7 +40,7 @@ import { DB, type Db, type Tx } from "../db/db.module";
 import { NotifyService } from "../notify/notify.service";
 import { listWorkbook } from "../people/excel";
 import { myStudent } from "../timetable/family";
-import { type Teaching, teachingOf } from "../syllabus/teaching";
+import { type Teaching, teaches, teachingOf } from "../syllabus/teaching";
 import { familiesOf, listNames } from "./families";
 import { ReportCardsService } from "./report-cards.service";
 import { type ExamRow, classResultsOf, gradingOf, pupilsOf } from "./results";
@@ -49,6 +53,84 @@ const count = (c: SheetCounts, s: SheetStatus) => {
   c[s]++;
 };
 const twoDecimals = (v: number) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
+
+/** What a sheet's marks are for, whether a term exam's paper or a teacher's class test. */
+export type Assessment = {
+  kind: "exam" | "test";
+  /** the exam's id and name, or the test's */
+  id: string;
+  name: string;
+  sessionId: string;
+  subjectId: string;
+  subject: { id: string; name: string };
+  date: Date;
+  maxMarks: number;
+  passMarks: number | null;
+  syllabus: string | null;
+  paperId: string | null;
+  /** who set a class test */
+  setBy: string | null;
+};
+
+type SheetParts = {
+  paper: {
+    id: string;
+    subjectId: string;
+    date: Date;
+    maxMarks: number;
+    passMarks: number | null;
+    syllabus: string | null;
+    exam: { id: string; name: string; sessionId: string };
+    subject: { id: string; name: string };
+  } | null;
+  test: {
+    id: string;
+    name: string;
+    sessionId: string;
+    subjectId: string;
+    date: Date;
+    maxMarks: number;
+    passMarks: number | null;
+    syllabus: string | null;
+    createdBy: string | null;
+    subject: { id: string; name: string };
+  } | null;
+};
+
+export function assessmentOf(s: SheetParts): Assessment {
+  if (s.paper) {
+    const p = s.paper;
+    return {
+      kind: "exam",
+      id: p.exam.id,
+      name: p.exam.name,
+      sessionId: p.exam.sessionId,
+      subjectId: p.subjectId,
+      subject: p.subject,
+      date: p.date,
+      maxMarks: p.maxMarks,
+      passMarks: p.passMarks,
+      syllabus: p.syllabus,
+      paperId: p.id,
+      setBy: null,
+    };
+  }
+  const t = s.test!;
+  return {
+    kind: "test",
+    id: t.id,
+    name: t.name,
+    sessionId: t.sessionId,
+    subjectId: t.subjectId,
+    subject: t.subject,
+    date: t.date,
+    maxMarks: t.maxMarks,
+    passMarks: t.passMarks,
+    syllabus: t.syllabus,
+    paperId: null,
+    setBy: t.createdBy,
+  };
+}
 
 /**
  * Exams, the date sheet and marks (Module 9). "Set up exams and schedules"
@@ -112,7 +194,7 @@ export class ExamsService {
   private async teaching(tx: Tx, c: SchoolCtx, sessionId: string): Promise<Teaching[]> {
     const enter = scopeOf(c.who, "marks.enter");
     const verify = scopeOf(c.who, "marks.verify");
-    if (enter !== "assigned" && verify !== "assigned") return [];
+    if (enter !== "assigned" && verify !== "assigned" && scopeOf(c.who, "tests.manage") !== "assigned") return [];
     return teachingOf(tx, c.who.schoolId, sessionId, c.who.membershipId);
   }
 
@@ -219,7 +301,7 @@ export class ExamsService {
       const ps = papers.filter((p) => p.examId === e.id);
       const dates = ps.map((p) => isoDay(p.date)!).sort();
       const counts = emptyCounts();
-      for (const s of sheets) if (s.paper.examId === e.id) count(counts, s.status);
+      for (const s of sheets) if (s.paper?.examId === e.id) count(counts, s.status);
       return {
         id: e.id,
         name: e.name,
@@ -543,61 +625,91 @@ export class ExamsService {
       where: { id, schoolId },
       include: {
         paper: { include: { exam: { select: { id: true, name: true, sessionId: true } }, subject: { select: { id: true, name: true } } } },
+        test: { include: { subject: { select: { id: true, name: true } } } },
         section: { select: { id: true, name: true, classId: true, class: { select: { name: true } } } },
         marks: { select: { studentId: true, value: true, flag: true } },
       },
     });
     if (!s) throw Errors.notFound("Mark sheet");
-    return s;
+    return { ...s, a: assessmentOf(s) };
   }
   private async sheetFor(tx: Tx, c: SchoolCtx, id: string) {
     const schoolId = c.who.schoolId;
     const s = await this.loadSheet(tx, schoolId, id);
-    const mine = await this.teaching(tx, c, s.paper.exam.sessionId);
-    const enter = this.canEnter(c, mine, s.sectionId, s.paper.subjectId);
+    const mine = await this.teaching(tx, c, s.a.sessionId);
+    // a class test's marks: its subject's teacher, or whoever set it (a class teacher may set one for any subject)
+    const enter =
+      this.canEnter(c, mine, s.sectionId, s.a.subjectId) || (s.a.kind === "test" && s.a.setBy === c.who.membershipId && !!scopeOf(c.who, "marks.enter"));
     const verify = this.canVerify(c, mine, s.sectionId);
-    if (!enter && !verify && !this.seesAll(c)) throw Errors.notFound("Mark sheet");
+    if (!enter && !verify && !this.seesAll(c) && !this.setsTests(c, mine, s.sectionId, s.a)) throw Errors.notFound("Mark sheet");
     return { s, enter, verify };
+  }
+
+  /** Whoever may set tests for a section and subject sees their marks too. */
+  private setsTests(c: SchoolCtx, mine: Teaching[], sectionId: string, a: Assessment) {
+    if (a.kind !== "test") return false;
+    const scope = scopeOf(c.who, "tests.manage");
+    return scope === "all" || (scope === "assigned" && teaches(mine, sectionId, a.subjectId));
+  }
+
+  private async testRule(tx: Tx, schoolId: string): Promise<TestResults> {
+    const s = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { testResults: true } });
+    return TestResults.safeParse(s.testResults).data ?? "teacher";
   }
 
   private async sheetView(tx: Tx, c: SchoolCtx, id: string): Promise<MarkSheetView> {
     const schoolId = c.who.schoolId;
     const { s, enter, verify } = await this.sheetFor(tx, c, id);
+    const a = s.a;
     const { today } = await this.clock(tx, schoolId);
     const pupils = await this.pupils(
       tx,
       schoolId,
-      s.paper.exam.sessionId,
+      a.sessionId,
       s.sectionId,
       s.marks.map((m) => m.studentId),
     );
     const byStudent = new Map(s.marks.map((m) => [m.studentId, m]));
-    const date = isoDay(s.paper.date)!;
+    const date = isoDay(a.date)!;
     const teachers = await this.teachersOf(tx, schoolId, [s.sectionId]);
     const scores: Score[] = pupils.map((p) => {
       const m = byStudent.get(p.id);
-      return { value: m?.value ?? null, flag: (m?.flag as MarkFlag | null) ?? null, max: s.paper.maxMarks, pass: s.paper.passMarks };
+      return { value: m?.value ?? null, flag: (m?.flag as MarkFlag | null) ?? null, max: a.maxMarks, pass: a.passMarks };
     });
+    const release = a.kind === "test" ? await this.testRule(tx, schoolId) : null;
     const editPublished = can(c.who, "marks.edit_published");
     const edit = (s.status === "open" && enter && date <= today) || (s.status === "published" && editPublished && (enter || this.seesAll(c)));
     const mineSubmitted = s.submittedBy === c.who.membershipId;
+    // a class test the office releases: "Publish results" once it is submitted (checking it first is up to them)
+    const publish = release === "office" && (s.status === "submitted" || s.status === "checked") && can(c.who, "marks.publish");
+    const what = a.kind === "test" ? "test" : "paper";
     let lockedBecause: string | null = null;
     if (!edit) {
       if (s.status === "published") lockedBecause = 'The results are out. Changing a mark now needs "Change marks after publishing".';
-      else if (s.status === "checked") lockedBecause = `Checked by ${s.checkedByName ?? "someone"}. To change a mark, it needs to be sent back first.`;
+      else if (s.status === "checked")
+        lockedBecause =
+          release === "office" && !publish
+            ? `Checked by ${s.checkedByName ?? "someone"}. The office releases the marks to families.`
+            : `Checked by ${s.checkedByName ?? "someone"}. To change a mark, it needs to be sent back first.`;
       else if (s.status === "submitted")
-        lockedBecause = verify && !mineSubmitted ? null : "Submitted for checking. If it is sent back, the marks can be changed again.";
-      else if (enter && date > today) lockedBecause = `Marks can be entered from ${shortDay(date)}, the day of the paper.`;
-      else if (!enter) lockedBecause = `Only ${s.paper.subject.name}'s teacher for ${sectionLabel(s.section.class.name, s.section.name)} enters these marks.`;
+        lockedBecause =
+          (verify && !mineSubmitted) || publish
+            ? null
+            : release === "office"
+              ? "Submitted. The office releases the marks to families; if they are sent back, they can be changed again."
+              : "Submitted for checking. If it is sent back, the marks can be changed again.";
+      else if (enter && date > today) lockedBecause = `Marks can be entered from ${shortDay(date)}, the day of the ${what}.`;
+      else if (!enter) lockedBecause = `Only ${a.subject.name}'s teacher for ${sectionLabel(s.section.class.name, s.section.name)} enters these marks.`;
     }
     return {
       id: s.id,
-      exam: { id: s.paper.exam.id, name: s.paper.exam.name },
-      paper: { id: s.paper.id, date, maxMarks: s.paper.maxMarks, passMarks: s.paper.passMarks, syllabus: s.paper.syllabus },
-      subject: s.paper.subject,
+      kind: a.kind,
+      exam: { id: a.id, name: a.name },
+      paper: { id: a.paperId ?? a.id, date, maxMarks: a.maxMarks, passMarks: a.passMarks, syllabus: a.syllabus },
+      subject: a.subject,
       section: { id: s.sectionId, label: sectionLabel(s.section.class.name, s.section.name) },
       status: s.status,
-      teacher: teachers.get(`${s.sectionId}:${s.paper.subjectId}`) ?? null,
+      teacher: teachers.get(`${s.sectionId}:${a.subjectId}`) ?? null,
       submitted: s.submittedAt ? { by: s.submittedByName, at: s.submittedAt.toISOString() } : null,
       checked: s.checkedAt ? { by: s.checkedByName, at: s.checkedAt.toISOString() } : null,
       returnNote: s.returnNote,
@@ -608,11 +720,13 @@ export class ExamsService {
         flag: scores[i]!.flag,
       })),
       stats: { ...sheetStats(scores), strength: pupils.length },
+      release,
       can: {
         edit,
         submit: s.status === "open" && enter && date <= today,
         check: s.status === "submitted" && verify && !mineSubmitted,
-        reopen: (s.status === "submitted" || s.status === "checked") && verify,
+        reopen: (s.status === "submitted" || s.status === "checked") && (verify || publish),
+        publish,
       },
       lockedBecause,
     };
@@ -626,6 +740,7 @@ export class ExamsService {
   saveMarks(c: SchoolCtx, id: string, body: Body<typeof SaveMarks>): Promise<MarkSheetView> {
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
+      let ids: string[] = [];
       const view = await this.sheetView(tx, c, id);
       if (!view.can.edit) throw Errors.conflict("SHEET_LOCKED", view.lockedBecause ?? "These marks can't be changed.");
       const max = view.paper.maxMarks;
@@ -686,16 +801,89 @@ export class ExamsService {
           where: { id: view.id },
           data: { status: "submitted", submittedBy: c.who.membershipId, submittedByName: me.user.name, submittedAt: new Date(), returnNote: null },
         });
+        // a class test the teacher releases goes straight to families
+        if (view.kind === "test" && view.release === "teacher") ids = await this.releaseTest(tx, c, view.id);
       }
       // the class's cards show the changed mark, average and highest
       let job = null;
-      if (published && changes.length) {
+      if (published && changes.length && view.kind === "exam") {
         const paper = await tx.examPaper.findFirstOrThrow({ where: { id: view.paper.id, schoolId }, select: { classId: true } });
         job = await this.cards.prepare(tx, c, await this.exam(tx, schoolId, view.exam.id), paper.classId);
       }
-      return { view: await this.sheetView(tx, c, id), job };
-    }).then(async ({ view, job }) => {
+      return { view: await this.sheetView(tx, c, id), job, ids };
+    }).then(async ({ view, job, ids }) => {
+      if (ids.length) await this.notify.queue({ schoolId: c.who.schoolId, notificationIds: ids, kind: "notice" });
       await this.cards.queue(job);
+      return view;
+    });
+  }
+
+  /**
+   * A class test's marks go to families: the sheet is published and each
+   * family hears its own child's mark and the class average.
+   */
+  private async releaseTest(tx: Tx, c: SchoolCtx, sheetId: string): Promise<string[]> {
+    const schoolId = c.who.schoolId;
+    const s = await this.loadSheet(tx, schoolId, sheetId);
+    const a = s.a;
+    await tx.markSheet.update({ where: { id: s.id }, data: { status: "published", publishedAt: new Date(), returnNote: null } });
+    const stats = sheetStats(s.marks.map((m) => ({ value: m.value, flag: m.flag as MarkFlag | null, max: a.maxMarks, pass: a.passMarks })));
+    const label = sectionLabel(s.section.class.name, s.section.name);
+    const people = await familiesOf(tx, schoolId, [s.sectionId]);
+    const kids = await tx.student.findMany({ where: { schoolId, id: { in: [...new Set(people.values())] } }, select: { id: true, name: true } });
+    const first = new Map(kids.map((k) => [k.id, k.name.split(" ")[0]!]));
+    const marks = new Map(s.marks.map((m) => [m.studentId, m]));
+    const out = (studentId: string) => {
+      const m = marks.get(studentId);
+      if (m?.flag === "absent") return "absent";
+      if (m?.flag === "exempt") return "exempt";
+      return m?.value != null ? `${fmtMarks(m.value)}/${fmtMarks(a.maxMarks)}` : null;
+    };
+    const average = stats.average != null ? ` (class average ${fmtMarks(stats.average)})` : "";
+    const ids = await this.notify.inbox(
+      tx,
+      schoolId,
+      [...people].map(([userId, studentId]) => {
+        const mark = out(studentId);
+        const name = first.get(studentId) ?? "Your child";
+        return {
+          userId,
+          category: "exams",
+          title: `${a.subject.name} ${a.name}: marks are out`,
+          body: mark ? `${name}: ${mark}${average}` : `${name}'s marks are in the app.`,
+          data: { testId: a.id, studentId },
+        };
+      }),
+    );
+    await auditBy(tx, c, {
+      action: "tests.publish",
+      entity: "class_test",
+      entityId: a.id,
+      subject: `${a.name} · ${label} ${a.subject.name}`,
+      after: { students: stats.entered, average: stats.average },
+    });
+    return ids;
+  }
+
+  /** The office releases a submitted class test's marks (where the school has the office do it). */
+  publishSheet(c: SchoolCtx, id: string): Promise<MarkSheetView> {
+    return this.run(c, async (tx) => {
+      const view = await this.sheetView(tx, c, id);
+      if (view.kind !== "test") throw Errors.conflict("EXAM_SHEET", "An exam's results go out a class at a time, from the exam's results.");
+      if (view.status === "published") throw Errors.conflict("RESULTS_OUT", "These marks are already out.");
+      if (!view.can.publish) {
+        if (view.release !== "office")
+          throw Errors.conflict(
+            "NOT_THE_OFFICE",
+            view.release === "teacher" ? "The teacher releases this test's marks." : "Checking these marks releases them.",
+          );
+        if (view.status === "open") throw Errors.conflict("SHEET_NOT_SUBMITTED", "The teacher hasn't submitted these marks yet.");
+        throw Errors.forbidden("publish these marks");
+      }
+      const ids = await this.releaseTest(tx, c, view.id);
+      return { view: await this.sheetView(tx, c, id), ids };
+    }).then(async ({ view, ids }) => {
+      if (ids.length) await this.notify.queue({ schoolId: c.who.schoolId, notificationIds: ids, kind: "notice" });
       return view;
     });
   }
@@ -719,7 +907,12 @@ export class ExamsService {
         where: { id: view.id },
         data: { status: "checked", checkedBy: c.who.membershipId, checkedByName: me.user.name, checkedAt: new Date() },
       });
-      return this.sheetView(tx, c, id);
+      // where the school has the checker release a class test, checking it sends the marks out
+      const ids = view.kind === "test" && view.release === "checked" ? await this.releaseTest(tx, c, view.id) : [];
+      return { view: await this.sheetView(tx, c, id), ids };
+    }).then(async ({ view, ids }) => {
+      if (ids.length) await this.notify.queue({ schoolId: c.who.schoolId, notificationIds: ids, kind: "notice" });
+      return view;
     });
   }
 
@@ -765,35 +958,68 @@ export class ExamsService {
       const enterAll = scopeOf(c.who, "marks.enter") === "all";
       const verifyAll = scopeOf(c.who, "marks.verify") === "all";
       const sections = [...new Set(mine.map((t) => t.sectionId))];
-      const sheets = await tx.markSheet.findMany({
-        where: { schoolId, paper: { exam: { sessionId: session.id } }, ...(enterAll || verifyAll ? {} : { sectionId: { in: sections } }) },
-        include: {
-          paper: {
-            select: { date: true, maxMarks: true, subjectId: true, subject: { select: { id: true, name: true } }, exam: { select: { id: true, name: true } } },
+      const sheets = (
+        await tx.markSheet.findMany({
+          where: {
+            schoolId,
+            OR: [{ paper: { exam: { sessionId: session.id } } }, { test: { sessionId: session.id } }],
+            ...(enterAll || verifyAll ? {} : { sectionId: { in: sections } }),
           },
-          section: { select: { id: true, name: true, class: { select: { name: true, position: true } } } },
-          _count: { select: { marks: true } },
-        },
-      });
+          include: {
+            paper: {
+              select: {
+                id: true,
+                date: true,
+                maxMarks: true,
+                passMarks: true,
+                syllabus: true,
+                subjectId: true,
+                subject: { select: { id: true, name: true } },
+                exam: { select: { id: true, name: true, sessionId: true } },
+              },
+            },
+            test: {
+              select: {
+                id: true,
+                name: true,
+                sessionId: true,
+                subjectId: true,
+                date: true,
+                maxMarks: true,
+                passMarks: true,
+                syllabus: true,
+                createdBy: true,
+                subject: { select: { id: true, name: true } },
+              },
+            },
+            section: { select: { id: true, name: true, class: { select: { name: true, position: true } } } },
+            _count: { select: { marks: true } },
+          },
+        })
+      ).map((s) => ({ ...s, a: assessmentOf(s) }));
       const strength = await this.strengths(tx, schoolId, session.id, [...new Set(sheets.map((s) => s.sectionId))]);
       const item = (s: (typeof sheets)[number]): SheetItem => ({
         id: s.id,
-        exam: s.paper.exam,
-        subject: s.paper.subject,
+        kind: s.a.kind,
+        exam: { id: s.a.id, name: s.a.name },
+        subject: s.a.subject,
         section: { id: s.section.id, label: sectionLabel(s.section.class.name, s.section.name) },
-        date: isoDay(s.paper.date)!,
-        maxMarks: s.paper.maxMarks,
+        date: isoDay(s.a.date)!,
+        maxMarks: s.a.maxMarks,
         status: s.status,
         entered: s._count.marks,
         strength: strength.get(s.sectionId) ?? 0,
         returnNote: s.returnNote,
       });
       const byDate = (a: SheetItem, b: SheetItem) => a.date.localeCompare(b.date) || a.section.label.localeCompare(b.section.label);
-      const entering = sheets.filter((s) => this.canEnter(c, mine, s.sectionId, s.paper.subjectId));
+      const entering = sheets.filter(
+        (s) =>
+          this.canEnter(c, mine, s.sectionId, s.a.subjectId) || (s.a.kind === "test" && s.a.setBy === c.who.membershipId && !!scopeOf(c.who, "marks.enter")),
+      );
       return {
         today,
         toEnter: entering
-          .filter((s) => s.status === "open" && isoDay(s.paper.date)! <= today)
+          .filter((s) => s.status === "open" && isoDay(s.a.date)! <= today)
           .map(item)
           .sort(byDate),
         toCheck: sheets
@@ -801,7 +1027,7 @@ export class ExamsService {
           .map(item)
           .sort(byDate),
         upcoming: entering
-          .filter((s) => s.status === "open" && isoDay(s.paper.date)! > today)
+          .filter((s) => s.status === "open" && isoDay(s.a.date)! > today)
           .map(item)
           .sort(byDate),
         done: entering
@@ -949,6 +1175,41 @@ export class ExamsService {
 
   /* ------------------------------------------------------------ families */
 
+  /** A section's class tests this year for one child: coming up, written, and their mark once it is out. Newest first. */
+  private async familyTests(tx: Tx, schoolId: string, sessionId: string, sectionId: string, studentId: string): Promise<MyTest[]> {
+    const tests = await tx.classTest.findMany({
+      where: { schoolId, sessionId, sectionId },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      include: {
+        subject: { select: { name: true } },
+        sheet: { select: { status: true, publishedAt: true, marks: { select: { studentId: true, value: true, flag: true } } } },
+      },
+    });
+    if (!tests.length) return [];
+    const { bands } = await this.bands(tx, schoolId);
+    return tests.map((t) => {
+      let result: MyTest["result"] = null;
+      if (t.sheet?.status === "published") {
+        const scores: Score[] = t.sheet.marks.map((m) => ({ value: m.value, flag: m.flag as MarkFlag | null, max: t.maxMarks, pass: t.passMarks }));
+        const stats = sheetStats(scores);
+        const m = t.sheet.marks.find((x) => x.studentId === studentId);
+        const mine: Score = { value: m?.value ?? null, flag: (m?.flag as MarkFlag | null) ?? null, max: t.maxMarks, pass: t.passMarks };
+        const percent = scorePercent(mine);
+        result = {
+          value: mine.value,
+          flag: mine.flag,
+          percent,
+          grade: gradeFor(bands, percent)?.grade ?? null,
+          passed: m ? passedPaper(mine) : true,
+          classAverage: stats.average,
+          highest: stats.highest,
+          publishedAt: (t.sheet.publishedAt ?? t.updatedAt).toISOString(),
+        };
+      }
+      return { id: t.id, name: t.name, subject: t.subject.name, date: isoDay(t.date)!, maxMarks: t.maxMarks, syllabus: t.syllabus, result };
+    });
+  }
+
   myExams(c: SchoolCtx, studentId?: string): Promise<MyExams> {
     if (!c.who.modules.includes("exams")) throw Errors.moduleOff("Exams and marks");
     // staff have no child here: "not found" whatever id they send
@@ -957,8 +1218,9 @@ export class ExamsService {
       const schoolId = c.who.schoolId;
       const { session, today } = await this.clock(tx, schoolId);
       const child = await myStudent(tx, c, session.id, studentId);
-      const out: MyExams = { student: { id: child.id, name: child.name, section: child.section?.label ?? null }, today, exams: [], year: null };
+      const out: MyExams = { student: { id: child.id, name: child.name, section: child.section?.label ?? null }, today, exams: [], tests: [], year: null };
       if (!child.section) return out;
+      out.tests = await this.familyTests(tx, schoolId, session.id, child.section.id, child.id);
       const exams = await tx.exam.findMany({
         where: { schoolId, sessionId: session.id, papers: { some: { classId: child.section.classId } } },
         orderBy: { createdAt: "asc" },

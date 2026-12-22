@@ -20,6 +20,8 @@ import { ZodPipe } from "../common/zod.pipe";
 import { disposition } from "../files/store";
 import { NoticesModule } from "../notices/notices.controller";
 import { XLSX } from "../people/excel";
+import { ClassTestsController } from "./class-tests.controller";
+import { ClassTestsService } from "./class-tests.service";
 import { ExamsService } from "./exams.service";
 import { PapersService } from "./papers.service";
 import { ReportCardsService } from "./report-cards.service";
@@ -184,7 +186,14 @@ export class MarksController {
     return this.exams.check(schoolCtx(who, req), id);
   }
 
-  @Permission("marks.verify")
+  /** A class test's marks, where the school has the office release them. */
+  @Permission("marks.publish")
+  @Post("sheets/:id/publish")
+  publish(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.exams.publishSheet(schoolCtx(who, req), id);
+  }
+
+  @Permission("marks.verify", "marks.publish")
   @Post("sheets/:id/return")
   sendBack(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Body(new ZodPipe(ReturnSheet)) body: z.output<typeof ReturnSheet>) {
     return this.exams.sendBack(schoolCtx(who, req), id, body.note);
@@ -333,8 +342,9 @@ export class PapersController {
     MyReportCardsController,
     QuestionsController,
     PapersController,
+    ClassTestsController,
   ],
-  providers: [ExamsService, ReportCardsService, PapersService],
+  providers: [ExamsService, ReportCardsService, PapersService, ClassTestsService],
   exports: [ExamsService],
 })
 export class ExamsModule {}

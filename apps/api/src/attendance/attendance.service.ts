@@ -712,6 +712,34 @@ export class AttendanceService implements OnModuleInit {
   }
 
   /** A child's month in the app: each day's mark, the month's and the year's totals. */
+  /** The section's class tests and the papers of sent date sheets in a month, by day (the design's calendar). */
+  private async monthEvents(c: SchoolCtx, tx: Tx, sessionId: string, section: { id: string; classId: string }, month: string) {
+    const out = new Map<string, { kind: "test" | "exam"; title: string }[]>();
+    if (!c.who.modules.includes("exams")) return out;
+    const from = dayDate(`${month}-01`)!;
+    const to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 0));
+    const schoolId = c.who.schoolId;
+    const [tests, papers] = await Promise.all([
+      tx.classTest.findMany({
+        where: { schoolId, sessionId, sectionId: section.id, date: { gte: from, lte: to } },
+        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+        select: { date: true, name: true, subject: { select: { name: true } } },
+      }),
+      tx.examPaper.findMany({
+        where: { schoolId, classId: section.classId, date: { gte: from, lte: to }, exam: { sessionId, datesheetSentAt: { not: null } } },
+        orderBy: [{ date: "asc" }, { startsAt: "asc" }],
+        select: { date: true, exam: { select: { name: true } }, subject: { select: { name: true } } },
+      }),
+    ]);
+    const add = (d: Date, e: { kind: "test" | "exam"; title: string }) => {
+      const k = isoDay(d)!;
+      out.set(k, [...(out.get(k) ?? []), e]);
+    };
+    for (const p of papers) add(p.date, { kind: "exam", title: `${p.exam.name}: ${p.subject.name}` });
+    for (const t of tests) add(t.date, { kind: "test", title: `${t.subject.name}: ${t.name}` });
+    return out;
+  }
+
   mine(c: SchoolCtx, studentId?: string, month?: string): Promise<MyAttendance> {
     if (!c.who.modules.includes("attendance")) throw Errors.moduleOff("Attendance");
     if (month) this.checkMonth(month);
@@ -738,6 +766,7 @@ export class AttendanceService implements OnModuleInit {
         return { ...c2, percent: attendancePercent(c2) };
       };
       const days = this.monthDays(cal, me.section.classId, m);
+      const events = await this.monthEvents(c, tx, session.id, me.section, m);
       const openInMonth = days.filter((d) => d.state === "open").map((d) => d.date);
       const yearOpen = [...rec.keys()].filter((d) => cal.state(me.section!.classId, d).state === "open");
       return {
@@ -745,7 +774,7 @@ export class AttendanceService implements OnModuleInit {
         month: m,
         days: days.map((d) => {
           const r = rec.get(d.date);
-          return { ...d, marked: !!r, status: r?.status ?? null, note: r?.note ?? null };
+          return { ...d, marked: !!r, status: r?.status ?? null, note: r?.note ?? null, events: events.get(d.date) ?? [] };
         }),
         summary: counts(openInMonth),
         year: counts(yearOpen),

@@ -354,6 +354,18 @@ export const ROUTES: Record<string, RouteRule> = {
   "PUT /api/v2/marks/sheets/:id": { kind: "school", probe: { method: "PUT", path: "/api/v2/marks/sheets/{sheet}", body: { marks: [{ studentId: "{student}", value: 1 }] } } },
   "POST /api/v2/marks/sheets/:id/check": { kind: "school", probe: { method: "POST", path: "/api/v2/marks/sheets/{sheet}/check" } },
   "POST /api/v2/marks/sheets/:id/return": { kind: "school", probe: { method: "POST", path: "/api/v2/marks/sheets/{sheet}/return", body: { note: "Taken over" } } },
+  "POST /api/v2/marks/sheets/:id/publish": { kind: "school", probe: { method: "POST", path: "/api/v2/marks/sheets/{testSheet}/publish" } },
+  // class tests: set by teachers for their own sections and subjects
+  "GET /api/v2/tests": { kind: "school", probe: { method: "GET", path: "/api/v2/tests?sectionId={section}", expect: "no-leak" } },
+  "GET /api/v2/tests/targets": { kind: "school", probe: { method: "GET", path: "/api/v2/tests/targets", expect: "no-leak" } },
+  "PUT /api/v2/tests/settings": { kind: "school", probe: { method: "PUT", path: "/api/v2/tests/settings", body: { results: "office" }, expect: "no-leak" } },
+  "POST /api/v2/tests": {
+    kind: "school",
+    probe: { method: "POST", path: "/api/v2/tests", body: { sectionId: "{section}", subjectId: "{subject}", name: "Probe test", date: "2026-12-23", maxMarks: 10 } },
+  },
+  "GET /api/v2/tests/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/tests/{classTest}" } },
+  "PATCH /api/v2/tests/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/tests/{classTest}", body: { name: "Taken over", date: "2026-12-23", maxMarks: 10 } } },
+  "DELETE /api/v2/tests/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/tests/{classTest}" } },
   "GET /api/v2/my/exams": { kind: "school", probe: { method: "GET", path: "/api/v2/my/exams?studentId={student}" } },
   // report cards, the question bank and the paper engine (Module 9)
   "GET /api/v2/exams/:id/classes/:classId/report-cards": { kind: "school", probe: { method: "GET", path: "/api/v2/exams/{exam}/classes/{class}/report-cards" } },

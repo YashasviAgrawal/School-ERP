@@ -98,6 +98,11 @@ beforeAll(async () => {
     const exam = await tx.exam.create({ data: { schoolId: w.B.id, sessionId: session.id, name: "B's exam" } });
     const paper = await tx.examPaper.create({ data: { schoolId: w.B.id, examId: exam.id, classId: k.id, subjectId: subject.id, date: new Date("2026-12-14"), maxMarks: 50 } });
     const sheet = await tx.markSheet.create({ data: { schoolId: w.B.id, paperId: paper.id, sectionId: section.id, status: "submitted" } });
+    // a class test in B's section, its marks submitted for the office to release
+    const classTest = await tx.classTest.create({
+      data: { schoolId: w.B.id, sessionId: session.id, sectionId: section.id, subjectId: subject.id, name: "B's unit test", date: new Date("2026-12-10"), maxMarks: 20, createdByName: "B's teacher" },
+    });
+    const testSheet = await tx.markSheet.create({ data: { schoolId: w.B.id, testId: classTest.id, sectionId: section.id, status: "submitted" } });
     await tx.mark.create({ data: { schoolId: w.B.id, sheetId: sheet.id, studentId: student.id, value: 42 } });
     // B's report card (failed, so "make again" would act on it), a question in its bank, a blueprint and a paper drawn from it
     const card = await tx.reportCard.create({ data: { schoolId: w.B.id, examId: exam.id, studentId: student.id, sectionId: section.id, status: "failed", error: "B's" } });
@@ -164,6 +169,8 @@ beforeAll(async () => {
       feeOrder: feeOrder.id,
       exam: exam.id,
       sheet: sheet.id,
+      classTest: classTest.id,
+      testSheet: testSheet.id,
       reportCard: card.id,
       question: question.id,
       blueprint: blueprint.id,

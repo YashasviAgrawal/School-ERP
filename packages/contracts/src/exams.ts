@@ -219,6 +219,19 @@ export type DateSheetBody = z.input<typeof DateSheetBody>;
 
 export const SheetStatus = z.enum(["open", "submitted", "checked", "published"]);
 export type SheetStatus = z.infer<typeof SheetStatus>;
+
+/** What a mark sheet is for: a paper of a term exam, or a teacher's class test. */
+export const SheetKind = z.enum(["exam", "test"]);
+export type SheetKind = z.infer<typeof SheetKind>;
+
+/**
+ * Who releases a class test's marks to families (the school's setting):
+ * the teacher once every mark is in, the class teacher or principal when
+ * they check them, or whoever publishes results after they are submitted.
+ */
+export const TEST_RESULTS = ["teacher", "checked", "office"] as const;
+export const TestResults = z.enum(TEST_RESULTS);
+export type TestResults = z.infer<typeof TestResults>;
 export const SHEET_LABEL: Record<SheetStatus, string> = {
   open: "Not submitted",
   submitted: "Waiting for a check",
@@ -320,6 +333,8 @@ export type SheetRow = z.infer<typeof SheetRow>;
 
 export const MarkSheetView = z.object({
   id: z.uuid(),
+  kind: SheetKind,
+  /** an exam's name and id, or a class test's */
   exam: z.object({ id: z.uuid(), name: z.string() }),
   paper: z.object({ id: z.uuid(), date: IsoDate, maxMarks: z.number(), passMarks: z.number().nullable(), syllabus: z.string().nullable() }),
   subject: z.object({ id: z.uuid(), name: z.string() }),
@@ -339,7 +354,10 @@ export const MarkSheetView = z.object({
     passed: z.number().int(),
     counted: z.number().int(),
   }),
-  can: z.object({ edit: z.boolean(), submit: z.boolean(), check: z.boolean(), reopen: z.boolean() }),
+  /** a class test's release rule (null for an exam's sheet: an exam's results go out a class at a time) */
+  release: TestResults.nullable(),
+  /** submit: send for checking, or for a test the teacher releases, send the marks to families; publish: release a submitted test's marks */
+  can: z.object({ edit: z.boolean(), submit: z.boolean(), check: z.boolean(), reopen: z.boolean(), publish: z.boolean() }),
   /** why this person can't change it, when they can't */
   lockedBecause: z.string().nullable(),
 });
@@ -347,6 +365,7 @@ export type MarkSheetView = z.infer<typeof MarkSheetView>;
 
 export const SheetItem = z.object({
   id: z.uuid(),
+  kind: SheetKind,
   exam: z.object({ id: z.uuid(), name: z.string() }),
   subject: z.object({ id: z.uuid(), name: z.string() }),
   section: z.object({ id: z.uuid(), label: z.string() }),
@@ -446,10 +465,35 @@ export const MyExam = z.object({
 });
 export type MyExam = z.infer<typeof MyExam>;
 
+/** A class test for a family: coming up, written, or with the child's mark once it is out. */
+export const MyTest = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  subject: z.string(),
+  date: IsoDate,
+  maxMarks: z.number(),
+  syllabus: z.string().nullable(),
+  result: z
+    .object({
+      value: z.number().nullable(),
+      flag: MarkFlag.nullable(),
+      percent: z.number().nullable(),
+      grade: z.string().nullable(),
+      passed: z.boolean(),
+      classAverage: z.number().nullable(),
+      highest: z.number().nullable(),
+      publishedAt: z.string(),
+    })
+    .nullable(),
+});
+export type MyTest = z.infer<typeof MyTest>;
+
 export const MyExams = z.object({
   student: z.object({ id: z.uuid(), name: z.string(), section: z.string().nullable() }),
   today: IsoDate,
   exams: z.array(MyExam),
+  /** this year's class tests for the child's section, newest first */
+  tests: z.array(MyTest),
   /** the year so far from the weighted exams with results out */
   year: z
     .object({
