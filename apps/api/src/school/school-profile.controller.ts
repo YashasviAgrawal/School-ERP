@@ -7,6 +7,8 @@ import { Member, Permission } from "../auth/decorators";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
 import { SchoolProfileService } from "./school-profile.service";
+import { SetupController } from "./setup.controller";
+import { SetupService } from "./setup.service";
 
 /** Settings > School profile. Every route acts on the token's own school; none takes a school id. */
 @Controller("school")
@@ -47,7 +49,7 @@ export class SchoolProfileController {
 }
 
 @Module({
-  controllers: [SchoolProfileController],
-  providers: [SchoolProfileService],
+  controllers: [SchoolProfileController, SetupController],
+  providers: [SchoolProfileService, SetupService],
 })
 export class SchoolProfileModule {}

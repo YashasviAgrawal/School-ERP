@@ -24,3 +24,4 @@ export * from "./requests";
 export * from "./class-tests";
 export * from "./calendar";
 export * from "./cover";
+export * from "./setup";
