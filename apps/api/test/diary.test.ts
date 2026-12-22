@@ -155,6 +155,12 @@ describe("posting to the diary", () => {
   });
 
   it("lets a class teacher write a note to the whole section, and no one else's", async () => {
+    // the app offers the note for the sections they are class teacher of
+    const day = await api.get("/api/v2/daily-log/mine").set(auth(teacher));
+    expect(day.body.classTeacherOf).toEqual([{ id: sections["6 A"], label: "6 A" }]);
+    expect(day.body.teaches.map((x: { section: { label: string }; subject: { name: string } }) => `${x.section.label} ${x.subject.name}`)).toEqual([
+      "6 B Mathematics",
+    ]);
     const n = await post(teacher, { kind: "note", sectionId: sections["6 A"], title: "Bring art material on Monday" });
     expect(n.status, JSON.stringify(n.body)).toBe(201);
     expect(n.body).toMatchObject({ kind: "note", subject: null, section: { label: "6 A" } });
@@ -225,6 +231,10 @@ describe("Seen", () => {
     expect((await seen(classwork.id, students["Aarav Gupta"]!)).status).toBe(404);
     expect((await seen(note.id, students["Ishaan Rao"]!)).status).toBe(404);
     expect((await seen(note.id, students["Aarav Gupta"]!, teacher)).status).toBe(404);
+    // Seen is the parent's: a student's own login can't tap it
+    const student = (await api.post("/api/v2/auth/student").send({ school: w.A.code, admissionNo: w.admissionNo, password: "Test@1234", client: "app" })).body
+      .tokens.accessToken as string;
+    expect((await seen(note.id, students["Aarav Gupta"]!, student)).status).toBe(404);
     const mine = (await api.get("/api/v2/my/homework").set(auth(parent))).body.items as Item[];
     expect(mine.map((h) => [h.title, h.seenByMe])).toEqual([["Bring art material on Monday", true]]);
   });

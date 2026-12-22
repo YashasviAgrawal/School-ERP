@@ -1,7 +1,6 @@
-import { HomeworkPage } from "@/components/homework/homework-page";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Homework" };
-
-export default function Homework() {
-  return <HomeworkPage />;
+/** The Diary tab's old address. */
+export default function OldDiaryAddress() {
+  redirect("/homework/diary");
 }

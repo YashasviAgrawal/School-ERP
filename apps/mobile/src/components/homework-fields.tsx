@@ -1,4 +1,4 @@
-import type { FileRef } from "@erp/contracts";
+import type { DiaryKind, FileRef } from "@erp/contracts";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocale, useT } from "../i18n";
 import { errorMessage } from "../lib/api";
@@ -28,6 +28,7 @@ export function HomeworkFields({
   onAdded,
   onError,
   readOnly = false,
+  kind = "homework",
 }: {
   value: HomeworkDraft;
   onChange: (v: HomeworkDraft) => void;
@@ -39,6 +40,8 @@ export function HomeworkFields({
   onAdded: (f: PickedFile[]) => void;
   onError: (message: string) => void;
   readOnly?: boolean;
+  /** classwork and notes have no due day, and their own labels */
+  kind?: DiaryKind;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -57,10 +60,10 @@ export function HomeworkFields({
   return (
     <View style={{ gap: 14 }}>
       <Field
-        label={t("lesson.hwTitle")}
+        label={t(kind === "note" ? "diary.noteTitle" : kind === "classwork" ? "diary.classworkTitle" : "lesson.hwTitle")}
         value={value.title}
         onChangeText={(title) => onChange({ ...value, title })}
-        placeholder={t("lesson.hwTitlePlaceholder")}
+        placeholder={t(kind === "note" ? "diary.notePlaceholder" : kind === "classwork" ? "diary.classworkPlaceholder" : "lesson.hwTitlePlaceholder")}
         editable={!readOnly}
         maxLength={200}
       />
@@ -73,21 +76,23 @@ export function HomeworkFields({
         maxLength={2000}
         style={{ minHeight: 60, textAlignVertical: "top" }}
       />
-      <View style={{ gap: 8 }}>
-        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("lesson.due")}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {value.dueOn && !options.includes(value.dueOn) ? <DueChip label={shortDay(value.dueOn, locale)} on disabled onPress={() => undefined} /> : null}
-          {[...options, null].map((d) => (
-            <DueChip
-              key={d ?? "none"}
-              label={d ? shortDay(d, locale) : t("lesson.noDue")}
-              on={value.dueOn === d}
-              disabled={readOnly}
-              onPress={() => onChange({ ...value, dueOn: d })}
-            />
-          ))}
-        </ScrollView>
-      </View>
+      {kind === "homework" ? (
+        <View style={{ gap: 8 }}>
+          <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("lesson.due")}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {value.dueOn && !options.includes(value.dueOn) ? <DueChip label={shortDay(value.dueOn, locale)} on disabled onPress={() => undefined} /> : null}
+            {[...options, null].map((d) => (
+              <DueChip
+                key={d ?? "none"}
+                label={d ? shortDay(d, locale) : t("lesson.noDue")}
+                on={value.dueOn === d}
+                disabled={readOnly}
+                onPress={() => onChange({ ...value, dueOn: d })}
+              />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
       <View style={{ gap: 8 }}>
         <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("lesson.files")}</Text>
         {kept.length + added.length > 0 ? (

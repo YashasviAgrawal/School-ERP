@@ -89,13 +89,15 @@ Keep it to one sheet each. The admin panel is for staff; teachers, parents and s
 - When the school asks for it, a right password is followed by **Check your phone**: type the 6-digit code sent by SMS to your mobile. On a computer that is only yours, tick **Don't ask again on this computer for 30 days**; never on a shared one. **Sign out everywhere** (My profile) makes every trusted computer ask again.
 - Forgot your password? Sign in with an SMS code, then **My profile** (your name, top right) > **Change password** > _Forgot it? Get a code by SMS_. Or ask the school admin to **Set a new password** for you in **Team access**.
 - Every change to a record is in the **Audit log**.
+- **Homework & daily log > Diary** shows everything teachers post, by day. **Post to the diary** adds homework, classwork or a note for a section from the office. **Change** (school settings) sets when families hear: one message a day at a time you choose (6 pm unless changed), or as soon as something is posted; and whether parents tap **Seen**, with "Seen by 8 of 30 families" on each post.
 - **People > Parents** shows who uses the app and who hasn't signed in yet (send those families a notice with the app link). A parent with a new mobile number: their row > **Change mobile number**, type the new number, **Send code**, and type the code they read out from the new phone. A lost phone: **Sign out of the app**.
 - The panel signs you out after a while without use (the school chooses how long). A minute before, **Still there?** asks: **Stay signed in** carries on. Working in any tab of the panel counts, and signing in again brings you back to the page you were on. Save what you are typing before you step away.
 
 **Teachers (app)**
 
 - Choose **Teacher**: your mobile number and a one-time code, or your password.
-- Today, the register, the daily log, homework and marks are all on the phone.
+- Today, the register, the daily log, the diary and marks are all on the phone.
+- **Post to the diary** (on Home): **Homework**, **Classwork** or a **Note**, for a section and subject you teach; a class teacher can send a note to the **Whole section**. Families see it in the app at once and hear about it in one message at the school's diary time.
 - Lock the app with a PIN when it offers one (or **Account > App lock**), so a phone left in the staff room doesn't open the registers.
 
 **Parents (app)**
@@ -103,6 +105,7 @@ Keep it to one sheet each. The admin panel is for staff; teachers, parents and s
 - Choose **Parent**: your mobile number and the code sent by SMS. Use the number you gave the school at admission.
 - With more than one child at the school, switch between them at the top of Home. With children at two schools on the platform, you choose the school after the code.
 - Accept the privacy notice once. Notifications: **Account > Notifications**. Urgent notices from the school always come through.
+- **Diary** on Home: the homework still to do, then each day's homework, classwork and notes by subject. The school sends one message a day listing them. When the school asks, tap **Mark as seen** on each post.
 - After the first sign-in the app offers a PIN: **Set a PIN** (4 digits, and a fingerprint too on most phones) or **Not now** (later from **Account > App lock**). Forgot it? **Forgot your PIN?** on the lock, then sign in with the SMS code again.
 
 **Students (app, where the school gives them their own sign-in)**
@@ -151,6 +154,8 @@ Start every call with: which school, who (name and role), and what they see on t
 | A parent asks for their data, a correction or a deletion | Parents ask from **Account > Privacy** in the app; the office answers in **Privacy > Requests**. **Make the copy** builds a ZIP and the family is told in the app when it is ready (it's kept 14 days). Deletion only after the child has left; receipts and registers are kept.                                                                     |
 | The school moved, or its phone or logo changed           | **Settings > School profile**: change it and **Save**; certificates, report cards and receipts made from then on show it. A receipt already made keeps the old letterhead until **Fees > Receipts** > the receipt > **Make the PDF again**. The name, school code and panel address are changed by the platform team (console, **Details & brand**). |
 | A child joins next April                                 | Once the year's end is near, **Year-end promotion > Set up 2027-28** (next year's name; it copies the classes). Then **Students**, the **next year** tab, **Admit a student**, or choose next year under **Joining in** on the form. The parents can sign in from that day; the roll number is given in name order when this year closes.            |
+| "I didn't get a message for today's homework"            | The school sends the diary once a day at its own time (the strip at the top of **Homework & daily log > Diary**); until then a post shows **Families hear at 6 pm**. It is in the app's Diary as soon as it's posted.                                                                                                                                |
+| A teacher can't send a note to the whole section         | Only a section's class teacher can; check **Classes & sections** > the section > class teacher for this year. The office can post to any section from the admin panel.                                                                                                                                                                               |
 | "Who changed this?"                                      | The **Audit log**, filtered by person or action.                                                                                                                                                                                                                                                                                                     |
 
 ### Looking at a school from the console

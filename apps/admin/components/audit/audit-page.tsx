@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { clockLabel } from "../homework/homework-page";
 import {
   BookOpenCheck,
   CalendarCheck2,
@@ -701,7 +702,17 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
         </>
       );
     case "homework.create":
+      if (a.kind === "note") return <>posted a note for {who}</>;
+      if (a.kind === "classwork") return <>posted classwork for {who}</>;
       return <>set homework for {who}</>;
+    case "diary.settings": {
+      const at = "digestAt" in a ? a.digestAt : undefined;
+      const parts = [
+        ...(at === undefined ? [] : [typeof at === "string" ? `go out once a day at ${clockLabel(at)}` : "go out as soon as something is posted"]),
+        ...(typeof a.askSeen === "boolean" ? [a.askSeen ? "ask parents to tap Seen" : "stop asking parents to tap Seen"] : []),
+      ];
+      return <>changed the diary to {parts.join(" and to ") || "its settings"}</>;
+    }
     case "homework.delete":
       return <>removed homework for {who}</>;
     case "exam.create":

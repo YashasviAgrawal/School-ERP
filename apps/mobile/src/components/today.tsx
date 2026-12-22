@@ -24,7 +24,7 @@ import { useLocale, useT } from "../i18n";
 import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
 import { feesLine } from "../lib/fees";
 import { clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
-import { dueWords, splitHomework } from "../lib/lessons";
+import { dueWords, postedToday, splitHomework } from "../lib/lessons";
 import { countdown, isFresh, splitExams } from "../lib/marks";
 import { nowAndNext } from "../lib/periods";
 import { useFetch } from "../lib/use-fetch";
@@ -447,7 +447,9 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
       ? [soonest.subject?.name ?? t("hw.general"), when ? t(when.key, { date: when.date ? shortDay(when.date, locale) : "" }) : null]
           .filter(Boolean)
           .join(" · ")
-      : t("hw.homeNone");
+      : postedToday(hw.data.items, hw.data.today)
+        ? t("hw.homeNew", { n: postedToday(hw.data.items, hw.data.today) })
+        : t("hw.homeNone");
     const count = due.length ? t("hw.homeToDo", { n: due.length }) : null;
     hwRow = (
       <Row

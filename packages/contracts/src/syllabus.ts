@@ -391,6 +391,8 @@ export const MyLessonDay = z.object({
   toLog: z.number().int(),
   /** the sections and subjects the teacher teaches this year: homework can be set for any of them */
   teaches: z.array(z.object({ section: z.object({ id: z.uuid(), label: z.string() }), subject: z.object({ id: z.uuid(), name: z.string() }) })),
+  /** the sections the teacher is class teacher of this year: a note can go to the whole section */
+  classTeacherOf: z.array(z.object({ id: z.uuid(), label: z.string() })),
 });
 export type MyLessonDay = z.infer<typeof MyLessonDay>;
 

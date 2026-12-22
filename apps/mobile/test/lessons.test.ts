@@ -1,7 +1,19 @@
 import type { HomeworkView, LessonForm } from "@erp/contracts";
 import { describe, expect, it } from "vitest";
 import { addDays, shortDay } from "../src/lib/format";
-import { draftFrom, dueOptions, dueWords, isDirty, lessonBody, lessonProblem, nextMark, openChapters, splitHomework } from "../src/lib/lessons";
+import {
+  draftFrom,
+  dueOptions,
+  dueWords,
+  isDirty,
+  lessonBody,
+  lessonProblem,
+  nextMark,
+  openChapters,
+  postedToday,
+  splitHomework,
+  diaryByDay,
+} from "../src/lib/lessons";
 import { contentTypeOf } from "../src/lib/upload-types";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -151,6 +163,31 @@ describe("homework days", () => {
     const { due, earlier } = splitHomework(items, "2026-12-16");
     expect(due.map((h) => h.id)).toEqual([id(2), id(1)]);
     expect(earlier.map((h) => h.id)).toEqual([id(3), id(4)]);
+  });
+
+  it("reads the diary by day, newest first, then by subject with the class teacher's notes first", () => {
+    const post = (n: number, setOn: string, subject: string | null) =>
+      ({ id: id(n), setOn, subject: subject ? { id: id(90), name: subject } : null }) as HomeworkView;
+    const items = [
+      post(1, "2026-12-15", "Mathematics"),
+      post(2, "2026-12-16", "Mathematics"),
+      post(3, "2026-12-16", "English"),
+      post(4, "2026-12-16", null),
+      post(5, "2026-12-16", "Mathematics"),
+    ];
+    expect(diaryByDay(items).map((d) => [d.date, d.groups.map((g) => [g.subject, g.items.map((h) => h.id)])])).toEqual([
+      [
+        "2026-12-16",
+        [
+          [null, [id(4)]],
+          ["English", [id(3)]],
+          ["Mathematics", [id(2), id(5)]],
+        ],
+      ],
+      ["2026-12-15", [["Mathematics", [id(1)]]]],
+    ]);
+    expect(postedToday(items, "2026-12-16")).toBe(4);
+    expect(diaryByDay([])).toEqual([]);
   });
 });
 

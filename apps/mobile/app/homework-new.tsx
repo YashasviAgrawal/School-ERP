@@ -1,9 +1,9 @@
-import { type AttachFile, type FileRef, type HomeworkBody, type HomeworkView, type MyLessonDay, subjectColor } from "@erp/contracts";
+import { type AttachFile, type DiaryKind, type FileRef, type HomeworkBody, type HomeworkView, type MyLessonDay, subjectColor } from "@erp/contracts";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { HomeworkFields } from "../src/components/homework-fields";
 import { Box, SectionLabel } from "../src/components/kit";
-import { BackButton, Button, Note, Screen } from "../src/components/ui";
+import { BackButton, Button, Note, Screen, Segmented } from "../src/components/ui";
 import { useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
 import { type HomeworkDraft, dueOptions } from "../src/lib/lessons";
@@ -12,15 +12,17 @@ import { useFetch } from "../src/lib/use-fetch";
 import { font, useTheme } from "../src/theme";
 
 /**
- * Homework set outside a logged lesson (a project over a holiday, revision
- * before a test) for any section and subject the teacher teaches. It reaches
- * the section's families in the app at once.
+ * A post to the diary outside a logged lesson: homework, classwork or a note,
+ * for any section and subject the teacher teaches. A class teacher can also
+ * write a note to the whole section. Families see it in the app at once and
+ * hear about it in the school's daily digest.
  */
 export default function NewHomeworkScreen() {
   const t = useT();
   const { c, radius } = useTheme();
   const q = useFetch<MyLessonDay>("/daily-log/mine");
   const today = q.data?.today ?? "";
+  const [kind, setKind] = useState<DiaryKind>("homework");
   const [pick, setPick] = useState<string | null>(null);
   const [draft, setDraft] = useState<HomeworkDraft | null>(null);
   const [added, setAdded] = useState<PickedFile[]>([]);
@@ -29,8 +31,13 @@ export default function NewHomeworkScreen() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
-  const teaches = q.data?.teaches ?? [];
-  const chosen = teaches.find((x) => `${x.section.id}/${x.subject.id}` === pick) ?? (teaches.length === 1 ? teaches[0] : undefined);
+  // a note can also go to a whole section the teacher is class teacher of
+  const targets: Target[] = [
+    ...(kind === "note" ? (q.data?.classTeacherOf ?? []).map((section) => ({ key: `${section.id}/`, section, subject: null })) : []),
+    ...(q.data?.teaches ?? []).map((x) => ({ key: `${x.section.id}/${x.subject.id}`, section: x.section, subject: x.subject })),
+  ];
+  const anything = (q.data?.teaches.length ?? 0) + (q.data?.classTeacherOf.length ?? 0) > 0;
+  const chosen = targets.find((x) => x.key === pick) ?? (targets.length === 1 ? targets[0] : undefined);
   const form = draft ?? (today ? { title: "", details: "", dueOn: dueOptions(today)[0] ?? null } : null);
 
   async function save() {
@@ -42,11 +49,12 @@ export default function NewHomeworkScreen() {
       const attachments: AttachFile[] = [];
       for (const f of added) attachments.push(await uploadFile("homework-attachment", f));
       const body: HomeworkBody = {
+        kind,
         sectionId: chosen.section.id,
-        subjectId: chosen.subject.id,
+        subjectId: chosen.subject?.id ?? null,
         title: form.title.trim(),
         details: form.details.trim() || null,
-        dueOn: form.dueOn,
+        dueOn: kind === "homework" ? form.dueOn : null,
         attachments,
       };
       const hw = await api.post<HomeworkView>("/homework", body);
@@ -61,7 +69,7 @@ export default function NewHomeworkScreen() {
   }
 
   const footer =
-    q.data && teaches.length > 0 ? (
+    q.data && anything ? (
       <View style={[styles.footer, { backgroundColor: c.card, borderTopColor: c.border }]}>
         <View style={{ maxWidth: 560, width: "100%", alignSelf: "center" }}>
           <Button label={t("hwNew.save")} icon="send" busy={busy} onPress={save} />
@@ -88,24 +96,36 @@ export default function NewHomeworkScreen() {
         </View>
       ) : !q.data || !form ? (
         <ActivityIndicator color={c.brand} style={{ padding: 32 }} />
-      ) : teaches.length === 0 ? (
+      ) : !anything ? (
         <Note tone="info">{t("hwNew.none")}</Note>
       ) : (
         <>
           {done ? <Note tone="success">{done}</Note> : null}
           {error ? <Note tone="danger">{error}</Note> : null}
           <View style={{ gap: 10 }}>
+            <SectionLabel>{t("hwNew.what")}</SectionLabel>
+            <Segmented
+              value={kind}
+              onChange={(k) => {
+                setDone(null);
+                setKind(k);
+              }}
+              options={KINDS.map((k) => ({ value: k, label: t(`diary.${k}`) }))}
+            />
+          </View>
+          <View style={{ gap: 10 }}>
             <SectionLabel>{t("hwNew.for")}</SectionLabel>
             <View style={styles.choices} accessibilityRole="radiogroup">
-              {teaches.map((x) => {
-                const key = `${x.section.id}/${x.subject.id}`;
-                const on = chosen ? `${chosen.section.id}/${chosen.subject.id}` === key : false;
-                const color = subjectColor(x.subject.name);
+              {targets.map((x) => {
+                const key = x.key;
+                const on = chosen?.key === key;
+                const name = x.subject?.name ?? t("hwNew.whole");
+                const color = x.subject ? subjectColor(x.subject.name) : c.brand;
                 return (
                   <Pressable
                     key={key}
                     accessibilityRole="radio"
-                    accessibilityLabel={`${x.section.label} ${x.subject.name}`}
+                    accessibilityLabel={`${x.section.label} ${name}`}
                     accessibilityState={{ checked: on }}
                     onPress={() => {
                       setDone(null);
@@ -118,15 +138,17 @@ export default function NewHomeworkScreen() {
                   >
                     <View style={[styles.dot, { backgroundColor: color }]} />
                     <Text style={{ color: c.foreground, fontWeight: on ? "700" : "500", fontSize: 14 }}>
-                      {x.section.label} · {x.subject.name}
+                      {x.section.label} · {name}
                     </Text>
                   </Pressable>
                 );
               })}
             </View>
           </View>
+          {chosen && !chosen.subject ? <Note tone="info">{t("hwNew.wholeHint", { section: chosen.section.label })}</Note> : null}
           <Box>
             <HomeworkFields
+              kind={kind}
               value={form}
               onChange={(v) => {
                 setDone(null);
@@ -145,6 +167,9 @@ export default function NewHomeworkScreen() {
     </Screen>
   );
 }
+
+const KINDS: DiaryKind[] = ["homework", "classwork", "note"];
+type Target = { key: string; section: { id: string; label: string }; subject: { id: string; name: string } | null };
 
 const styles = StyleSheet.create({
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 },

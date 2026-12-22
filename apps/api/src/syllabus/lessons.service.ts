@@ -203,6 +203,7 @@ export class LessonsService implements OnModuleInit {
     const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { diarySeen: true } });
     if (!school.diarySeen || !rows.length) return out;
     const ids = rows.map((r) => r.id);
+    if (c.who.audience === "student") return out;
     if (c.who.audience !== "staff") {
       const mine = await tx.homeworkSeen.findMany({
         where: { schoolId, homeworkId: { in: ids }, userId: c.who.userId, ...(studentId ? { studentId } : {}) },
@@ -347,12 +348,13 @@ export class LessonsService implements OnModuleInit {
         where: {
           schoolId,
           membershipId: c.who.membershipId,
-          kind: "subject_teacher",
-          subjectId: { not: null },
+          OR: [{ kind: "subject_teacher", subjectId: { not: null } }, { kind: "class_teacher" }],
           section: { class: { sessionId: cal.session.id } },
         },
         include: { section: { include: { class: { select: { name: true } } } }, subject: { select: { id: true, name: true } } },
       });
+      const label = (a: (typeof teaches)[number]) => sectionLabel(a.section.class.name, a.section.name);
+      const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, "en", { numeric: true });
       return {
         date: day,
         today: cal.today,
@@ -362,9 +364,13 @@ export class LessonsService implements OnModuleInit {
         logged: subjectPeriods.filter((p) => p.log).length,
         toLog: day <= cal.today ? subjectPeriods.filter((p) => !p.log).length : 0,
         teaches: teaches
-          .filter((a) => a.subject)
-          .map((a) => ({ section: { id: a.section.id, label: sectionLabel(a.section.class.name, a.section.name) }, subject: a.subject! }))
-          .sort((a, b) => a.section.label.localeCompare(b.section.label, "en", { numeric: true }) || a.subject.name.localeCompare(b.subject.name)),
+          .filter((a) => a.kind === "subject_teacher" && a.subject)
+          .map((a) => ({ section: { id: a.section.id, label: label(a) }, subject: a.subject! }))
+          .sort((a, b) => byLabel(a.section, b.section) || a.subject.name.localeCompare(b.subject.name)),
+        classTeacherOf: teaches
+          .filter((a) => a.kind === "class_teacher")
+          .map((a) => ({ id: a.section.id, label: label(a) }))
+          .sort(byLabel),
       };
     });
   }
@@ -785,7 +791,8 @@ export class LessonsService implements OnModuleInit {
   /** A family taps Seen on a post for one of their children. */
   markSeen(c: SchoolCtx, homeworkId: string, studentId: string): Promise<{ seenAt: string }> {
     if (!c.who.modules.includes("homework")) throw Errors.moduleOff("Homework");
-    if (c.who.audience === "staff") throw Errors.notFound("Student");
+    // Seen is the parent's acknowledgement: not staff, and not the student's own login
+    if (c.who.audience !== "parent") throw Errors.notFound("Student");
     if (!UUID.test(homeworkId)) throw Errors.notFound("Homework");
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
@@ -850,7 +857,7 @@ export class LessonsService implements OnModuleInit {
         entity: "homework",
         entityId: row.id,
         subject: `${s.label}: ${input.title}`,
-        after: { due: input.dueOn },
+        after: { due: input.kind === "homework" ? input.dueOn : null, kind: input.kind },
       });
       const full = await tx.homework.findFirstOrThrow({ where: { id: row.id, schoolId }, include: homeworkInclude });
       return { view: (await this.views(tx, c, [full]))[0]!, told };

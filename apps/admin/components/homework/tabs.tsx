@@ -6,7 +6,7 @@ import { cn } from "@erp/ui";
 
 const TABS = [
   { href: "/homework", label: "Daily log", icon: NotebookTabs, exact: true },
-  { href: "/homework/assigned", label: "Homework", icon: NotebookPen },
+  { href: "/homework/diary", label: "Diary", icon: NotebookPen },
 ];
 
 /** The daily log of a day, and the homework set: one link each. */

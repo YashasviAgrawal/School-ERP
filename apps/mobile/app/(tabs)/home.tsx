@@ -38,6 +38,7 @@ function HomeFor({ me }: { me: Me }) {
   const kind = homeKind(me);
   const teacherDay = kind === "teacher" && ["attendance", "timetable", "homework"].some((m) => me.modules.includes(m as (typeof me.modules)[number]));
   const hasNotices = me.modules.includes("notices");
+  const postsDiary = kind === "teacher" && me.modules.includes("homework") && !!me.permissions["homework.post"];
   const notices = useFetch<MyNoticePage>(hasNotices ? "/my/notices" : null, { limit: 3 });
   const kids = useChildren(kind === "parent" || kind === "student" ? me.membershipId : null);
   const features = upcomingFeatures(me);
@@ -105,6 +106,23 @@ function HomeFor({ me }: { me: Me }) {
         )}
 
         {kind === "staff" ? <StaffToday me={me} pull={pull} /> : null}
+
+        {postsDiary ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/homework-new")}
+            style={({ pressed }) => [styles.write, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl, opacity: pressed ? 0.85 : 1 }]}
+          >
+            <View style={[styles.writeIcon, { backgroundColor: c.info, borderRadius: radius.lg }]}>
+              <Ionicons name="book" size={20} color="#fff" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("home.diary")}</Text>
+              <Text style={[font.small, { color: c.mutedForeground }]}>{t("home.diaryHint")}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
+          </Pressable>
+        ) : null}
 
         {hasNotices && canWriteNotices(me) ? (
           <Pressable

@@ -97,3 +97,32 @@ export function splitHomework(items: HomeworkView[], today: string) {
   const earlier = items.filter((h) => !h.dueOn || h.dueOn < today);
   return { due, earlier };
 }
+
+export type DiaryGroup = { subject: string | null; items: HomeworkView[] };
+
+/**
+ * A child's diary as parents read it: by day, newest first, and within a
+ * day by subject, the class teacher's notes to the whole section first.
+ */
+export function diaryByDay(items: HomeworkView[]): { date: string; groups: DiaryGroup[] }[] {
+  const days = new Map<string, Map<string | null, HomeworkView[]>>();
+  for (const h of items) {
+    const day = days.get(h.setOn) ?? new Map<string | null, HomeworkView[]>();
+    const key = h.subject?.name ?? null;
+    day.set(key, [...(day.get(key) ?? []), h]);
+    days.set(h.setOn, day);
+  }
+  return [...days.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([date, groups]) => ({
+      date,
+      groups: [...groups.entries()]
+        .map(([subject, list]) => ({ subject, items: list }))
+        .sort((a, b) => (a.subject === null ? -1 : b.subject === null ? 1 : a.subject.localeCompare(b.subject))),
+    }));
+}
+
+/** How many posts were made for the child today. */
+export function postedToday(items: HomeworkView[], today: string) {
+  return items.filter((h) => h.setOn === today).length;
+}
