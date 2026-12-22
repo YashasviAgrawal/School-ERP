@@ -24,6 +24,7 @@ import {
   TrendingUp,
   UserCog,
   UserRound,
+  UserRoundCheck,
   Users,
 } from "lucide-react";
 import type { ModuleKey, Permission } from "@erp/contracts";
@@ -50,6 +51,7 @@ export const ROADMAP: PanelPage[] = [
   { group: "Academics", title: "Timetable", href: "/timetable", icon: CalendarClock, module: 7, permission: "timetable.view", planModule: "timetable", ready: true, description: "Bell timings, the weekly timetable per section and per teacher, and holidays, with clash checks." },
   { group: "Academics", title: "Syllabus & pacing", href: "/syllabus", icon: ClipboardList, module: 8, permission: "syllabus.view", planModule: "syllabus", ready: true, description: "Each class's syllabus week by week, and whether every section is ahead of or behind the plan." },
   { group: "Daily", title: "Attendance", href: "/attendance", icon: CalendarCheck2, module: 7, permission: "attendance.view", planModule: "attendance", ready: true, description: "Daily registers marked from the teacher's phone, with absent alerts to parents." },
+  { group: "Daily", title: "Cover", href: "/cover", icon: UserRoundCheck, module: 7, permission: "timetable.substitute", planModule: "timetable", ready: true, description: "A teacher away for the day: their periods and register given to colleagues who are free then, who are told on their phone." },
   { group: "Daily", title: "Homework & daily log", href: "/homework", icon: NotebookPen, module: 8, permission: "homework.monitor", planModule: "homework", ready: true, description: "What each period covered, the periods not logged yet, and the homework set, which parents see in the app." },
   { group: "Daily", title: "Parent requests", href: "/requests", icon: MessageSquareText, module: 6, permission: "requests.handle", planModule: "requests", ready: true, description: "Leave, meetings, questions, certificates and corrections parents send from the app, with the conversation and the decision." },
   { group: "Daily", title: "Notices", href: "/notices", icon: Megaphone, module: 6, permission: "notices.send_school", planModule: "notices", ready: true, description: "Notices to the whole school, a class or a person, by app, SMS or WhatsApp." },

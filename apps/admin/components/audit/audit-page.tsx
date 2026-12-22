@@ -36,6 +36,7 @@ import {
   Users,
   X,
   type LucideIcon,
+  UserRoundCheck,
 } from "lucide-react";
 import {
   AUDIT_ACTIONS,
@@ -91,6 +92,7 @@ const KINDS = [
   { v: "notice.", label: "Notices" },
   { v: "attendance.", label: "Attendance corrections" },
   { v: "timetable.", label: "Timetable" },
+  { v: "timetable.cover.", label: "Cover for absent teachers" },
   { v: "bells.", label: "Bell timings" },
   { v: "holiday.", label: "Holidays" },
   { v: "calendar.", label: "Calendar events" },
@@ -130,6 +132,7 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   timetable: { icon: CalendarClock, tone: "bg-primary/10 text-primary" },
   bells: { icon: Clock, tone: "bg-muted text-foreground" },
   holiday: { icon: CalendarHeart, tone: "bg-warning-soft text-warning" },
+  cover: { icon: UserRoundCheck, tone: "bg-success-soft text-success" },
   calendar: { icon: CalendarDays, tone: "bg-primary/10 text-primary" },
   syllabus: { icon: ListChecks, tone: "bg-primary/10 text-primary" },
   lesson: { icon: NotebookText, tone: "bg-muted text-foreground" },
@@ -680,6 +683,32 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
           {str(b.from) && <> ({holidayDates(str(b.from)!, str(b.to))})</>}
         </>
       );
+    case "timetable.cover.away":
+      return (
+        <>
+          marked a teacher away: {who}
+          {str(a.reason) && <> ({str(a.reason)})</>}
+          {str(a.covered) && <>, {str(a.covered)} covered</>}
+          {num(a.told) > 0 && <>, telling {plural(num(a.told), "colleague")}</>}
+        </>
+      );
+    case "timetable.cover.update": {
+      const parts = [...(num(a.changed) > 0 ? [plural(num(a.changed), "change")] : []), ...(str(a.covered) ? [`now ${str(a.covered)} covered`] : [])];
+      return (
+        <>
+          changed the cover for {who}
+          {parts.length > 0 && <>: {parts.join(", ")}</>}
+          {num(a.told) > 0 && <>, telling {plural(num(a.told), "colleague")}</>}
+        </>
+      );
+    }
+    case "timetable.cover.remove":
+      return (
+        <>
+          called off the cover for {who}: in after all
+          {num(a.told) > 0 && <>, telling {plural(num(a.told), "colleague")}</>}
+        </>
+      );
     case "calendar.event.create":
       return (
         <>
@@ -1141,7 +1170,7 @@ const METHODS: Record<string, string> = {
 
 function Entry({ it }: { it: AuditEntryView }) {
   const [open, setOpen] = React.useState(false);
-  const family = it.action.split(".")[0]!;
+  const family = it.action.startsWith("timetable.cover.") ? "cover" : it.action.split(".")[0]!;
   const look = ICONS[family] ?? { icon: KeyRound, tone: "bg-muted text-muted-foreground" };
   const after = asObj(it.after);
   const changes = diff(it);
