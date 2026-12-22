@@ -3,7 +3,7 @@ import type { Me, MyChild, MyNoticePage } from "@erp/contracts";
 import { readableOn } from "@erp/ui/tokens";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, SectionLabel, TextButton } from "../../src/components/kit";
 import { NoticeRow } from "../../src/components/notice-row";
@@ -14,6 +14,7 @@ import { useLocale, useT, type Key, type T } from "../../src/i18n";
 import { pickChild, useChildren } from "../../src/lib/children";
 import { firstName, fullDate, greetingKey } from "../../src/lib/format";
 import { canWriteNotices, homeKind, seesRequests, upcomingFeatures } from "../../src/lib/home-features";
+import { errorMessage } from "../../src/lib/api";
 import { useSession } from "../../src/lib/session";
 import { refreshUnread } from "../../src/lib/unread";
 import { useFetch } from "../../src/lib/use-fetch";
@@ -85,7 +86,10 @@ function HomeFor({ me }: { me: Me }) {
           <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
             {firstName(me.user.name)}
           </Text>
-          <RolePill name={me.role.name} color={me.role.color} />
+          <View style={styles.roles}>
+            <RolePill name={me.role.name} color={me.role.color} />
+            {me.alsoHere ? <AlsoHere key={me.membershipId} other={me.alsoHere} /> : null}
+          </View>
         </View>
 
         {kind === "parent" || kind === "student" ? (
@@ -363,7 +367,53 @@ function Kid({
   );
 }
 
+/** One account, two scopes: a teacher who is also a parent here (or the other way round) moves between them in one tap. */
+function AlsoHere({ other }: { other: NonNullable<Me["alsoHere"]> }) {
+  const { c } = useTheme();
+  const t = useT();
+  const { switchTo } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function go() {
+    setBusy(true);
+    setError(null);
+    try {
+      await switchTo(other.membershipId);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      // Home stays on screen after the switch, so the button must be ready for the way back
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("also.label", { role: other.role.name })}
+        accessibilityState={{ busy }}
+        disabled={busy}
+        onPress={() => void go()}
+        hitSlop={6}
+        style={({ pressed }) => [styles.also, { borderColor: c.border, backgroundColor: c.card, opacity: pressed ? 0.8 : 1 }]}
+      >
+        {busy ? <ActivityIndicator size="small" color={other.role.color} /> : <Ionicons name="swap-horizontal" size={14} color={other.role.color} />}
+        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("also.switch", { role: other.role.name })}</Text>
+      </Pressable>
+      {error ? (
+        <View style={{ width: "100%" }}>
+          <Note tone="danger">{error}</Note>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  roles: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
+  also: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, minHeight: 30 },
   page: { flexGrow: 1, padding: 20, gap: 22, maxWidth: 560, width: "100%", alignSelf: "center", paddingBottom: 32 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   school: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1, minHeight: 44 },

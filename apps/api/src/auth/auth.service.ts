@@ -57,7 +57,7 @@ export class AuthService {
   /* ------------------------------------------------------------ sign in */
 
   /** Staff, teachers and parents with a password: email or mobile number. */
-  async password(input: { identifier: string; password: string; surface: Surface; client: ClientKind; school?: string }, meta: Meta): Promise<SignedIn> {
+  async password(input: { identifier: string; password: string; surface: Surface; client: ClientKind; school?: string; as?: "parent" | "staff" }, meta: Meta): Promise<SignedIn> {
     const id = input.identifier.trim();
     const where = id.includes("@") ? { email: id.toLowerCase() } : normalizePhone(id) ? { phone: normalizePhone(id)! } : null;
     if (!where) throw Errors.validation("Enter your email or a 10-digit mobile number.");
@@ -222,7 +222,7 @@ export class AuthService {
     return createHmac("sha256", env().JWT_SECRET).update(`otp:${phone}:${code}`).digest("base64url");
   }
 
-  async verifyOtp(input: { phone: string; code: string; surface: Surface; client: ClientKind; school?: string }, meta: Meta): Promise<SignedIn> {
+  async verifyOtp(input: { phone: string; code: string; surface: Surface; client: ClientKind; school?: string; as?: "parent" | "staff" }, meta: Meta): Promise<SignedIn> {
     await this.limits.assertOpen("otp", input.phone);
     const result = (await this.consumeCode(input.phone, input.code))
       ? await this.db.platform((tx) => tx.user.findUnique({ where: { phone: input.phone }, select: { id: true, active: true } }))
@@ -296,9 +296,12 @@ export class AuthService {
       .sort((a, b) => a.school.name.localeCompare(b.school.name) || a.role.name.localeCompare(b.role.name));
   }
 
-  private async afterIdentity(userId: string, method: string, input: { surface: Surface; client: ClientKind; school?: string }, meta: Meta): Promise<SignedIn> {
+  private async afterIdentity(userId: string, method: string, input: { surface: Surface; client: ClientKind; school?: string; as?: "parent" | "staff" }, meta: Meta): Promise<SignedIn> {
     const all = await this.choices(userId, input.surface, input.school);
-    const open = all.filter((c) => !c.paused);
+    const unpaused = all.filter((c) => !c.paused);
+    // a teacher who is also a parent (one account, two scopes): the role they chose in the app, when they have it
+    const chosen = input.as ? unpaused.filter((c) => c.role.audience === input.as) : [];
+    const open = chosen.length ? chosen : unpaused;
     if (open.length === 0) {
       if (all.length > 0) throw schoolPaused();
       throw new AppError(
@@ -383,8 +386,16 @@ export class AuthService {
         role: await tx.role.findUniqueOrThrow({ where: { schoolId_id: { schoolId: who.schoolId, id: who.roleId } }, select: { color: true } }),
         privacyNeeded: await mustAcceptPrivacy(tx, who),
       })),
-      this.db.user(who.userId, (tx) => tx.membership.count({ where: { userId: who.userId, status: "active" } })),
+      this.db.user(who.userId, (tx) =>
+        tx.membership.findMany({
+          where: { userId: who.userId, status: "active" },
+          select: { id: true, schoolId: true, role: { select: { id: true, key: true, name: true, audience: true, color: true } } },
+          orderBy: { createdAt: "asc" },
+        }),
+      ),
     ]);
+    // one account, two scopes: staff and parent at the same school
+    const other = memberships.find((m) => m.schoolId === who.schoolId && m.id !== who.membershipId && m.role.audience !== who.audience && m.role.audience !== "student");
     return {
       user: { id: user.id, name: user.name, email: user.email, phone: user.phone, hasPassword: Boolean(user.passwordHash), mustChangePassword: user.mustChangePassword },
       school: brief(school),
@@ -392,7 +403,8 @@ export class AuthService {
       role: { id: who.roleId, key: who.roleKey, name: who.roleName, audience: who.audience, color: role.color },
       permissions: who.permissions as Record<string, "all" | "assigned">,
       modules: who.modules,
-      otherMemberships: Math.max(0, memberships - 1),
+      otherMemberships: Math.max(0, memberships.length - 1),
+      alsoHere: other ? { membershipId: other.id, role: other.role } : null,
       privacyNeeded,
       idleMinutes: school.idleMinutes,
     };

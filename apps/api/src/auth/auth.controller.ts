@@ -110,7 +110,7 @@ export class AuthController {
   @Post("otp/verify")
   @HttpCode(200)
   async verifyOtp(
-    @Body(new ZodPipe(OtpSignIn)) body: { phone: string; code: string; surface: "admin" | "app"; client: ClientKind; school?: string; device?: string },
+    @Body(new ZodPipe(OtpSignIn)) body: { phone: string; code: string; surface: "admin" | "app"; client: ClientKind; school?: string; device?: string; as?: "parent" | "staff" },
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {

@@ -59,6 +59,8 @@ const SignInCommon = {
   /** optional: limit the choice to one school (its code or slug), e.g. the branded app or a school's own admin address */
   school: z.string().trim().toLowerCase().max(40).optional(),
   device: z.string().trim().max(120).optional(),
+  /** the app's first screen (Parent, or Teacher and office staff): someone who is both at one school lands in the one they chose */
+  as: z.enum(["parent", "staff"]).optional(),
 };
 
 /** Staff (email or phone), teachers and parents who set a password. */
@@ -164,6 +166,8 @@ export const Me = z.object({
   modules: z.array(z.string()),
   /** other schools or roles this person can switch to */
   otherMemberships: z.number().int(),
+  /** the same person's other side at this school (a teacher who is also a parent here, or the other way round): Home offers it in one tap */
+  alsoHere: z.object({ membershipId: z.uuid(), role: RoleBrief }).nullable(),
   /** a parent who hasn't accepted the current privacy notice: the app shows it before anything else */
   privacyNeeded: z.boolean(),
   /** the admin panel signs staff out after this many minutes without use (the school's choice in Team access) */

@@ -25,6 +25,9 @@ function goHome() {
 const schoolHint = brand.schoolCode?.toLowerCase();
 const common = { surface: "app" as const, client: session.client, device: session.device };
 
+/** Someone who is a teacher and a parent at one school lands in the side they picked on the first screen. */
+const side = (role: RoleKey) => (role === "parent" ? ("parent" as const) : ("staff" as const));
+
 /** Each role's sign-in: parents by SMS code, teachers by code or password, students by admission number, staff by password. */
 export default function SignIn() {
   const { role } = useLocalSearchParams<{ role: string }>();
@@ -108,7 +111,9 @@ export default function SignIn() {
           resendAt={step.resendAt}
           busy={busy}
           error={error}
-          onVerify={(code) => attempt(() => api.post<SignInResult>("/auth/otp/verify", { phone: step.phone, code, school: schoolHint, ...common }))}
+          onVerify={(code) =>
+            attempt(() => api.post<SignInResult>("/auth/otp/verify", { phone: step.phone, code, school: schoolHint, as: side(r.key), ...common }))
+          }
           onResend={() => sendCode(step.phone)}
           onChangeNumber={() => setStep({ kind: "form" })}
         />
@@ -152,7 +157,7 @@ export default function SignIn() {
               role={r.key}
               busy={busy}
               error={error}
-              onSubmit={(v) => attempt(() => api.post<SignInResult>("/auth/password", { ...v, school: schoolHint, ...common }))}
+              onSubmit={(v) => attempt(() => api.post<SignInResult>("/auth/password", { ...v, school: schoolHint, as: side(r.key), ...common }))}
             />
           )}
         </>

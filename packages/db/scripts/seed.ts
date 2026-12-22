@@ -29,6 +29,7 @@ import { seedCover } from "./seed-cover";
 import { seedLink } from "./seed-link";
 import { seedPeriods } from "./seed-periods";
 import { seedLeavers } from "./seed-leavers";
+import { seedTeacherParent } from "./seed-teacher-parent";
 import { ownerUrl } from "./urls";
 
 /**
@@ -1257,6 +1258,7 @@ async function main() {
   await seedLink();
   await seedPeriods();
   await seedLeavers();
+  await seedTeacherParent();
 }
 
 main().catch((e: unknown) => {

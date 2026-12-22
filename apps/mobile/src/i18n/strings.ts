@@ -92,7 +92,7 @@ export const en = {
   "tabs.account": "Account",
 
   // home
-  "home.switchSchool": "Switch school",
+  "home.switchSchool": "Switch school or role",
   "home.heroTitle": "You're all set",
   "home.hero.parent": "Notices and attendance from the school are here now. Homework, results and fees join them as the school turns them on.",
   "home.hero.student": "Notices and your timetable are here now. Homework and results follow.",
@@ -277,7 +277,7 @@ export const en = {
   "account.language": "Language",
   "account.notifications": "Notifications",
   "account.notificationsHint": "Choose which alerts reach your phone",
-  "account.switch": "Switch school ({n})",
+  "account.switch": "Switch school or role ({n})",
   "account.signOutAll": "Sign out on every device",
   "account.signOutAllConfirm": "This signs you out on every phone and computer, including this one.",
   "account.signOutAllButton": "Sign out all",
@@ -946,6 +946,8 @@ export const en = {
   "left.privacy": "Ask for a copy of their records",
   "left.requests": "{name} has left the school, so requests can't be sent for them. Please call the office for a certificate or anything else.",
   "left.pay": "Online payment is off now that {name} has left. Any fees still due are paid at the school office.",
+  "also.switch": "Switch to {role}",
+  "also.label": "You are also {role} here. Switch to {role}",
 };
 
 export type Key = keyof typeof en;
@@ -1032,7 +1034,7 @@ export const hi: Record<Key, string> = {
   "tabs.inbox": "अलर्ट",
   "tabs.account": "अकाउंट",
 
-  "home.switchSchool": "स्कूल बदलें",
+  "home.switchSchool": "स्कूल या भूमिका बदलें",
   "home.heroTitle": "सब तैयार है",
   "home.hero.parent": "स्कूल की सूचनाएँ और हाज़िरी अब यहाँ हैं। होमवर्क, रिज़ल्ट और फ़ीस भी स्कूल के शुरू करते ही यहाँ आ जाएँगे।",
   "home.hero.student": "सूचनाएँ और आपकी समय-सारणी अब यहाँ हैं। होमवर्क और रिज़ल्ट जल्द आएँगे।",
@@ -1210,7 +1212,7 @@ export const hi: Record<Key, string> = {
   "account.language": "भाषा",
   "account.notifications": "नोटिफ़िकेशन",
   "account.notificationsHint": "चुनें कौन से अलर्ट फ़ोन पर आएँ",
-  "account.switch": "स्कूल बदलें ({n})",
+  "account.switch": "स्कूल या भूमिका बदलें ({n})",
   "account.signOutAll": "हर डिवाइस से साइन आउट",
   "account.signOutAllConfirm": "इससे आप हर फ़ोन और कंप्यूटर से साइन आउट हो जाएँगे, इस फ़ोन से भी।",
   "account.signOutAllButton": "सब से साइन आउट",
@@ -1874,4 +1876,6 @@ export const hi: Record<Key, string> = {
   "left.privacy": "उनके रिकॉर्ड की कॉपी माँगें",
   "left.requests": "{name} स्कूल छोड़ चुके हैं, इसलिए उनके लिए अनुरोध नहीं भेजे जा सकते। प्रमाणपत्र या किसी और काम के लिए कृपया ऑफ़िस में फ़ोन करें।",
   "left.pay": "{name} के स्कूल छोड़ने के बाद ऑनलाइन भुगतान बंद है। बाकी फ़ीस स्कूल ऑफ़िस में जमा होती है।",
+  "also.switch": "{role} पर जाएँ",
+  "also.label": "आप यहाँ {role} भी हैं। {role} पर जाएँ",
 };
