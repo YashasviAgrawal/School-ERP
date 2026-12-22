@@ -176,7 +176,7 @@ describe("adding events and meetings", () => {
     expect(m).toMatchObject({
       title: `Annual sports day: ${dayRange(day(10), day(10))}`,
       body: "9:00 am to 1:00 pm, at the sports ground. Wear your house T-shirt.",
-      data: { eventId: r.body.item.id, studentId: students["Aarav Gupta"] },
+      data: { eventId: r.body.item.id, on: day(10), studentId: students["Aarav Gupta"] },
     });
     expect((await inbox(w.people.teacherA.phone!)).length).toBe(1);
     expect((await inbox(w.people.adminA.phone!)).length).toBe(0);

@@ -9,6 +9,7 @@ import { Button, Note } from "../../src/components/ui";
 import { useT, type Key } from "../../src/i18n";
 import { useAgo } from "../../src/i18n/time";
 import { api } from "../../src/lib/api";
+import { linkFor } from "../../src/lib/calendar";
 import { refreshUnread } from "../../src/lib/unread";
 import { usePaged } from "../../src/lib/use-fetch";
 import { font, useTheme } from "../../src/theme";
@@ -54,11 +55,8 @@ export default function Inbox() {
         .catch(() => undefined)
         .then(() => refreshUnread());
     }
-    if (n.data.noticeId) router.push({ pathname: "/notice/[id]", params: { id: n.data.noticeId } });
-    else if (n.data.sheetId) router.push({ pathname: "/marks/[id]", params: { id: n.data.sheetId } });
-    else if (n.data.examId) router.push({ pathname: "/exams", params: n.data.studentId ? { studentId: n.data.studentId } : {} });
-    else if (n.data.kind === "fee_receipt" || n.data.kind === "fee_reminder")
-      router.push({ pathname: "/fees", params: n.data.studentId ? { studentId: n.data.studentId } : {} });
+    const to = linkFor(n.data);
+    if (to) router.push(to);
   }
 
   return (

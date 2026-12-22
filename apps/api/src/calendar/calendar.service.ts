@@ -397,7 +397,7 @@ export class CalendarService {
         category: "notice",
         title,
         body,
-        data: { eventId: item.id, ...(studentId ? { studentId } : {}) },
+        data: { eventId: item.id, on: item.startsOn, ...(studentId ? { studentId } : {}) },
       })),
     );
     if (ids.length) await this.notify.queue({ schoolId, notificationIds: ids, kind: "notice" });

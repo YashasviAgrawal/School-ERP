@@ -1,10 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   type AttendanceToday,
+  type CalendarView,
   type ClassTestList,
   type DayPeriod,
   type Me,
   type MyAttendance,
+  type MyCalendar,
   type MyChild,
   type MyExams,
   type MyFees,
@@ -24,11 +26,12 @@ import { type ComponentProps, type ReactNode, useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocale, useT } from "../i18n";
 import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
+import { KIND_ICON, comingUp, kindSoft, kindTint, timeWords } from "../lib/calendar";
 import { feesLine } from "../lib/fees";
-import { clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
+import { addDays, clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
 import { dueWords, postedToday, splitHomework } from "../lib/lessons";
 import { countdown, isFresh, splitExams, splitTests, testMark } from "../lib/marks";
-import { seesRequests } from "../lib/home-features";
+import { homeKind, seesRequests } from "../lib/home-features";
 import { nowAndNext } from "../lib/periods";
 import { KIND_KEY } from "../lib/requests";
 import { useFetch } from "../lib/use-fetch";
@@ -638,6 +641,70 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
         {hwRow}
         {examRow}
         {feesRow}
+      </Box>
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------- calendar */
+
+/**
+ * What is coming up on the school calendar in the next 30 days (holidays,
+ * events, parent-teacher meetings, exams and tests), for a family's child or
+ * the classes a teacher teaches; the calendar is a tap away.
+ */
+export function ComingUp({ me, child, pull }: { me: Me; child: MyChild | null; pull: number }) {
+  const t = useT();
+  const locale = useLocale();
+  const { c } = useTheme();
+  const kind = homeKind(me);
+  const family = kind === "parent" || kind === "student";
+  const parent = kind === "parent";
+  const today = indiaDate();
+  const range = { from: today, to: addDays(today, 30) };
+  const staffSees = Boolean(me.permissions["calendar.view"] || me.permissions["calendar.manage"]);
+  const path = family ? (child?.classLabel ? "/my/calendar" : null) : staffSees ? "/calendar" : null;
+  const q = useFetch<MyCalendar | CalendarView>(path, parent && child ? { ...range, studentId: child.id } : range);
+  usePull(pull, q.refresh);
+  if (!path || !q.data) return null;
+  // another child's calendar while the picked one's loads
+  if ("student" in q.data && child && q.data.student.id !== child.id) return null;
+  const items = comingUp(q.data.items, today, 3);
+  const open = () => router.push(parent && child ? { pathname: "/calendar", params: { studentId: child.id } } : "/calendar");
+
+  return (
+    <View style={{ gap: 10 }}>
+      <SectionLabel right={<TextButton label={t("calendar.open")} onPress={open} />}>{t("calendar.comingUp")}</SectionLabel>
+      <Box padded={false}>
+        {items.length ? (
+          items.map((i, n) => {
+            const when = countdown(i.startsOn, today);
+            const days =
+              i.startsOn !== i.endsOn
+                ? i.startsOn <= today
+                  ? t("calendar.range", { from: t("exams.today"), to: shortDay(i.endsOn, locale) })
+                  : t("calendar.range", { from: shortDay(i.startsOn, locale), to: shortDay(i.endsOn, locale) })
+                : shortDay(i.startsOn, locale);
+            const timed = i.kind === "event" || i.kind === "ptm" || Boolean(i.startsAt);
+            const line = [days, timed ? timeWords(i, t, locale) : null].filter(Boolean).join(" · ");
+            return (
+              <Row
+                key={i.key}
+                first={n === 0}
+                icon={KIND_ICON[i.kind]}
+                tint={kindTint(c, i.kind)}
+                soft={kindSoft(c, i.kind)}
+                title={i.title}
+                line={line}
+                label={[i.title, line].join(". ")}
+                onPress={open}
+                right={when.n <= 1 && i.startsOn >= today ? <Chip label={t(when.key, { n: when.n })} color={c.brand} solid={when.n === 0} /> : null}
+              />
+            );
+          })
+        ) : (
+          <Row first icon="calendar-outline" tint={c.mutedForeground} soft={c.muted} title={t("calendar.nothingSoon")} onPress={open} />
+        )}
       </Box>
     </View>
   );

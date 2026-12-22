@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { getLocale } from "../i18n";
 import { api } from "./api";
 import { brand } from "./brand";
+import { linkFor } from "./calendar";
 import { prefs } from "./prefs";
 import { refreshUnread } from "./unread";
 
@@ -69,12 +70,8 @@ export function usePush(membershipId: string | null) {
     if (!supported) return;
     const open = (data: Record<string, unknown> | undefined) => {
       void refreshUnread();
-      if (typeof data?.noticeId === "string") router.push({ pathname: "/notice/[id]", params: { id: data.noticeId } });
-      else if (typeof data?.sheetId === "string") router.push({ pathname: "/marks/[id]", params: { id: data.sheetId } });
-      else if (typeof data?.examId === "string")
-        router.push({ pathname: "/exams", params: typeof data.studentId === "string" ? { studentId: data.studentId } : {} });
-      else if (data?.kind === "fee_receipt" || data?.kind === "fee_reminder")
-        router.push({ pathname: "/fees", params: typeof data.studentId === "string" ? { studentId: data.studentId } : {} });
+      const to = linkFor(data);
+      if (to) router.push(to);
     };
     // a tap that opened the app from closed
     void Notifications.getLastNotificationResponseAsync().then((r) => r && open(r.notification.request.content.data));

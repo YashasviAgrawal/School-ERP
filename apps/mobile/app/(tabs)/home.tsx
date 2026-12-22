@@ -8,7 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, SectionLabel, TextButton } from "../../src/components/kit";
 import { NoticeRow } from "../../src/components/notice-row";
 import { SwitchSchool } from "../../src/components/switch-school";
-import { FamilyToday, RequestsCard, StaffToday, TeacherToday } from "../../src/components/today";
+import { ComingUp, FamilyToday, RequestsCard, StaffToday, TeacherToday } from "../../src/components/today";
 import { Avatar, Note, RolePill } from "../../src/components/ui";
 import { useT, type Key, type T } from "../../src/i18n";
 import { pickChild, useChildren } from "../../src/lib/children";
@@ -107,6 +107,7 @@ function HomeFor({ me }: { me: Me }) {
 
         {kind === "staff" ? <StaffToday me={me} pull={pull} /> : null}
         {kind === "staff" ? <RequestsCard me={me} pull={pull} /> : null}
+        <ComingUp me={me} child={kids.picked} pull={pull} />
 
         {postsDiary ? (
           <Pressable
