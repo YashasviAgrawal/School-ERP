@@ -25,6 +25,7 @@ import { TimetableModule } from "./timetable/timetable.controller";
 import { SyllabusModule } from "./syllabus/syllabus.controller";
 import { CalendarModule } from "./calendar/calendar.controller";
 import { CoverModule } from "./cover/cover.controller";
+import { LinkChildModule } from "./link-child/link-child.controller";
 import { ExamsModule } from "./exams/exams.controller";
 import { FeesModule } from "./fees/fees.controller";
 import { AccessLogModule } from "./privacy/access-log.service";
@@ -78,6 +79,7 @@ import { RequestsModule } from "./requests/requests.controller";
     ExamsModule,
     CalendarModule,
     CoverModule,
+    LinkChildModule,
     FeesModule,
     RequestsModule,
     AccessLogModule,

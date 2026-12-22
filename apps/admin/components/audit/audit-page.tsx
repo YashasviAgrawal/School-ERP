@@ -491,6 +491,15 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
           {who}
         </>
       );
+    case "guardian.link": {
+      const rel = RELATION_LABEL[a.relation as keyof typeof RELATION_LABEL]?.toLowerCase() ?? "parent";
+      return (
+        <>
+          linked themselves to {who} in the app as {rel}
+          {str(a.confirmedBy) ? <>, with the code sent to {str(a.confirmedBy)}</> : null}
+        </>
+      );
+    }
     case "guardian.add":
     case "guardian.update":
     case "guardian.remove": {

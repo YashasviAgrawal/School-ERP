@@ -69,6 +69,8 @@ const Env = z.object({
   SMS_DLT_FEE_TEMPLATE_ID: z.string().default("1107000000000000003"),
   /** the DLT template for "<school> received Rs <amount> for <child>. Receipt <number>. Thank you." */
   SMS_DLT_RECEIPT_TEMPLATE_ID: z.string().default("1107000000000000004"),
+  /** the DLT template for "<code> is the code to let <name> (<number>) see <child>'s records at <school> in the school app. Share it only with them. It works for 10 minutes." */
+  SMS_DLT_LINK_TEMPLATE_ID: z.string().default("1107000000000000005"),
   SMS_SENDER_ID: z.string().default("SCHERP"),
   /** push: "console" logs the message (development); "expo" sends through Expo's push service */
   PUSH_DRIVER: z.enum(["console", "expo"]).default("console"),

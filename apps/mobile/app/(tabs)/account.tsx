@@ -112,6 +112,9 @@ function AccountFor({ me }: { me: Me }) {
         {me.role.audience === "parent" ? (
           <Row icon="shield-checkmark-outline" title={t("account.privacy")} hint={t("account.privacyHint")} onPress={() => router.push("/privacy")} divider />
         ) : null}
+        {me.role.audience === "parent" ? (
+          <Row icon="person-add-outline" title={t("account.linkChild")} hint={t("account.linkChildHint")} onPress={() => router.push("/link-child")} divider />
+        ) : null}
         {me.otherMemberships > 0 ? (
           <Row icon="swap-horizontal" title={t("account.switch", { n: me.otherMemberships + 1 })} onPress={() => setSwitching(true)} divider />
         ) : null}

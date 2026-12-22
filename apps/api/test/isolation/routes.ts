@@ -253,6 +253,12 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/notices/:id/receipts": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/{notice}/receipts" } },
   "GET /api/v2/my/children": { kind: "self", why: "The signed-in parent's own children (or the student themselves) in the token's school." },
   "GET /api/v2/my/notices": { kind: "self", why: "The signed-in person's own notice receipts in the token's school." },
+  "GET /api/v2/my/link-child/schools": { kind: "self", why: "Open schools' names, codes and cities, the details a school gives families to find it; nothing of any school's records." },
+  "POST /api/v2/my/link-child": {
+    kind: "self",
+    why: "A parent's own request to link a child at another school, named by its public code: the child is found only by admission number and date of birth (five misses an hour), and nothing is linked until the code sent to the parent on record there comes back (link-child.test.ts).",
+  },
+  "POST /api/v2/my/link-child/:id/confirm": { kind: "school", probe: { method: "POST", path: "/api/v2/my/link-child/{absence}/confirm", body: { code: "123456" } } },
   "GET /api/v2/my/notices/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/my/notices/{notice}" } },
   "POST /api/v2/my/notices/:id/acknowledge": { kind: "school", probe: { method: "POST", path: "/api/v2/my/notices/{notice}/acknowledge" } },
   "GET /api/v2/notifications": { kind: "self", why: "The signed-in person's own inbox in the token's school." },
