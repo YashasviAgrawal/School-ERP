@@ -35,10 +35,17 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Dashboard: today's attendance and the set-up checklist | ✅ | The rest of the design's admin dashboard ("today's attendance %, pending requests and the setup checklist"): **In school today** with registers marked, absent, late or on leave and registers to mark; **Getting the school ready**, the design's nine set-up steps with a progress bar, required steps marked, each ticking itself from the school's data and linking to its page |
 | X | The app's bottom bar, as the design lays it out | ✅ | Parents: **Home, Diary, Results, Requests, More**; students the same without Requests; teachers: **Home, My classes, Timetable, Requests, More**. New **My classes** (each section with today's register, Attendance, Homework, Marks, Tests). **More** lists Notices and Alerts with unread counts and the other pages; a bell on Home opens Alerts |
 | X | Reports and the design's menu groups | ✅ | The admin menu is grouped as the design lays it out: **Students, Staff, Academics, Communication, Reports, Settings** (with Fees, its later module, before Reports). **Reports** has a page of every report the person may open and a new school-wide **Attendance report** (`GET /attendance/report`, with an Excel export of sections and the students below 75%) |
+| X | Teacher Home: Quick actions after today, as the design orders it | ✅ | **Post to the diary** and **Write a notice** under a **Quick actions** heading right after the registers, roll call and marks (the design: pending, today's periods, quick actions), before Coming up; both buttons now have spoken names |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-23 · App — the teacher's quick actions where the design puts them
+
+- **Why:** the design's teacher Home: "1. Pending: attendance not marked, marks entry open, requests to approve. 2. Today's periods. 3. Quick actions: Post homework, Send notice." The two actions sat below **Coming up**, without a heading.
+- **Change:** **Post to the diary** and **Write a notice** now sit under **Quick actions** (Hindi: झटपट काम) straight after the teacher's registers, roll call and marks, then **Coming up**. Office staff who may write notices get the same heading; families see none. Each button's spoken name is its title and hint, so a screen reader doesn't read the icon.
+- **Checked:** app tests (120); browser check (iPhone 13, the app on the web): the teacher's Home reads Today's periods, then Quick actions, then Coming up; both buttons are named by title and hint and open their forms; a parent's Home has no Quick actions. No console errors.
 
 ### 2026-12-23 · Admin panel — Reports, and the menu as the design groups it
 

@@ -114,43 +114,57 @@ function HomeFor({ me }: { me: Me }) {
 
         {kind === "staff" ? <StaffToday me={me} pull={pull} /> : null}
         {kind === "staff" ? <RequestsCard me={me} pull={pull} /> : null}
+        {/* the design's teacher Home: pending, today's periods, then the quick actions */}
+        {postsDiary || (hasNotices && canWriteNotices(me)) ? (
+          <View style={{ gap: 10 }}>
+            <SectionLabel>{t("home.quick")}</SectionLabel>
+            {postsDiary ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${t("home.diary")}. ${t("home.diaryHint")}`}
+                onPress={() => router.push("/homework-new")}
+                style={({ pressed }) => [
+                  styles.write,
+                  { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl, opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <View style={[styles.writeIcon, { backgroundColor: c.info, borderRadius: radius.lg }]}>
+                  <Ionicons name="book" size={20} color="#fff" />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("home.diary")}</Text>
+                  <Text style={[font.small, { color: c.mutedForeground }]}>{t("home.diaryHint")}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
+              </Pressable>
+            ) : null}
+
+            {hasNotices && canWriteNotices(me) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${t("home.write")}. ${t(me.permissions["notices.send_school"] ? "home.writeHintSchool" : "home.writeHint")}`}
+                onPress={() => router.push("/notice/new")}
+                style={({ pressed }) => [
+                  styles.write,
+                  { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl, opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <View style={[styles.writeIcon, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
+                  <Ionicons name="create" size={20} color={c.brandForeground} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("home.write")}</Text>
+                  <Text style={[font.small, { color: c.mutedForeground }]}>
+                    {t(me.permissions["notices.send_school"] ? "home.writeHintSchool" : "home.writeHint")}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
         <ComingUp me={me} child={kids.picked} pull={pull} />
-
-        {postsDiary ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/homework-new")}
-            style={({ pressed }) => [styles.write, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl, opacity: pressed ? 0.85 : 1 }]}
-          >
-            <View style={[styles.writeIcon, { backgroundColor: c.info, borderRadius: radius.lg }]}>
-              <Ionicons name="book" size={20} color="#fff" />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("home.diary")}</Text>
-              <Text style={[font.small, { color: c.mutedForeground }]}>{t("home.diaryHint")}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
-          </Pressable>
-        ) : null}
-
-        {hasNotices && canWriteNotices(me) ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/notice/new")}
-            style={({ pressed }) => [styles.write, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl, opacity: pressed ? 0.85 : 1 }]}
-          >
-            <View style={[styles.writeIcon, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
-              <Ionicons name="create" size={20} color={c.brandForeground} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("home.write")}</Text>
-              <Text style={[font.small, { color: c.mutedForeground }]}>
-                {t(me.permissions["notices.send_school"] ? "home.writeHintSchool" : "home.writeHint")}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
-          </Pressable>
-        ) : null}
 
         {hasNotices ? (
           <View style={{ gap: 10 }}>
