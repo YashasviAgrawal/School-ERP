@@ -35,17 +35,26 @@ import { listWorkbook } from "../people/excel";
 import { registersCovered } from "../cover/cover.service";
 import { type SchoolCalendar, type Session, addDays, loadCalendar } from "../timetable/calendar";
 import { myStudent } from "../timetable/family";
+import { missedByDay, missedOn, sectionSlotsOn } from "./periods";
 
 /** Every minute: tell parents of absences that have settled for a few minutes. */
 export const ABSENCE_ALERTS_JOB = "attendance-alerts";
 
-/** coverIds: who marks it today for an absent class teacher */
-type SectionInfo = { id: string; classId: string; label: string; classTeacher: string | null; classTeacherIds: string[]; coverIds: string[] };
-type Pupil = { id: string; name: string; admissionNo: string; rollNo: number | null; photoKey: string | null };
+/** coverIds: who marks it today for an absent class teacher; periodAttendance: the class also takes every period */
+export type SectionInfo = {
+  id: string;
+  classId: string;
+  label: string;
+  classTeacher: string | null;
+  classTeacherIds: string[];
+  coverIds: string[];
+  periodAttendance: boolean;
+};
+export type Pupil = { id: string; name: string; admissionNo: string; rollNo: number | null; photoKey: string | null };
 type Mark = { status: AttendanceStatus; note: string | null };
 
-const zero = (): Counts => ({ present: 0, absent: 0, late: 0, leave: 0, total: 0 });
-const tally = (statuses: Iterable<AttendanceStatus>): Counts => {
+export const zero = (): Counts => ({ present: 0, absent: 0, late: 0, leave: 0, total: 0 });
+export const tally = (statuses: Iterable<AttendanceStatus>): Counts => {
   const c = zero();
   for (const s of statuses) {
     c[s] += 1;
@@ -53,7 +62,7 @@ const tally = (statuses: Iterable<AttendanceStatus>): Counts => {
   }
   return c;
 };
-const dayCounts = (d: { present: number; absent: number; late: number; leave: number }): Counts => ({
+export const dayCounts = (d: { present: number; absent: number; late: number; leave: number }): Counts => ({
   present: d.present,
   absent: d.absent,
   late: d.late,
@@ -61,7 +70,7 @@ const dayCounts = (d: { present: number; absent: number; late: number; leave: nu
   total: d.present + d.absent + d.late + d.leave,
 });
 const byRoll = (a: Pupil, b: Pupil) => (a.rollNo ?? 1e9) - (b.rollNo ?? 1e9) || a.name.localeCompare(b.name);
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 /** "Wed, 16 Dec" */
 export const shortDay = (date: string) =>
   new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
@@ -92,11 +101,18 @@ export class AttendanceService implements OnModuleInit {
     private readonly notify: NotifyService,
   ) {}
 
+  /** Other alerts that go out on the same minute's sweep (missed periods). */
+  private readonly sweeps: (() => Promise<number>)[] = [];
+
   onModuleInit() {
     processor("platform", ABSENCE_ALERTS_JOB, () => this.sendAlerts());
   }
 
-  private run<T>(c: SchoolCtx, fn: (tx: Tx) => Promise<T>) {
+  alsoEveryMinute(fn: () => Promise<number>) {
+    this.sweeps.push(fn);
+  }
+
+  run<T>(c: SchoolCtx, fn: (tx: Tx) => Promise<T>) {
     return this.db.school(c.who.schoolId, fn, { userId: c.who.userId });
   }
 
@@ -104,13 +120,13 @@ export class AttendanceService implements OnModuleInit {
   // Who may see and mark which registers
   // -------------------------------------------------------------------------
 
-  private async schoolToday(tx: Tx, schoolId: string) {
+  async schoolToday(tx: Tx, schoolId: string) {
     const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { timezone: true } });
     return todayIn(school.timezone);
   }
 
   /** null: every section; otherwise the sections this member teaches, and any register they mark today as cover. */
-  private async readable(tx: Tx, c: SchoolCtx): Promise<string[] | null> {
+  async readable(tx: Tx, c: SchoolCtx): Promise<string[] | null> {
     if (scopeOf(c.who, "attendance.view") === "all" || scopeOf(c.who, "attendance.mark") === "all" || can(c.who, "attendance.edit_past")) return null;
     const [taught, covered] = await Promise.all([
       assignedSectionIds(tx, c.who.schoolId, c.who.membershipId),
@@ -135,13 +151,13 @@ export class AttendanceService implements OnModuleInit {
     return date === cal.today ? this.marksToday(c, s) : can(c.who, "attendance.edit_past");
   }
 
-  private async section(tx: Tx, c: SchoolCtx, session: Session, id: string): Promise<SectionInfo> {
+  async section(tx: Tx, c: SchoolCtx, session: Session, id: string): Promise<SectionInfo> {
     if (!UUID.test(id)) throw Errors.notFound("Section");
     const today = await this.schoolToday(tx, c.who.schoolId);
     const s = await tx.section.findFirst({
       where: { id, schoolId: c.who.schoolId, class: { sessionId: session.id } },
       include: {
-        class: { select: { name: true } },
+        class: { select: { name: true, periodAttendance: true } },
         assignments: { where: { kind: "class_teacher" }, include: { membership: { select: { id: true, user: { select: { name: true } } } } } },
         covers: { where: { periodNo: 0, date: dayDate(today)! }, select: { coverId: true } },
       },
@@ -155,6 +171,7 @@ export class AttendanceService implements OnModuleInit {
       classTeacher: s.assignments[0]?.membership.user.name ?? null,
       classTeacherIds: s.assignments.map((a) => a.membership.id),
       coverIds: s.covers.map((x) => x.coverId),
+      periodAttendance: s.class.periodAttendance,
     };
   }
 
@@ -163,7 +180,7 @@ export class AttendanceService implements OnModuleInit {
    * section who had joined by then, and anyone already marked in it that day
    * (a student who has since moved section or left).
    */
-  private async pupils(tx: Tx, schoolId: string, sessionId: string, sectionId: string, date: string, marked: string[]): Promise<Pupil[]> {
+  async pupils(tx: Tx, schoolId: string, sessionId: string, sectionId: string, date: string, marked: string[]): Promise<Pupil[]> {
     const on = dayDate(date)!;
     const enrolled = await tx.enrolment.findMany({
       where: {
@@ -193,11 +210,11 @@ export class AttendanceService implements OnModuleInit {
     return out.sort(byRoll);
   }
 
-  private photoUrl(key: string | null) {
+  photoUrl(key: string | null) {
     return key ? this.store.signDownload(key, { inline: true, expiresInSec: 15 * 60 }) : Promise.resolve(null);
   }
 
-  private checkDate(date: string) {
+  checkDate(date: string) {
     if (!IsoDate.safeParse(date).success) throw Errors.validation("Use a date like 2026-12-16.");
   }
 
@@ -232,7 +249,7 @@ export class AttendanceService implements OnModuleInit {
     });
     const leaveOf = new Map(leaves.map((l) => [l.studentId, l]));
     return {
-      section: { id: s.id, label: s.label, classTeacher: s.classTeacher },
+      section: { id: s.id, label: s.label, classTeacher: s.classTeacher, periodAttendance: s.periodAttendance },
       date,
       today: cal.today,
       state,
@@ -414,7 +431,7 @@ export class AttendanceService implements OnModuleInit {
   }
 
   /** Each student's guardians who can sign in to the school (their membership works). */
-  private async parentsOf(tx: Tx, schoolId: string, studentIds: string[]) {
+  async parentsOf(tx: Tx, schoolId: string, studentIds: string[]) {
     const links = await tx.studentGuardian.findMany({ where: { schoolId, studentId: { in: studentIds } }, select: { studentId: true, userId: true } });
     const working = new Set(
       (
@@ -447,6 +464,13 @@ export class AttendanceService implements OnModuleInit {
         sent += await this.alertSchool(row.school_id);
       } catch (e) {
         this.log.error(`school ${row.school_id}: absence alerts not sent: ${(e as Error).message}`);
+      }
+    }
+    for (const sweep of this.sweeps) {
+      try {
+        sent += await sweep();
+      } catch (e) {
+        this.log.error(`missed-period alerts not sent: ${(e as Error).message}`);
       }
     }
     return { schools: due.length, sent };
@@ -528,7 +552,7 @@ export class AttendanceService implements OnModuleInit {
       const sections = await tx.section.findMany({
         where: { schoolId, class: { sessionId: session.id }, ...(allowed ? { id: { in: allowed } } : {}) },
         include: {
-          class: { select: { name: true, position: true } },
+          class: { select: { name: true, position: true, periodAttendance: true } },
           assignments: { where: { kind: "class_teacher" }, include: { membership: { select: { id: true, user: { select: { name: true } } } } } },
           covers: { where: { periodNo: 0, date: dayDate(cal.today)! }, select: { coverId: true } },
         },
@@ -560,9 +584,24 @@ export class AttendanceService implements OnModuleInit {
             classTeacher: s.assignments[0]?.membership.user.name ?? null,
             classTeacherIds: s.assignments.map((a) => a.membership.id),
             coverIds: on === cal.today ? s.covers.map((x) => x.coverId) : [],
+            periodAttendance: s.class.periodAttendance,
           },
         ]),
       );
+      // classes that take every period: the day's periods and the rolls taken
+      const periodWise = sections.filter((s) => s.class.periodAttendance && cal.state(s.classId, on).state === "open");
+      const periodsOf = new Map<string, { taken: number; total: number }>();
+      if (periodWise.length) {
+        const rolls = await tx.periodRoll.groupBy({
+          by: ["sectionId"],
+          where: { schoolId, date: dayDate(on)!, sectionId: { in: periodWise.map((s) => s.id) } },
+          _count: { _all: true },
+        });
+        for (const s of periodWise) {
+          const slots = await sectionSlotsOn(tx, schoolId, cal, s, on);
+          periodsOf.set(s.id, { taken: rolls.find((r) => r.sectionId === s.id)?._count._all ?? 0, total: slots.length });
+        }
+      }
       const totals = { ...zero(), sections: sections.length, marked: 0, open: 0 };
       const rows = sections.map((sec): SectionDay => {
         const s = info.get(sec.id)!;
@@ -585,6 +624,7 @@ export class AttendanceService implements OnModuleInit {
           markedBy: d?.markedByName ?? null,
           counts,
           canMark: this.mayEdit(c, s, cal, on),
+          periods: periodsOf.get(sec.id) ?? null,
         };
       });
       const streaks = await this.streaks(
@@ -604,7 +644,15 @@ export class AttendanceService implements OnModuleInit {
         streak: streaks.get(r.studentId) ?? 0,
         alerted: r.status === "absent" && !!r.alertedAt,
       }));
-      return { date: on, today: cal.today, sections: rows, totals, absentees };
+      const missed = periodWise.length
+        ? await missedOn(
+            tx,
+            schoolId,
+            on,
+            periodWise.map((s) => s.id),
+          )
+        : [];
+      return { date: on, today: cal.today, sections: rows, totals, absentees, missed };
     });
   }
 
@@ -788,6 +836,7 @@ export class AttendanceService implements OnModuleInit {
       };
       const days = this.monthDays(cal, me.section.classId, m);
       const events = await this.monthEvents(c, tx, session.id, me.section, m);
+      const missed = await missedByDay(tx, schoolId, me.id, `${m}-01`, lastOfMonth(m));
       const openInMonth = days.filter((d) => d.state === "open").map((d) => d.date);
       const yearOpen = [...rec.keys()].filter((d) => cal.state(me.section!.classId, d).state === "open");
       return {
@@ -795,7 +844,7 @@ export class AttendanceService implements OnModuleInit {
         month: m,
         days: days.map((d) => {
           const r = rec.get(d.date);
-          return { ...d, marked: !!r, status: r?.status ?? null, note: r?.note ?? null, events: events.get(d.date) ?? [] };
+          return { ...d, marked: !!r, status: r?.status ?? null, note: r?.note ?? null, events: events.get(d.date) ?? [], missed: missed.get(d.date) ?? [] };
         }),
         summary: counts(openInMonth),
         year: counts(yearOpen),

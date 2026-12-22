@@ -31,7 +31,7 @@ import { addDays, clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } fro
 import { dueWords, postedToday, splitHomework } from "../lib/lessons";
 import { countdown, isFresh, splitExams, splitTests, testMark } from "../lib/marks";
 import { homeKind, seesRequests } from "../lib/home-features";
-import { type DayEntry, nowAndNext, withCovers } from "../lib/periods";
+import { type DayEntry, nowAndNext, rollRows, withCovers } from "../lib/periods";
 import { KIND_KEY } from "../lib/requests";
 import { useFetch } from "../lib/use-fetch";
 import { font, useTheme } from "../theme";
@@ -122,6 +122,8 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
     : { periods: [], registers: new Map<string, string>() };
   const { sorted, current, next } = nowAndNext(today);
   const away = week.data?.awayToday;
+  const rolls = marks && week.data ? rollRows(week.data.rolls, today) : [];
+  const rollNow = current ? rolls.find((r) => r.sectionId === current.section.id && r.periodNo === current.periodNo) : undefined;
 
   return (
     <>
@@ -168,6 +170,42 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
                     !s.marked && open ? (
                       <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
                         <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.mark")}</Text>
+                      </View>
+                    ) : null
+                  }
+                />
+              );
+            })}
+          </Box>
+        </View>
+      ) : null}
+
+      {rolls.length > 0 ? (
+        <View style={{ gap: 10 }}>
+          <SectionLabel>{`${t("today.rolls")} · ${rolls.filter((r) => r.taken).length}/${rolls.length}`}</SectionLabel>
+          <Box padded={false}>
+            {rolls.map((r, i) => {
+              const state = r.taken ? (r.missing ? t("today.rollMissing", { n: r.missing }) : t("today.rollTaken")) : t("today.rollNotTaken");
+              const line = [r.coverFor ? t("today.coverFor", { name: r.coverFor }) : null, r.subject, r.starts ? clockLabel(r.starts, locale) : null, state]
+                .filter(Boolean)
+                .join(" · ");
+              const title = t("today.rollTitle", { no: r.periodNo, section: r.section });
+              const now = r === rollNow;
+              return (
+                <Row
+                  key={`${r.sectionId}:${r.periodNo}`}
+                  first={i === 0}
+                  icon={r.taken ? "checkmark-circle" : "people-outline"}
+                  tint={r.taken ? c.success : now ? c.brand : c.warning}
+                  soft={r.taken ? c.successSoft : now ? c.accent : c.warningSoft}
+                  title={title}
+                  line={line}
+                  label={`${title}. ${line}`}
+                  onPress={() => router.push({ pathname: "/roll", params: { sectionId: r.sectionId, periodNo: String(r.periodNo) } })}
+                  right={
+                    !r.taken ? (
+                      <View style={[styles.pill, { backgroundColor: now ? c.brand : c.muted, borderRadius: radius.lg }]}>
+                        <Text style={{ color: now ? c.brandForeground : c.foreground, fontWeight: "700", fontSize: 13 }}>{t("today.takeRoll")}</Text>
                       </View>
                     ) : null
                   }

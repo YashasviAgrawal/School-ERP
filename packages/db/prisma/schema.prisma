@@ -546,16 +546,18 @@ model AcademicSession {
 
 /// A class in one year ("Class 6", "UKG"), in the school's order.
 model SchoolClass {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  schoolId       String   @map("school_id") @db.Uuid
-  sessionId      String   @map("session_id") @db.Uuid
-  name           String
+  id               String   @id @default(uuid(7)) @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  sessionId        String   @map("session_id") @db.Uuid
+  name             String
   /// the school's order: Nursery first, Class 12 last
-  position       Int      @default(0)
+  position         Int      @default(0)
   /// the wing whose bell timings it follows (none: the school's first wing)
-  bellScheduleId String?  @map("bell_schedule_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  bellScheduleId   String?  @map("bell_schedule_id") @db.Uuid
+  /// attendance is taken every period as well as the morning register (senior classes)
+  periodAttendance Boolean  @default(false) @map("period_attendance")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   session      AcademicSession  @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
   sections     Section[]
@@ -590,6 +592,7 @@ model Section {
   timetable   TimetableSlot[]
   covers      PeriodCover[]
   attendance  AttendanceDay[]
+  periodRolls PeriodRoll[]
   lessonLogs  LessonLog[]
   homework    Homework[]
   markSheets  MarkSheet[]
@@ -729,6 +732,7 @@ model Student {
   documents    StudentDocument[]
   certificates Certificate[]
   attendance   AttendanceRecord[]
+  periodMarks  PeriodMark[]
   marks        Mark[]
   reportCards  ReportCard[]
   feeHeads     FeeStudentHead[]
@@ -1350,6 +1354,56 @@ model AttendanceRecord {
   @@index([schoolId, sectionId, date])
   @@index([schoolId, dayId])
   @@map("attendance_records")
+}
+
+/// One period's roll call in a class that takes attendance every period: who took it, when, and the counts.
+model PeriodRoll {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  sectionId   String    @map("section_id") @db.Uuid
+  date        DateTime  @db.Date
+  periodNo    Int       @map("period_no")
+  /// what the timetable had then ("Maths", "Library"), as it was when the roll was taken
+  subject     String?
+  present     Int       @default(0)
+  absent      Int       @default(0)
+  late        Int       @default(0)
+  leave       Int       @default(0)
+  takenBy     String?   @map("taken_by") @db.Uuid
+  takenByName String?   @map("taken_by_name")
+  takenAt     DateTime  @default(now()) @map("taken_at") @db.Timestamptz(3)
+  changedAt   DateTime? @map("changed_at") @db.Timestamptz(3)
+
+  section Section      @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  marks   PeriodMark[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, sectionId, date, periodNo])
+  @@index([schoolId, date])
+  @@map("period_rolls")
+}
+
+/// A student who wasn't there for a period (absent, late or on leave); everyone else on the roll was.
+model PeriodMark {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  schoolId  String           @map("school_id") @db.Uuid
+  rollId    String           @map("roll_id") @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  date      DateTime         @db.Date
+  periodNo  Int              @map("period_no")
+  status    AttendanceStatus
+  markedAt  DateTime         @default(now()) @map("marked_at") @db.Timestamptz(3)
+  /// when the parents were told the child missed the period after being there in the morning (once)
+  alertedAt DateTime?        @map("alerted_at") @db.Timestamptz(3)
+
+  roll    PeriodRoll @relation(fields: [schoolId, rollId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  student Student    @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, rollId, studentId])
+  @@index([schoolId, studentId, date])
+  @@index([schoolId, date, status])
+  @@map("period_marks")
 }
 
 // ---------------------------------------------------------------- Module 8: syllabus, pacing, the daily log and homework

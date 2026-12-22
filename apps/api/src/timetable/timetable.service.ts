@@ -28,6 +28,7 @@ import { currentSession } from "../academics/academics.service";
 import { Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school-ctx";
 import { DB, type Db, type Tx } from "../db/db.module";
+import { rollsToday } from "../attendance/periods";
 import { type SchoolCalendar, type Session, type Wing, loadCalendar, loadWings } from "./calendar";
 import { myStudent } from "./family";
 
@@ -589,6 +590,7 @@ export class TimetableService {
         const week = await this.weekOf(tx, schoolId, { membershipId: c.who.membershipId, name: me.user.name });
         const closed = cal.holidays.find((h) => h.startsOn <= cal.today && cal.today <= h.endsOn && !h.classIds.length);
         const { covers, awayToday } = await this.coverToday(tx, schoolId, cal, c.who.membershipId, week.entries);
+        const rolls = c.who.modules.includes("attendance") && !awayToday ? await rollsToday(tx, schoolId, cal, c.who.membershipId) : [];
         return {
           kind: "teacher",
           title: me.user.name,
@@ -600,6 +602,7 @@ export class TimetableService {
           closedToday: closed?.title ?? (week.days.includes(todayDay) ? null : `${DAY_NAMES[todayDay - 1]} is not a school day`),
           covers,
           awayToday,
+          rolls,
         };
       }
       const child = await myStudent(tx, c, cal.session.id, studentId);
@@ -618,6 +621,7 @@ export class TimetableService {
         closedToday: today.state === "holiday" || today.state === "off" ? today.reason : null,
         covers: [],
         awayToday: null,
+        rolls: [],
       };
     });
   }

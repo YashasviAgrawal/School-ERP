@@ -10,6 +10,7 @@ import { formatTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ErrorState, RequirePermission } from "../page-state";
+import { PeriodsCard } from "./periods-card";
 import { CountsBar, DateNav, MARK, longDay } from "./shared";
 
 export function RegisterPage({ sectionId }: { sectionId: string }) {
@@ -275,6 +276,8 @@ function RegisterView({ sectionId }: { sectionId: string }) {
               {r.marked.changedAt ? `, last changed at ${formatTime(r.marked.changedAt)}` : ""}.
             </p>
           )}
+
+          {r.section.periodAttendance && <PeriodsCard sectionId={sectionId} date={r.date} version={r.marked ? (r.marked.changedAt ?? r.marked.at) : null} />}
         </div>
       )}
 

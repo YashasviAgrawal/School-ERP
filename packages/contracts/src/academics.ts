@@ -124,6 +124,8 @@ export const ClassView = z.object({
   id: z.uuid(),
   name: z.string(),
   position: z.number().int(),
+  /** attendance is taken every period as well as the morning register */
+  periodAttendance: z.boolean(),
   sections: z.array(SectionView),
   subjects: z.array(ClassSubjectView),
 });
@@ -152,7 +154,12 @@ export const CreateClass = z.object({
   subjectIds: z.array(z.uuid()).max(40).default([]),
 });
 export type CreateClass = z.input<typeof CreateClass>;
-export const UpdateClass = z.object({ name: Name("class name").optional(), position: z.number().int().min(0).max(1000).optional() });
+export const UpdateClass = z.object({
+  name: Name("class name").optional(),
+  position: z.number().int().min(0).max(1000).optional(),
+  /** take attendance every period as well as the morning register */
+  periodAttendance: z.boolean().optional(),
+});
 export type UpdateClass = z.infer<typeof UpdateClass>;
 export const ReorderClasses = z.object({ classIds: z.array(z.uuid()).min(1).max(100) });
 export type ReorderClasses = z.infer<typeof ReorderClasses>;

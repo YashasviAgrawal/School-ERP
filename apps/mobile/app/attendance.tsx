@@ -8,6 +8,7 @@ import { BackButton, Button, Note, Screen } from "../src/components/ui";
 import { useLocale, useT } from "../src/i18n";
 import { STATUSES, STATUS_KEY, STATUS_LETTER, statusColor, statusSoft } from "../src/lib/attendance";
 import { dayTitle, indiaDate, monthTitle, shiftMonth, weekday } from "../src/lib/format";
+import { periodsText } from "../src/lib/periods";
 import { useFetch } from "../src/lib/use-fetch";
 import { font, useTheme } from "../src/theme";
 
@@ -100,9 +101,11 @@ export default function AttendanceScreen() {
                   ))}
                   <Legend color={c.mutedForeground} label={t("cal.holiday")} hollow />
                   {d.days.some((x) => x.events.length) ? <Legend color={c.brand} label={t("cal.eventLegend")} square /> : null}
+                  {d.days.some((x) => x.missed.length) ? <Legend color={c.danger} label={t("cal.missedLegend")} dash /> : null}
                 </View>
               </Box>
 
+              <Missed d={d} />
               <Events d={d} today={today} />
               <Away d={d} />
             </>
@@ -130,15 +133,15 @@ function Arrow({ icon, label, disabled, onPress }: { icon: "chevron-back" | "che
   );
 }
 
-function Legend({ color, label, hollow, square }: { color: string; label: string; hollow?: boolean; square?: boolean }) {
+function Legend({ color, label, hollow, square, dash }: { color: string; label: string; hollow?: boolean; square?: boolean; dash?: boolean }) {
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
       <View
         style={{
-          width: 9,
-          height: 9,
-          borderRadius: square ? 2 : 5,
+          width: dash ? 12 : 9,
+          height: dash ? 3 : 9,
+          borderRadius: square || dash ? 2 : 5,
           backgroundColor: hollow ? "transparent" : color,
           borderWidth: hollow ? 1.5 : 0,
           borderColor: color,
@@ -171,7 +174,10 @@ function Calendar({ d, today }: { d: MyAttendance; today: string }) {
             const closed = day.state === "holiday" || day.state === "off";
             const isToday = day.date === today;
             const what = s ? t(STATUS_KEY[s]) : day.state === "holiday" ? (day.reason ?? t("cal.holiday")) : day.state === "off" ? t("cal.off") : "";
-            const events = day.events.map((e) => `${t(e.kind === "test" ? "cal.test" : "cal.exam")}: ${e.title}`).join(". ");
+            const events = [
+              ...day.events.map((e) => `${t(e.kind === "test" ? "cal.test" : "cal.exam")}: ${e.title}`),
+              ...(day.missed.length ? [t("cal.missedLine", { list: periodsText(day.missed) })] : []),
+            ].join(". ");
             return (
               <View
                 key={j}
@@ -198,7 +204,9 @@ function Calendar({ d, today }: { d: MyAttendance; today: string }) {
                 >
                   {n}
                 </Text>
-                {s === "present" ? (
+                {day.missed.length && s === "present" ? (
+                  <View style={[styles.dash, { backgroundColor: c.danger }]} />
+                ) : s === "present" ? (
                   <View style={[styles.dot, { backgroundColor: c.success }]} />
                 ) : s ? (
                   <Text style={{ fontSize: 9, fontWeight: "800", color: statusColor(c, s) }}>{t(STATUS_LETTER[s])}</Text>
@@ -247,6 +255,39 @@ function Events({ d, today }: { d: MyAttendance; today: string }) {
             </View>
           );
         })}
+      </Box>
+    </View>
+  );
+}
+
+/** Days the child was at the morning register but missed a period (classes that take attendance every period). */
+function Missed({ d }: { d: MyAttendance }) {
+  const t = useT();
+  const locale = useLocale();
+  const { c, radius } = useTheme();
+  const days = d.days.filter((x) => x.missed.length);
+  if (!days.length) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <SectionLabel>{t("cal.missedTitle")}</SectionLabel>
+      <Box padded={false}>
+        {days.map((x, i) => (
+          <View
+            key={x.date}
+            accessible
+            accessibilityLabel={`${dayTitle(x.date, locale)}. ${t("cal.missedLine", { list: periodsText(x.missed) })}`}
+            style={[styles.awayRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}
+          >
+            <View style={[styles.eventIcon, { backgroundColor: c.dangerSoft, borderRadius: radius.md }]}>
+              <Ionicons name="time-outline" size={17} color={c.danger} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{dayTitle(x.date, locale)}</Text>
+              <Text style={[font.small, { color: c.mutedForeground }]}>{t("cal.missedLine", { list: periodsText(x.missed) })}</Text>
+            </View>
+            <Chip label={String(x.missed.length)} color={c.danger} />
+          </View>
+        ))}
       </Box>
     </View>
   );
@@ -309,6 +350,7 @@ const styles = StyleSheet.create({
   cell: { flex: 1, aspectRatio: 1 },
   day: { alignItems: "center", justifyContent: "center", gap: 2 },
   dot: { width: 5, height: 5, borderRadius: 3 },
+  dash: { width: 12, height: 3, borderRadius: 2 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 14, justifyContent: "center" },
   awayRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
   event: { position: "absolute", top: 4, right: 4, width: 6, height: 6, borderRadius: 2 },

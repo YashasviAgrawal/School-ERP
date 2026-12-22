@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpenCheck,
+  Clock3,
   DoorOpen,
   GraduationCap,
   MoreHorizontal,
@@ -106,6 +107,20 @@ function Classes() {
     [ids[i], ids[j]] = [ids[j], ids[i]];
     try {
       await api.put("/academics/classes/order", { classIds: ids });
+      structure.reload();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
+  const setPeriods = async (cls: ClassView, on: boolean) => {
+    try {
+      await api.patch(`/academics/classes/${cls.id}`, { periodAttendance: on });
+      toast.success(
+        on
+          ? `${cls.name} now takes attendance every period. Each period's teacher takes the roll in the app.`
+          : `${cls.name} takes attendance once a day again. Rolls already taken are kept.`,
+      );
       structure.reload();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -231,6 +246,7 @@ function Classes() {
                 onRename={() => setDialog({ kind: "class", cls })}
                 onDelete={() => setDialog({ kind: "delete-class", cls })}
                 onMove={(by) => void move(cls, by)}
+                onPeriods={(on) => void setPeriods(cls, on)}
                 onAddSection={() => setDialog({ kind: "section", cls })}
                 onEditSection={(section) => setDialog({ kind: "section", cls, section })}
                 onDeleteSection={(section) => setDialog({ kind: "delete-section", cls, section })}
@@ -310,6 +326,7 @@ function ClassCard({
   onRename,
   onDelete,
   onMove,
+  onPeriods,
   onAddSection,
   onEditSection,
   onDeleteSection,
@@ -325,6 +342,7 @@ function ClassCard({
   onRename: () => void;
   onDelete: () => void;
   onMove: (by: -1 | 1) => void;
+  onPeriods: (on: boolean) => void;
   onAddSection: () => void;
   onEditSection: (s: SectionView) => void;
   onDeleteSection: (s: SectionView) => void;
@@ -338,7 +356,14 @@ function ClassCard({
           {cls.name.replace(/^Class\s+/i, "").slice(0, 3)}
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-semibold">{cls.name}</h2>
+          <h2 className="flex items-center gap-2 font-semibold">
+            <span className="truncate">{cls.name}</span>
+            {cls.periodAttendance && (
+              <Badge tone="info" className="shrink-0" title="Attendance is taken every period as well as the morning register">
+                Every period
+              </Badge>
+            )}
+          </h2>
           <p className="text-xs text-muted-foreground">
             {pluralize(cls.sections.length, "section")} · {pluralize(students, "student")} · {pluralize(cls.subjects.length, "subject")}
           </p>
@@ -354,7 +379,7 @@ function ClassCard({
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuItem onSelect={onRename}>
                 <Pencil /> Rename
               </DropdownMenuItem>
@@ -366,6 +391,10 @@ function ClassCard({
               </DropdownMenuItem>
               <DropdownMenuItem disabled={last} onSelect={() => onMove(1)}>
                 <ArrowDown /> Move down
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => onPeriods(!cls.periodAttendance)}>
+                <Clock3 /> {cls.periodAttendance ? "Take attendance once a day" : "Take attendance every period"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem tone="danger" onSelect={onDelete}>

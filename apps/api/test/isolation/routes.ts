@@ -327,6 +327,12 @@ export const ROUTES: Record<string, RouteRule> = {
     kind: "school",
     probe: { method: "PUT", path: "/api/v2/attendance/sections/{section}/2026-12-15", body: { marks: [{ studentId: "{student}", status: "late" }] } },
   },
+  "GET /api/v2/attendance/sections/:id/:date/periods": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/2026-12-15/periods" } },
+  "GET /api/v2/attendance/sections/:id/:date/periods/:no": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/2026-12-15/periods/1" } },
+  "PUT /api/v2/attendance/sections/:id/:date/periods/:no": {
+    kind: "school",
+    probe: { method: "PUT", path: "/api/v2/attendance/sections/{section}/2026-12-15/periods/1", body: { marks: [{ studentId: "{student}", status: "absent" }] } },
+  },
   "GET /api/v2/my/attendance": { kind: "school", probe: { method: "GET", path: "/api/v2/my/attendance?studentId={student}" } },
   // syllabus, the daily log and homework (Module 8)
   "GET /api/v2/syllabus": { kind: "school", probe: { method: "GET", path: "/api/v2/syllabus?classId={class}", expect: "no-leak" } },

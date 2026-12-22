@@ -193,7 +193,9 @@ export class RolloverService {
           let target = existing.find((x) => x.name.toLowerCase() === k.name.toLowerCase());
           if (!target) {
             target = {
-              ...(await tx.schoolClass.create({ data: { schoolId, sessionId: to.id, name: k.name, position: k.position } })),
+              ...(await tx.schoolClass.create({
+                data: { schoolId, sessionId: to.id, name: k.name, position: k.position, periodAttendance: k.periodAttendance },
+              })),
               sections: [],
               subjects: [],
               feePlan: null,

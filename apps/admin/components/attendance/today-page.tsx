@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BellRing, CalendarCheck2, CalendarOff, CircleCheck, Clock3, Flame, UserRoundX, Users } from "lucide-react";
-import type { Absentee, AttendanceToday, SectionDay } from "@erp/contracts";
+import { type Absentee, type AttendanceToday, type MissedPeriods, type SectionDay } from "@erp/contracts";
 import { Avatar, Badge, Card, EmptyState, PageHeader, Progress, StatCard, Tooltip, cn, pluralize } from "@erp/ui";
 import { formatTime } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -168,6 +168,22 @@ function Today() {
                 )}
               </Card>
             </section>
+
+            {data.missed.length > 0 && (
+              <section aria-labelledby="missed">
+                <h2 id="missed" className="mb-1 text-sm font-semibold">
+                  Missed a period
+                </h2>
+                <p className="mb-3 text-xs text-muted-foreground">At school for the morning register, but not in a period since.</p>
+                <Card className="overflow-hidden">
+                  <ul className="divide-y">
+                    {data.missed.map((m) => (
+                      <MissedRow key={m.studentId} m={m} date={data.date} />
+                    ))}
+                  </ul>
+                </Card>
+              </section>
+            )}
           </div>
         </div>
       )}
@@ -222,6 +238,19 @@ function SectionCard({ s, date, isToday }: { s: SectionDay; date: string; isToda
             {pct !== null && <span className="text-sm font-medium tabular-nums text-muted-foreground">{pct}%</span>}
           </div>
           <CountsBar counts={s.counts} className="mt-2" />
+          {s.periods && s.periods.total > 0 && (
+            <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+              <Clock3 className="size-3.5" />
+              <span>
+                {s.periods.taken} of {s.periods.total} period rolls taken
+              </span>
+              <span className="ml-auto flex gap-0.5" aria-hidden>
+                {Array.from({ length: s.periods.total }, (_, i) => (
+                  <span key={i} className={cn("h-1.5 w-2.5 rounded-full", i < s.periods!.taken ? "bg-primary" : "bg-muted")} />
+                ))}
+              </span>
+            </div>
+          )}
           <div className="mt-3 flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {s.marked ? (
               <>
@@ -277,6 +306,34 @@ function AwayRow({ a, date }: { a: Absentee; date: string }) {
             </Tooltip>
           )}
           <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium", MARK[a.status].chip)}>{MARK[a.status].label}</span>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function MissedRow({ m, date }: { m: MissedPeriods; date: string }) {
+  const what = [...m.periods].sort((a, b) => a.periodNo - b.periodNo).map((p) => (p.subject ? `${p.periodNo} (${p.subject})` : String(p.periodNo)));
+  const list = what.length === 1 ? `Period ${what[0]}` : `Periods ${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}`;
+  return (
+    <li>
+      <Link href={`/attendance/${m.sectionId}?date=${date}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-muted/40">
+        <Avatar name={m.name} size={34} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">{m.name}</div>
+          <div className="truncate text-xs text-muted-foreground">
+            {m.section} · {list}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {m.alerted && (
+            <Tooltip content="The parents have been told">
+              <BellRing className="size-4 text-muted-foreground" aria-label="Parents told" />
+            </Tooltip>
+          )}
+          <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium", MARK.absent.chip)}>
+            {m.periods.length === 1 ? "1 period" : `${m.periods.length} periods`}
+          </span>
         </div>
       </Link>
     </li>

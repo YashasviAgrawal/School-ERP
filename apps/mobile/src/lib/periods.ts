@@ -1,4 +1,4 @@
-import { type CoverEntry, type WeekEntry, toMinutes } from "@erp/contracts";
+import { type CoverEntry, type RollState, type WeekEntry, toMinutes } from "@erp/contracts";
 import { indiaMinutes } from "./format";
 
 /** The period on now and the one after it, by the clock in India. */
@@ -37,3 +37,26 @@ export function withCovers(entries: WeekEntry[], covers: CoverEntry[], day: numb
   const registers = new Map(covers.filter((x) => x.periodNo === 0).map((x) => [x.section.id, x.for]));
   return { periods, registers };
 }
+
+/** A roll a teacher takes today, with its period's section, subject and time from their day. */
+export type RollRow = RollState & { section: string; subject: string | null; starts: string | null; coverFor: string | null };
+
+/** The teacher's rolls today in time order, each with what the day says of its period. */
+export function rollRows(rolls: RollState[], day: DayEntry[]): RollRow[] {
+  return rolls
+    .map((r) => {
+      const e = day.find((x) => x.section.id === r.sectionId && x.periodNo === r.periodNo);
+      return {
+        ...r,
+        section: e?.section.label ?? "",
+        subject: e?.subject ?? e?.label ?? null,
+        starts: e?.starts ?? null,
+        coverFor: e?.coverFor ?? null,
+      };
+    })
+    .sort((a, b) => (a.starts && b.starts ? toMinutes(a.starts) - toMinutes(b.starts) : a.periodNo - b.periodNo));
+}
+
+/** "2 (English), 5" */
+export const periodsText = (periods: { periodNo: number; subject: string | null }[]) =>
+  periods.map((p) => (p.subject ? `${p.periodNo} (${p.subject})` : String(p.periodNo))).join(", ");

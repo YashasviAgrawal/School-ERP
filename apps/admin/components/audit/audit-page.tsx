@@ -562,6 +562,8 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
     case "class.create":
       return <>added the class {who}</>;
     case "class.update":
+      if (b.periodAttendance !== a.periodAttendance && b.name === a.name && b.position === a.position)
+        return a.periodAttendance ? <>set {who} to take attendance every period</> : <>set {who} to take attendance once a day</>;
       return <>edited the class {who}</>;
     case "class.reorder":
       return <>changed the order of {who}</>;
@@ -758,6 +760,8 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
       );
     case "attendance.correct":
       return b.register === "Not marked" ? <>marked the register for {who} afterwards</> : <>corrected the register for {who}</>;
+    case "attendance.period_correct":
+      return b.roll === "Not taken" ? <>took the roll for {who} afterwards</> : <>corrected the roll for {who}</>;
     case "syllabus.create":
       return (
         <>

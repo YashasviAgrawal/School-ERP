@@ -165,6 +165,7 @@ export class AcademicsService {
         id: k.id,
         name: k.name,
         position: k.position,
+        periodAttendance: k.periodAttendance,
         sections: k.sections.map((s) => {
           const mine = assignments.filter((a) => a.sectionId === s.id);
           const ct = mine.find((a) => a.kind === "class_teacher");
@@ -271,14 +272,17 @@ export class AcademicsService {
         });
         if (clash) throw Errors.conflict("CLASS_EXISTS", `${clash.name} is already there.`);
       }
-      const after = await tx.schoolClass.update({ where: { id: k.id }, data: { name: input.name, position: input.position } });
+      const after = await tx.schoolClass.update({
+        where: { id: k.id },
+        data: { name: input.name, position: input.position, periodAttendance: input.periodAttendance },
+      });
       await auditBy(tx, c, {
         action: "class.update",
         entity: "class",
         entityId: k.id,
         subject: after.name,
-        before: { name: k.name, position: k.position },
-        after: { name: after.name, position: after.position },
+        before: { name: k.name, position: k.position, periodAttendance: k.periodAttendance },
+        after: { name: after.name, position: after.position, periodAttendance: after.periodAttendance },
       });
       return { id: k.id };
     });

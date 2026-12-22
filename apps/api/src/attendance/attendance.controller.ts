@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Module, Param, Put, Query, Req, StreamableFile } from "@nestjs/common";
 import type { Request } from "express";
-import { IsoDate, Month, SaveRegister } from "@erp/contracts";
+import { IsoDate, Month, SavePeriodRoll, SaveRegister } from "@erp/contracts";
 import { z } from "zod";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
@@ -9,11 +9,19 @@ import { ZodPipe } from "../common/zod.pipe";
 import { disposition } from "../files/store";
 import { NoticesModule } from "../notices/notices.controller";
 import { XLSX } from "../people/excel";
+import { Errors } from "../common/errors";
 import { AttendanceService } from "./attendance.service";
+import { PeriodsService } from "./periods.service";
 
 const DayQuery = z.object({ date: IsoDate.optional() });
 const MonthQuery = z.object({ month: Month });
 const MyQuery = z.object({ studentId: z.uuid().optional(), month: Month.optional() });
+/** A period number in the path: 1, 2, 3… */
+const periodNo = (no: string) => {
+  const n = Number(no);
+  if (!/^\d{1,2}$/.test(no) || n < 1) throw Errors.notFound("Period");
+  return n;
+};
 
 /**
  * Registers, the school's day and monthly reports. Class teachers see and
@@ -21,7 +29,10 @@ const MyQuery = z.object({ studentId: z.uuid().optional(), month: Month.optional
  */
 @Controller("attendance")
 export class AttendanceController {
-  constructor(private readonly attendance: AttendanceService) {}
+  constructor(
+    private readonly attendance: AttendanceService,
+    private readonly periods: PeriodsService,
+  ) {}
 
   @Permission("attendance.view", "attendance.mark", "attendance.edit_past")
   @Get("today")
@@ -59,6 +70,32 @@ export class AttendanceController {
   ) {
     return this.attendance.save(schoolCtx(who, req), id, date, body);
   }
+
+  /** A class that takes attendance every period: the section's day, period by period. */
+  @Permission("attendance.view", "attendance.mark", "attendance.edit_past")
+  @Get("sections/:id/:date/periods")
+  sectionPeriods(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Param("date") date: string) {
+    return this.periods.day(schoolCtx(who, req), id, date);
+  }
+
+  @Permission("attendance.view", "attendance.mark", "attendance.edit_past")
+  @Get("sections/:id/:date/periods/:no")
+  roll(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Param("date") date: string, @Param("no") no: string) {
+    return this.periods.roll(schoolCtx(who, req), id, date, periodNo(no));
+  }
+
+  @Permission("attendance.mark", "attendance.edit_past")
+  @Put("sections/:id/:date/periods/:no")
+  saveRoll(
+    @Member() who: SchoolAccess,
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Param("date") date: string,
+    @Param("no") no: string,
+    @Body(new ZodPipe(SavePeriodRoll)) body: z.output<typeof SavePeriodRoll>,
+  ) {
+    return this.periods.save(schoolCtx(who, req), id, date, periodNo(no), body);
+  }
 }
 
 /** The app's attendance calendar: a student's own, or a parent's child's. */
@@ -73,5 +110,10 @@ export class MyAttendanceController {
   }
 }
 
-@Module({ imports: [NoticesModule], controllers: [AttendanceController, MyAttendanceController], providers: [AttendanceService], exports: [AttendanceService] })
+@Module({
+  imports: [NoticesModule],
+  controllers: [AttendanceController, MyAttendanceController],
+  providers: [AttendanceService, PeriodsService],
+  exports: [AttendanceService],
+})
 export class AttendanceModule {}

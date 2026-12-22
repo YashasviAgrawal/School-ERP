@@ -59,6 +59,8 @@ beforeAll(async () => {
   const s = await api.get("/api/v2/academics/structure").set(auth(admin));
   for (const k of s.body.classes) for (const x of k.sections) sections[`${k.name.replace("Class ", "")} ${x.name}`] = x.id;
   for (const k of s.body.classes) classIds[k.name] = k.id;
+  // Class 10 takes attendance every period; next year's Class 10 should too
+  await api.patch(`/api/v2/academics/classes/${classIds["Class 10"]}`).set(auth(admin)).send({ periodAttendance: true }).expect(200);
 
   // Class 9's fees this year, with a fee that is archived before the year ends
   const head = async (name: string) =>
@@ -221,6 +223,10 @@ describe("year rollover", () => {
     expect(nineA.classTeacher.name).toBe("Teacher A");
     expect(Object.keys(nineA.subjectTeachers)).toHaveLength(1);
     expect(next.body.classes[0].subjects.map((s: { name: string }) => s.name)).toEqual(["English", "Mathematics"]);
+    expect(next.body.classes.map((k: { name: string; periodAttendance: boolean }) => [k.name, k.periodAttendance])).toEqual([
+      ["Class 9", false],
+      ["Class 10", true],
+    ]);
 
     // Class 9's fee plan comes along as a draft, a year on, without the archived fee; Class 10 had none
     const plans = await w.db.school(w.A.id, (tx) =>

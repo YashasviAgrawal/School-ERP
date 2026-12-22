@@ -235,6 +235,8 @@ export const MyTimetable = z.object({
   covers: z.array(CoverEntry).default([]),
   /** a teacher marked away today: how many of their periods are covered */
   awayToday: z.object({ reason: z.string().nullable(), covered: z.number().int(), periods: z.number().int() }).nullable().default(null),
+  /** a teacher: today's periods (theirs and covers) in classes that take attendance every period, and their rolls */
+  rolls: z.array(z.object({ sectionId: z.uuid(), periodNo: z.number().int(), taken: z.boolean(), missing: z.number().int() })).default([]),
 });
 export type MyTimetable = z.infer<typeof MyTimetable>;
 
