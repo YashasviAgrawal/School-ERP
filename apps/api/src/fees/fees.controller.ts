@@ -65,7 +65,7 @@ const ReceiptQuery = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
-const MyQuery = z.object({ studentId: z.uuid().optional() });
+const MyQuery = z.object({ studentId: z.uuid().optional(), year: z.uuid().optional() });
 
 /** Fee heads, concessions, class plans and the school's fee settings. */
 @Controller("fees")
@@ -350,7 +350,7 @@ export class MyFeesController {
   @SignedIn()
   @Get()
   mine(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(MyQuery)) q: z.infer<typeof MyQuery>) {
-    return this.fees.myFees(schoolCtx(who, req), q.studentId);
+    return this.fees.myFees(schoolCtx(who, req), q.studentId, q.year);
   }
 
   @SignedIn()

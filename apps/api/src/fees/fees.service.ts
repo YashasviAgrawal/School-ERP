@@ -43,7 +43,7 @@ import { JobsService } from "../jobs/jobs.service";
 import { processor } from "../jobs/processors";
 import { NotifyService } from "../notify/notify.service";
 import { type Cell, type Column, listWorkbook } from "../people/excel";
-import { myStudent } from "../timetable/family";
+import { familyYear, myStudent } from "../timetable/family";
 import { familyFees, firstName, parentsOf, schoolToday } from "./common";
 import { type SessionRow, type StudentDuesRow, lateFineOf, loadDues, studentDues } from "./dues";
 import { liveProvider } from "./gateway";
@@ -669,7 +669,7 @@ export class FeesService implements OnModuleInit {
       });
       if (!r) throw Errors.notFound("Receipt");
       try {
-        await myStudent(tx, c, r.sessionId, r.studentId);
+        await myStudent(tx, c, r.sessionId, r.studentId, { leavers: true });
       } catch {
         throw Errors.notFound("Receipt");
       }
@@ -1062,12 +1062,12 @@ export class FeesService implements OnModuleInit {
   // Families
   // -------------------------------------------------------------------------
 
-  myFees(c: SchoolCtx, studentId?: string): Promise<MyFees> {
+  /** A child's fees (this year, a year they were here before, or a leaver's last year, read-only: a leaver pays at the office). */
+  myFees(c: SchoolCtx, studentId?: string, year?: string): Promise<MyFees> {
     familyFees(c);
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
-      const session = await currentSession(tx, schoolId);
-      const me = await myStudent(tx, c, session.id, studentId);
+      const { session, child: me } = await familyYear(tx, c, studentId, year);
       const today = await schoolToday(tx, schoolId);
       const [row, receipts, settings, pending] = await Promise.all([
         studentDues(tx, schoolId, session, me.id, today),
@@ -1088,6 +1088,7 @@ export class FeesService implements OnModuleInit {
       const fine = LateFineRule.safeParse(settings?.lateFine ?? {});
       return {
         student: { id: me.id, name: me.name, section: me.section?.label ?? null },
+        leftOn: me.left?.on ?? null,
         session: { id: session.id, name: session.name },
         today,
         dues: row?.dues ?? {
@@ -1106,7 +1107,7 @@ export class FeesService implements OnModuleInit {
           status: r.status,
           ready: r.fileStatus === "ready",
         })),
-        online: { enabled: provider !== "off", provider },
+        online: { enabled: provider !== "off" && !me.left, provider },
         pending: pending ? { id: pending.id, amount: pending.amount, createdAt: pending.createdAt.toISOString() } : null,
         lateFine: lateFineText(fine.success ? fine.data : NO_LATE_FINE),
       };

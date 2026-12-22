@@ -3,12 +3,14 @@ import { Errors } from "../common/errors";
 import { type SchoolCtx, auditBy } from "../common/school-ctx";
 import type { Tx } from "../db/db.module";
 import { currentSession } from "../academics/academics.service";
+import { familyVisible, leaverRule } from "./leavers";
 
 /**
  * Parents and guardians are ordinary accounts found by mobile number: the
  * same number for a second child links the same person, so they sign in once
  * and see every child. Their access to the school (a Parent membership)
- * follows their children: open while one of them studies here.
+ * follows their children: open while one of them studies here, or left
+ * within the school's window for leavers (read-only).
  */
 
 /** "6 A" for each student's section in the current year. */
@@ -65,13 +67,14 @@ async function parentRoleId(tx: Tx, schoolId: string) {
 
 /**
  * Open or close a person's family access to the school: open while at least
- * one of their children here is studying; closed (and signed out) otherwise.
+ * one of their children here is studying, or left within the school's window
+ * for leavers; closed (and signed out) otherwise.
  */
 export async function syncParentAccess(tx: Tx, schoolId: string, userId: string) {
   const roleId = await parentRoleId(tx, schoolId);
-  const studying = await tx.studentGuardian.count({ where: { schoolId, userId, student: { status: "active" } } });
+  const visible = await tx.studentGuardian.count({ where: { schoolId, userId, student: familyVisible(await leaverRule(tx, schoolId)) } });
   const m = await tx.membership.findFirst({ where: { schoolId, userId, roleId } });
-  if (studying > 0) {
+  if (visible > 0) {
     if (!m) await tx.membership.create({ data: { schoolId, userId, roleId } });
     else if (m.status !== "active") await tx.membership.update({ where: { id: m.id }, data: { status: "active" } });
     return;

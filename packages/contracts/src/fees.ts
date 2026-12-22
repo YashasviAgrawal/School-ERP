@@ -709,6 +709,8 @@ export type MyReceipt = z.infer<typeof MyReceipt>;
 
 export const MyFees = z.object({
   student: z.object({ id: z.string(), name: z.string(), section: z.string().nullable() }),
+  /** the child has left: read-only, paid at the school office */
+  leftOn: IsoDate.nullable().default(null),
   session: z.object({ id: z.string(), name: z.string() }),
   today: IsoDate,
   dues: StudentDues,

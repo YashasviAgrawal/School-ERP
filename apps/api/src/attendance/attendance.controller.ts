@@ -15,7 +15,7 @@ import { PeriodsService } from "./periods.service";
 
 const DayQuery = z.object({ date: IsoDate.optional() });
 const MonthQuery = z.object({ month: Month });
-const MyQuery = z.object({ studentId: z.uuid().optional(), month: Month.optional() });
+const MyQuery = z.object({ studentId: z.uuid().optional(), month: Month.optional(), year: z.uuid().optional() });
 /** A period number in the path: 1, 2, 3… */
 const periodNo = (no: string) => {
   const n = Number(no);
@@ -106,7 +106,7 @@ export class MyAttendanceController {
   @SignedIn()
   @Get()
   mine(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(MyQuery)) q: z.infer<typeof MyQuery>) {
-    return this.attendance.mine(schoolCtx(who, req), q.studentId, q.month);
+    return this.attendance.mine(schoolCtx(who, req), q.studentId, q.month, q.year);
   }
 }
 

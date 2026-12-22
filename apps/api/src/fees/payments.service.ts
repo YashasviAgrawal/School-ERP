@@ -198,8 +198,8 @@ export class PaymentsService implements OnModuleInit {
           select: { ...this.orderSelect, studentId: true, sessionId: true, createdAt: true },
         });
         if (!row) throw Errors.notFound("Payment");
-        // only the child's own family (myStudent answers 404 for anyone else's)
-        await myStudent(tx, c, row.sessionId, row.studentId);
+        // only the child's own family (myStudent answers 404 for anyone else's), a leaver's too
+        await myStudent(tx, c, row.sessionId, row.studentId, { leavers: true });
         return row;
       },
       { userId: c.who.userId },

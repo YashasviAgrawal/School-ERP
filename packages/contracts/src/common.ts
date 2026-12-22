@@ -25,3 +25,7 @@ export type HealthResponse = z.infer<typeof HealthResponse>;
 
 /** Cursor pages for every list. */
 export const Page = <T extends z.ZodTypeAny>(item: T) => z.object({ items: z.array(item), nextCursor: z.string().nullable() });
+
+/** The year a family screen shows, with whether it is the current one. */
+export const FamilyYear = z.object({ id: z.uuid(), name: z.string(), current: z.boolean() });
+export type FamilyYear = z.infer<typeof FamilyYear>;

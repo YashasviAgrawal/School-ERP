@@ -34,6 +34,7 @@ import { FILE_STORE, type FileStore } from "../files/store";
 import { assignedSectionIds, currentSession } from "../academics/academics.service";
 import { listWorkbook } from "./excel";
 import { currentClassLabels, linkGuardian, lookupGuardian, nextAdmissionNo, syncParentAccess } from "./guardians";
+import { familyVisible, leaverRule, leftWindow } from "./leavers";
 import { giveSignIn, signInState, switchOffSignIn } from "./student-sign-in";
 
 type Query = Omit<StudentQuery, "status" | "limit"> & { status: "active" | "left" | "tc_issued" | "all"; limit: number };
@@ -102,11 +103,13 @@ export class StudentsService {
       } as const;
       type Row = Prisma.StudentGetPayload<{ include: typeof include }>;
       let rows: { s: Row; relation: string | null }[];
+      const rule = await leaverRule(tx, schoolId);
       if (c.who.audience === "parent") {
+        // studying children first, then those who left within the school's window (read-only)
         const links = await tx.studentGuardian.findMany({
-          where: { schoolId, userId: c.who.userId, student: { status: "active" } },
+          where: { schoolId, userId: c.who.userId, student: familyVisible(rule) },
           include: { student: { include } },
-          orderBy: [{ student: { name: "asc" } }],
+          orderBy: [{ student: { status: "asc" } }, { student: { name: "asc" } }],
         });
         rows = links.map((l) => ({ s: l.student, relation: RELATION_LABEL[l.relation as keyof typeof RELATION_LABEL] ?? null }));
       } else {
@@ -114,10 +117,21 @@ export class StudentsService {
         const s = login ? await tx.student.findFirst({ where: { schoolId, admissionNo: login.admissionNo }, include }) : null;
         rows = s ? [{ s, relation: null }] : [];
       }
+      // the years each child was in a class here, newest first (for the read-only year picker)
+      const past = await tx.enrolment.findMany({
+        where: { schoolId, studentId: { in: rows.map((r) => r.s.id) }, session: { status: { in: ["current", "closed"] } } },
+        select: {
+          studentId: true,
+          session: { select: { id: true, name: true, startsOn: true } },
+          section: { select: { name: true, class: { select: { name: true } } } },
+        },
+        orderBy: { session: { startsOn: "desc" } },
+      });
       return Promise.all(
         rows.map(async ({ s, relation }) => {
-          // still in class until the year-end, even when decided to leave then
-          const e = s.enrolments.find((x) => x.sessionId === year.id && (x.status !== "left" || s.status === "active")) ?? null;
+          const left = leftWindow(s, rule);
+          // still in class until the year-end, even when decided to leave then (a leaver: the class they left)
+          const e = s.enrolments.find((x) => x.sessionId === year.id && (x.status !== "left" || s.status === "active" || !!left)) ?? null;
           const ahead = s.enrolments.some((x) => x.sessionId === year.id) ? null : s.enrolments.find((x) => x.session.status === "upcoming");
           return {
             id: s.id,
@@ -128,6 +142,15 @@ export class StudentsService {
             photoUrl: await this.photoUrl(s.photo),
             relation,
             joining: ahead ? { year: ahead.session.name, classLabel: sectionLabel(ahead.section.class.name, ahead.section.name) } : null,
+            left,
+            years: past
+              .filter((p) => p.studentId === s.id)
+              .map((p) => ({
+                id: p.session.id,
+                name: p.session.name,
+                classLabel: sectionLabel(p.section.class.name, p.section.name),
+                current: p.session.id === year.id,
+              })),
           };
         }),
       );
@@ -427,6 +450,7 @@ export class StudentsService {
       previousSchool: s.previousSchool,
       leftOn: isoDay(s.leftOn),
       leftReason: s.leftReason,
+      parentsSeeUntil: leftWindow(s, await leaverRule(tx, schoolId))?.until ?? null,
       enrolments,
       joining: ahead ? { year: ahead.session.name, classLabel: sectionLabel(ahead.section.class.name, ahead.section.name) } : null,
       guardians,

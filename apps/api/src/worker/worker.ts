@@ -61,6 +61,8 @@ export async function startWorker() {
   await platform.upsertJobScheduler("fee-orders-reconcile", { every: 5 * 60_000 }, { name: "fee-orders-reconcile", data: {} });
   // fee reminders before a due date and while overdue, once a day (10:13 India time)
   await platform.upsertJobScheduler("fee-reminders", { pattern: "13 10 * * *", tz: "Asia/Kolkata" }, { name: "fee-reminders", data: {} });
+  // parents of children who left lose their read-only access once the school's window has passed (hourly)
+  await platform.upsertJobScheduler("leaver-access", { every: 60 * 60_000 }, { name: "leaver-access", data: {} });
   log.log(`Worker running: ${registered().length} job types on ${QUEUES.length} queues`);
   const stop = async () => {
     await Promise.all(workers.map((w) => w.close()));

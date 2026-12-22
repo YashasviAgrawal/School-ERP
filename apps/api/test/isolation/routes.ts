@@ -171,6 +171,8 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/my/requests/:id/comments": { kind: "school", probe: { method: "POST", path: "/api/v2/my/requests/{request}/comments", body: { body: "Taken over" } } },
   "POST /api/v2/my/requests/:id/withdraw": { kind: "school", probe: { method: "POST", path: "/api/v2/my/requests/{request}/withdraw" } },
   "GET /api/v2/parents": { kind: "school", probe: { method: "GET", path: "/api/v2/parents?app=all&limit=200", expect: "no-leak" } },
+  "GET /api/v2/parents/leavers": { kind: "self", why: "The token's school's window for leavers' parents; the route takes no id." },
+  "PUT /api/v2/parents/leavers": { kind: "self", why: "Sets the token's school's window for leavers' parents; the route takes no id, so it can only act on that school." },
   "GET /api/v2/parents/:userId": { kind: "school", probe: { method: "GET", path: "/api/v2/parents/{user}" } },
   "POST /api/v2/parents/:userId/number-code": { kind: "school", probe: { method: "POST", path: "/api/v2/parents/{user}/number-code", body: { phone: "9876500001" } } },
   "PUT /api/v2/parents/:userId/phone": { kind: "school", probe: { method: "PUT", path: "/api/v2/parents/{user}/phone", body: { phone: "9876500001", code: "123456" } } },

@@ -34,7 +34,7 @@ import { NotifyService } from "../notify/notify.service";
 import { listWorkbook } from "../people/excel";
 import { registersCovered } from "../cover/cover.service";
 import { type SchoolCalendar, type Session, addDays, loadCalendar } from "../timetable/calendar";
-import { myStudent } from "../timetable/family";
+import { familyYear } from "../timetable/family";
 import { missedByDay, missedOn, sectionSlotsOn } from "./periods";
 
 /** Every minute: tell parents of absences that have settled for a few minutes. */
@@ -809,19 +809,21 @@ export class AttendanceService implements OnModuleInit {
     return out;
   }
 
-  mine(c: SchoolCtx, studentId?: string, month?: string): Promise<MyAttendance> {
+  /** A child's month (this year, a year they were here before, or a leaver's last year, read-only). */
+  mine(c: SchoolCtx, studentId?: string, month?: string, year?: string): Promise<MyAttendance> {
     if (!c.who.modules.includes("attendance")) throw Errors.moduleOff("Attendance");
     if (month) this.checkMonth(month);
     // staff have no child here: "not found" whatever id they send
     if (c.who.audience === "staff") throw Errors.notFound("Student");
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
-      const session = await currentSession(tx, schoolId);
-      const me = await myStudent(tx, c, session.id, studentId);
+      const { session, child: me, year: shown } = await familyYear(tx, c, studentId, year);
       if (!me.section) throw Errors.notFound("This year's class");
       const cal = await loadCalendar(tx, schoolId, session);
       const from = cal.startsOn.slice(0, 7);
-      const to = cal.endsOn.slice(0, 7);
+      // a leaver's months end with the month they left
+      const leftMonth = me.left && me.left.on <= cal.endsOn ? me.left.on.slice(0, 7) : null;
+      const to = leftMonth && leftMonth < cal.endsOn.slice(0, 7) ? leftMonth : cal.endsOn.slice(0, 7);
       const now = cal.today.slice(0, 7);
       const m = month ?? (now < from ? from : now > to ? to : now);
       if (m < from || m > to) throw Errors.validation(`Pick a month in the ${session.name} year.`);
@@ -841,10 +843,21 @@ export class AttendanceService implements OnModuleInit {
       const yearOpen = [...rec.keys()].filter((d) => cal.state(me.section!.classId, d).state === "open");
       return {
         student: { id: me.id, name: me.name, section: me.section.label },
+        session: shown,
+        leftOn: me.left?.on ?? null,
         month: m,
         days: days.map((d) => {
           const r = rec.get(d.date);
-          return { ...d, marked: !!r, status: r?.status ?? null, note: r?.note ?? null, events: events.get(d.date) ?? [], missed: missed.get(d.date) ?? [] };
+          // nothing new after a leaver's last day
+          const after = !!me.left && d.date > me.left.on;
+          return {
+            ...d,
+            marked: !!r,
+            status: r?.status ?? null,
+            note: r?.note ?? null,
+            events: after ? [] : (events.get(d.date) ?? []),
+            missed: missed.get(d.date) ?? [],
+          };
         }),
         summary: counts(openInMonth),
         year: counts(yearOpen),

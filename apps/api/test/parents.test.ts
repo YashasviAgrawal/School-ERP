@@ -127,6 +127,8 @@ describe("the parents list", () => {
     expect(using.items.map((p) => p.name)).toEqual(["Rakesh Sharma"]);
     expect(using.items[0]!.app).toBe("using");
 
+    // no read-only time after leaving at this school, so access ends at once
+    expect((await api.put("/api/v2/parents/leavers").set(auth(admin)).send({ days: 0 })).body).toMatchObject({ days: 0 });
     const left = await api.put(`/api/v2/students/${kabirId}/status`).set(auth(admin)).send({ status: "left", leftOn: "2026-12-01", reason: "Moved to Delhi" });
     expect(left.status, JSON.stringify(left.body)).toBe(200);
     const closed = await list(admin, "?app=closed");

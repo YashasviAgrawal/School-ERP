@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IsoDate } from "./common";
+import { FamilyYear, IsoDate } from "./common";
 
 /*
  * Module 9: exams, marks and results. An exam of the year (Periodic test 1,
@@ -490,6 +490,10 @@ export type MyTest = z.infer<typeof MyTest>;
 
 export const MyExams = z.object({
   student: z.object({ id: z.uuid(), name: z.string(), section: z.string().nullable() }),
+  /** the year shown (this year unless another was picked, or a leaver's last year) */
+  session: FamilyYear.nullable().default(null),
+  /** the child has left: only exams and tests with marks out are listed */
+  leftOn: IsoDate.nullable().default(null),
   today: IsoDate,
   exams: z.array(MyExam),
   /** this year's class tests for the child's section, newest first */

@@ -185,7 +185,8 @@ describe("issuing certificates", () => {
     expect(student.body).toMatchObject({ status: "tc_issued", leftOn: TODAY, leftReason: "Family moving to Pune" });
     expect(student.body.enrolments[0].status).toBe("left");
     const mother = await w.db.school(w.A.id, (tx) => tx.membership.findFirst({ where: { userId: motherId, schoolId: w.A.id } }));
-    expect(mother?.status).toBe("suspended");
+    // read-only for the school's window after leaving (see leavers.test.ts)
+    expect(mother?.status).toBe("active");
 
     const again = await api
       .post("/api/v2/certificates")

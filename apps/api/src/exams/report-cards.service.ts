@@ -229,7 +229,7 @@ export class ReportCardsService implements OnModuleInit {
       const r = await this.card(tx, c.who.schoolId, id);
       const session = await currentSession(tx, c.who.schoolId);
       try {
-        await myStudent(tx, c, session.id, r.studentId);
+        await myStudent(tx, c, session.id, r.studentId, { leavers: true });
       } catch {
         throw Errors.notFound("Report card");
       }

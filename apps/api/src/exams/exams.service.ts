@@ -39,7 +39,7 @@ import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school
 import { DB, type Db, type Tx } from "../db/db.module";
 import { NotifyService } from "../notify/notify.service";
 import { listWorkbook } from "../people/excel";
-import { myStudent } from "../timetable/family";
+import { familyYear } from "../timetable/family";
 import { type Teaching, teaches, teachingOf } from "../syllabus/teaching";
 import { familiesOf, listNames } from "./families";
 import { ReportCardsService } from "./report-cards.service";
@@ -1209,17 +1209,28 @@ export class ExamsService {
     });
   }
 
-  myExams(c: SchoolCtx, studentId?: string): Promise<MyExams> {
+  /** A child's exams and tests (this year, a year they were here before, or a leaver's last year with only marks already out). */
+  myExams(c: SchoolCtx, studentId?: string, year?: string): Promise<MyExams> {
     if (!c.who.modules.includes("exams")) throw Errors.moduleOff("Exams and marks");
     // staff have no child here: "not found" whatever id they send
     if (c.who.audience === "staff") throw Errors.notFound("Student");
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
-      const { session, today } = await this.clock(tx, schoolId);
-      const child = await myStudent(tx, c, session.id, studentId);
-      const out: MyExams = { student: { id: child.id, name: child.name, section: child.section?.label ?? null }, today, exams: [], tests: [], year: null };
+      const { today } = await this.clock(tx, schoolId);
+      const { session, child, year: shown } = await familyYear(tx, c, studentId, year);
+      const out: MyExams = {
+        student: { id: child.id, name: child.name, section: child.section?.label ?? null },
+        session: shown,
+        leftOn: child.left?.on ?? null,
+        today,
+        exams: [],
+        tests: [],
+        year: null,
+      };
       if (!child.section) return out;
       out.tests = await this.familyTests(tx, schoolId, session.id, child.section.id, child.id);
+      // a leaver sees no new data: only tests with marks out
+      if (child.left) out.tests = out.tests.filter((t) => t.result);
       const exams = await tx.exam.findMany({
         where: { schoolId, sessionId: session.id, papers: { some: { classId: child.section.classId } } },
         orderBy: { createdAt: "asc" },
@@ -1255,6 +1266,7 @@ export class ExamsService {
             };
           }
         }
+        if (child.left && !result) continue;
         const card = cards.find((x) => x.examId === e.id);
         out.exams.push({
           id: e.id,

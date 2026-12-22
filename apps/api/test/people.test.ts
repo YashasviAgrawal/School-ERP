@@ -235,8 +235,9 @@ describe("profile, section and status", () => {
       .set(auth(admin))
       .send({ status: "left", leftOn: "2026-12-10", reason: "Family moved to Pune" });
     expect(left.status).toBe(200);
-    expect(left.body).toMatchObject({ status: "left", leftOn: "2026-12-10", leftReason: "Family moved to Pune" });
-    expect((await access()).status).toBe("suspended");
+    expect(left.body).toMatchObject({ status: "left", leftOn: "2026-12-10", leftReason: "Family moved to Pune", parentsSeeUntil: "2027-03-10" });
+    // the parent keeps read-only access for the school's window (90 days unless it sets another)
+    expect((await access()).status).toBe("active");
     // left students are out of the default list
     expect((await api.get("/api/v2/students?q=leaving").set(auth(admin))).body.total).toBe(0);
     expect((await api.get("/api/v2/students?q=leaving&status=left").set(auth(admin))).body.total).toBe(1);

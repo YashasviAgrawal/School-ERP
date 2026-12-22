@@ -1,17 +1,34 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { ChangeParentNumber, ParentNumberCode, ParentQuery } from "@erp/contracts";
+import { ChangeParentNumber, ParentNumberCode, ParentQuery, UpdateLeaverSettings } from "@erp/contracts";
 import type { z } from "zod";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission } from "../auth/decorators";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
+import { LeaversService } from "./leavers.service";
 import { ParentsService } from "./parents.service";
 
-/** People > Parents. Seeing them needs "See parents' phone numbers"; changing a number or signing someone out, "Admit and edit students". */
+/** People > Parents. Seeing them needs "See parents' phone numbers"; changing a number, signing someone out or how long leavers' parents keep access, "Admit and edit students". */
 @Controller("parents")
 export class ParentsController {
-  constructor(private readonly parents: ParentsService) {}
+  constructor(
+    private readonly parents: ParentsService,
+    private readonly leavers: LeaversService,
+  ) {}
+
+  // before ":userId", which would take "leavers" for an id
+  @Permission("guardians.view")
+  @Get("leavers")
+  leaverSettings(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.leavers.settings(schoolCtx(who, req));
+  }
+
+  @Permission("students.manage")
+  @Put("leavers")
+  updateLeavers(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(UpdateLeaverSettings)) body: z.output<typeof UpdateLeaverSettings>) {
+    return this.leavers.update(schoolCtx(who, req), body.days);
+  }
 
   @Permission("guardians.view")
   @Get()

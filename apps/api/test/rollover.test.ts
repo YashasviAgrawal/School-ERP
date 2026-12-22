@@ -4,6 +4,7 @@ import { academicYearOf, todayIn } from "@erp/contracts";
 import type { Redis } from "ioredis";
 import { aYearOn } from "../src/academics/rollover.service";
 import { REDIS } from "../src/common/redis.module";
+import { addDays } from "../src/people/leavers";
 import { ConsoleSmsSender, SMS_SENDER } from "../src/notify/sms";
 import { startApp } from "./app";
 import { client, signIn, world, type World } from "./world";
@@ -405,7 +406,7 @@ describe("year rollover", () => {
     ]);
   });
 
-  it("closes the year: next year is current, leavers have left, parents keep access only through children still here", async () => {
+  it("closes the year: next year is current, leavers have left, their parents keep read-only access for the school's window", async () => {
     const res = await api.post("/api/v2/academics/rollover/close").set(auth(admin));
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body).toMatchObject({
@@ -427,10 +428,16 @@ describe("year rollover", () => {
     ]);
     expect((await api.get(`/api/v2/students/${kids["Aaron Kapur"]}`).set(auth(admin))).body).toMatchObject({ classLabel: "10 A", rollNo: 1, joining: null });
     const esha = await api.get(`/api/v2/students/${kids["Esha Roy"]}`).set(auth(admin));
-    expect(esha.body).toMatchObject({ status: "left", leftOn: THIS_YEAR.endsOn, leftReason: "Completed Class 10" });
+    expect(esha.body).toMatchObject({
+      status: "left",
+      leftOn: THIS_YEAR.endsOn,
+      leftReason: "Completed Class 10",
+      parentsSeeUntil: addDays(THIS_YEAR.endsOn, 90),
+    });
     const access = async (name: string) =>
       (await w.db.school(w.A.id, (tx) => tx.membership.findFirst({ where: { schoolId: w.A.id, userId: parents[name] } })))?.status;
-    expect(await access("Esha Roy")).toBe("suspended");
+    // read-only for 90 days after the year's end (leavers.test.ts covers the window closing)
+    expect(await access("Esha Roy")).toBe("active");
     expect(await access("Farhan Rao")).toBe("active");
 
     // the teacher's classes are next year's copies

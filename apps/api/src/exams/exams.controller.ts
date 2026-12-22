@@ -26,7 +26,7 @@ import { ExamsService } from "./exams.service";
 import { PapersService } from "./papers.service";
 import { ReportCardsService } from "./report-cards.service";
 
-const MyQuery = z.object({ studentId: z.uuid().optional() });
+const MyQuery = z.object({ studentId: z.uuid().optional(), year: z.uuid().optional() });
 const QuestionQuery = z.object({
   classId: z.string().optional(),
   subjectId: z.string().optional(),
@@ -208,7 +208,7 @@ export class MyExamsController {
   @SignedIn()
   @Get()
   mine(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(MyQuery)) q: z.infer<typeof MyQuery>) {
-    return this.exams.myExams(schoolCtx(who, req), q.studentId);
+    return this.exams.myExams(schoolCtx(who, req), q.studentId, q.year);
   }
 }
 

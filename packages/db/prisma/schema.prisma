@@ -97,6 +97,8 @@ model School {
   requestRemind  Int?         @default(48) @map("request_remind_hours")
   /// who releases a class test's marks to families: "teacher" (the teacher, once every mark is in), "checked" (the class teacher or principal checks them, and that releases them) or "office" (whoever publishes results)
   testResults    String       @default("teacher") @map("test_results")
+  /// parents of a child who has left keep read-only access to past records for this many days after the leaving date (0, 30, 90, 180 or 365; 0: none)
+  leaverDays     Int          @default(90) @map("leaver_access_days")
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 

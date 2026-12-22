@@ -210,6 +210,8 @@ export const StudentDetail = StudentListItem.extend({
   previousSchool: z.string().nullable(),
   leftOn: IsoDate.nullable(),
   leftReason: z.string().nullable(),
+  /** a student who has left: the last day their parents can see past records in the app (null: they can't, or the student is studying) */
+  parentsSeeUntil: IsoDate.nullable().default(null),
   /** every year, newest first */
   enrolments: z.array(EnrolmentView),
   /** admitted ahead into next year (set up before the year-end), with no class this year */
@@ -364,5 +366,48 @@ export const MyChild = z.object({
   relation: z.string().nullable(),
   /** admitted into next year ahead of its start: the class they join, and the year */
   joining: z.object({ year: z.string(), classLabel: z.string() }).nullable(),
+  /** left the school: the leaving day and the last day the family can see past records (read-only, nothing new) */
+  left: z.object({ on: IsoDate, until: IsoDate }).nullable().default(null),
+  /** the years the child was in a class here, newest first, for the read-only year picker */
+  years: z.array(z.lazy(() => ChildYear)).default([]),
 });
 export type MyChild = z.infer<typeof MyChild>;
+
+export const ChildYear = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  /** the child's class that year ("5 A") */
+  classLabel: z.string().nullable(),
+  current: z.boolean(),
+});
+export type ChildYear = z.infer<typeof ChildYear>;
+
+/** A family screen of past records: one child (their first when not given) and one year (this year, or a leaver's last year, when not given). */
+export const FamilyYearQuery = z.object({ studentId: z.uuid().optional(), year: z.uuid().optional() });
+export type FamilyYearQuery = z.infer<typeof FamilyYearQuery>;
+
+/* ------------------------------------------------------------------ leavers */
+
+/** How long parents of a child who has left keep read-only access to past records: none, a month, three, six or a year. */
+export const LEAVER_DAYS = [0, 30, 90, 180, 365] as const;
+export const LeaverDays = z.union([z.literal(0), z.literal(30), z.literal(90), z.literal(180), z.literal(365)], {
+  error: "Pick how long parents keep access.",
+});
+export type LeaverDays = z.infer<typeof LeaverDays>;
+
+export const LeaverSettings = z.object({
+  days: LeaverDays,
+  /** students who left and whose parents can still see past records today */
+  inWindow: z.number().int().default(0),
+});
+export type LeaverSettings = z.infer<typeof LeaverSettings>;
+export const UpdateLeaverSettings = z.object({ days: LeaverDays });
+
+/** "3 months" */
+export function leaverDaysLabel(days: number) {
+  if (days === 0) return "no time";
+  if (days === 30) return "1 month";
+  if (days === 365) return "1 year";
+  if (days % 30 === 0) return `${days / 30} months`;
+  return `${days} days`;
+}

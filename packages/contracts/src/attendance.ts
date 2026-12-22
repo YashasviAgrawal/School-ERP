@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IsoDate, IsoDateTime } from "./common";
+import { FamilyYear, IsoDate, IsoDateTime } from "./common";
 import { Hhmm } from "./timetable";
 
 /*
@@ -172,6 +172,10 @@ export type SectionMonth = z.infer<typeof SectionMonth>;
 /** A child's month for the app: each day's mark and why a day had none. */
 export const MyAttendance = z.object({
   student: z.object({ id: z.uuid(), name: z.string(), section: z.string() }),
+  /** the year shown (this year unless another was picked, or a leaver's last year) */
+  session: FamilyYear.nullable().default(null),
+  /** the child has left: the leaving day; nothing after it is shown */
+  leftOn: IsoDate.nullable().default(null),
   month: Month,
   days: z.array(
     MonthDay.extend({
