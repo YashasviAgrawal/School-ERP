@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   type AttendanceToday,
+  type ClassTestList,
   type DayPeriod,
   type Me,
   type MyAttendance,
@@ -26,7 +27,7 @@ import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
 import { feesLine } from "../lib/fees";
 import { clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
 import { dueWords, postedToday, splitHomework } from "../lib/lessons";
-import { countdown, isFresh, splitExams } from "../lib/marks";
+import { countdown, isFresh, splitExams, splitTests, testMark } from "../lib/marks";
 import { seesRequests } from "../lib/home-features";
 import { nowAndNext } from "../lib/periods";
 import { KIND_KEY } from "../lib/requests";
@@ -107,7 +108,9 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
   const lessons = useFetch<MyLessonDay>(logs ? "/daily-log/mine" : null);
   const examMarks = me.modules.includes("exams") && Boolean(me.permissions["marks.enter"] || me.permissions["marks.verify"]);
   const sheets = useFetch<MySheets>(examMarks ? "/marks/mine" : null);
-  usePull(pull, day.refresh, week.refresh, lessons.refresh, sheets.refresh);
+  const setsTests = me.modules.includes("exams") && Boolean(me.permissions["tests.manage"]);
+  const tests = useFetch<ClassTestList>(setsTests ? "/tests" : null, { status: "upcoming", limit: 1 });
+  usePull(pull, day.refresh, week.refresh, lessons.refresh, sheets.refresh, tests.refresh);
   const logOf = new Map((lessons.data?.periods ?? []).map((p) => [`${p.section.id}:${p.periodNo}`, p]));
 
   const mine = day.data?.sections.filter((s) => s.canMark) ?? [];
@@ -152,7 +155,7 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
         </View>
       ) : null}
 
-      {sheets.data ? <MarksCard d={sheets.data} /> : null}
+      {sheets.data || tests.data ? <MarksCard d={sheets.data ?? null} tests={tests.data ?? null} /> : null}
 
       <RequestsCard me={me} pull={pull} />
 
@@ -226,12 +229,41 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
   );
 }
 
-/** The marks waiting on a teacher: papers written and not sent in, sheets to check, any sent back to fix. */
-function MarksCard({ d }: { d: MySheets }) {
+/**
+ * The marks waiting on a teacher: papers and tests written and not sent in,
+ * sheets to check, any sent back to fix; and for one who sets class tests,
+ * the next test coming up.
+ */
+function MarksCard({ d: sheets, tests }: { d: MySheets | null; tests: ClassTestList | null }) {
   const t = useT();
+  const locale = useLocale();
   const { c, radius } = useTheme();
+  const d: MySheets = sheets ?? { today: "", toEnter: [], toCheck: [], upcoming: [], done: [] };
   const total = d.toEnter.length + d.toCheck.length + d.upcoming.length + d.done.length;
-  if (total === 0) return null;
+  const next = tests?.items[0];
+  const testsLine = next
+    ? t("tests.homeNext", { section: next.section.label, subject: next.subject.name, name: next.name, date: shortDay(next.date, locale) })
+    : t("tests.homeSet");
+  const testsRow = tests ? (
+    <Row
+      first={total === 0}
+      icon="calendar-outline"
+      tint={c.info}
+      soft={c.infoSoft}
+      title={tests.counts.upcoming > 1 ? `${t("tests.title")} · ${t("tests.homeCount", { n: tests.counts.upcoming })}` : t("tests.title")}
+      line={testsLine}
+      label={[t("tests.title"), testsLine].join(". ")}
+      onPress={() => router.push(next || !tests.canCreate ? "/tests" : "/test-new")}
+    />
+  ) : null;
+  if (total === 0) {
+    return testsRow ? (
+      <View style={{ gap: 10 }}>
+        <SectionLabel>{t("marks.title")}</SectionLabel>
+        <Box padded={false}>{testsRow}</Box>
+      </View>
+    ) : null;
+  }
   const back = d.toEnter.filter((s) => s.returnNote).length;
   const waiting = d.toEnter.length + d.toCheck.length;
   const line = waiting
@@ -265,6 +297,7 @@ function MarksCard({ d }: { d: MySheets }) {
             ) : null
           }
         />
+        {testsRow}
       </Box>
     </View>
   );
@@ -512,14 +545,31 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
   if (ex.data && ex.data.student.id === child.id) {
     const today = ex.data.today;
     const { upcoming, results, waiting } = splitExams(ex.data.exams, today);
-    const next = upcoming[0];
-    const latest = results[0];
+    const tests = splitTests(ex.data.tests, today);
+    // the next paper or class test, whichever comes first
+    const paper = upcoming[0];
+    const test = tests.upcoming[0];
+    const byTest = Boolean(test && !(paper && paper.date <= test.date));
+    const next = byTest ? test : paper;
+    // the latest results out, an exam's or a class test's
+    const exam = results[0];
+    const testOut = tests.results[0];
+    const latestTest = Boolean(testOut && !(exam && exam.result!.publishedAt > testOut.result!.publishedAt));
+    const latest = latestTest ? testOut : exam;
     const fresh = latest && isFresh(latest.result!.publishedAt, today);
     const when = next ? countdown(next.date, today) : null;
-    const nextLine = next ? t("exams.homeNext", { subject: next.subject, date: shortDay(next.date, locale) }) : null;
-    const resultLine = latest?.result
-      ? t("exams.homeResult", { exam: latest.name, percent: latest.result.percent == null ? "–" : `${fmtMarks(Math.round(latest.result.percent * 10) / 10)}%` })
-      : null;
+    const nextLine =
+      byTest && test
+        ? t("tests.familyNext", { subject: test.subject, date: shortDay(test.date, locale) })
+        : paper
+          ? t("exams.homeNext", { subject: paper.subject, date: shortDay(paper.date, locale) })
+          : null;
+    const resultLine =
+      latestTest && testOut?.result
+        ? t("tests.familyResult", { subject: testOut.subject, name: testOut.name, mark: testMark(testOut.result, testOut.maxMarks) })
+        : exam?.result
+          ? t("exams.homeResult", { exam: exam.name, percent: exam.result.percent == null ? "–" : `${fmtMarks(Math.round(exam.result.percent * 10) / 10)}%` })
+          : null;
     // a paper in the next three weeks, then fresh results, then results awaited, then the next paper, then the last results
     const pick = next && when && when.n <= 21 ? "next" : fresh ? "result" : waiting[0] ? "waiting" : next ? "next" : latest ? "result" : null;
     const line = pick === "next" ? nextLine : pick === "result" ? resultLine : pick === "waiting" ? t("exams.homeWaiting", { exam: waiting[0]!.name }) : null;

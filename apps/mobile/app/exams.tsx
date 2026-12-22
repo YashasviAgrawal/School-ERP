@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { type FileLink, type MyExam, type MyExams, fmtMarks, subjectColor } from "@erp/contracts";
+import { type FileLink, type MyExam, type MyExams, type MyTest, fmtMarks, subjectColor } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -9,7 +9,7 @@ import { BackButton, Button, Note } from "../src/components/ui";
 import { useLocale, useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
 import { clockLabel, dayParts, indiaDate, shortDay } from "../src/lib/format";
-import { type Upcoming, byExam, countdown, resultsFirst, splitExams } from "../src/lib/marks";
+import { type Upcoming, byExam, countdown, resultsFirst, splitExams, splitTests, testMark } from "../src/lib/marks";
 import { openFetched } from "../src/lib/open-file";
 import { useFetch } from "../src/lib/use-fetch";
 import { font, useTheme } from "../src/theme";
@@ -30,13 +30,44 @@ export default function ExamsScreen() {
   const q = useFetch<MyExams>("/my/exams", { studentId });
   const d = q.data;
   const split = d ? splitExams(d.exams, d.today) : null;
+  const tests = d ? splitTests(d.tests, d.today) : null;
   // the latest results open, the earlier ones folded
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const isOpen = (e: MyExam, i: number) => open[e.id] ?? i === 0;
 
+  const testsSoon =
+    d && tests && tests.upcoming.length > 0 ? (
+      <View style={{ gap: 10 }}>
+        <SectionLabel>{t("tests.familyUpcoming")}</SectionLabel>
+        <Box padded={false}>
+          {tests.upcoming.map((x, i) => (
+            <TestRow key={x.id} x={x} today={d.today} first={i === 0} />
+          ))}
+        </Box>
+      </View>
+    ) : null;
+  const testsFirst = Boolean(tests?.upcoming[0] && !(split?.upcoming[0] && split.upcoming[0].date < tests.upcoming[0].date));
+  const testMarks =
+    tests && tests.results.length + tests.waiting.length > 0 ? (
+      <View style={{ gap: 10 }}>
+        <SectionLabel>{t("tests.familyMarks")}</SectionLabel>
+        <Box padded={false}>
+          {tests.waiting.map((x, i) => (
+            <TestWaiting key={x.id} x={x} first={i === 0} />
+          ))}
+          {tests.results.map((x, i) => (
+            <TestResult key={x.id} x={x} first={tests.waiting.length + i === 0} />
+          ))}
+        </Box>
+      </View>
+    ) : null;
+  // a class test's marks newer than the latest exam results go above them
+  const testMarksFirst = Boolean(tests?.results[0] && !(split?.results[0] && split.results[0].result!.publishedAt > tests.results[0].result!.publishedAt));
+
   const datesPart =
     d && split ? (
       <>
+        {testsFirst ? testsSoon : null}
         {byExam(split.upcoming).map((g) => (
           <View key={g.exam} style={{ gap: 10 }}>
             <SectionLabel right={<StartsChip date={g.papers[0]!.date} today={d.today} />}>{`${g.exam} · ${t("exams.upcoming")}`}</SectionLabel>
@@ -61,12 +92,14 @@ export default function ExamsScreen() {
             </View>
           </Box>
         ))}
+        {testsFirst ? null : testsSoon}
       </>
     ) : null;
   const resultsPart =
     d && split ? (
       <>
         {d.year ? <YearCard year={d.year} /> : null}
+        {testMarksFirst ? testMarks : null}
 
         {split.results.length > 0 ? (
           <View style={{ gap: 10 }}>
@@ -76,9 +109,10 @@ export default function ExamsScreen() {
             ))}
           </View>
         ) : null}
+        {testMarksFirst ? null : testMarks}
       </>
     ) : null;
-  const first = d && split && resultsFirst(split, d.today) ? "results" : "dates";
+  const first = d && split && tests && resultsFirst(split, d.today, tests) ? "results" : "dates";
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
@@ -106,9 +140,9 @@ export default function ExamsScreen() {
             <Note tone="danger">{q.error}</Note>
             <Button label={t("common.tryAgain")} variant="secondary" onPress={() => void q.reload()} />
           </View>
-        ) : !d || !split ? (
+        ) : !d || !split || !tests ? (
           <ActivityIndicator color={c.brand} style={{ padding: 32 }} />
-        ) : split.upcoming.length + split.results.length + split.waiting.length === 0 ? (
+        ) : split.upcoming.length + split.results.length + split.waiting.length + d.tests.length === 0 ? (
           <Box>
             <Empty icon="calendar-outline" title={t("exams.none")} body={t("exams.noneBody")} />
           </Box>
@@ -174,6 +208,110 @@ function PaperRow({ p, today, first, common }: { p: Upcoming; today: string; fir
         ) : null}
       </View>
       {near ? <Chip label={t(when.key, { n: when.n })} color={c.brand} solid={when.n === 0} /> : null}
+    </View>
+  );
+}
+
+/** A class test still to come: its day, subject and name, marks and what it covers. */
+function TestRow({ x, today, first }: { x: MyTest; today: string; first: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const { c, radius } = useTheme();
+  const tile = dayParts(x.date, locale);
+  const when = countdown(x.date, today);
+  const near = when.n <= 1;
+  const line = [x.name, tile.weekday, t("marks.outOf", { n: fmtMarks(x.maxMarks) })].join(" · ");
+  return (
+    <View
+      accessible
+      accessibilityLabel={[`${x.subject} ${t("cal.test")}`, shortDay(x.date, locale), line, x.syllabus, t(when.key, { n: when.n })].filter(Boolean).join(". ")}
+      style={[styles.paper, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, near && { backgroundColor: c.accent }]}
+    >
+      <View style={[styles.tile, { borderColor: c.border, backgroundColor: c.card, borderRadius: radius.md }]}>
+        <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "800", lineHeight: 21 }}>{tile.day}</Text>
+        <Text style={{ color: c.mutedForeground, fontSize: 11, fontWeight: "700", textTransform: "uppercase" }}>{tile.month}</Text>
+      </View>
+      <View style={[styles.bar, { backgroundColor: subjectColor(x.subject) }]} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <View style={styles.testTitle}>
+          <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{x.subject}</Text>
+          {near ? <Chip label={t(when.key, { n: when.n })} color={c.brand} solid={when.n === 0} /> : null}
+        </View>
+        <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text>
+        {x.syllabus ? (
+          <Text numberOfLines={2} style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>
+            {x.syllabus}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** A class test written, its marks not out yet. */
+function TestWaiting({ x, first }: { x: MyTest; first: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const { c } = useTheme();
+  const line = [x.name, shortDay(x.date, locale)].join(" · ");
+  return (
+    <View
+      accessible
+      accessibilityLabel={[`${x.subject} ${t("cal.test")}`, line, t("tests.familyWaiting")].join(". ")}
+      style={[styles.subject, styles.testHead, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}
+    >
+      <View style={[styles.bar, { backgroundColor: subjectColor(x.subject) }]} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{x.subject}</Text>
+        <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text>
+      </View>
+      <Chip label={t("tests.familyWaiting")} color={c.mutedForeground} icon="hourglass-outline" />
+    </View>
+  );
+}
+
+/** A class test's mark against the class: the child's marks, a bar with the class average on it, the highest. */
+function TestResult({ x, first }: { x: MyTest; first: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const { c, radius } = useTheme();
+  const r = x.result!;
+  const shown = testMark(r, x.maxMarks);
+  const fill = r.percent == null ? 0 : Math.max(0, Math.min(100, r.percent));
+  const avg = r.classAverage == null ? null : Math.max(0, Math.min(100, (r.classAverage / x.maxMarks) * 100));
+  const below = !r.passed && !r.flag;
+  const facts = [
+    r.flag === "absent" ? t("marks.absent") : r.flag === "exempt" ? t("marks.exempt") : null,
+    r.classAverage != null ? t("exams.classAvg", { n: fmtMarks(r.classAverage) }) : null,
+    r.highest != null ? t("exams.highest", { n: fmtMarks(r.highest) }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const line = [x.name, shortDay(x.date, locale)].join(" · ");
+  return (
+    <View
+      accessible
+      accessibilityLabel={[`${x.subject} ${t("cal.test")}`, line, shown, r.grade, below ? t("exams.belowPass") : null, facts].filter(Boolean).join(". ")}
+      style={[styles.subject, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}
+    >
+      <View style={styles.testHead}>
+        <View style={[styles.bar, { backgroundColor: subjectColor(x.subject) }]} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{x.subject}</Text>
+          <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text>
+        </View>
+        <Text style={[font.body, { color: below ? c.warning : c.foreground, fontWeight: "700" }]}>{shown}</Text>
+        {r.grade ? (
+          <View style={[styles.subGrade, { backgroundColor: c.muted, borderRadius: radius.sm }]}>
+            <Text style={{ color: c.foreground, fontWeight: "700", fontSize: 12 }}>{r.grade}</Text>
+          </View>
+        ) : null}
+      </View>
+      <View style={[styles.track, { backgroundColor: c.muted }]}>
+        <View style={[styles.fill, { width: `${fill}%`, backgroundColor: subjectColor(x.subject) }]} />
+        {avg != null ? <View style={[styles.avg, { left: `${avg}%`, backgroundColor: c.foreground }]} /> : null}
+      </View>
+      {facts ? <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{facts}</Text> : null}
     </View>
   );
 }
@@ -345,4 +483,6 @@ const styles = StyleSheet.create({
   legendTick: { width: 2, height: 12, borderRadius: 1 },
   cardRow: { padding: 14, gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
   more: { paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  testHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  testTitle: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 8, rowGap: 4 },
 });

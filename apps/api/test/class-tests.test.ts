@@ -127,6 +127,30 @@ describe("who sets a test", () => {
     expect(b.body.sections.map((s: { label: string }) => s.label)).toEqual(["6 B"]);
   });
 
+  it("offers the section's school days for six weeks: no Sundays, no holidays", async () => {
+    const from = addDays(today(), 3);
+    const to = addDays(today(), 5);
+    const holiday = await w.db.school(w.A.id, async (tx) => {
+      const session = await tx.academicSession.findFirstOrThrow({ where: { schoolId: w.A.id, status: "current" } });
+      return tx.holiday.create({
+        data: { schoolId: w.A.id, sessionId: session.id, title: "Test break", startsOn: new Date(`${from}T00:00:00Z`), endsOn: new Date(`${to}T00:00:00Z`) },
+      });
+    });
+    try {
+      const r = await api.get("/api/v2/tests/targets").set(auth(teacher));
+      const days: string[] = r.body.sections[0].days;
+      expect(days.length).toBeGreaterThan(20);
+      expect(days.every((d) => d >= today() && d <= addDays(today(), 41))).toBe(true);
+      expect(days.some((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 0)).toBe(false);
+      expect(days.filter((d) => d >= from && d <= to)).toEqual([]);
+      // a week on (or the day after, when that is a Sunday) is a school day
+      const week = [addDays(today(), 7), addDays(today(), 8)].find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 0)!;
+      expect(days).toContain(week);
+    } finally {
+      await w.db.school(w.A.id, (tx) => tx.holiday.delete({ where: { id: holiday.id } }));
+    }
+  });
+
   it("refuses a section or subject they don't teach, and families", async () => {
     const base = { name: "Unit test 1", date: addDays(today(), 3), maxMarks: 20 };
     expect((await set({ ...base, sectionId: sections["6 B"], subjectId: subjects.Science })).status).toBe(403);

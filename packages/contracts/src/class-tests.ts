@@ -87,7 +87,15 @@ export type ClassTestList = z.infer<typeof ClassTestList>;
 /** The sections (and their subjects) someone may set a test for this year. */
 export const TestTargets = z.object({
   today: IsoDate,
-  sections: z.array(z.object({ id: z.uuid(), label: z.string(), subjects: z.array(z.object({ id: z.uuid(), name: z.string() })) })),
+  sections: z.array(
+    z.object({
+      id: z.uuid(),
+      label: z.string(),
+      subjects: z.array(z.object({ id: z.uuid(), name: z.string() })),
+      /** the section's school days from today for six weeks (no holidays or days off), to offer as the test's day */
+      days: z.array(IsoDate),
+    }),
+  ),
 });
 export type TestTargets = z.infer<typeof TestTargets>;
 

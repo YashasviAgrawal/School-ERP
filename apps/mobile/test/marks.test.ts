@@ -1,7 +1,21 @@
-import type { MyExam } from "@erp/contracts";
+import type { MyExam, MyTest } from "@erp/contracts";
 import { describe, expect, it } from "vitest";
 import { dayParts } from "../src/lib/format";
-import { byExam, countdown, daysUntil, isFresh, resultsFirst, entriesOf, parseMark, problemOf, sheetFigures, shownMark, splitExams } from "../src/lib/marks";
+import {
+  byExam,
+  countdown,
+  daysUntil,
+  entriesOf,
+  isFresh,
+  parseMark,
+  problemOf,
+  resultsFirst,
+  sheetFigures,
+  shownMark,
+  splitExams,
+  splitTests,
+  testMark,
+} from "../src/lib/marks";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -146,5 +160,53 @@ describe("a family's exams", () => {
     expect(daysUntil("2026-12-16", today)).toBe(0);
     expect(daysUntil("2026-12-17", today)).toBe(1);
     expect(daysUntil("2027-01-01", today)).toBe(16);
+  });
+});
+
+describe("a family's class tests", () => {
+  const today = "2026-12-22";
+  const test = (n: number, subject: string, date: string, out?: string, value: number | null = 15.5): MyTest => ({
+    id: id(n),
+    name: `Test ${n}`,
+    subject,
+    date,
+    maxMarks: 25,
+    syllabus: null,
+    result: out
+      ? { value, flag: null, percent: value == null ? null : (value / 25) * 100, grade: "B1", passed: true, classAverage: 15.4, highest: 24, publishedAt: out }
+      : null,
+  });
+  const tests = [
+    test(1, "Mathematics", "2026-12-10", "2026-12-12T10:00:00Z"),
+    test(2, "Science", "2026-12-21"),
+    test(3, "Mathematics", "2026-12-23"),
+    test(4, "English", "2027-01-07"),
+    test(5, "Hindi", "2026-12-22"),
+  ];
+
+  it("splits them into coming up, waiting for marks and marks out", () => {
+    const { upcoming, waiting, results } = splitTests(tests, today);
+    // today's test is still coming up until its marks are out
+    expect(upcoming.map((x) => x.subject)).toEqual(["Hindi", "Mathematics", "English"]);
+    expect(waiting.map((x) => x.subject)).toEqual(["Science"]);
+    expect(results.map((x) => x.name)).toEqual(["Test 1"]);
+  });
+
+  it("shows a mark out of the test's marks, or AB and EX", () => {
+    const r = test(1, "Mathematics", "2026-12-10", "2026-12-12T10:00:00Z").result!;
+    expect(testMark(r, 25)).toBe("15.5/25");
+    expect(testMark({ ...r, value: null, flag: "absent" }, 25)).toBe("AB");
+    expect(testMark({ ...r, value: null, flag: "exempt" }, 25)).toBe("EX");
+  });
+
+  it("puts fresh test marks first unless a paper or test is near", () => {
+    const split = { upcoming: [], results: [] };
+    const out = splitTests([test(1, "Mathematics", "2026-12-10", "2026-12-21T10:00:00Z")], today);
+    expect(resultsFirst(split, today, out)).toBe(true);
+    // a test tomorrow keeps the dates on top
+    const soon = splitTests([test(1, "Mathematics", "2026-12-10", "2026-12-21T10:00:00Z"), test(3, "Mathematics", "2026-12-23")], today);
+    expect(resultsFirst(split, today, soon)).toBe(false);
+    // an exam's old results don't win over the dates
+    expect(resultsFirst({ upcoming: [], results: [exam({ result: result("2026-08-20T10:00:00Z") })] }, today, splitTests([], today))).toBe(false);
   });
 });

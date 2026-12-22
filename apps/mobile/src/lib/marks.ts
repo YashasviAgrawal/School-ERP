@@ -1,4 +1,4 @@
-import { type MarkFlag, type MyExam, type SheetStatus, fmtMarks } from "@erp/contracts";
+import { type MarkFlag, type MyExam, type MyTest, type SheetStatus, type TestResults, fmtMarks } from "@erp/contracts";
 import type { Key } from "../i18n";
 import { indiaDate } from "./format";
 
@@ -8,6 +8,13 @@ export const SHEET_STATUS: Record<SheetStatus, Key> = {
   submitted: "marks.status.submitted",
   checked: "marks.status.checked",
   published: "marks.status.published",
+};
+
+/** Who sends a class test's marks to families at this school, as a teacher reads it. */
+export const TEST_RELEASE: Record<TestResults, Key> = {
+  teacher: "tests.release.teacher",
+  checked: "tests.release.checked",
+  office: "tests.release.office",
 };
 
 /** What a mark box holds: a mark, absent, exempt or nothing yet. */
@@ -123,8 +130,35 @@ export function isFresh(publishedAt: string, today: string) {
 }
 
 /** Fresh results go above the date sheet (a family coming from the "results are out" alert sees them first), unless a paper is less than a week away. */
-export function resultsFirst(split: { upcoming: Upcoming[]; results: MyExam[] }, today: string) {
-  const latest = split.results[0]?.result;
-  const next = split.upcoming[0];
-  return Boolean(latest && isFresh(latest.publishedAt, today) && !(next && daysUntil(next.date, today) < 7));
+export function resultsFirst(
+  split: { upcoming: Upcoming[]; results: MyExam[] },
+  today: string,
+  tests: { upcoming: MyTest[]; results: MyTest[] } = { upcoming: [], results: [] },
+) {
+  // the latest results out, an exam's or a class test's, and the next paper or test
+  const out = [split.results[0]?.result?.publishedAt, tests.results[0]?.result?.publishedAt]
+    .filter((x): x is string => Boolean(x))
+    .sort()
+    .pop();
+  const next = [split.upcoming[0]?.date, tests.upcoming[0]?.date].filter((x): x is string => Boolean(x)).sort()[0];
+  return Boolean(out && isFresh(out, today) && !(next && daysUntil(next, today) < 7));
+}
+
+/**
+ * A child's class tests split for the screen: those still to come (today
+ * on, soonest first), those with marks out (latest first) and those
+ * written with marks not out yet.
+ */
+export function splitTests(tests: MyTest[], today: string) {
+  const upcoming = tests.filter((x) => !x.result && x.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const results = tests.filter((x) => x.result).sort((a, b) => b.result!.publishedAt.localeCompare(a.result!.publishedAt));
+  const waiting = tests.filter((x) => !x.result && x.date < today).sort((a, b) => b.date.localeCompare(a.date));
+  return { upcoming, results, waiting };
+}
+
+/** A child's mark in a test as shown: the marks out of the maximum, or AB / EX. */
+export function testMark(r: NonNullable<MyTest["result"]>, max: number) {
+  if (r.flag === "absent") return "AB";
+  if (r.flag === "exempt") return "EX";
+  return r.value == null ? "–" : `${fmtMarks(r.value)}/${fmtMarks(max)}`;
 }

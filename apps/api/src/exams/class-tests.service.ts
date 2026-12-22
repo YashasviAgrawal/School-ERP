@@ -24,7 +24,18 @@ import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school
 import { DB, type Db, type Tx } from "../db/db.module";
 import { NotifyService } from "../notify/notify.service";
 import { type Teaching, teaches, teachingOf } from "../syllabus/teaching";
+import { type SchoolCalendar, addDays, loadCalendar } from "../timetable/calendar";
 import { familiesOf } from "./families";
+
+/** A class's school days from one day to another (today counts; holidays, days off and days outside the year don't). */
+function schoolDaysOf(cal: SchoolCalendar, classId: string, from: string, to: string) {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const { state } = cal.state(classId, d);
+    if (state === "open" || state === "future") out.push(d);
+  }
+  return out;
+}
 
 type Out<T extends z.ZodType> = z.output<T>;
 
@@ -209,11 +220,13 @@ export class ClassTestsService {
       const { session, today } = await this.clock(tx, schoolId);
       const scope = scopeOf(c.who, "tests.manage");
       if (!scope) return { today, sections: [] };
+      const cal = await loadCalendar(tx, schoolId, session);
+      const until = addDays(today, 41);
       const mine = scope === "all" ? [] : await teachingOf(tx, schoolId, session.id, c.who.membershipId);
       const sections = await tx.section.findMany({
         where: { schoolId, class: { sessionId: session.id }, ...(scope === "all" ? {} : { id: { in: [...new Set(mine.map((t) => t.sectionId))] } }) },
         orderBy: [{ class: { position: "asc" } }, { name: "asc" }],
-        select: { id: true, name: true, class: { select: { name: true, subjects: { select: { subject: { select: { id: true, name: true } } } } } } },
+        select: { id: true, name: true, class: { select: { id: true, name: true, subjects: { select: { subject: { select: { id: true, name: true } } } } } } },
       });
       return {
         today,
@@ -225,6 +238,7 @@ export class ClassTestsService {
               .map((k) => k.subject)
               .filter((sub) => this.canManage(c, mine, s.id, sub.id))
               .sort((a, b) => a.name.localeCompare(b.name)),
+            days: schoolDaysOf(cal, s.class.id, today, until),
           }))
           .filter((s) => s.subjects.length),
       };

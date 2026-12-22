@@ -8,25 +8,34 @@ import { BackButton, Button, Field, Note, Screen, type TextInputHandle } from ".
 import { type Key, useLocale, useT } from "../../src/i18n";
 import { api, errorMessage } from "../../src/lib/api";
 import { dayTitle, formatWhen, indiaDate, shortDay } from "../../src/lib/format";
-import { type BoxProblem, SHEET_STATUS, entriesOf, problemOf, sheetFigures, shownMark } from "../../src/lib/marks";
+import { type BoxProblem, SHEET_STATUS, TEST_RELEASE, entriesOf, problemOf, sheetFigures, shownMark } from "../../src/lib/marks";
 import { useFetch } from "../../src/lib/use-fetch";
 import { font, useTheme } from "../../src/theme";
 
 type Texts = Record<string, string>;
-type Done = "saved" | "submitted" | "checked" | "returned";
+type Done = "saved" | "submitted" | "checked" | "returned" | "published" | "office";
 
 const textsOf = (v: MarkSheetView): Texts => Object.fromEntries(v.rows.map((r) => [r.student.id, shownMark(r)]));
 const dirtyAgainst = (texts: Texts, v: MarkSheetView | null) =>
   Boolean(v && v.rows.some((r) => (texts[r.student.id] ?? "").trim().toUpperCase() !== shownMark(r)));
 
 const PROBLEM: Record<Exclude<BoxProblem, null>, Key> = { bad: "marks.bad", over: "marks.over", decimals: "marks.decimals" };
-const DONE: Record<Done, Key> = { saved: "marks.saved", submitted: "marks.submittedNote", checked: "marks.checkedNote", returned: "marks.returnedNote" };
+const DONE: Record<Done, Key> = {
+  saved: "marks.saved",
+  submitted: "marks.submittedNote",
+  checked: "marks.checkedNote",
+  returned: "marks.returnedNote",
+  published: "tests.publishedNote",
+  office: "tests.officeNote",
+};
 
 /**
  * One mark sheet: a box per student for the mark (or AB for absent, EX for
  * exempt), the class figures as they are typed, and the next step: save,
  * send for checking, or for the class teacher, mark as checked or send back
- * with a note.
+ * with a note. A class test's sheet follows the school's rule for its marks:
+ * the teacher's send, a check, or the office publishing them sends them to
+ * families.
  */
 export default function MarkSheetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -36,7 +45,7 @@ export default function MarkSheetScreen() {
   const q = useFetch<MarkSheetView>(`/marks/sheets/${id}`);
   const [texts, setTexts] = useState<Texts | null>(null);
   const [seen, setSeen] = useState<MarkSheetView | null>(null);
-  const [busy, setBusy] = useState<"save" | "submit" | "check" | "return" | null>(null);
+  const [busy, setBusy] = useState<"save" | "submit" | "check" | "return" | "publish" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [returning, setReturning] = useState(false);
@@ -76,7 +85,8 @@ export default function MarkSheetScreen() {
     setBusy(submit ? "submit" : "save");
     setError(null);
     try {
-      accept(await api.put<MarkSheetView>(`/marks/sheets/${id}`, { marks: entriesOf(v.rows, texts), submit }), submit ? "submitted" : "saved");
+      const next = await api.put<MarkSheetView>(`/marks/sheets/${id}`, { marks: entriesOf(v.rows, texts), submit });
+      accept(next, !submit ? "saved" : next.status === "published" ? "published" : next.release === "office" ? "office" : "submitted");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -88,7 +98,20 @@ export default function MarkSheetScreen() {
     setBusy("check");
     setError(null);
     try {
-      accept(await api.post<MarkSheetView>(`/marks/sheets/${id}/check`), "checked");
+      const next = await api.post<MarkSheetView>(`/marks/sheets/${id}/check`);
+      accept(next, next.status === "published" ? "published" : "checked");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function publish() {
+    setBusy("publish");
+    setError(null);
+    try {
+      accept(await api.post<MarkSheetView>(`/marks/sheets/${id}/publish`), "published");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -131,7 +154,13 @@ export default function MarkSheetScreen() {
               />
             </View>
             <View style={{ flex: 1.6 }}>
-              <Button label={t("marks.submit")} icon="paper-plane-outline" busy={busy === "submit"} disabled={Boolean(busy)} onPress={() => void save(true)} />
+              <Button
+                label={t(v.release === "teacher" ? "tests.sendFamilies" : v.release === "office" ? "tests.sendOffice" : "marks.submit")}
+                icon="paper-plane-outline"
+                busy={busy === "submit"}
+                disabled={Boolean(busy)}
+                onPress={() => void save(true)}
+              />
             </View>
           </View>
         ) : (
@@ -145,7 +174,7 @@ export default function MarkSheetScreen() {
         )}
       </Footer>
     );
-  } else if (v && (v.can.check || v.can.reopen)) {
+  } else if (v && (v.can.check || v.can.reopen || v.can.publish)) {
     footer = (
       <Footer>
         {returning ? (
@@ -192,7 +221,17 @@ export default function MarkSheetScreen() {
             ) : null}
             {v.can.check ? (
               <View style={{ flex: 1.6 }}>
-                <Button label={t("marks.markChecked")} icon="checkmark-done" busy={busy === "check"} disabled={Boolean(busy)} onPress={() => void check()} />
+                <Button
+                  label={t(v.release === "checked" ? "tests.checkSend" : "marks.markChecked")}
+                  icon="checkmark-done"
+                  busy={busy === "check"}
+                  disabled={Boolean(busy)}
+                  onPress={() => void check()}
+                />
+              </View>
+            ) : v.can.publish ? (
+              <View style={{ flex: 1.6 }}>
+                <Button label={t("tests.publish")} icon="paper-plane" busy={busy === "publish"} disabled={Boolean(busy)} onPress={() => void publish()} />
               </View>
             ) : null}
           </View>
@@ -200,6 +239,15 @@ export default function MarkSheetScreen() {
       </Footer>
     );
   }
+
+  // once sent or checked the buttons go, and what happened shows where they were
+  const doneBelow = !footer && Boolean(done);
+  if (doneBelow && done)
+    footer = (
+      <Footer>
+        <Note tone="success">{t(DONE[done])}</Note>
+      </Footer>
+    );
 
   const lock = v ? lockOf(v) : null;
   const when = v
@@ -232,11 +280,13 @@ export default function MarkSheetScreen() {
                 {`${v.section.label} ${v.subject.name}`}
               </Text>
               <Chip
-                label={t(SHEET_STATUS[v.status])}
+                label={t(v.release === "office" && v.status === "submitted" ? "tests.status.office" : SHEET_STATUS[v.status])}
                 color={v.status === "published" ? c.success : v.status === "checked" ? c.info : v.status === "submitted" ? c.warning : c.mutedForeground}
               />
             </View>
-            <Text style={[font.body, { color: c.mutedForeground }]}>{`${v.exam.name} · ${dayTitle(v.paper.date, locale)}`}</Text>
+            <Text style={[font.body, { color: c.mutedForeground }]}>
+              {`${v.kind === "test" ? t("tests.named", { name: v.exam.name }) : v.exam.name} · ${dayTitle(v.paper.date, locale)}`}
+            </Text>
             <Text style={[font.small, { color: c.mutedForeground }]}>
               {[
                 t("marks.outOf", { n: fmtMarks(v.paper.maxMarks) }),
@@ -251,12 +301,18 @@ export default function MarkSheetScreen() {
                 {`${t("marks.syllabus")}: ${v.paper.syllabus}`}
               </Text>
             ) : null}
+            {v.release && v.status !== "published" ? (
+              <View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start", marginTop: 2 }}>
+                <Ionicons name="people-outline" size={14} color={c.info} style={{ marginTop: 2 }} />
+                <Text style={[font.small, { color: c.info, flex: 1, fontWeight: "600" }]}>{t(TEST_RELEASE[v.release])}</Text>
+              </View>
+            ) : null}
           </View>
 
           {v.status === "open" && v.returnNote ? <Note tone="warning">{t("marks.sentBack", { note: v.returnNote })}</Note> : null}
           {lock && !done ? <Note tone="info">{t(lock.key, lock.params)}</Note> : null}
           {v.status === "published" && v.can.edit ? <Note tone="warning">{t("marks.editPublished")}</Note> : null}
-          {done && !dirty ? <Note tone="success">{t(DONE[done])}</Note> : null}
+          {done && !dirty && !doneBelow ? <Note tone="success">{t(DONE[done])}</Note> : null}
           {error ? <Note tone="danger">{error}</Note> : null}
 
           {v.rows.length === 0 ? (
@@ -308,8 +364,9 @@ export default function MarkSheetScreen() {
     if (s.can.edit) return null;
     if (s.status === "published") return { key: "marks.lock.published" };
     if (s.status === "checked") return { key: "marks.lock.checked" };
-    if (s.status === "submitted") return s.can.check ? null : { key: "marks.lock.submitted" };
-    if (s.paper.date > indiaDate()) return { key: "marks.lock.future", params: { date: shortDay(s.paper.date, locale) } };
+    if (s.status === "submitted") return s.can.check || s.can.publish ? null : { key: s.release === "office" ? "tests.lock.office" : "marks.lock.submitted" };
+    if (s.paper.date > indiaDate())
+      return { key: s.kind === "test" ? "tests.lock.future" : "marks.lock.future", params: { date: shortDay(s.paper.date, locale) } };
     return { key: "marks.lock.notYours" };
   }
 }

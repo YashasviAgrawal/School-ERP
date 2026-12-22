@@ -99,9 +99,11 @@ export default function AttendanceScreen() {
                     <Legend key={s} color={statusColor(c, s)} label={t(STATUS_KEY[s])} />
                   ))}
                   <Legend color={c.mutedForeground} label={t("cal.holiday")} hollow />
+                  {d.days.some((x) => x.events.length) ? <Legend color={c.brand} label={t("cal.eventLegend")} square /> : null}
                 </View>
               </Box>
 
+              <Events d={d} today={today} />
               <Away d={d} />
             </>
           )}
@@ -128,12 +130,19 @@ function Arrow({ icon, label, disabled, onPress }: { icon: "chevron-back" | "che
   );
 }
 
-function Legend({ color, label, hollow }: { color: string; label: string; hollow?: boolean }) {
+function Legend({ color, label, hollow, square }: { color: string; label: string; hollow?: boolean; square?: boolean }) {
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
       <View
-        style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: hollow ? "transparent" : color, borderWidth: hollow ? 1.5 : 0, borderColor: color }}
+        style={{
+          width: 9,
+          height: 9,
+          borderRadius: square ? 2 : 5,
+          backgroundColor: hollow ? "transparent" : color,
+          borderWidth: hollow ? 1.5 : 0,
+          borderColor: color,
+        }}
       />
       <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{label}</Text>
     </View>
@@ -162,11 +171,12 @@ function Calendar({ d, today }: { d: MyAttendance; today: string }) {
             const closed = day.state === "holiday" || day.state === "off";
             const isToday = day.date === today;
             const what = s ? t(STATUS_KEY[s]) : day.state === "holiday" ? (day.reason ?? t("cal.holiday")) : day.state === "off" ? t("cal.off") : "";
+            const events = day.events.map((e) => `${t(e.kind === "test" ? "cal.test" : "cal.exam")}: ${e.title}`).join(". ");
             return (
               <View
                 key={j}
                 accessible
-                accessibilityLabel={`${dayTitle(day.date, locale)}${what ? `: ${what}` : ""}`}
+                accessibilityLabel={`${dayTitle(day.date, locale)}${what ? `: ${what}` : ""}${events ? `. ${events}` : ""}`}
                 style={[
                   styles.cell,
                   styles.day,
@@ -176,6 +186,7 @@ function Calendar({ d, today }: { d: MyAttendance; today: string }) {
                   isToday ? { borderWidth: 2, borderColor: c.brand } : null,
                 ]}
               >
+                {day.events.length ? <View style={[styles.event, { backgroundColor: c.brand }]} /> : null}
                 <Text
                   style={{
                     fontSize: 14,
@@ -201,6 +212,42 @@ function Calendar({ d, today }: { d: MyAttendance; today: string }) {
           })}
         </View>
       ))}
+    </View>
+  );
+}
+
+/** The month's class tests and exam papers, day by day; the ones still to come stand out. */
+function Events({ d, today }: { d: MyAttendance; today: string }) {
+  const t = useT();
+  const locale = useLocale();
+  const { c, radius } = useTheme();
+  const rows = d.days.flatMap((x) => x.events.map((e, i) => ({ key: `${x.date}${i}`, date: x.date, ...e })));
+  if (!rows.length) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <SectionLabel>{t("cal.events")}</SectionLabel>
+      <Box padded={false}>
+        {rows.map((e, i) => {
+          const past = e.date < today;
+          return (
+            <View
+              key={e.key}
+              accessible
+              accessibilityLabel={[dayTitle(e.date, locale), t(e.kind === "test" ? "cal.test" : "cal.exam"), e.title].join(". ")}
+              style={[styles.awayRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}
+            >
+              <View style={[styles.eventIcon, { backgroundColor: past ? c.muted : c.accent, borderRadius: radius.md }]}>
+                <Ionicons name={e.kind === "test" ? "create-outline" : "document-text-outline"} size={17} color={past ? c.mutedForeground : c.brand} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[font.body, { color: past ? c.mutedForeground : c.foreground, fontWeight: "600" }]}>{e.title}</Text>
+                <Text style={[font.small, { color: c.mutedForeground }]}>{dayTitle(e.date, locale)}</Text>
+              </View>
+              <Chip label={t(e.kind === "test" ? "cal.test" : "cal.exam")} color={past ? c.mutedForeground : c.brand} />
+            </View>
+          );
+        })}
+      </Box>
     </View>
   );
 }
@@ -264,4 +311,6 @@ const styles = StyleSheet.create({
   dot: { width: 5, height: 5, borderRadius: 3 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 14, justifyContent: "center" },
   awayRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  event: { position: "absolute", top: 4, right: 4, width: 6, height: 6, borderRadius: 2 },
+  eventIcon: { width: 34, height: 34, alignItems: "center", justifyContent: "center" },
 });

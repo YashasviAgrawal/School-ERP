@@ -401,7 +401,8 @@ function TestDialog({
   const section = targets.sections.find((s) => s.id === sectionId);
   const [subjectId, setSubjectId] = React.useState(test?.subject.id ?? (first?.subjects.length === 1 ? first.subjects[0]!.id : ""));
   const [name, setName] = React.useState(test?.name ?? "");
-  const [date, setDate] = React.useState(test?.date ?? addDays(targets.today, 3));
+  // a new test starts on the section's next school day
+  const [date, setDate] = React.useState(test?.date ?? first?.days.find((d) => d > targets.today) ?? addDays(targets.today, 1));
   const [max, setMax] = React.useState(test ? String(test.maxMarks) : "20");
   const [pass, setPass] = React.useState(test?.passMarks != null ? String(test.passMarks) : "");
   const [syllabus, setSyllabus] = React.useState(test?.syllabus ?? "");
@@ -517,14 +518,21 @@ function TestDialog({
               placeholder="Chapter 4: Fractions, exercises 4.1 to 4.3"
             />
           </Field>
-          {date && !out && (
-            <p className="text-xs text-muted-foreground">
-              {date > targets.today
-                ? `${relativeDayOf(date, targets.today)}. Marks can be entered from that day.`
-                : date === targets.today
-                  ? "Today: marks can be entered straight away."
-                  : `${shortDay(date)}, already written: marks can be entered straight away. Families aren't told it's coming.`}
-            </p>
+          {date && !out && section && date >= targets.today && date <= (section.days.at(-1) ?? "") && !section.days.includes(date) ? (
+            <Note tone="warning">
+              {shortDay(date)} isn&apos;t a school day for {section.label}: it is a holiday or a day off. Pick another day unless the class is coming in.
+            </Note>
+          ) : (
+            date &&
+            !out && (
+              <p className="text-xs text-muted-foreground">
+                {date > targets.today
+                  ? `${relativeDayOf(date, targets.today)}. Marks can be entered from that day.`
+                  : date === targets.today
+                    ? "Today: marks can be entered straight away."
+                    : `${shortDay(date)}, already written: marks can be entered straight away. Families aren't told it's coming.`}
+              </p>
+            )
           )}
           {errors._ && <Note tone="danger">{errors._}</Note>}
           <DialogFooter>

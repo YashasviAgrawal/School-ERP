@@ -7,6 +7,7 @@ import { BackButton, Button, Note, Screen } from "../../src/components/ui";
 import { useLocale, useT } from "../../src/i18n";
 import { shortDay } from "../../src/lib/format";
 import { SHEET_STATUS } from "../../src/lib/marks";
+import { useSession } from "../../src/lib/session";
 import { useFetch } from "../../src/lib/use-fetch";
 import { font, useTheme } from "../../src/theme";
 
@@ -21,6 +22,8 @@ export default function MarksScreen() {
   const t = useT();
   const { c } = useTheme();
   const q = useFetch<MySheets>("/marks/mine");
+  const { can } = useSession();
+  const setsTests = can("tests.manage");
   const d = q.data;
   const open = (s: SheetItem) => router.push({ pathname: "/marks/[id]", params: { id: s.id } });
   const total = d ? d.toEnter.length + d.toCheck.length + d.upcoming.length + d.done.length : 0;
@@ -48,6 +51,24 @@ export default function MarksScreen() {
         </Text>
         <Text style={[font.body, { color: c.mutedForeground }]}>{t("marks.hint")}</Text>
       </View>
+
+      {setsTests ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t("tests.title")}. ${t("tests.homeSet")}`}
+          onPress={() => router.push("/tests")}
+          style={({ pressed }) => [styles.tests, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
+        >
+          <View style={[styles.testsIcon, { backgroundColor: c.accent }]}>
+            <Ionicons name="create" size={18} color={c.brand} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("tests.title")}</Text>
+            <Text style={[font.small, { color: c.mutedForeground }]}>{t("tests.homeSet")}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
+        </Pressable>
+      ) : null}
 
       {q.error && !d ? (
         <View style={{ gap: 12 }}>
@@ -80,14 +101,15 @@ function SheetLine({ s, kind, first, onPress }: { s: SheetItem; kind: Kind; firs
   const progress = s.entered === 0 ? t("marks.notStarted") : t("marks.entered", { entered: s.entered, strength: s.strength });
   const outOf = t("marks.outOf", { n: fmtMarks(s.maxMarks) });
   const day = shortDay(s.date, locale);
+  const name = s.kind === "test" ? t("tests.named", { name: s.exam.name }) : s.exam.name;
   const line = (
     kind === "enter"
-      ? [s.exam.name, day, progress]
+      ? [name, day, progress]
       : kind === "upcoming"
-        ? [s.exam.name, t("marks.opens", { date: day })]
+        ? [name, t("marks.opens", { date: day })]
         : kind === "check"
-          ? [s.exam.name, day, outOf]
-          : [s.exam.name, day]
+          ? [name, day, outOf]
+          : [name, day]
   ).join(" · ");
   const back = kind === "enter" && s.returnNote;
   return (
@@ -147,4 +169,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 64 },
   bar: { width: 4, alignSelf: "stretch", borderRadius: 2 },
   pill: { paddingHorizontal: 12, paddingVertical: 6 },
+  tests: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderWidth: 1, borderRadius: 16 },
+  testsIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
 });
