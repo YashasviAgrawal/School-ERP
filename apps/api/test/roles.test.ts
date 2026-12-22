@@ -105,8 +105,8 @@ describe("the school's plan limits permissions", () => {
     const before = await api.get(`/api/v2/roles/${w.B.roles.accountant}`).set(auth(adminB));
     expect(before.body.grants["fees.collect"]).toBe("all");
     expect(before.body.modules).toEqual(["people"]);
-    // in effect: only students.view and guardians.view (fees aren't in the plan)
-    expect(before.body.permissionCount).toBe(2);
+    // in effect: only students.view, guardians.view and calendar.view (fees aren't in the plan)
+    expect(before.body.permissionCount).toBe(3);
 
     const refused = await api.put(`/api/v2/roles/${w.B.roles.accountant}/permissions`).set(auth(adminB)).send({ grants: { "fees.collect": "all" } });
     expect(refused.status).toBe(422);

@@ -1,6 +1,7 @@
 import {
   BookOpenCheck,
   CalendarCheck2,
+  CalendarDays,
   CalendarClock,
   ClipboardList,
   ClipboardPen,
@@ -45,6 +46,7 @@ export const ROADMAP: PanelPage[] = [
   { group: "Academics", title: "Classes & sections", href: "/classes", icon: Shapes, module: 5, permission: "academics.manage", planModule: "academics", ready: true, description: "Academic years, classes, sections, class teachers and the year-end promotion." },
   { group: "Academics", title: "Subjects", href: "/subjects", icon: BookOpenCheck, module: 5, permission: "academics.manage", planModule: "academics", ready: true, description: "Subjects per class and who teaches them in each section." },
   { group: "Academics", title: "Year-end promotion", href: "/rollover", icon: TrendingUp, module: 5, permission: "session.rollover", planModule: "academics", ready: true, description: "Set up next year, promote, keep back or mark each student as leaving, then close the year." },
+  { group: "Academics", title: "Calendar", href: "/calendar", icon: CalendarDays, module: 7, permission: ["calendar.view", "calendar.manage"], ready: true, description: "The year's holidays, events, parent-teacher meetings, exams and class tests by month, with families told of what is coming." },
   { group: "Academics", title: "Timetable", href: "/timetable", icon: CalendarClock, module: 7, permission: "timetable.view", planModule: "timetable", ready: true, description: "Bell timings, the weekly timetable per section and per teacher, and holidays, with clash checks." },
   { group: "Academics", title: "Syllabus & pacing", href: "/syllabus", icon: ClipboardList, module: 8, permission: "syllabus.view", planModule: "syllabus", ready: true, description: "Each class's syllabus week by week, and whether every section is ahead of or behind the plan." },
   { group: "Daily", title: "Attendance", href: "/attendance", icon: CalendarCheck2, module: 7, permission: "attendance.view", planModule: "attendance", ready: true, description: "Daily registers marked from the teacher's phone, with absent alerts to parents." },

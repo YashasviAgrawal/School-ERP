@@ -34,6 +34,21 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    key: "calendar",
+    module: "core",
+    name: "Academic calendar",
+    description: "The year's holidays, events, parent-teacher meetings, exam papers and class tests in one calendar.",
+    permissions: [
+      {
+        key: "calendar.view",
+        label: "See the school calendar",
+        description: "Own classes only: the school's events and holidays, and the exams and tests of someone's own sections. Everyone: every class.",
+        assignable: true,
+      },
+      { key: "calendar.manage", label: "Add events and parent-teacher meetings", description: "Families can be told when one is added, moved or called off." },
+    ],
+  },
+  {
     key: "people",
     module: "people",
     name: "Students, staff and parents",
@@ -259,6 +274,8 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
     grants: all([
       "audit.view",
       "privacy.manage",
+      "calendar.view",
+      "calendar.manage",
       "students.view",
       "guardians.view",
       "staff.view",
@@ -288,7 +305,7 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
     audience: "staff",
     color: "#0891b2",
     editable: true,
-    grants: all(["students.view", "guardians.view", "fees.view", "fees.collect", "fees.manage", "fees.cancel", "recovery.view", "recovery.remind"]),
+    grants: all(["calendar.view", "students.view", "guardians.view", "fees.view", "fees.collect", "fees.manage", "fees.cancel", "recovery.view", "recovery.remind"]),
   },
   {
     key: "front_office",
@@ -298,6 +315,7 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
     color: "#d97706",
     editable: true,
     grants: all([
+      "calendar.view",
       "students.view",
       "students.manage",
       "students.import",
@@ -319,6 +337,7 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
     editable: true,
     grants: [
       ...own([
+        "calendar.view",
         "students.view",
         "guardians.view",
         "attendance.mark",

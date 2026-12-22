@@ -528,6 +528,7 @@ model AcademicSession {
   certificates   Certificate[]
   bellSchedules  BellSchedule[]
   holidays       Holiday[]
+  calendarEvents CalendarEvent[]
   exams          Exam[]
   feeHeads       FeeStudentHead[]
   feeConcessions FeeStudentConcession[]
@@ -1208,6 +1209,40 @@ model Holiday {
   @@unique([schoolId, id])
   @@index([schoolId, startsOn])
   @@map("holidays")
+}
+
+/// The academic calendar's own entries: an event (sports day, an assembly) or a
+/// parent-teacher meeting, for the whole school, some classes or staff alone.
+/// Holidays, exam papers and class tests come from their own tables.
+model CalendarEvent {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  sessionId     String   @map("session_id") @db.Uuid
+  /// event | ptm
+  kind          String
+  title         String
+  startsOn      DateTime @map("starts_on") @db.Date
+  endsOn        DateTime @map("ends_on") @db.Date
+  /// minutes after midnight; both null for an all-day event
+  startMin      Int?     @map("start_min")
+  endMin        Int?     @map("end_min")
+  place         String?
+  details       String?
+  /// school | classes | staff
+  audience      String   @default("school")
+  /// the classes, when the audience is "classes"
+  classIds      String[] @default([]) @map("class_ids") @db.Uuid
+  /// the membership and name of whoever added it, kept as they were
+  createdBy     String?  @map("created_by") @db.Uuid
+  createdByName String?  @map("created_by_name")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session AcademicSession @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, startsOn])
+  @@map("calendar_events")
 }
 
 enum AttendanceStatus {

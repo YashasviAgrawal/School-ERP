@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   CalendarCheck2,
   CalendarClock,
+  CalendarDays,
   CalendarHeart,
   CalendarRange,
   ChevronDown,
@@ -92,6 +93,7 @@ const KINDS = [
   { v: "timetable.", label: "Timetable" },
   { v: "bells.", label: "Bell timings" },
   { v: "holiday.", label: "Holidays" },
+  { v: "calendar.", label: "Calendar events" },
   { v: "syllabus.", label: "Syllabus" },
   { v: "lesson.", label: "Daily log" },
   { v: "homework.", label: "Homework" },
@@ -128,6 +130,7 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   timetable: { icon: CalendarClock, tone: "bg-primary/10 text-primary" },
   bells: { icon: Clock, tone: "bg-muted text-foreground" },
   holiday: { icon: CalendarHeart, tone: "bg-warning-soft text-warning" },
+  calendar: { icon: CalendarDays, tone: "bg-primary/10 text-primary" },
   syllabus: { icon: ListChecks, tone: "bg-primary/10 text-primary" },
   lesson: { icon: NotebookText, tone: "bg-muted text-foreground" },
   homework: { icon: NotebookPen, tone: "bg-info-soft text-info" },
@@ -217,14 +220,13 @@ function Audit() {
   const cursor = page.cursor;
 
   const days = React.useMemo(() => {
-    const out: { day: string; items: AuditEntryView[] }[] = [];
+    // one group per day, even when back-dated entries (an import, the demo seed) arrive out of order
+    const out = new Map<string, AuditEntryView[]>();
     for (const it of items) {
       const day = indiaDay(it.at);
-      const last = out[out.length - 1];
-      if (last?.day === day) last.items.push(it);
-      else out.push({ day, items: [it] });
+      out.set(day, [...(out.get(day) ?? []), it]);
     }
-    return out;
+    return [...out].map(([day, list]) => ({ day, items: list }));
   }, [items]);
 
   const filtered = Boolean(filters.q || filters.action || filters.from || filters.to);
@@ -676,6 +678,44 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
         <>
           removed the holiday {who}
           {str(b.from) && <> ({holidayDates(str(b.from)!, str(b.to))})</>}
+        </>
+      );
+    case "calendar.event.create":
+      return (
+        <>
+          added {who} to the calendar
+          {str(a.from) && (
+            <>
+              {" "}
+              ({holidayDates(str(a.from)!, str(a.to))}
+              {str(a.time) && str(a.time) !== "all day" && <>, {str(a.time)}</>})
+            </>
+          )}
+          {str(a.for) && <> for {str(a.for)}</>}
+          {num(a.told) > 0 && <>, telling {plural(num(a.told), "person", "people")}</>}
+        </>
+      );
+    case "calendar.event.update": {
+      const parts = [
+        ...("title" in a ? [`renamed from ${str(b.title)}`] : []),
+        ...("from" in a ? [`moved from ${holidayDates(str(b.from)!, str(b.to))} to ${holidayDates(str(a.from)!, str(a.to))}`] : []),
+        ...("time" in a ? [`now ${str(a.time)}`] : []),
+        ...("place" in a ? [str(a.place) ? `now at ${str(a.place)}` : "with no place"] : []),
+        ...("for" in a ? [`now for ${str(a.for)}`] : []),
+      ];
+      return (
+        <>
+          changed {who} on the calendar{parts.length ? `: ${parts.join(", ")}` : " (its details)"}
+          {num(a.told) > 0 && <>, telling {plural(num(a.told), "person", "people")}</>}
+        </>
+      );
+    }
+    case "calendar.event.remove":
+      return (
+        <>
+          {num(a.told) > 0 ? "called off" : "removed"} {who}
+          {str(b.from) && <> ({holidayDates(str(b.from)!, str(b.to))})</>}
+          {num(a.told) > 0 ? <>, telling {plural(num(a.told), "person", "people")}</> : " from the calendar"}
         </>
       );
     case "attendance.correct":

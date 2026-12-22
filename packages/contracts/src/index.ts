@@ -21,3 +21,4 @@ export * from "./school-profile";
 export * from "./parents";
 export * from "./requests";
 export * from "./class-tests";
+export * from "./calendar";

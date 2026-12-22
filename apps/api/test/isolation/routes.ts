@@ -288,6 +288,22 @@ export const ROUTES: Record<string, RouteRule> = {
     probe: { method: "PATCH", path: "/api/v2/calendar/holidays/{holiday}", body: { title: "Taken over", startsOn: "2026-12-25", endsOn: "2026-12-25" } },
   },
   "DELETE /api/v2/calendar/holidays/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/calendar/holidays/{holiday}" } },
+  // the academic calendar: events and parent-teacher meetings with the rest
+  "GET /api/v2/calendar": { kind: "school", probe: { method: "GET", path: "/api/v2/calendar?from=2026-12-01&to=2027-01-10&classId={class}" } },
+  "GET /api/v2/my/calendar": { kind: "school", probe: { method: "GET", path: "/api/v2/my/calendar?studentId={student}&from=2026-12-01&to=2027-01-10" } },
+  "POST /api/v2/calendar/events": {
+    kind: "school",
+    probe: {
+      method: "POST",
+      path: "/api/v2/calendar/events",
+      body: { kind: "event", title: "Taken over", startsOn: "2026-12-28", endsOn: "2026-12-28", audience: "classes", classIds: ["{class}"] },
+    },
+  },
+  "PATCH /api/v2/calendar/events/:id": {
+    kind: "school",
+    probe: { method: "PATCH", path: "/api/v2/calendar/events/{calendarEvent}", body: { kind: "event", title: "Taken over", startsOn: "2026-12-28", endsOn: "2026-12-28" } },
+  },
+  "DELETE /api/v2/calendar/events/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/calendar/events/{calendarEvent}?notify=true" } },
   // attendance (Module 7)
   "GET /api/v2/attendance/today": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/today?date=2026-12-15", expect: "no-leak" } },
   "GET /api/v2/attendance/sections/:id/month": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/month?month=2026-12" } },
