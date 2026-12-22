@@ -67,6 +67,8 @@ const inbox = (userId: string) =>
 beforeAll(async () => {
   app = await startApp();
   w = await world();
+  // families hear of homework as soon as it is set here (diary.test.ts covers the daily digest)
+  await w.db.platform((tx) => tx.school.update({ where: { id: w.A.id }, data: { diaryDigestAt: null } }));
   api = client(app);
   admin = (await signIn(app, w.people.adminA.email!)).accessToken;
   teacher = (await signIn(app, w.people.teacherA.phone!)).accessToken;

@@ -1,6 +1,17 @@
-import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { AdoptTemplate, HomeworkBody, HomeworkQuery, LessonDayQuery, LessonFormQuery, SaveLesson, SaveSyllabus, TemplateQuery } from "@erp/contracts";
+import {
+  AdoptTemplate,
+  DiarySettings,
+  HomeworkBody,
+  HomeworkQuery,
+  MarkDiarySeen,
+  LessonDayQuery,
+  LessonFormQuery,
+  SaveLesson,
+  SaveSyllabus,
+  TemplateQuery,
+} from "@erp/contracts";
 import { z } from "zod";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
@@ -130,6 +141,19 @@ export class HomeworkController {
     return this.lessons.list(schoolCtx(who, req), q);
   }
 
+  /** When families hear about the diary, and whether they tap Seen. */
+  @Permission("homework.post", "homework.monitor", "settings.manage")
+  @Get("settings")
+  settings(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.lessons.diarySettings(schoolCtx(who, req));
+  }
+
+  @Permission("settings.manage")
+  @Put("settings")
+  setSettings(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(DiarySettings)) body: z.output<typeof DiarySettings>) {
+    return this.lessons.setDiarySettings(schoolCtx(who, req), body);
+  }
+
   @Permission("homework.post")
   @Post()
   create(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(HomeworkBody)) body: z.output<typeof HomeworkBody>) {
@@ -158,6 +182,14 @@ export class MyHomeworkController {
   @Get()
   mine(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(MyQuery)) q: z.infer<typeof MyQuery>) {
     return this.lessons.mine(schoolCtx(who, req), q.studentId);
+  }
+
+  /** "Seen" on a diary post, for one child, when the school asks for it. */
+  @SignedIn()
+  @Post(":id/seen")
+  @HttpCode(200)
+  seen(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Body(new ZodPipe(MarkDiarySeen)) body: z.output<typeof MarkDiarySeen>) {
+    return this.lessons.markSeen(schoolCtx(who, req), id, body.studentId);
   }
 }
 

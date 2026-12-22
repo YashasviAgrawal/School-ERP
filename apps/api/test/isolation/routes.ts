@@ -154,6 +154,9 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/academics/my-classes": { kind: "self", why: "The signed-in staff member's own assignments in the token's school; the route takes no id." },
 
   // students, guardians and staff (Module 5)
+  "GET /api/v2/homework/settings": { kind: "school", probe: { method: "GET", path: "/api/v2/homework/settings", expect: "no-leak" } },
+  "PUT /api/v2/homework/settings": { kind: "school", probe: { method: "PUT", path: "/api/v2/homework/settings", body: { digestAt: "18:00", askSeen: false }, expect: "no-leak" } },
+  "POST /api/v2/my/homework/:id/seen": { kind: "school", probe: { method: "POST", path: "/api/v2/my/homework/{homework}/seen", body: { studentId: "{student}" } } },
   "GET /api/v2/parents": { kind: "school", probe: { method: "GET", path: "/api/v2/parents?app=all&limit=200", expect: "no-leak" } },
   "GET /api/v2/parents/:userId": { kind: "school", probe: { method: "GET", path: "/api/v2/parents/{user}" } },
   "POST /api/v2/parents/:userId/number-code": { kind: "school", probe: { method: "POST", path: "/api/v2/parents/{user}/number-code", body: { phone: "9876500001" } } },

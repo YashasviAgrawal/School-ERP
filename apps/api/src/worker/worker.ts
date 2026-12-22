@@ -49,6 +49,8 @@ export async function startWorker() {
   await platform.upsertJobScheduler("send-due-notices", { every: 60_000 }, { name: "send-due-notices", data: {} });
   // parents hear of an absence once it has stood for a few minutes
   await platform.upsertJobScheduler("attendance-alerts", { every: 60_000 }, { name: "attendance-alerts", data: {} });
+  // diary posts waiting for a school's digest time go out, one message per family and child
+  await platform.upsertJobScheduler("diary-digest", { every: 60_000 }, { name: "diary-digest", data: {} });
   // finished school exports are deleted after their keep date (03:17 India time)
   await platform.upsertJobScheduler("expire-exports", { pattern: "17 3 * * *", tz: "Asia/Kolkata" }, { name: "expire-exports", data: {} });
   // families' data copies are deleted after their keep date (03:23 India time)

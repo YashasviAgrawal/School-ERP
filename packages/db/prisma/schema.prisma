@@ -87,6 +87,10 @@ model School {
   idleMinutes    Int          @default(30) @map("idle_minutes")
   /// the admin panel asks for a code by SMS after the password (computers can be trusted for 30 days)
   signInCode     Boolean      @default(false) @map("sign_in_code")
+  /// the diary goes to families once a day at this time ("18:00", the school's time); null: as soon as it's posted
+  diaryDigestAt  String?      @default("18:00") @map("diary_digest_at")
+  /// parents tap "Seen" on diary posts, and staff see who has
+  diarySeen      Boolean      @default(false) @map("diary_seen")
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -196,6 +200,7 @@ model User {
   refreshTokens  RefreshToken[]
   studentLogins  StudentLogin[]
   guardianOf     StudentGuardian[]
+  diarySeen      HomeworkSeen[]
   pushDevices    PushDevice[]
   notifications  Notification[]
   notifyPrefs    NotificationPref[]
@@ -703,6 +708,7 @@ model Student {
   photo        File?                  @relation("StudentPhoto", fields: [schoolId, photoFileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
   enrolments   Enrolment[]
   guardians    StudentGuardian[]
+  diarySeen    HomeworkSeen[]
   documents    StudentDocument[]
   certificates Certificate[]
   attendance   AttendanceRecord[]
@@ -1409,8 +1415,10 @@ model Homework {
   id           String    @id @default(uuid(7)) @db.Uuid
   schoolId     String    @map("school_id") @db.Uuid
   sectionId    String    @map("section_id") @db.Uuid
+  /// no subject: a class teacher's note to the whole section
   subjectId    String?   @map("subject_id") @db.Uuid
   logId        String?   @map("log_id") @db.Uuid
+  kind         DiaryKind @default(homework)
   title        String
   details      String?
   /// the day it is set (the school's date) and the day it is due
@@ -1418,6 +1426,8 @@ model Homework {
   dueOn        DateTime? @map("due_on") @db.Date
   membershipId String?   @map("membership_id") @db.Uuid
   setByName    String    @map("set_by_name")
+  /// when families were told (at once, or in the day's digest); null: waiting for the digest
+  toldAt       DateTime? @map("told_at") @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1426,11 +1436,39 @@ model Homework {
   log         LessonLog?           @relation(fields: [schoolId, logId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
   membership  Membership?          @relation(fields: [schoolId, membershipId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
   attachments HomeworkAttachment[]
+  seen        HomeworkSeen[]
 
   @@unique([schoolId, id])
   @@index([schoolId, sectionId, setOn])
+  @@index([schoolId, toldAt])
   @@index([schoolId, logId])
   @@map("homework")
+}
+
+enum DiaryKind {
+  homework
+  classwork
+  note
+
+  @@map("diary_kind")
+}
+
+/// A parent (or a student with their own sign-in) tapped "Seen" on a diary post, for one child.
+model HomeworkSeen {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  schoolId   String   @map("school_id") @db.Uuid
+  homeworkId String   @map("homework_id") @db.Uuid
+  studentId  String   @map("student_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  seenAt     DateTime @default(now()) @map("seen_at") @db.Timestamptz(3)
+
+  homework Homework @relation(fields: [schoolId, homeworkId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  student  Student  @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, homeworkId, studentId, userId])
+  @@map("homework_seen")
 }
 
 model HomeworkAttachment {

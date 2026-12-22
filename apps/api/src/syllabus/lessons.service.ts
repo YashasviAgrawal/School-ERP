@@ -1,6 +1,8 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import {
+  DIARY_KIND_LABEL,
   type DayPeriod,
+  type DiarySettings,
   type FileRef,
   HomeworkBody,
   HomeworkInput,
@@ -16,13 +18,15 @@ import {
   dayOfWeek,
   sectionLabel,
   toHhmm,
+  todayIn,
 } from "@erp/contracts";
 import type { z } from "zod";
 import { can, scopeOf } from "../auth/access";
 import { Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school-ctx";
-import { DB, type Db, type Tx } from "../db/db.module";
+import { DB, type Db, REPORT_DB, type ReportDb, type Tx } from "../db/db.module";
 import { FilesService } from "../files/files.service";
+import { processor } from "../jobs/processors";
 import { NotifyService } from "../notify/notify.service";
 import { type SchoolCalendar, addDays, loadCalendar } from "../timetable/calendar";
 import { myStudent } from "../timetable/family";
@@ -32,6 +36,16 @@ type Lesson = z.output<typeof SaveLesson>;
 type HomeworkIn = z.output<typeof HomeworkInput>;
 type HomeworkFull = z.output<typeof HomeworkBody>;
 type Section = { id: string; classId: string; label: string };
+type Extra = { seen: HomeworkView["seen"]; seenByMe: HomeworkView["seenByMe"] };
+const NO_EXTRA: Extra = { seen: null, seenByMe: null };
+
+/** Every minute: diary posts waiting for a school's digest time go out, one message per family and child. */
+export const DIARY_DIGEST_JOB = "diary-digest";
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+/** "18:05" in a time zone */
+export const clockIn = (timeZone: string, now = new Date()) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
 
 const homeworkInclude = {
   section: { select: { id: true, name: true, class: { select: { name: true } } } },
@@ -58,12 +72,19 @@ const shortDay = (date: string) =>
  * sections; "Review every class's daily log" shows every period, logged or not.
  */
 @Injectable()
-export class LessonsService {
+export class LessonsService implements OnModuleInit {
+  private readonly log = new Logger("Diary");
+
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(REPORT_DB) private readonly report: ReportDb,
     private readonly files: FilesService,
     private readonly notify: NotifyService,
   ) {}
+
+  onModuleInit() {
+    processor("platform", DIARY_DIGEST_JOB, () => this.sendDigests());
+  }
 
   private run<T>(c: SchoolCtx, fn: (tx: Tx) => Promise<T>) {
     return this.db.school(c.who.schoolId, fn, { userId: c.who.userId });
@@ -139,6 +160,7 @@ export class LessonsService {
     c: SchoolCtx,
     h: {
       id: string;
+      kind: HomeworkView["kind"];
       title: string;
       details: string | null;
       setOn: Date;
@@ -146,10 +168,12 @@ export class LessonsService {
       setByName: string;
       logId: string | null;
       membershipId: string | null;
+      toldAt: Date | null;
       section: { id: string; name: string; class: { name: string } };
       subject: { id: string; name: string } | null;
       attachments: { file: { id: string; name: string | null; purpose: string; contentType: string; size: number; createdAt: Date } }[];
     },
+    extra: Extra = NO_EXTRA,
   ): Promise<HomeworkView> {
     return {
       id: h.id,
@@ -163,7 +187,54 @@ export class LessonsService {
       fromLog: !!h.logId,
       files: await this.fileRefs(tx, c.who.schoolId, h.attachments),
       mine: c.who.audience === "staff" && (h.membershipId === c.who.membershipId || this.allSections(c)),
+      kind: h.kind,
+      told: !!h.toldAt,
+      ...extra,
     };
+  }
+
+  /**
+   * When the school asks parents to tap Seen: for staff, how many of each
+   * section's families have; for a family, whether they have for this child.
+   */
+  private async diaryExtras(tx: Tx, c: SchoolCtx, rows: { id: string; sectionId: string }[], studentId?: string): Promise<Map<string, Extra>> {
+    const schoolId = c.who.schoolId;
+    const out = new Map<string, Extra>(rows.map((r) => [r.id, NO_EXTRA]));
+    const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { diarySeen: true } });
+    if (!school.diarySeen || !rows.length) return out;
+    const ids = rows.map((r) => r.id);
+    if (c.who.audience !== "staff") {
+      const mine = await tx.homeworkSeen.findMany({
+        where: { schoolId, homeworkId: { in: ids }, userId: c.who.userId, ...(studentId ? { studentId } : {}) },
+        select: { homeworkId: true },
+      });
+      const seen = new Set(mine.map((m) => m.homeworkId));
+      for (const id of ids) out.set(id, { seen: null, seenByMe: seen.has(id) });
+      return out;
+    }
+    const [pairs, sizes] = await Promise.all([
+      tx.homeworkSeen.groupBy({ by: ["homeworkId", "studentId"], where: { schoolId, homeworkId: { in: ids } } }),
+      tx.enrolment.groupBy({
+        by: ["sectionId"],
+        where: { schoolId, sectionId: { in: [...new Set(rows.map((r) => r.sectionId))] }, status: { not: "left" }, student: { status: "active" } },
+        _count: { _all: true },
+      }),
+    ]);
+    const families = new Map<string, number>();
+    for (const p of pairs) families.set(p.homeworkId, (families.get(p.homeworkId) ?? 0) + 1);
+    const of = new Map(sizes.map((g) => [g.sectionId, g._count._all]));
+    for (const r of rows) out.set(r.id, { seen: { families: families.get(r.id) ?? 0, of: of.get(r.sectionId) ?? 0 }, seenByMe: null });
+    return out;
+  }
+
+  private async views(tx: Tx, c: SchoolCtx, rows: Parameters<LessonsService["homeworkView"]>[2][], studentId?: string) {
+    const extras = await this.diaryExtras(
+      tx,
+      c,
+      rows.map((h) => ({ id: h.id, sectionId: h.section.id })),
+      studentId,
+    );
+    return Promise.all(rows.map((h) => this.homeworkView(tx, c, h, extras.get(h.id))));
   }
 
   private async lessonView(tx: Tx, c: SchoolCtx, l: Awaited<ReturnType<typeof this.loadLogs>>[number]): Promise<LessonView> {
@@ -468,7 +539,7 @@ export class LessonsService {
         await tx.homework.delete({ where: { id: hw.id } });
       }
       const view = await this.lessonView(tx, c, (await this.loadLogs(tx, { id: log.id, schoolId }))[0]!);
-      const told = tell && input.date === cal.today ? await this.tellFamilies(tx, schoolId, tell) : [];
+      const told = tell ? await this.afterPost(tx, schoolId, tell, input.date === cal.today) : [];
       return { view, told };
     }).then(async ({ view, told }) => {
       await this.queue(c.who.schoolId, told);
@@ -534,7 +605,14 @@ export class LessonsService {
         fileIds.push(f.id);
       }
     }
-    const data = { title: input.title, details: input.details, dueOn: dayDate(input.dueOn), subjectId: input.subjectId };
+    // only homework is due; classwork and notes are about the day itself
+    const data = {
+      kind: input.kind,
+      title: input.title,
+      details: input.details,
+      dueOn: input.kind === "homework" ? dayDate(input.dueOn) : null,
+      subjectId: input.subjectId,
+    };
     const row = existing
       ? await tx.homework.update({ where: { id: existing.id }, data })
       : await tx.homework.create({
@@ -546,48 +624,184 @@ export class LessonsService {
     return row;
   }
 
-  /** Homework set today goes to the section's students (with the app) and parents, in the Homework category. */
-  private async tellFamilies(tx: Tx, schoolId: string, homeworkId: string): Promise<string[]> {
-    const h = await tx.homework.findFirstOrThrow({ where: { id: homeworkId, schoolId }, include: homeworkInclude });
+  /**
+   * The people told about a section's diary: each student's parents, and the
+   * student when they have their own sign-in, with access here. One entry per
+   * person in a section (a parent of twins in one section hears once).
+   */
+  private async familiesOf(tx: Tx, schoolId: string, sectionIds: string[]) {
     const enrolments = await tx.enrolment.findMany({
-      where: { schoolId, sectionId: h.sectionId, status: { not: "left" }, student: { status: "active" } },
-      select: { student: { select: { id: true, name: true, admissionNo: true, guardians: { select: { userId: true } } } } },
+      where: { schoolId, sectionId: { in: sectionIds }, status: { not: "left" }, student: { status: "active" } },
+      select: { sectionId: true, student: { select: { id: true, name: true, admissionNo: true, guardians: { select: { userId: true } } } } },
     });
     const logins = await tx.studentLogin.findMany({
       where: { schoolId, admissionNo: { in: enrolments.map((e) => e.student.admissionNo) } },
       select: { admissionNo: true, userId: true },
     });
     const userOf = new Map(logins.map((l) => [l.admissionNo, l.userId]));
-    const people = new Map<string, string>();
+    const out = new Map<string, Map<string, { id: string; name: string }>>();
+    const everyone = new Set<string>();
     for (const e of enrolments) {
-      for (const g of e.student.guardians) if (!people.has(g.userId)) people.set(g.userId, e.student.id);
+      const people = out.get(e.sectionId) ?? new Map<string, { id: string; name: string }>();
+      const child = { id: e.student.id, name: e.student.name };
+      for (const g of e.student.guardians) if (!people.has(g.userId)) people.set(g.userId, child);
       const u = userOf.get(e.student.admissionNo);
-      if (u) people.set(u, e.student.id);
+      if (u) people.set(u, child);
+      out.set(e.sectionId, people);
+      for (const p of people.keys()) everyone.add(p);
     }
     const working = new Set(
       (
         await tx.membership.findMany({
-          where: { schoolId, userId: { in: [...people.keys()] }, status: "active", user: { active: true } },
+          where: { schoolId, userId: { in: [...everyone] }, status: "active", user: { active: true } },
           select: { userId: true },
         })
       ).map((m) => m.userId),
     );
-    const due = isoDay(h.dueOn);
-    const what = h.subject ? `${h.subject.name} homework` : "Homework";
-    const ids = await this.notify.inbox(
+    for (const people of out.values()) for (const u of [...people.keys()]) if (!working.has(u)) people.delete(u);
+    return out;
+  }
+
+  /** "Mathematics homework: Exercise 4.2 (due Fri, 18 Dec)", "Class teacher note: …" */
+  private diaryLine(h: { kind: HomeworkView["kind"]; title: string; dueOn: Date | null; subject: { name: string } | null }) {
+    const due = h.kind === "homework" ? isoDay(h.dueOn) : null;
+    return `${h.subject?.name ?? "Class teacher"} ${DIARY_KIND_LABEL[h.kind].toLowerCase()}: ${h.title}${due ? ` (due ${shortDay(due)})` : ""}`;
+  }
+
+  /** A post goes to families at once, in the Homework category (app inbox and push). */
+  private async tellFamilies(tx: Tx, schoolId: string, homeworkId: string): Promise<string[]> {
+    const h = await tx.homework.findFirstOrThrow({ where: { id: homeworkId, schoolId }, include: homeworkInclude });
+    const people = (await this.familiesOf(tx, schoolId, [h.sectionId])).get(h.sectionId) ?? new Map();
+    const due = h.kind === "homework" ? isoDay(h.dueOn) : null;
+    const label = DIARY_KIND_LABEL[h.kind];
+    const what = h.subject ? `${h.subject.name} ${label.toLowerCase()}` : label;
+    return this.notify.inbox(
       tx,
       schoolId,
-      [...people.entries()]
-        .filter(([u]) => working.has(u))
-        .map(([userId, studentId]) => ({
-          userId,
-          category: "homework",
-          title: `${what} for ${sectionLabel(h.section.class.name, h.section.name)}`,
-          body: `${h.title}${due ? `. Due ${shortDay(due)}.` : "."}`,
-          data: { homeworkId: h.id, studentId },
-        })),
+      [...people.entries()].map(([userId, child]) => ({
+        userId,
+        category: "homework" as const,
+        title: `${what} for ${sectionLabel(h.section.class.name, h.section.name)}`,
+        body: `${h.title}${due ? `. Due ${shortDay(due)}.` : "."}`,
+        data: { homeworkId: h.id, studentId: child.id },
+      })),
     );
-    return ids;
+  }
+
+  /**
+   * After a post is made: families hear at once when the school has no
+   * digest time, otherwise in the day's digest. A post for a past day (from
+   * a late daily log) isn't announced.
+   */
+  private async afterPost(tx: Tx, schoolId: string, homeworkId: string, today: boolean): Promise<string[]> {
+    const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { diaryDigestAt: true } });
+    if (today && school.diaryDigestAt) return [];
+    await tx.homework.update({ where: { id: homeworkId }, data: { toldAt: new Date() } });
+    return today ? this.tellFamilies(tx, schoolId, homeworkId) : [];
+  }
+
+  /** The sweep: schools with posts waiting whose digest time has come (or that tell at once). */
+  async sendDigests(now = new Date()) {
+    const due = await this.report.query<{ school_id: string; tz: string; at: string | null }>(
+      `select distinct s.id as school_id, s.timezone as tz, s.diary_digest_at as at
+         from homework h join schools s on s.id = h.school_id
+        where h.told_at is null and s.status in ('trial', 'active')`,
+    );
+    let sent = 0;
+    for (const r of due) {
+      if (r.at && clockIn(r.tz, now) < r.at) continue;
+      try {
+        sent += await this.digestSchool(r.school_id);
+      } catch (e) {
+        this.log.error(`school ${r.school_id}: diary digest not sent: ${(e as Error).message}`);
+      }
+    }
+    return { schools: due.length, sent };
+  }
+
+  /** One school's waiting posts: claimed once, then one message per family and child with everything posted. */
+  async digestSchool(schoolId: string): Promise<number> {
+    const ids = await this.db.school(schoolId, async (tx) => {
+      const sc = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { timezone: true } });
+      const today = todayIn(sc.timezone);
+      const claimed = await tx.$queryRaw<{ id: string }[]>`
+        update homework set told_at = now()
+         where school_id = ${schoolId}::uuid and told_at is null and set_on <= ${today}::date
+        returning id`;
+      if (!claimed.length) return [];
+      const posts = await tx.homework.findMany({
+        where: { schoolId, id: { in: claimed.map((r) => r.id) } },
+        include: homeworkInclude,
+        orderBy: [{ setOn: "asc" }, { createdAt: "asc" }],
+      });
+      const families = await this.familiesOf(tx, schoolId, [...new Set(posts.map((p) => p.sectionId))]);
+      const messages = [];
+      for (const [sectionId, people] of families) {
+        const mine = posts.filter((p) => p.sectionId === sectionId);
+        if (!mine.length) continue;
+        const lines = mine.map((p) => this.diaryLine(p));
+        const body = lines.length > 3 ? `${lines.slice(0, 3).join(" · ")} · and ${lines.length - 3} more` : lines.join(" · ");
+        const allToday = mine.every((p) => isoDay(p.setOn) === today);
+        for (const [userId, child] of people) {
+          messages.push({
+            userId,
+            category: "homework" as const,
+            title: `${allToday ? "Today's diary" : "Diary"} for ${firstName(child.name)}`,
+            body,
+            data: { studentId: child.id, kind: "diary", date: today },
+          });
+        }
+      }
+      return messages.length ? this.notify.inbox(tx, schoolId, messages) : [];
+    });
+    await this.queue(schoolId, ids);
+    if (ids.length) this.log.log(`school ${schoolId}: diary digest to ${ids.length} famil${ids.length === 1 ? "y" : "ies"}`);
+    return ids.length;
+  }
+
+  // -------------------------------------------------------------------------
+  // Settings and Seen
+  // -------------------------------------------------------------------------
+
+  diarySettings(c: SchoolCtx): Promise<DiarySettings> {
+    return this.run(c, async (tx) => {
+      const s = await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { diaryDigestAt: true, diarySeen: true } });
+      return { digestAt: s.diaryDigestAt, askSeen: s.diarySeen };
+    });
+  }
+
+  setDiarySettings(c: SchoolCtx, input: DiarySettings): Promise<DiarySettings> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const was = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { diaryDigestAt: true, diarySeen: true } });
+      const before = { digestAt: was.diaryDigestAt, askSeen: was.diarySeen };
+      if (before.digestAt === input.digestAt && before.askSeen === input.askSeen) return before;
+      await tx.school.update({ where: { id: schoolId }, data: { diaryDigestAt: input.digestAt, diarySeen: input.askSeen } });
+      await auditBy(tx, c, { action: "diary.settings", entity: "school", entityId: schoolId, subject: "The diary", before, after: input });
+      return input;
+    });
+  }
+
+  /** A family taps Seen on a post for one of their children. */
+  markSeen(c: SchoolCtx, homeworkId: string, studentId: string): Promise<{ seenAt: string }> {
+    if (!c.who.modules.includes("homework")) throw Errors.moduleOff("Homework");
+    if (c.who.audience === "staff") throw Errors.notFound("Student");
+    if (!UUID.test(homeworkId)) throw Errors.notFound("Homework");
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { diarySeen: true } });
+      if (!school.diarySeen) throw Errors.validation("The school doesn't ask for Seen on the diary.");
+      const cal = await loadCalendar(tx, schoolId);
+      const child = await myStudent(tx, c, cal.session.id, studentId);
+      const h = child.section ? await tx.homework.findFirst({ where: { id: homeworkId, schoolId, sectionId: child.section.id }, select: { id: true } }) : null;
+      if (!h) throw Errors.notFound("Homework");
+      const row = await tx.homeworkSeen.upsert({
+        where: { schoolId_homeworkId_studentId_userId: { schoolId, homeworkId, studentId: child.id, userId: c.who.userId } },
+        create: { schoolId, homeworkId, studentId: child.id, userId: c.who.userId },
+        update: {},
+      });
+      return { seenAt: row.seenAt.toISOString() };
+    });
   }
 
   list(c: SchoolCtx, q: { sectionId?: string; from?: string; to?: string }): Promise<HomeworkList> {
@@ -617,7 +831,7 @@ export class LessonsService {
         orderBy: [{ setOn: "desc" }, { createdAt: "desc" }],
         take: 300,
       });
-      return { items: await Promise.all(rows.map((h) => this.homeworkView(tx, c, h))) };
+      return { items: await this.views(tx, c, rows) };
     });
   }
 
@@ -630,7 +844,7 @@ export class LessonsService {
       if (st.state === "outside") throw Errors.validation(st.reason ?? "Outside the academic year.");
       const name = await this.myName(tx, c);
       const row = await this.writeHomework(tx, c, cal, null, input, s, name, null, cal.today);
-      const told = await this.tellFamilies(tx, schoolId, row.id);
+      const told = await this.afterPost(tx, schoolId, row.id, true);
       await auditBy(tx, c, {
         action: "homework.create",
         entity: "homework",
@@ -639,7 +853,7 @@ export class LessonsService {
         after: { due: input.dueOn },
       });
       const full = await tx.homework.findFirstOrThrow({ where: { id: row.id, schoolId }, include: homeworkInclude });
-      return { view: await this.homeworkView(tx, c, full), told };
+      return { view: (await this.views(tx, c, [full]))[0]!, told };
     }).then(async ({ view, told }) => {
       await this.queue(c.who.schoolId, told);
       return view;
@@ -663,7 +877,7 @@ export class LessonsService {
       const s = await this.writable(tx, c, cal, h.sectionId, input.subjectId);
       await this.writeHomework(tx, c, cal, h, input, s, h.setByName, h.logId, isoDay(h.setOn)!);
       const full = await tx.homework.findFirstOrThrow({ where: { id, schoolId }, include: homeworkInclude });
-      return this.homeworkView(tx, c, full);
+      return (await this.views(tx, c, [full]))[0]!;
     });
   }
 
@@ -725,7 +939,7 @@ export class LessonsService {
       return {
         student,
         today: cal.today,
-        items: await Promise.all(rows.map((h) => this.homeworkView(tx, c, h))),
+        items: await this.views(tx, c, rows, child.id),
         taught: [...byDay.entries()].map(([date, lessons]) => ({ date, lessons })),
       };
     });

@@ -239,7 +239,13 @@ export type SyllabusOverview = z.infer<typeof SyllabusOverview>;
 
 export const HomeworkAttachmentInput = z.union([z.object({ fileId: z.uuid() }), AttachFile]);
 
+/** What a diary post is: work to do at home (with a due day), what was done in class, or a note to families. */
+export const DiaryKind = z.enum(["homework", "classwork", "note"]);
+export type DiaryKind = z.infer<typeof DiaryKind>;
+export const DIARY_KIND_LABEL: Record<DiaryKind, string> = { homework: "Homework", classwork: "Classwork", note: "Note" };
+
 export const HomeworkInput = z.object({
+  kind: DiaryKind.default("homework"),
   title: title(200, "homework"),
   details: z
     .string()
@@ -274,8 +280,30 @@ export const HomeworkView = z.object({
   files: z.array(FileRef),
   /** the signed-in teacher may change or remove it */
   mine: z.boolean(),
+  kind: DiaryKind,
+  /** families have been told (at once, or in the day's digest); false: it goes in the next digest */
+  told: z.boolean(),
+  /** for staff, when the school asks parents to tap Seen: how many of the section's families have */
+  seen: z.object({ families: z.number().int(), of: z.number().int() }).nullable(),
+  /** for a family, when the school asks: whether they have tapped Seen for this child */
+  seenByMe: z.boolean().nullable(),
 });
 export type HomeworkView = z.infer<typeof HomeworkView>;
+
+/** When families hear about the diary, and whether they tap Seen. */
+export const DiarySettings = z.object({
+  /** once a day at this time (the school's own time), or null: as soon as something is posted */
+  digestAt: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 18:00.")
+    .nullable(),
+  askSeen: z.boolean(),
+});
+export type DiarySettings = z.infer<typeof DiarySettings>;
+/** The times offered in the panel (any HH:MM is accepted) */
+export const DIARY_DIGEST_TIMES = ["15:00", "16:00", "17:00", "18:00", "19:00", "20:00"] as const;
+
+export const MarkDiarySeen = z.object({ studentId: z.uuid() });
 
 export const HomeworkQuery = z.object({
   sectionId: z.uuid().optional(),
