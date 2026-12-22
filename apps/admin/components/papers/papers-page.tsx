@@ -60,7 +60,7 @@ function Papers() {
 
   const header = (
     <PageHeader
-      eyebrow="Exams"
+      eyebrow="Academics"
       title="Question papers"
       description="A bank of questions for each subject, by chapter and how hard they are. A blueprint is the pattern of a paper; make a paper and its answer key from it in one click."
     />

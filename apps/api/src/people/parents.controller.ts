@@ -1,11 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req, StreamableFile } from "@nestjs/common";
 import type { Request } from "express";
-import { ChangeParentNumber, ParentNumberCode, ParentQuery, UpdateLeaverSettings } from "@erp/contracts";
+import { ChangeParentNumber, ParentExportQuery, ParentNumberCode, ParentQuery, UpdateLeaverSettings } from "@erp/contracts";
 import type { z } from "zod";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission } from "../auth/decorators";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
+import { disposition } from "../files/store";
+import { XLSX } from "./excel";
 import { LeaversService } from "./leavers.service";
 import { ParentsService } from "./parents.service";
 
@@ -34,6 +36,14 @@ export class ParentsController {
   @Get()
   list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(ParentQuery)) q: z.output<typeof ParentQuery>) {
     return this.parents.list(schoolCtx(who, req), q);
+  }
+
+  /** The list as an Excel sheet, with the same search and filter. Before ":userId". */
+  @Permission("guardians.view")
+  @Get("export")
+  async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(ParentExportQuery)) q: z.output<typeof ParentExportQuery>) {
+    const f = await this.parents.export(schoolCtx(who, req), q);
+    return new StreamableFile(f.data, { type: XLSX, disposition: disposition(f.fileName), length: f.data.length });
   }
 
   @Permission("guardians.view")

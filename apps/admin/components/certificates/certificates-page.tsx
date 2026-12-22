@@ -58,7 +58,7 @@ function Certificates() {
   return (
     <div>
       <PageHeader
-        eyebrow="People"
+        eyebrow="Students"
         title="Certificates"
         description="Bonafide, transfer and character certificates on the school's letterhead, each numbered and kept as it was issued."
         actions={

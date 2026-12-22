@@ -103,7 +103,7 @@ function Imports() {
   return (
     <div>
       <PageHeader
-        eyebrow="People"
+        eyebrow="Students"
         title="Import from Excel"
         description="Bring in many students or staff at once. Every row is checked against your school first; nothing is saved until you import."
       />

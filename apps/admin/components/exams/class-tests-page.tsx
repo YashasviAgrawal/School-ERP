@@ -84,7 +84,7 @@ function ClassTests() {
   return (
     <div className="pb-10">
       <PageHeader
-        eyebrow="Exams"
+        eyebrow="Academics"
         title="Class tests"
         description={
           everyone

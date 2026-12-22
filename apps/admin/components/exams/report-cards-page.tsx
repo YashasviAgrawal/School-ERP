@@ -46,7 +46,7 @@ function Cards() {
   return (
     <div>
       <PageHeader
-        eyebrow="Exams"
+        eyebrow="Academics"
         title="Report cards"
         description="A report card for every student, made on the school's letterhead when a class's results go out. Families download them in the app."
       />

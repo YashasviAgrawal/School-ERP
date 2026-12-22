@@ -166,7 +166,7 @@ function Admission() {
         <ArrowLeft className="size-4" /> Students
       </Link>
       <PageHeader
-        eyebrow="People"
+        eyebrow="Students"
         title="Admit a student"
         description={
           ahead

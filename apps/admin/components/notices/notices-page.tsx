@@ -84,7 +84,7 @@ function Notices() {
   return (
     <div>
       <PageHeader
-        eyebrow="Daily"
+        eyebrow="Communication"
         title="Notices"
         description={
           can("notices.send_school")

@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, CircleCheck, Clock, History, LogOut, Phone, Search, Smartphone, UserRoundX, Users } from "lucide-react";
+import { ChevronRight, CircleCheck, Clock, Download, History, LogOut, Phone, Search, Smartphone, UserRoundX, Users } from "lucide-react";
 import {
   LEAVER_DAYS,
   PARENT_APP_LABEL,
@@ -50,6 +50,7 @@ import {
   toast,
 } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
+import { downloadFile } from "@/lib/files";
 import { timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
@@ -112,13 +113,31 @@ function Parents() {
   const counts = list.data?.counts;
   const openCount = counts ? counts.using + counts.never : 0;
   const share = counts && openCount > 0 ? Math.round((counts.using / openCount) * 100) : null;
+  const [exporting, setExporting] = React.useState(false);
+  // the list as it stands (the filter and the search), every page
+  const exportSheet = async () => {
+    setExporting(true);
+    try {
+      const qs = new URLSearchParams({ app: filter, ...(q ? { q } : {}) });
+      await downloadFile(`/parents/export?${qs}`, "Parents.xlsx");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="pb-10">
       <PageHeader
-        eyebrow="People"
+        eyebrow="Students"
         title="Parents"
         description="Everyone who can open a child's records in the app. One mobile number works for all of a parent's children."
+        actions={
+          <Button variant="outline" onClick={exportSheet} loading={exporting} disabled={!list.data || list.data.total === 0}>
+            <Download /> Excel
+          </Button>
+        }
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="tablist" aria-label="Show">

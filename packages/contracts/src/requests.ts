@@ -143,6 +143,9 @@ export const RequestQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 export type RequestQuery = z.input<typeof RequestQuery>;
+/** The list as Excel: the same filters, every page. */
+export const RequestExportQuery = RequestQuery.omit({ cursor: true, limit: true });
+export type RequestExportQuery = z.input<typeof RequestExportQuery>;
 
 export const RequestComment = z.object({
   id: z.uuid(),

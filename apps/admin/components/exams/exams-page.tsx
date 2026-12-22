@@ -56,7 +56,7 @@ function Exams() {
   return (
     <div>
       <PageHeader
-        eyebrow="Exams"
+        eyebrow="Academics"
         title="Exams & marks"
         description={
           seesExams

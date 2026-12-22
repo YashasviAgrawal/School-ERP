@@ -7,6 +7,7 @@ import { AppError, Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy } from "../common/school-ctx";
 import { DB, type Db, type Tx } from "../db/db.module";
 import { assignedSectionIds, currentSession } from "../academics/academics.service";
+import { listWorkbook } from "./excel";
 import { currentClassLabels } from "./guardians";
 
 type Query = { q?: string; app: "all" | ParentApp; cursor?: string; limit: number };
@@ -153,6 +154,36 @@ export class ParentsService {
       });
       return { items, total: counts[q.app], nextCursor: rows.length > q.limit ? String(offset + q.limit) : null, counts };
     });
+  }
+
+  /** The list as an Excel sheet: the same search and filter, every page (up to 5,000), with each parent's children. */
+  async export(c: SchoolCtx, q: Omit<Query, "cursor" | "limit">) {
+    const page = await this.list(c, { ...q, limit: 5000 });
+    const school = await this.run(c, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true } }));
+    const APP: Record<ParentApp, string> = { using: "Uses the app", never: "Not signed in yet", closed: "Access closed" };
+    const RELATION: Record<string, string> = { father: "father", mother: "mother", guardian: "guardian" };
+    const data = await listWorkbook({
+      sheet: "Parents",
+      school: school.name,
+      columns: [
+        { header: "Name", width: 24 },
+        { header: "Mobile", width: 14 },
+        { header: "App", width: 18 },
+        { header: "Last in the app", width: 18, type: "datetime" },
+        { header: "Children", width: 44 },
+        { header: "Admission no.", width: 24 },
+      ],
+      rows: page.items.map((p) => [
+        p.name,
+        p.phone?.replace(/^\+91/, "") ?? null,
+        APP[p.app],
+        p.lastSeenAt,
+        p.children.map((k) => `${k.name} (${[k.classLabel ?? "left", RELATION[k.relation] ?? k.relation].join(", ")})`).join("; "),
+        p.children.map((k) => k.admissionNo).join(", "),
+      ]),
+      note: `${page.items.length} ${page.items.length === 1 ? "parent" : "parents"}${q.app !== "all" ? ` (${APP[q.app].toLowerCase()})` : ""}${q.q ? `, matching "${q.q}"` : ""}.`,
+    });
+    return { data, fileName: "Parents.xlsx" };
   }
 
   private async detailIn(tx: Tx, c: SchoolCtx, userId: string): Promise<ParentDetail & { membershipId: string | null }> {

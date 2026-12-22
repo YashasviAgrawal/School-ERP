@@ -106,7 +106,7 @@ function Staff() {
   return (
     <div>
       <PageHeader
-        eyebrow="People"
+        eyebrow="Staff"
         title="Staff"
         description="Teachers and office staff, their roles, and the classes and subjects each one teaches this year."
         actions={

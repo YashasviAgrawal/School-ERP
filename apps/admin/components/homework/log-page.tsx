@@ -46,7 +46,7 @@ function DailyLog() {
   return (
     <div>
       <PageHeader
-        eyebrow="Daily"
+        eyebrow="Academics"
         title="Homework & daily log"
         description={
           data

@@ -1,4 +1,5 @@
 import type { INestApplication } from "@nestjs/common";
+import ExcelJS from "exceljs";
 import type { Redis } from "ioredis";
 import { randomUUID } from "node:crypto";
 import { todayIn } from "@erp/contracts";
@@ -37,6 +38,26 @@ const ishaanParent = `+9175${stamp}`;
 const phones = { teacherB: `+9174${stamp}`, principal: `+9173${stamp}`, clerk: `+9172${stamp}` };
 
 const auth = (t: string) => ({ authorization: `Bearer ${t}` });
+
+/** A workbook from an export route, as rows of cell text (header first). */
+const sheet = async (path: string, token: string) => {
+  const r = await api
+    .get(path)
+    .set(auth(token))
+    .buffer(true)
+    .parse((res, cb) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+  if (r.status !== 200) return { status: r.status, rows: [] as string[][], name: "" };
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(r.body as never);
+  const ws = wb.worksheets[0]!;
+  const rows: string[][] = [];
+  ws.eachRow((row) => rows.push((row.values as unknown[]).slice(1).map((v) => (v == null ? "" : v instanceof Date ? v.toISOString() : String(v)))));
+  return { status: r.status, rows, name: String(r.headers["content-disposition"] ?? "") };
+};
 const today = () => todayIn("Asia/Kolkata");
 const year = () => {
   const t = today();
@@ -358,6 +379,34 @@ describe("certificates and corrections go to the office", () => {
       tx.auditLog.findFirst({ where: { schoolId: w.A.id, action: "student.update", entityId: students["Aarav Gupta"] } }),
     );
     expect(log).toMatchObject({ before: { dateOfBirth: null }, after: { dateOfBirth: "2014-03-13", via: "Parent's correction request" } });
+  });
+});
+
+describe("the requests list as Excel", () => {
+  it("has the same requests as the list, one row each, for whoever handles them", async () => {
+    const listed = (await api.get("/api/v2/requests?status=all&limit=200").set(auth(admin))).body.items as { kind: string; student: { name: string } }[];
+    const x = await sheet("/api/v2/requests/export?status=all", admin);
+    expect(x.status).toBe(200);
+    expect(x.name).toContain("Parent requests.xlsx");
+    expect(x.rows[0]!.slice(0, 7)).toEqual(["Raised", "Request", "Student", "Admission no.", "Section", "Raised by", "Details"]);
+    const body = x.rows.slice(1, 1 + listed.length);
+    expect(body.map((r) => r[2])).toEqual(listed.map((r) => r.student.name));
+    expect(x.rows.at(-1)![0]).toBe(`${listed.length} requests: open and closed.`);
+    // a leave row carries its days and its outcome
+    const leaveRow = body.find((r) => r[1] === "Leave application" && r[11] === "Approved")!;
+    expect(leaveRow[7]).toMatch(/^\d{4}-\d{2}-\d{2}/);
+    expect(Number(leaveRow[9])).toBeGreaterThan(0);
+    expect(leaveRow[13]).not.toBe("");
+
+    // filters as the list's; a teacher sees only what reaches them
+    const open = await sheet("/api/v2/requests/export?kind=certificate&status=all", admin);
+    expect(open.rows.slice(1, -1).every((r) => r[1] === "Certificate")).toBe(true);
+    expect(open.rows.length).toBeGreaterThan(2);
+    const mine = (await api.get("/api/v2/requests?status=all&limit=200").set(auth(teacher))).body.items as unknown[];
+    const t = await sheet("/api/v2/requests/export?status=all", teacher);
+    // header, the requests, the note (the blank row above it isn't read back)
+    expect(t.rows.length - 2).toBe(mine.length);
+    expect((await sheet("/api/v2/requests/export", parent)).status).toBe(403);
   });
 });
 

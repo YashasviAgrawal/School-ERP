@@ -36,10 +36,20 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | The app's bottom bar, as the design lays it out | ✅ | Parents: **Home, Diary, Results, Requests, More**; students the same without Requests; teachers: **Home, My classes, Timetable, Requests, More**. New **My classes** (each section with today's register, Attendance, Homework, Marks, Tests). **More** lists Notices and Alerts with unread counts and the other pages; a bell on Home opens Alerts |
 | X | Reports and the design's menu groups | ✅ | The admin menu is grouped as the design lays it out: **Students, Staff, Academics, Communication, Reports, Settings** (with Fees, its later module, before Reports). **Reports** has a page of every report the person may open and a new school-wide **Attendance report** (`GET /attendance/report`, with an Excel export of sections and the students below 75%) |
 | X | Teacher Home: Quick actions after today, as the design orders it | ✅ | **Post to the diary** and **Write a notice** under a **Quick actions** heading right after the registers, roll call and marks (the design: pending, today's periods, quick actions), before Coming up; both buttons now have spoken names |
+| X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-23 · Admin panel — Excel on the Parents and Parent requests lists
+
+- **Why:** the design's admin panel: "Bulk actions and Excel import and export on every list." Students, staff, receipts, dues, class results and attendance had Excel; the Parents and Parent requests lists, which the office works from, did not.
+- **Parents:** `GET /parents/export?app=&q=` (permission "See parents' phone numbers", a teacher's own sections only, as the list): name, mobile, whether they use the app, when they last opened it, their children with class and relation, admission numbers, and a note naming the filter. **Excel** on the page sends the filter and search shown.
+- **Parent requests:** `GET /requests/export?status=&kind=&q=` (whoever handles requests; a class teacher only theirs, as the list): raised, kind, student, admission number, section, raised by, details (a correction's field and value), leave dates and school days, meeting time, status, who it is with, decided by and when, the last reply, overdue. **Excel** on the page sends what is shown.
+- **Headings:** each page's small heading now names its menu group (Students, Staff, Academics, Communication) instead of the old People, Daily and Exams.
+- **Not done:** the audit log has no Excel yet: its sentences are written on screen, and an export would need them on the server too.
+- **Checked:** API tests (`parents.test.ts`, `requests.test.ts`): the sheets have the list's rows, filters and notes, a teacher's own parents and requests only, a bad filter and a parent refused; the isolation suite (272) reads every cell of both new sheets, and of the attendance report's, for School B's records. Browser check: Parents (60) and "Not signed in yet" (52) downloads match the list; Parent requests waiting (4) and all (9) match; headings read Students and Communication. No console errors.
 
 ### 2026-12-23 · App — the teacher's quick actions where the design puts them
 

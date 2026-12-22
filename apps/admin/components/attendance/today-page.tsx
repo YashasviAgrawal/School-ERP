@@ -45,7 +45,7 @@ function Today() {
   return (
     <div>
       <PageHeader
-        eyebrow="Daily"
+        eyebrow="Students"
         title="Attendance"
         description={
           day

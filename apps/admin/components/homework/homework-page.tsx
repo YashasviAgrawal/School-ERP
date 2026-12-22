@@ -96,7 +96,7 @@ function Diary() {
   return (
     <div>
       <PageHeader
-        eyebrow="Daily"
+        eyebrow="Academics"
         title="Homework & daily log"
         description="The diary: homework, classwork and notes for each section, from teachers in the app or from here. Families see a post in the app at once."
         actions={

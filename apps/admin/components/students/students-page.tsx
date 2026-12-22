@@ -148,7 +148,7 @@ function Students() {
   return (
     <div className={cn(picked.size > 0 && "pb-20")}>
       <PageHeader
-        eyebrow="People"
+        eyebrow="Students"
         title="Students"
         description={
           structure.data ? (

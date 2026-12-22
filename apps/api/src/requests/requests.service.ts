@@ -36,6 +36,7 @@ import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school
 import { DB, type Db, REPORT_DB, type ReportDb, type Tx } from "../db/db.module";
 import { processor } from "../jobs/processors";
 import { type InboxItem, NotifyService } from "../notify/notify.service";
+import { listWorkbook } from "../people/excel";
 import { type SchoolCalendar, addDays, loadCalendar } from "../timetable/calendar";
 import { myStudent } from "../timetable/family";
 
@@ -254,6 +255,58 @@ export class RequestsService implements OnModuleInit {
   }
 
   /** The requests a member of staff can act on: open ones oldest first, the rest newest first. */
+  /** The list as an Excel sheet: the same filters, every page (up to 5,000), one row per request. */
+  async export(c: SchoolCtx, q: Omit<z.output<typeof RequestQuery>, "cursor" | "limit">) {
+    const list = await this.list(c, { ...q, limit: 5000 });
+    const school = await this.db.school(c.who.schoolId, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true } }));
+    const what = (r: RequestView) =>
+      r.kind === "profile" && r.field ? `${CORRECTION_FIELD_LABEL[r.field]}: ${r.value ?? ""}${r.details ? `. ${r.details}` : ""}` : r.details;
+    const data = await listWorkbook({
+      sheet: "Parent requests",
+      school: school.name,
+      columns: [
+        { header: "Raised", width: 18, type: "datetime" },
+        { header: "Request", width: 20 },
+        { header: "Student", width: 22 },
+        { header: "Admission no.", width: 14 },
+        { header: "Section", width: 9 },
+        { header: "Raised by", width: 20 },
+        { header: "Details", width: 48 },
+        { header: "From", width: 12, type: "date" },
+        { header: "To", width: 12, type: "date" },
+        { header: "School days", width: 11, type: "number" },
+        { header: "Meeting", width: 18, type: "datetime" },
+        { header: "Status", width: 11 },
+        { header: "With", width: 18 },
+        { header: "Decided by", width: 18 },
+        { header: "Decided", width: 18, type: "datetime" },
+        { header: "Last reply", width: 40 },
+        { header: "Overdue", width: 9 },
+      ],
+      rows: list.items.map((r) => [
+        r.raisedAt,
+        REQUEST_KIND_INFO[r.kind].label,
+        r.student.name,
+        r.student.admissionNo,
+        r.student.section,
+        r.raisedBy,
+        what(r),
+        r.from,
+        r.to,
+        r.days,
+        r.meetingAt,
+        REQUEST_STATUS_LABEL[r.status],
+        r.handler,
+        r.decidedBy,
+        r.decidedAt,
+        r.last?.body ?? null,
+        r.overdue ? "Yes" : null,
+      ]),
+      note: `${list.items.length} ${list.items.length === 1 ? "request" : "requests"}: ${q.status === "open" ? "still open" : q.status === "closed" ? "closed" : "open and closed"}${q.kind ? `, ${REQUEST_KIND_INFO[q.kind].label.toLowerCase()}` : ""}${q.q ? `, matching "${q.q}"` : ""}.`,
+    });
+    return { data, fileName: "Parent requests.xlsx" };
+  }
+
   list(c: SchoolCtx, q: z.output<typeof RequestQuery>): Promise<RequestList> {
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;

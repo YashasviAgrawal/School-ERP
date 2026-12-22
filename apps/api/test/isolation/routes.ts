@@ -161,6 +161,7 @@ export const ROUTES: Record<string, RouteRule> = {
 
   // parent requests: leave, meetings, questions, certificates and corrections
   "GET /api/v2/requests": { kind: "school", probe: { method: "GET", path: "/api/v2/requests?status=all&sectionId={section}", expect: "no-leak" } },
+  "GET /api/v2/requests/export": { kind: "school", probe: { method: "GET", path: "/api/v2/requests/export?status=all&sectionId={section}", expect: "no-leak-sheet" } },
   "GET /api/v2/requests/settings": { kind: "school", probe: { method: "GET", path: "/api/v2/requests/settings", expect: "no-leak" } },
   "PUT /api/v2/requests/settings": { kind: "school", probe: { method: "PUT", path: "/api/v2/requests/settings", body: { kinds: ["leave", "query"], remindAfterHours: 48 }, expect: "no-leak" } },
   "GET /api/v2/requests/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/requests/{request}" } },
@@ -174,6 +175,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/parents": { kind: "school", probe: { method: "GET", path: "/api/v2/parents?app=all&limit=200", expect: "no-leak" } },
   "GET /api/v2/parents/leavers": { kind: "self", why: "The token's school's window for leavers' parents; the route takes no id." },
   "PUT /api/v2/parents/leavers": { kind: "self", why: "Sets the token's school's window for leavers' parents; the route takes no id, so it can only act on that school." },
+  "GET /api/v2/parents/export": { kind: "school", probe: { method: "GET", path: "/api/v2/parents/export?app=all", expect: "no-leak-sheet" } },
   "GET /api/v2/parents/:userId": { kind: "school", probe: { method: "GET", path: "/api/v2/parents/{user}" } },
   "POST /api/v2/parents/:userId/number-code": { kind: "school", probe: { method: "POST", path: "/api/v2/parents/{user}/number-code", body: { phone: "9876500001" } } },
   "PUT /api/v2/parents/:userId/phone": { kind: "school", probe: { method: "PUT", path: "/api/v2/parents/{user}/phone", body: { phone: "9876500001", code: "123456" } } },
@@ -324,7 +326,7 @@ export const ROUTES: Record<string, RouteRule> = {
   // attendance (Module 7)
   "GET /api/v2/attendance/today": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/today?date=2026-12-15", expect: "no-leak" } },
   "GET /api/v2/attendance/report": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/report?month=2026-12", expect: "no-leak" } },
-  "GET /api/v2/attendance/report/export": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/report/export?month=2026-12", expect: "no-leak" } },
+  "GET /api/v2/attendance/report/export": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/report/export?month=2026-12", expect: "no-leak-sheet" } },
   "GET /api/v2/attendance/sections/:id/month": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/month?month=2026-12" } },
   "GET /api/v2/attendance/sections/:id/month/export": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/month/export?month=2026-12" } },
   "GET /api/v2/attendance/sections/:id/:date": { kind: "school", probe: { method: "GET", path: "/api/v2/attendance/sections/{section}/2026-12-15" } },

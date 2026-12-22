@@ -31,6 +31,9 @@ export const ParentQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 export type ParentQuery = z.input<typeof ParentQuery>;
+/** The list as Excel: the same filters, every page. */
+export const ParentExportQuery = ParentQuery.omit({ cursor: true, limit: true });
+export type ParentExportQuery = z.input<typeof ParentExportQuery>;
 
 export const ParentChild = z.object({
   studentId: z.uuid(),

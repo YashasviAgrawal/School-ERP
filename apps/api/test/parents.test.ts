@@ -1,4 +1,5 @@
 import type { INestApplication } from "@nestjs/common";
+import ExcelJS from "exceljs";
 import type { Redis } from "ioredis";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { REDIS } from "../src/common/redis.module";
@@ -22,6 +23,26 @@ let teacher: string;
 let accountant: string;
 
 const auth = (t: string) => ({ authorization: `Bearer ${t}` });
+
+/** A workbook from an export route, as rows of cell text (header first). */
+const sheet = async (path: string, token: string) => {
+  const r = await api
+    .get(path)
+    .set(auth(token))
+    .buffer(true)
+    .parse((res, cb) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+  if (r.status !== 200) return { status: r.status, rows: [] as string[][], name: "" };
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(r.body as never);
+  const ws = wb.worksheets[0]!;
+  const rows: string[][] = [];
+  ws.eachRow((row) => rows.push((row.values as unknown[]).slice(1).map((v) => (v == null ? "" : v instanceof Date ? v.toISOString() : String(v)))));
+  return { status: r.status, rows, name: String(r.headers["content-disposition"] ?? "") };
+};
 const sections: Record<string, string> = {};
 let n = 0;
 const made: string[] = [];
@@ -160,6 +181,37 @@ describe("the parents list", () => {
     // and only the children they teach
     expect(page.items.find((p) => p.userId === rakeshId)!.children.map((c) => c.name)).toEqual(["Aarav Sharma"]);
     expect((await api.get(`/api/v2/parents/${nehaId}`).set(auth(teacher))).status).toBe(404);
+  });
+});
+
+describe("the parents list as Excel", () => {
+  it("has the same rows, search and filter as the list, with each parent's children", async () => {
+    const all = await sheet("/api/v2/parents/export", admin);
+    expect(all.status).toBe(200);
+    expect(all.name).toContain("Parents.xlsx");
+    expect(all.rows[0]).toEqual(["Name", "Mobile", "App", "Last in the app", "Children", "Admission no."]);
+    // the three parents, then the note (under a blank row)
+    expect(all.rows.slice(1, 4).map((r) => r[0])).toEqual(["Neha Mehta", "Parent of two", "Rakesh Sharma"]);
+    const r = all.rows.find((x) => x[0] === "Rakesh Sharma")!;
+    expect(r[1]).toBe(rakesh);
+    expect(r[2]).toBe("Uses the app");
+    expect(r[3]).not.toBe("");
+    expect(r[4]).toBe("Aarav Sharma (6 A, father); Diya Sharma (7 B, father)");
+    expect(all.rows.at(-1)![0]).toBe("3 parents.");
+
+    const using = await sheet("/api/v2/parents/export?app=never", admin);
+    expect(using.rows.slice(1, -1).map((x) => x[0])).toEqual(["Parent of two"]);
+    expect(using.rows.at(-1)![0]).toBe("1 parent (not signed in yet).");
+    const sharma = await sheet("/api/v2/parents/export?q=sharma", admin);
+    expect(sharma.rows.slice(1, 3).map((x) => x[0])).toEqual(["Parent of two", "Rakesh Sharma"]);
+
+    // a teacher: their own sections' parents and children only
+    const own = await sheet("/api/v2/parents/export", teacher);
+    expect(own.rows.slice(1, 3).map((x) => [x[0], x[4]])).toEqual([
+      ["Parent of two", "Aarav Sharma (6 A, mother)"],
+      ["Rakesh Sharma", "Aarav Sharma (6 A, father)"],
+    ]);
+    expect((await sheet("/api/v2/parents/export?app=nope", admin)).status).toBe(422);
   });
 });
 

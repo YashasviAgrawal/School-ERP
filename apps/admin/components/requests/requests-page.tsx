@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlarmClock, ArrowUpRight, Check, CheckCheck, Inbox, MessageSquareText, Search, Send, Settings2, X } from "lucide-react";
+import { AlarmClock, ArrowUpRight, Check, CheckCheck, Download, Inbox, MessageSquareText, Search, Send, Settings2, X } from "lucide-react";
 import {
   CERTIFICATE_LABEL,
   CORRECTION_FIELD_LABEL,
@@ -45,6 +45,7 @@ import {
   toast,
 } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
+import { downloadFile } from "@/lib/files";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
@@ -78,11 +79,24 @@ function Requests() {
   const [editing, setEditing] = React.useState(false);
 
   const show = (id: string | null) => router.replace(id ? `${pathname}?open=${id}` : pathname, { scroll: false });
+  const [exporting, setExporting] = React.useState(false);
+  // the list as it stands (open, closed or all, the kind and the search), every page
+  const exportSheet = async () => {
+    setExporting(true);
+    try {
+      const qs = new URLSearchParams({ status: filter, ...(kind ? { kind } : {}), ...(search ? { q: search } : {}) });
+      await downloadFile(`/requests/export?${qs}`, "Parent requests.xlsx");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="pb-10">
       <PageHeader
-        eyebrow="Daily"
+        eyebrow="Communication"
         title="Parent requests"
         description={
           everyone
@@ -90,11 +104,16 @@ function Requests() {
             : "Leave, meetings and questions from the parents of the sections you are class teacher of."
         }
         actions={
-          session.can("settings.manage") ? (
-            <Button variant="outline" onClick={() => setEditing(true)} disabled={!settings.data}>
-              <Settings2 /> Settings
+          <>
+            {session.can("settings.manage") ? (
+              <Button variant="outline" onClick={() => setEditing(true)} disabled={!settings.data}>
+                <Settings2 /> Settings
+              </Button>
+            ) : null}
+            <Button variant="outline" onClick={exportSheet} loading={exporting} disabled={!list.data || list.data.items.length === 0}>
+              <Download /> Excel
             </Button>
-          ) : undefined
+          </>
         }
       />
 
