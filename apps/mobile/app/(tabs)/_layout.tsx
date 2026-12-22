@@ -6,7 +6,7 @@ import { LockOffer } from "../../src/components/lock";
 import { PrivacyGate } from "../../src/components/privacy-notice";
 import { Offline, Splash } from "../../src/components/session-states";
 import { useT } from "../../src/i18n";
-import { TABS, homeKind } from "../../src/lib/home-features";
+import { TABS, homeKind, seesRequests } from "../../src/lib/home-features";
 import { useAppLock } from "../../src/lib/lock";
 import { usePush } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
@@ -18,6 +18,7 @@ type IconName = ComponentProps<typeof Ionicons>["name"];
 const ICONS: Record<string, [IconName, IconName]> = {
   home: ["home", "home-outline"],
   notices: ["megaphone", "megaphone-outline"],
+  requests: ["chatbox-ellipses", "chatbox-ellipses-outline"],
   inbox: ["notifications", "notifications-outline"],
   account: ["person-circle", "person-circle-outline"],
 };
@@ -45,7 +46,7 @@ export default function TabsLayout() {
   if (lock.ready && !lock.rec && lock.offeredTo !== me.user.id) return <LockOffer />;
 
   const kind = homeKind(me);
-  const shown = new Set(TABS[kind].filter((k) => k !== "notices" || me.modules.includes("notices")));
+  const shown = new Set(TABS[kind].filter((k) => (k !== "notices" || me.modules.includes("notices")) && (k !== "requests" || seesRequests(me))));
   const badge = (n: number) => (n > 0 ? (n > 99 ? "99+" : n) : undefined);
   const icon = (name: string) =>
     function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
@@ -69,6 +70,7 @@ export default function TabsLayout() {
         name="notices"
         options={{ title: t("tabs.notices"), tabBarIcon: icon("notices"), tabBarBadge: badge(unread.notices), href: shown.has("notices") ? undefined : null }}
       />
+      <Tabs.Screen name="requests" options={{ title: t("tabs.requests"), tabBarIcon: icon("requests"), href: shown.has("requests") ? undefined : null }} />
       <Tabs.Screen
         name="inbox"
         options={{ title: t("tabs.inbox"), tabBarIcon: icon("inbox"), tabBarBadge: badge(unread.inbox), href: shown.has("inbox") ? undefined : null }}

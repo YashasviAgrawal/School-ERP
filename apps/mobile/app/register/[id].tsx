@@ -15,7 +15,14 @@ import { font, useTheme } from "../../src/theme";
 type Mark = { status: AttendanceStatus; note: string };
 type Marks = Record<string, Mark>;
 
-const fromRegister = (r: Register): Marks => Object.fromEntries(r.students.map((s) => [s.studentId, { status: s.status ?? "present", note: s.note ?? "" }]));
+/** Where a pupil starts: what was marked, else Leave for approved leave (with its reason), else Present. */
+const startMark = (s: RegisterStudent): Mark =>
+  s.status
+    ? { status: s.status, note: s.note ?? "" }
+    : s.onLeave
+      ? { status: "leave", note: s.onLeave.reason?.slice(0, 120) ?? "" }
+      : { status: "present", note: "" };
+const fromRegister = (r: Register): Marks => Object.fromEntries(r.students.map((s) => [s.studentId, startMark(s)]));
 
 /**
  * Today's register for one section, as the class teacher marks it: everyone
@@ -140,7 +147,12 @@ export default function RegisterScreen() {
                     icon="refresh"
                     onPress={() => {
                       setSaved(null);
-                      setMarks(Object.fromEntries(Object.keys(marks).map((k) => [k, { status: "present" as const, note: "" }])));
+                      // approved leave stays: the class teacher doesn't mark a child present who is away with leave
+                      setMarks(
+                        Object.fromEntries(
+                          r.students.map((s) => [s.studentId, s.onLeave ? startMark({ ...s, status: null }) : { status: "present" as const, note: "" }]),
+                        ),
+                      );
                     }}
                   />
                 ) : null}
@@ -162,7 +174,8 @@ function dirtyAgainst(marks: Marks, r: Register | null) {
   if (!r) return false;
   return r.students.some((s) => {
     const m = marks[s.studentId];
-    return m && (m.status !== (s.status ?? "present") || m.note.trim() !== (s.note ?? ""));
+    const start = startMark(s);
+    return m && (m.status !== start.status || m.note.trim() !== start.note);
   });
 }
 
@@ -198,6 +211,12 @@ function StudentRow({
           <Text numberOfLines={2} style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
             {s.name}
           </Text>
+          {s.onLeave ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Ionicons name="airplane-outline" size={12} color={c.info} />
+              <Text style={[font.small, { color: c.info, fontSize: 12, fontWeight: "600" }]}>{t("reg.leaveApproved")}</Text>
+            </View>
+          ) : null}
           {s.alerted && mark.status === "absent" ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <Ionicons name="notifications" size={12} color={c.mutedForeground} />

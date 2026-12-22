@@ -11,6 +11,7 @@ import {
   type MyLessonDay,
   type MySheets,
   type MyTimetable,
+  type RequestList,
   type WeekEntry,
   fmtMarks,
   rupees,
@@ -26,7 +27,9 @@ import { feesLine } from "../lib/fees";
 import { clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
 import { dueWords, postedToday, splitHomework } from "../lib/lessons";
 import { countdown, isFresh, splitExams } from "../lib/marks";
+import { seesRequests } from "../lib/home-features";
 import { nowAndNext } from "../lib/periods";
+import { KIND_KEY } from "../lib/requests";
 import { useFetch } from "../lib/use-fetch";
 import { font, useTheme } from "../theme";
 import { Box, Chip, SectionLabel, TextButton } from "./kit";
@@ -150,6 +153,8 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
       ) : null}
 
       {sheets.data ? <MarksCard d={sheets.data} /> : null}
+
+      <RequestsCard me={me} pull={pull} />
 
       {hasTimetable && week.data ? (
         <View style={{ gap: 10 }}>
@@ -357,6 +362,43 @@ export function StaffToday({ me, pull }: { me: Me; pull: number }) {
             {tot.marked ? <Text style={[font.small, { color: c.mutedForeground }]}>{t("today.schoolAway", { n: tot.absent })}</Text> : null}
           </View>
         </View>
+      </Box>
+    </View>
+  );
+}
+
+/** Requests from parents waiting for this teacher (or the office) to answer, and how many are late. */
+export function RequestsCard({ me, pull }: { me: Me; pull: number }) {
+  const t = useT();
+  const { c, radius } = useTheme();
+  const q = useFetch<RequestList>(seesRequests(me) ? "/requests" : null, { status: "open", limit: 1 });
+  usePull(pull, q.refresh);
+  if (!q.data) return null;
+  const { open, overdue } = q.data.counts;
+  const line = open === 0 ? t("today.requestsNone") : open === 1 ? t("today.requestWaiting") : t("today.requestsWaiting", { n: open });
+  return (
+    <View style={{ gap: 10 }}>
+      <SectionLabel>{t("today.requests")}</SectionLabel>
+      <Box padded={false}>
+        <Row
+          first
+          icon={open ? "chatbox-ellipses" : "checkmark-done"}
+          tint={overdue ? c.danger : open ? c.warning : c.success}
+          soft={overdue ? c.dangerSoft : open ? c.warningSoft : c.successSoft}
+          title={line}
+          line={q.data.items[0] ? `${q.data.items[0].student.name} · ${t(KIND_KEY[q.data.items[0].kind])}` : t("req.allDoneBody")}
+          label={`${t("today.requests")}. ${line}`}
+          onPress={() => router.push("/requests")}
+          right={
+            overdue ? (
+              <Chip label={t("today.requestsOverdue", { n: overdue })} color={c.danger} icon="alarm-outline" />
+            ) : open ? (
+              <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
+                <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{open}</Text>
+              </View>
+            ) : null
+          }
+        />
       </Box>
     </View>
   );

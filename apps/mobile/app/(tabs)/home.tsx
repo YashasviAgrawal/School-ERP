@@ -8,12 +8,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, SectionLabel, TextButton } from "../../src/components/kit";
 import { NoticeRow } from "../../src/components/notice-row";
 import { SwitchSchool } from "../../src/components/switch-school";
-import { FamilyToday, StaffToday, TeacherToday } from "../../src/components/today";
+import { FamilyToday, RequestsCard, StaffToday, TeacherToday } from "../../src/components/today";
 import { Avatar, Note, RolePill } from "../../src/components/ui";
 import { useT, type Key, type T } from "../../src/i18n";
 import { pickChild, useChildren } from "../../src/lib/children";
 import { firstName, greetingKey } from "../../src/lib/format";
-import { canWriteNotices, homeKind, upcomingFeatures } from "../../src/lib/home-features";
+import { canWriteNotices, homeKind, seesRequests, upcomingFeatures } from "../../src/lib/home-features";
 import { useSession } from "../../src/lib/session";
 import { refreshUnread } from "../../src/lib/unread";
 import { useFetch } from "../../src/lib/use-fetch";
@@ -90,7 +90,7 @@ function HomeFor({ me }: { me: Me }) {
 
         {kind === "parent" || kind === "student" ? (
           <>
-            <ChildCard kind={kind} kids={kids} color={schoolColor} onColor={onSchool} t={t} />
+            <ChildCard kind={kind} kids={kids} color={schoolColor} onColor={onSchool} t={t} corrections={kind === "parent" && seesRequests(me)} />
             <FamilyToday me={me} child={kids.picked} pull={pull} />
           </>
         ) : teacherDay ? (
@@ -106,6 +106,7 @@ function HomeFor({ me }: { me: Me }) {
         )}
 
         {kind === "staff" ? <StaffToday me={me} pull={pull} /> : null}
+        {kind === "staff" ? <RequestsCard me={me} pull={pull} /> : null}
 
         {postsDiary ? (
           <Pressable
@@ -220,12 +221,14 @@ function ChildCard({
   color,
   onColor,
   t,
+  corrections,
 }: {
   kind: "parent" | "student";
   kids: ReturnType<typeof useChildren>;
   color: string;
   onColor: string;
   t: T;
+  corrections: boolean;
 }) {
   const { c, radius } = useTheme();
   const { list, picked } = kids;
@@ -270,14 +273,35 @@ function ChildCard({
           })}
         </ScrollView>
       ) : null}
-      <Kid k={picked} kind={kind} color={color} onColor={onColor} t={t} />
+      <Kid
+        k={picked}
+        kind={kind}
+        color={color}
+        onColor={onColor}
+        t={t}
+        onCorrect={corrections ? () => router.push({ pathname: "/request-new", params: { studentId: picked.id, kind: "profile" } }) : undefined}
+      />
     </View>
   );
 }
 
 const RELATION: Record<string, Key> = { Father: "relation.father", Mother: "relation.mother", Guardian: "relation.guardian" };
 
-function Kid({ k, kind, color, onColor, t }: { k: MyChild; kind: "parent" | "student"; color: string; onColor: string; t: T }) {
+function Kid({
+  k,
+  kind,
+  color,
+  onColor,
+  t,
+  onCorrect,
+}: {
+  k: MyChild;
+  kind: "parent" | "student";
+  color: string;
+  onColor: string;
+  t: T;
+  onCorrect?: () => void;
+}) {
   const { radius } = useTheme();
   const classLine = k.classLabel
     ? k.rollNo
@@ -307,6 +331,17 @@ function Kid({ k, kind, color, onColor, t }: { k: MyChild; kind: "parent" | "stu
         <Text style={[font.small, { color: onColor, opacity: 0.85 }]}>{t("home.admissionNo", { no: k.admissionNo })}</Text>
       </View>
       {kind === "parent" ? <Text style={[font.small, { color: onColor, opacity: 0.85 }]}>{t("home.childMore", { name: firstName(k.name) })}</Text> : null}
+      {onCorrect ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={onCorrect}
+          hitSlop={8}
+          style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" }}
+        >
+          <Ionicons name="create-outline" size={14} color={onColor} />
+          <Text style={[font.small, { color: onColor, fontWeight: "700", textDecorationLine: "underline" }]}>{t("home.requestCorrection")}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

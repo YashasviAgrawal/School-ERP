@@ -57,7 +57,8 @@ function RegisterView({ sectionId }: { sectionId: string }) {
     if (!r.marked) return true;
     return r.students.some((s) => {
       const m = marks.get(s.studentId);
-      return m && (m.status !== (s.status ?? "present") || m.note.trim() !== (s.note ?? ""));
+      const start = startMark(s);
+      return m && (m.status !== start.status || m.note.trim() !== start.note);
     });
   }, [r, marks]);
 

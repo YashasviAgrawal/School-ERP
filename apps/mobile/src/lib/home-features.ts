@@ -26,7 +26,7 @@ export function upcomingFeatures(me: Me) {
   return FEATURES[homeKind(me)].filter((f) => me.modules.includes(f.module));
 }
 
-type TabKey = "home" | "notices" | "inbox" | "account";
+type TabKey = "home" | "notices" | "requests" | "inbox" | "account";
 
 /**
  * The tabs each kind of person gets. Later modules add theirs here (a
@@ -34,11 +34,18 @@ type TabKey = "home" | "notices" | "inbox" | "account";
  * plan leaves out is hidden.
  */
 export const TABS: Record<HomeKind, TabKey[]> = {
-  parent: ["home", "notices", "inbox", "account"],
+  parent: ["home", "notices", "requests", "inbox", "account"],
   student: ["home", "notices", "inbox", "account"],
-  teacher: ["home", "notices", "inbox", "account"],
-  staff: ["home", "notices", "inbox", "account"],
+  teacher: ["home", "notices", "requests", "inbox", "account"],
+  staff: ["home", "notices", "requests", "inbox", "account"],
 };
+
+/** Parents raise requests for their children; teachers and office staff answer them (the school's plan permitting). */
+export function seesRequests(me: Me) {
+  if (!me.modules.includes("requests")) return false;
+  const kind = homeKind(me);
+  return kind === "parent" || (kind !== "student" && Boolean(me.permissions["requests.handle"]));
+}
 
 /** May this person write notices from the app (to their own classes, or the whole school)? */
 export function canWriteNotices(me: Me) {
