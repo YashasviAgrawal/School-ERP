@@ -40,12 +40,16 @@ import {
   CERTIFICATE_LABEL,
   DATA_REQUEST_KINDS,
   DOCUMENT_KINDS,
+  PROFILE_FIELDS,
   RELATION_LABEL,
+  SCHOOL_STATUS_LABEL,
   idleLabel,
   permissionInfo,
   rupees,
   type AuditEntryView,
   type CertificateKind,
+  type ProfileField,
+  type SchoolStatus,
   type AuditPage as Page,
 } from "@erp/contracts";
 import {
@@ -378,6 +382,26 @@ function sentence(it: AuditEntryView): React.ReactNode {
       return <>signed {who} out on every device</>;
     case "member.password":
       return <>set a new password for {who}</>;
+    case "school.profile": {
+      const fields = Array.isArray(a.fields) ? a.fields.filter((f): f is ProfileField => typeof f === "string" && f in PROFILE_FIELDS) : [];
+      return <>changed the school profile{fields.length > 0 && <>: {fields.map((f) => PROFILE_FIELDS[f]).join(", ")}</>}</>;
+    }
+    case "school.logo":
+      return a.logo ? (asObj(it.before).logo ? "changed the school's logo" : "added the school's logo") : "removed the school's logo";
+    case "school.create":
+      return "set up the school";
+    case "school.update":
+      return "changed the school's details";
+    case "school.status":
+      return (
+        <>
+          changed the school&apos;s status to{" "}
+          {typeof a.status === "string" ? (SCHOOL_STATUS_LABEL[a.status as SchoolStatus] ?? a.status).toLowerCase() : "something else"}
+          {typeof a.reason === "string" && <> ({a.reason})</>}
+        </>
+      );
+    case "school.plan":
+      return typeof a.plan === "string" ? <>moved the school to the {a.plan} plan</> : "changed the school's plan";
     case "team.idle": {
       const was = asObj(it.before).idleMinutes;
       return (

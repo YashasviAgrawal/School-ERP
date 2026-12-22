@@ -680,7 +680,10 @@ export class PapersService implements OnModuleInit {
         },
       });
       if (!p) return null;
-      const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { name: true, board: true, address: true, brand: true } });
+      const school = await tx.school.findUniqueOrThrow({
+        where: { id: schoolId },
+        select: { name: true, board: true, address: true, contact: true, brand: true },
+      });
       return { p, school };
     });
     if (!loaded) return { skipped: true };

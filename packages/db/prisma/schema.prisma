@@ -79,6 +79,8 @@ model School {
   /// which channels carry each kind of message besides the app: { "notice": { "sms": "no_app", "whatsapp": "never" }, … }
   notify         Json         @default("{}")
   address        Json?
+  /// the office's phone, email and website, from Settings > School profile: { "phone": "...", "email": "...", "website": "..." }
+  contact        Json?
   /// who families contact about their data, named in the privacy notice: { "name": "...", "phone": "...", "email": "..." }
   privacyContact Json?        @map("privacy_contact")
   /// the admin panel signs staff out after this many minutes without use (15, 30, 60, 120 or 240)

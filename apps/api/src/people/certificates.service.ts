@@ -317,7 +317,7 @@ export class CertificatesService implements OnModuleInit {
       if (!r) return null;
       const school = await tx.school.findUniqueOrThrow({
         where: { id: schoolId },
-        select: { name: true, board: true, address: true, brand: true, timezone: true },
+        select: { name: true, board: true, address: true, contact: true, brand: true, timezone: true },
       });
       return { r, school };
     });

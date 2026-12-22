@@ -27,6 +27,7 @@ import { ExamsModule } from "./exams/exams.controller";
 import { FeesModule } from "./fees/fees.controller";
 import { AccessLogModule } from "./privacy/access-log.service";
 import { PrivacyModule } from "./privacy/privacy.controller";
+import { SchoolProfileModule } from "./school/school-profile.controller";
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { PrivacyModule } from "./privacy/privacy.controller";
     FeesModule,
     AccessLogModule,
     PrivacyModule,
+    SchoolProfileModule,
     JobsModule,
     FilesModule,
     HealthModule,

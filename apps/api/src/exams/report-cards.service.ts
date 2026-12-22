@@ -258,7 +258,7 @@ export class ReportCardsService implements OnModuleInit {
     const lastPaper = await tx.examPaper.findFirst({ where: { schoolId, examId, classId }, orderBy: { date: "desc" }, select: { date: true } });
     const school = await tx.school.findUniqueOrThrow({
       where: { id: schoolId },
-      select: { name: true, board: true, address: true, brand: true, timezone: true },
+      select: { name: true, board: true, address: true, contact: true, brand: true, timezone: true },
     });
     const today = todayIn(school.timezone);
     // the other weighted exams of the year whose results are out for the class

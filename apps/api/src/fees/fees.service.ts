@@ -254,7 +254,10 @@ export class FeesService implements OnModuleInit {
         where: { schoolId, studentId: r.studentId, sessionId: r.sessionId },
         select: { section: { select: { name: true, class: { select: { name: true } } } } },
       });
-      const school = await tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { name: true, board: true, address: true, brand: true } });
+      const school = await tx.school.findUniqueOrThrow({
+        where: { id: schoolId },
+        select: { name: true, board: true, address: true, contact: true, brand: true },
+      });
       return { r, enrolment, school };
     });
     if (!data) return { skipped: true };

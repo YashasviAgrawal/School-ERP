@@ -3,6 +3,7 @@ export * from "./components/badge";
 export * from "./components/button";
 export * from "./components/card";
 export * from "./components/checkbox";
+export * from "./components/color-choice";
 export * from "./components/dialog";
 export * from "./components/display";
 export * from "./components/dropdown-menu";

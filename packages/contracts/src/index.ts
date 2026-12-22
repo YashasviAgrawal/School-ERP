@@ -17,3 +17,4 @@ export * from "./exams";
 export * from "./papers";
 export * from "./fees";
 export * from "./privacy";
+export * from "./school-profile";

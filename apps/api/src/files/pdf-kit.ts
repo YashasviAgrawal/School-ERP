@@ -1,11 +1,11 @@
 import { type PDFDocument, type PDFFont, type PDFImage, type PDFPage, rgb } from "pdf-lib";
-import type { SchoolAddress } from "@erp/contracts";
+import { letterheadContact, readSchoolContact, type SchoolAddress } from "@erp/contracts";
 import { readBrand } from "../platform/brand";
 import type { FileStore } from "./store";
 
 /*
  * What every PDF the worker makes shares: an A4 page, the school's colours
- * and letterhead (logo, name, address, board), text that fits the standard
+ * and letterhead (logo, name, address, board, contact), text that fits the standard
  * fonts, and lines that wrap. Certificates, report cards and exam papers use it.
  */
 
@@ -20,6 +20,8 @@ export type Letterhead = {
   name: string;
   address: string | null;
   board: string | null;
+  /** "Phone 0141 2345678 · office@school.in · www.school.in" (left out of the compact letterhead) */
+  contact: string | null;
   color: string | null;
   logo: { bytes: Uint8Array; type: "png" | "jpg" } | null;
 };
@@ -89,8 +91,11 @@ export function right(page: PDFPage, text: string, font: PDFFont, size: number, 
   page.drawText(t, { x: x - font.widthOfTextAtSize(t, size), y, size, font, color });
 }
 
-/** The school's name, address, board, colour and logo, as the letterhead needs them. */
-export async function letterheadOf(store: FileStore, school: { name: string; board: string | null; address: unknown; brand: unknown }): Promise<Letterhead> {
+/** The school's name, address, board, contact, colour and logo, as the letterhead needs them. */
+export async function letterheadOf(
+  store: FileStore,
+  school: { name: string; board: string | null; address: unknown; contact?: unknown; brand: unknown },
+): Promise<Letterhead> {
   const brand = readBrand(school.brand);
   let logo: Letterhead["logo"] = null;
   if (brand.logoKey && /\.(png|jpe?g)$/i.test(brand.logoKey)) {
@@ -104,7 +109,7 @@ export async function letterheadOf(store: FileStore, school: { name: string; boa
   }
   const a = (school.address ?? {}) as SchoolAddress;
   const address = [a.line1, a.city, [a.state, a.pincode].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null;
-  return { name: school.name, address, board: school.board, color: brand.color ?? null, logo };
+  return { name: school.name, address, board: school.board, contact: letterheadContact(readSchoolContact(school.contact)), color: brand.color ?? null, logo };
 }
 
 /** The logo in the document, or null when it can't be read. */
@@ -144,6 +149,10 @@ export function drawLetterhead(page: PDFPage, fonts: Fonts, school: Letterhead, 
   }
   if (school.board) {
     centre(page, `Affiliated to ${school.board}`, regular, small, y, MUTED);
+    y -= small + 2.5;
+  }
+  if (school.contact && !opts.compact) {
+    centre(page, fit(school.contact, regular, small, A4.w - 2 * MARGIN - 150), regular, small, y, MUTED);
     y -= small + 2.5;
   }
   y -= opts.compact ? 6 : 10;

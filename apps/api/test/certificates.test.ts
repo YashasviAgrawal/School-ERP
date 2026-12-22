@@ -104,7 +104,7 @@ describe("certificate text", () => {
           reason: "Moving",
           conduct: "Good",
         },
-        school: { name: "A Very Long School Name That Goes On And On Senior Secondary", address: null, board: null, color: null, logo: null },
+        school: { name: "A Very Long School Name That Goes On And On Senior Secondary", address: null, board: null, contact: null, color: null, logo: null },
         cancelled: kind === "character",
       });
       const doc = await PDFDocument.load(pdf);
