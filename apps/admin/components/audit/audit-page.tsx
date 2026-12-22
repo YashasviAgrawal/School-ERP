@@ -100,6 +100,7 @@ const KINDS = [
   { v: "results.", label: "Results" },
   { v: "grading.", label: "Grading scale" },
   { v: "fees.", label: "Fees" },
+  { v: "request", label: "Parent requests" },
   { v: "privacy.", label: "Privacy requests" },
   { v: "school.", label: "School settings" },
   { v: "role.", label: "Roles and permissions" },
@@ -135,6 +136,8 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   grading: { icon: Scale, tone: "bg-muted text-foreground" },
   fees: { icon: IndianRupee, tone: "bg-success-soft text-success" },
   privacy: { icon: LockKeyhole, tone: "bg-primary/10 text-primary" },
+  request: { icon: MessageSquareText, tone: "bg-warning-soft text-warning" },
+  requests: { icon: MessageSquareText, tone: "bg-warning-soft text-warning" },
 };
 
 export function AuditPage() {
@@ -445,7 +448,7 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
         </>
       );
     case "student.update":
-      return <>edited {who}&apos;s details</>;
+      return str(a.via) ? <>corrected {who}&apos;s details at a parent&apos;s request</> : <>edited {who}&apos;s details</>;
     case "student.move":
       return (
         <>
@@ -789,7 +792,7 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
     case "grading.update":
       return <>changed the grading scale {who}</>;
     default:
-      return feesSentence(it, who, a, b) ?? privacySentence(it, who, a);
+      return feesSentence(it, who, a, b) ?? requestSentence(it, who, a) ?? privacySentence(it, who, a);
   }
 }
 
@@ -842,6 +845,63 @@ function privacySentence(it: AuditEntryView, who: React.ReactNode, a: Obj): Reac
           {num(a.parentsRemoved) > 0 && <>, and the app access of {num(a.parentsRemoved) === 1 ? "1 parent" : `${num(a.parentsRemoved)} parents`}</>}
         </>
       );
+    default:
+      return null;
+  }
+}
+
+/** Parents' requests decided by the school, and what the school takes. */
+function requestSentence(it: AuditEntryView, who: React.ReactNode, a: Obj): React.ReactNode {
+  const day = (v: unknown) => (str(v) ? shortDate.format(new Date(`${str(v)}T00:00:00Z`)) : null);
+  const quote = str(a.note) && <>: &ldquo;{str(a.note)}&rdquo;</>;
+  switch (it.action) {
+    case "request.approve":
+      return (
+        <>
+          approved the {who}
+          {str(a.from) && (
+            <>
+              , away {a.from === a.to ? day(a.from) : `${day(a.from)} to ${day(a.to)}`}
+              {str(a.absentToLeave) && <> (absences on {str(a.absentToLeave)} now show as Leave)</>}
+            </>
+          )}
+          {str(a.meetingAt) && <>, meeting on {str(a.meetingAt)}</>}
+          {str(a.field) && str(a.value) && (
+            <>
+              , {str(a.field)!.toLowerCase()} now{" "}
+              {/^\d{4}-\d{2}-\d{2}$/.test(str(a.value)!) ? fullDay.format(new Date(`${str(a.value)}T00:00:00Z`)) : str(a.value)}
+            </>
+          )}
+          {quote}
+        </>
+      );
+    case "request.reject":
+      return (
+        <>
+          turned down the {who}
+          {quote}
+        </>
+      );
+    case "request.resolve":
+      return (
+        <>
+          closed the {who}
+          {quote}
+        </>
+      );
+    case "requests.settings": {
+      const parts = [
+        ...(str(a.kinds) ? [`parents can ask for: ${str(a.kinds)}`] : []),
+        ...("remindAfterHours" in a
+          ? [
+              typeof a.remindAfterHours === "number"
+                ? `a waiting request reminds its handler after ${a.remindAfterHours} hours`
+                : "no reminders for waiting requests",
+            ]
+          : []),
+      ];
+      return <>changed parent requests: {parts.join("; ") || "its settings"}</>;
+    }
     default:
       return null;
   }
@@ -986,6 +1046,7 @@ function feesSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj):
 }
 
 const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+const fullDay = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const holidayDates = (from: string, to: string | null) => {
   const f = shortDate.format(new Date(`${from}T00:00:00Z`));
   return to && to !== from ? `${f} to ${shortDate.format(new Date(`${to}T00:00:00Z`))}` : f;

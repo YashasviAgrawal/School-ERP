@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, History, ShieldCheck, Sparkles, UserCog, UserRound, type LucideIcon } from "lucide-react";
-import { PageHeader, firstName } from "@erp/ui";
+import { AlarmClock, ArrowRight, History, MessageSquareText, ShieldCheck, Sparkles, UserCog, UserRound, type LucideIcon } from "lucide-react";
+import { PageHeader, cn, firstName, pluralize } from "@erp/ui";
 import { RoadmapGrid } from "@erp/ui/shell";
-import type { Permission } from "@erp/contracts";
+import type { Permission, RequestList } from "@erp/contracts";
 import { Status } from "@/components/status";
 import { greeting } from "@/lib/format";
 import { upcomingFor } from "@/lib/nav";
 import { useSession } from "@/lib/session";
+import { useApi } from "@/lib/use-api";
 import { RoleBadge } from "./bits";
 
 const SHORTCUTS: { href: string; title: string; text: string; icon: LucideIcon; permission?: Permission }[] = [
@@ -35,6 +36,8 @@ export function Dashboard() {
           </span>
         }
       />
+
+      {can("requests.handle") && me.modules.includes("requests") && <PendingRequests />}
 
       <section className="brand-gradient relative overflow-hidden rounded-2xl p-6 shadow-lifted sm:p-8">
         <div className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-white/10 blur-2xl" />
@@ -91,5 +94,36 @@ export function Dashboard() {
         </section>
       )}
     </div>
+  );
+}
+
+/** Requests from parents waiting for an answer, with how many are past the school's reminder. */
+function PendingRequests() {
+  const { data } = useApi<RequestList>("/requests", { status: "open", limit: 1 });
+  if (!data) return null;
+  const { open, overdue } = data.counts;
+  return (
+    <Link
+      href="/requests"
+      className="group flex items-center gap-4 rounded-xl border bg-card p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lifted"
+    >
+      <div
+        className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", open ? "bg-warning-soft text-warning" : "bg-success-soft text-success")}
+      >
+        <MessageSquareText className="size-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold">{open ? `${pluralize(open, "parent request")} waiting for an answer` : "No parent requests waiting"}</div>
+        <p className="text-sm text-muted-foreground">
+          {open ? "Leave, meetings, questions, certificates and corrections, oldest first." : "Leave applications and other requests from the app appear here."}
+        </p>
+      </div>
+      {overdue > 0 && (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger">
+          <AlarmClock className="size-3.5" /> {overdue} past the reminder
+        </span>
+      )}
+      <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />
+    </Link>
   );
 }

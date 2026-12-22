@@ -23,7 +23,14 @@ export function RegisterPage({ sectionId }: { sectionId: string }) {
 type Mark = { status: AttendanceStatus; note: string };
 const ORDER: AttendanceStatus[] = ["present", "absent", "late", "leave"];
 
-const startOf = (r: Register) => new Map(r.students.map((s) => [s.studentId, { status: s.status ?? "present", note: s.note ?? "" } as Mark]));
+/** Where the register starts: what was marked, else Leave for approved leave, else Present. */
+const startMark = (s: RegisterStudent): Mark =>
+  s.status
+    ? { status: s.status, note: s.note ?? "" }
+    : s.onLeave
+      ? { status: "leave", note: s.onLeave.reason?.slice(0, 120) ?? "" }
+      : { status: "present", note: "" };
+const startOf = (r: Register) => new Map(r.students.map((s) => [s.studentId, startMark(s)]));
 
 function RegisterView({ sectionId }: { sectionId: string }) {
   const router = useRouter();
@@ -229,7 +236,13 @@ function RegisterView({ sectionId }: { sectionId: string }) {
                 )}
                 {editable && (
                   <Tooltip content="Set everyone back to present">
-                    <Button variant="ghost" size="sm" onClick={() => setMarks(new Map(r.students.map((s) => [s.studentId, { status: "present", note: "" }])))}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setMarks(new Map(r.students.map((s) => [s.studentId, s.onLeave ? startMark({ ...s, status: null }) : { status: "present", note: "" }])))
+                      }
+                    >
                       <RotateCcw /> All present
                     </Button>
                   </Tooltip>
@@ -296,6 +309,11 @@ function StudentRow({ s, mark, editable, onChange }: { s: RegisterStudent; mark:
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="truncate font-medium">{s.name}</span>
+            {s.onLeave && (
+              <Tooltip content={s.onLeave.reason ? `Approved leave: ${s.onLeave.reason}` : "Approved leave"}>
+                <span className="shrink-0 rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info">Leave approved</span>
+              </Tooltip>
+            )}
             {s.alerted && mark.status === "absent" && (
               <Tooltip content="The parents have been told of this absence">
                 <BellRing className="size-3.5 shrink-0 text-muted-foreground" aria-label="Parents told" />
