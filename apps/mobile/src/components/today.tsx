@@ -15,7 +15,6 @@ import {
   type MySheets,
   type MyTimetable,
   type RequestList,
-  type WeekEntry,
   fmtMarks,
   rupees,
   subjectColor,
@@ -32,7 +31,7 @@ import { addDays, clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } fro
 import { dueWords, postedToday, splitHomework } from "../lib/lessons";
 import { countdown, isFresh, splitExams, splitTests, testMark } from "../lib/marks";
 import { homeKind, seesRequests } from "../lib/home-features";
-import { nowAndNext } from "../lib/periods";
+import { type DayEntry, nowAndNext, withCovers } from "../lib/periods";
 import { KIND_KEY } from "../lib/requests";
 import { useFetch } from "../lib/use-fetch";
 import { font, useTheme } from "../theme";
@@ -117,22 +116,43 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
   const logOf = new Map((lessons.data?.periods ?? []).map((p) => [`${p.section.id}:${p.periodNo}`, p]));
 
   const mine = day.data?.sections.filter((s) => s.canMark) ?? [];
-  const today = week.data ? week.data.entries.filter((e) => e.day === week.data!.todayDay) : [];
+  // the periods and registers taken today for absent colleagues come in with the teacher's own
+  const { periods: today, registers: coverFor } = week.data
+    ? withCovers(week.data.entries, week.data.covers, week.data.todayDay)
+    : { periods: [], registers: new Map<string, string>() };
   const { sorted, current, next } = nowAndNext(today);
+  const away = week.data?.awayToday;
 
   return (
     <>
+      {away ? (
+        <Box padded={false}>
+          <Row
+            first
+            icon="person-remove-outline"
+            tint={c.warning}
+            soft={c.warningSoft}
+            title={t("today.awayTitle")}
+            line={[away.reason, away.periods ? t("today.awayCovered", { covered: away.covered, periods: away.periods }) : t("today.awayNone")]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+        </Box>
+      ) : null}
+
       {marks && mine.length > 0 ? (
         <View style={{ gap: 10 }}>
           <SectionLabel>{t("today.registers")}</SectionLabel>
           <Box padded={false}>
             {mine.map((s, i) => {
               const open = s.state === "open";
-              const line = s.marked
+              const state = s.marked
                 ? `${t("today.markedAt", { time: s.markedAt ? timeLabel(s.markedAt, locale) : "" })} · ${t("today.counts", { present: s.counts.present + s.counts.late, absent: s.counts.absent })}`
                 : open
                   ? t("today.notMarked")
                   : (s.reason ?? "");
+              const forName = coverFor.get(s.section.id);
+              const line = forName ? `${t("today.coverFor", { name: forName })} · ${state}` : state;
               return (
                 <Row
                   key={s.section.id}
@@ -315,7 +335,7 @@ function PeriodRow({
   log,
   onPress,
 }: {
-  e: WeekEntry;
+  e: DayEntry;
   first: boolean;
   now: boolean;
   next: boolean;
@@ -329,6 +349,12 @@ function PeriodRow({
   const color = subjectColor(e.subject ?? e.label ?? "");
   const title = teacher ? e.section.label : (e.subject ?? e.label ?? t("tt.free"));
   const line = teacher ? (e.subject ?? e.label ?? "") : (e.teacher ?? "");
+  // cover: taken for an absent colleague, or (the teacher away) taken by one
+  const cover = e.coverFor
+    ? t("today.coverFor", { name: e.coverFor })
+    : log?.cover && !log.cover.mine
+      ? t("today.coveredBy", { name: log.cover.teacher })
+      : null;
   const logged = Boolean(log?.log);
   // a period can be logged once it has begun
   const due = Boolean(log?.canLog) && !logged && toMinutes(e.starts) <= indiaMinutes();
@@ -336,7 +362,7 @@ function PeriodRow({
   return (
     <Pressable
       accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={[clockLabel(e.starts, locale), title, line, state].filter(Boolean).join(". ")}
+      accessibilityLabel={[clockLabel(e.starts, locale), title, line, cover, state].filter(Boolean).join(". ")}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [
@@ -354,6 +380,12 @@ function PeriodRow({
       <View style={{ flex: 1, gap: 1 }}>
         <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
         {line ? <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text> : null}
+        {cover ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+            <Ionicons name="swap-horizontal" size={13} color={e.coverFor ? c.warning : c.mutedForeground} />
+            <Text style={[font.small, { color: e.coverFor ? c.warning : c.mutedForeground, fontWeight: e.coverFor ? "600" : "400" }]}>{cover}</Text>
+          </View>
+        ) : null}
       </View>
       {logged ? (
         <Chip label={t("today.logged")} color={c.success} icon="checkmark" />

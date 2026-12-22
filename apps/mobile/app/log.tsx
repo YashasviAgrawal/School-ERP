@@ -130,10 +130,12 @@ function PeriodLine({ p, first, onPress }: { p: DayPeriod; first: boolean; onPre
       ]
         .filter(Boolean)
         .join(" · ");
+  // its teacher is away: taken by the signed-in teacher, or by a colleague
+  const cover = !p.cover ? null : p.cover.mine ? t("today.coverFor", { name: p.teacher ?? "" }) : t("today.coveredBy", { name: p.cover.teacher });
   return (
     <Pressable
       accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={[t("lesson.period", { n: p.periodNo }), p.section.label, name, line].join(". ")}
+      accessibilityLabel={[t("lesson.period", { n: p.periodNo }), p.section.label, name, cover, line].filter(Boolean).join(". ")}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [
@@ -152,6 +154,12 @@ function PeriodLine({ p, first, onPress }: { p: DayPeriod; first: boolean; onPre
           {p.section.label}
           {name ? <Text style={{ color: c.mutedForeground, fontWeight: "500" }}>{`  ${name}`}</Text> : null}
         </Text>
+        {cover ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Ionicons name="swap-horizontal" size={13} color={p.cover?.mine ? c.warning : c.mutedForeground} />
+            <Text style={[font.small, { color: p.cover?.mine ? c.warning : c.mutedForeground, fontWeight: p.cover?.mine ? "600" : "400" }]}>{cover}</Text>
+          </View>
+        ) : null}
         <Text style={[font.small, { color: p.log ? c.mutedForeground : c.warning }]}>{line}</Text>
       </View>
       {p.log ? (

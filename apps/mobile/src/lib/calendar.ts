@@ -1,7 +1,7 @@
 import { type CalendarItem, type CalendarKind, itemDays } from "@erp/contracts";
 import type { Key, T } from "../i18n";
 import type { useTheme } from "../theme";
-import { addDays, clockLabel } from "./format";
+import { addDays, clockLabel, indiaDate } from "./format";
 
 /** What each kind of day is called, and its icon. */
 export const KIND_KEY: Record<CalendarKind, Key> = {
@@ -73,14 +73,15 @@ export const holidayOn = (items: CalendarItem[] | undefined) => items?.find((i) 
 type Target =
   | { pathname: "/notice/[id]" | "/marks/[id]" | "/request/[id]"; params: { id: string } }
   | { pathname: "/exams" | "/fees" | "/tests"; params: { studentId?: string } }
-  | { pathname: "/calendar"; params: { studentId?: string; day?: string } };
+  | { pathname: "/calendar"; params: { studentId?: string; day?: string } }
+  | { pathname: "/home"; params: Record<string, never> };
 
 /**
  * Where a tapped message (in the inbox, or a push) opens. Families' messages
  * carry the child they are about; a class test opens Exams for a family and
  * Class tests for a teacher.
  */
-export function linkFor(data: Record<string, unknown> | undefined): Target | null {
+export function linkFor(data: Record<string, unknown> | undefined, today = indiaDate()): Target | null {
   if (!data) return null;
   const str = (k: string) => (typeof data[k] === "string" && data[k] ? (data[k] as string) : undefined);
   const studentId = str("studentId");
@@ -94,6 +95,9 @@ export function linkFor(data: Record<string, unknown> | undefined): Target | nul
   if (str("testId")) return studentId ? { pathname: "/exams", params: child } : { pathname: "/tests", params: {} };
   if (str("examId")) return { pathname: "/exams", params: child };
   if (data.kind === "fee_receipt" || data.kind === "fee_reminder") return { pathname: "/fees", params: child };
+  // cover for a colleague: Today lists it on the day; a later day's alert already gives the periods and times
+  const coverDate = str("coverDate");
+  if (coverDate) return coverDate === today ? { pathname: "/home", params: {} } : null;
   return null;
 }
 
