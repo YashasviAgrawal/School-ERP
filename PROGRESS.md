@@ -564,7 +564,7 @@ _Newest first. Each entry: date · module · what changed._
 - The principal and office check and publish marks in the admin panel; the app's Marks card is on a teacher's home only. A principal's app home could show sheets waiting to be checked if schools ask.
 - Homework is set from the teacher's phone; the admin panel lists it but doesn't set it. Photos go up as taken (up to 10 MB each); shrinking them on the phone first can follow.
 - Syllabus templates are loaded by the platform (demo data and scripts); a console screen to write and correct them can follow.
-- Substitution (a teacher covering an absent colleague's periods) isn't in the tech plan and isn't built; the timetable's clash check would carry over to it if schools ask.
+- Cover is for a whole day: for a teacher away only for the morning, give out the periods they miss and leave the rest on **No cover**. The week view of the timetable shows the usual teachers; cover shows on Today, in the daily log and on the **Cover** page.
 - When a told absence is taken back, the correction reaches parents in the app only; an SMS correction needs its own DLT template.
 - A register lists this year's students who had joined by that day; a student added with no admission date counts as joined from the start.
 - A wing has one set of bell times for all its days; a shorter Saturday needs its own wing for now.
