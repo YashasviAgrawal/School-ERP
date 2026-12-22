@@ -22,6 +22,7 @@ import { ensureCurrentSession } from "../src/academics";
 import { ensureDefaultRoles } from "../src/roles";
 import { seedExams } from "./seed-exams";
 import { seedFees } from "./seed-fees";
+import { seedRequests } from "./seed-requests";
 import { ownerUrl } from "./urls";
 
 /**
@@ -35,14 +36,14 @@ const PLANS: { code: string; name: string; description: string; limits: Record<s
     name: "Starter",
     description: "People, classes, attendance, homework and notices.",
     limits: { students: 500, smsPerMonth: 1000 },
-    modules: ["people", "academics", "attendance", "homework", "notices"],
+    modules: ["people", "academics", "attendance", "homework", "notices", "requests"],
   },
   {
     code: "standard",
     name: "Standard",
     description: "Starter, plus timetable, syllabus pacing, exams, report cards and fees.",
     limits: { students: 1500, smsPerMonth: 5000 },
-    modules: ["people", "academics", "attendance", "timetable", "syllabus", "homework", "notices", "exams", "report_cards", "fees"],
+    modules: ["people", "academics", "attendance", "timetable", "syllabus", "homework", "notices", "requests", "exams", "report_cards", "fees"],
   },
   {
     code: "premium",
@@ -1243,6 +1244,7 @@ async function main() {
   await seedSyllabus();
   await seedExams();
   await seedFees();
+  await seedRequests();
 }
 
 main().catch((e: unknown) => {

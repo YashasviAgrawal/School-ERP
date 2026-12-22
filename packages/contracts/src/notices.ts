@@ -21,6 +21,7 @@ export const NOTIFY_CATEGORIES = {
   attendance: { label: "Attendance", hint: "When your child is marked absent" },
   fees: { label: "Fees", hint: "Dues, reminders and receipts" },
   exams: { label: "Exams and results", hint: "Date sheets, marks and report cards" },
+  requests: { label: "Requests", hint: "Leave, meetings, certificates and your other requests" },
 } as const;
 export type NotifyCategory = keyof typeof NOTIFY_CATEGORIES;
 export const NotifyCategory = z.enum(Object.keys(NOTIFY_CATEGORIES) as [NotifyCategory, ...NotifyCategory[]]);

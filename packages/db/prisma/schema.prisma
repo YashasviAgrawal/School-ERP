@@ -91,6 +91,10 @@ model School {
   diaryDigestAt  String?      @default("18:00") @map("diary_digest_at")
   /// parents tap "Seen" on diary posts, and staff see who has
   diarySeen      Boolean      @default(false) @map("diary_seen")
+  /// the kinds of request families can raise (leave, meeting, query, certificate, profile); the others are switched off
+  requestKinds   String[]     @default(["leave", "meeting", "query", "certificate", "profile"]) @map("request_kinds")
+  /// a request still open this many hours after it was raised reminds whoever handles it (once); null: no reminders
+  requestRemind  Int?         @default(48) @map("request_remind_hours")
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -208,6 +212,8 @@ model User {
   consents       PrivacyConsent[]
   dataRequests   DataRequest[]
   recordViews    RecordAccess[]
+  requestsRaised ParentRequest[]    @relation("RequestRaisedBy")
+  requestNotes   RequestComment[]
 
   @@map("users")
 }
@@ -525,6 +531,7 @@ model AcademicSession {
   feeConcessions FeeStudentConcession[]
   feeReceipts    FeeReceipt[]
   feeOrders      FeeOrder[]
+  requests       ParentRequest[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -580,6 +587,7 @@ model Section {
   homework    Homework[]
   markSheets  MarkSheet[]
   reportCards ReportCard[]
+  requests    ParentRequest[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, classId, name])
@@ -722,6 +730,8 @@ model Student {
   feeReminders FeeReminder[]
   followUps    FeeFollowUp[]
   accessLog    RecordAccess[]
+  requests     ParentRequest[]
+  leaves       AttendanceLeave[]
   dataRequests DataRequest[]
 
   @@unique([schoolId, id])
@@ -2252,4 +2262,127 @@ model DataRequest {
   @@index([schoolId, studentId])
   @@index([schoolId, requestedById])
   @@map("data_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Parent requests
+// ---------------------------------------------------------------------------
+
+enum RequestKind {
+  leave
+  meeting
+  query
+  certificate
+  profile
+
+  @@map("request_kind")
+}
+
+enum RequestStatus {
+  submitted
+  in_review
+  approved
+  rejected
+  resolved
+  /// taken back by the parent before the school decided
+  withdrawn
+
+  @@map("request_status")
+}
+
+/// Who a request goes to: leave, meetings and queries to the class teacher, certificates and corrections to the office.
+enum RequestRoute {
+  class_teacher
+  office
+
+  @@map("request_route")
+}
+
+/// A parent's request for a child: leave, a meeting, a question, a certificate or a correction to the profile.
+model ParentRequest {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  schoolId      String           @map("school_id") @db.Uuid
+  sessionId     String           @map("session_id") @db.Uuid
+  studentId     String           @map("student_id") @db.Uuid
+  /// the child's section when it was raised; the class teacher of it handles class-teacher requests
+  sectionId     String           @map("section_id") @db.Uuid
+  kind          RequestKind
+  routedTo      RequestRoute     @map("routed_to")
+  status        RequestStatus    @default(submitted)
+  raisedById    String?          @map("raised_by_id") @db.Uuid
+  raisedByName  String           @map("raised_by_name")
+  /// a retry of the same submission from the app returns the first one
+  clientKey     String?          @map("client_key") @db.Uuid
+  /// what the parent wrote: the reason for leave, the question, what a certificate is for
+  details       String
+  /// leave: the first and last day away
+  fromDate      DateTime?        @map("from_date") @db.Date
+  toDate        DateTime?        @map("to_date") @db.Date
+  /// profile: which detail is wrong ("name", "dateOfBirth", …, "other") and what it should be
+  field         String?
+  value         String?
+  certificate   CertificateKind?
+  /// meeting: when the teacher will see the parent
+  meetingAt     DateTime?        @map("meeting_at") @db.Timestamptz(3)
+  decidedByName String?          @map("decided_by_name")
+  decidedAt     DateTime?        @map("decided_at") @db.Timestamptz(3)
+  /// when the handler was reminded that it is still waiting (once)
+  remindedAt    DateTime?        @map("reminded_at") @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session  AcademicSession  @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  student  Student          @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  section  Section          @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  raisedBy User?            @relation("RequestRaisedBy", fields: [raisedById], references: [id], onDelete: SetNull)
+  comments RequestComment[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, raisedById, clientKey])
+  @@index([schoolId, status, createdAt(sort: Desc)])
+  @@index([schoolId, studentId, createdAt(sort: Desc)])
+  @@index([schoolId, sectionId, status])
+  @@map("requests")
+}
+
+/// The thread on a request: what the parent and the school wrote, and each change of status.
+model RequestComment {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  schoolId   String         @map("school_id") @db.Uuid
+  requestId  String         @map("request_id") @db.Uuid
+  authorId   String?        @map("author_id") @db.Uuid
+  authorName String         @map("author_name")
+  /// written by the school (not the family)
+  fromSchool Boolean        @map("from_school")
+  body       String?
+  /// the status the request moved to with this entry, if it did
+  status     RequestStatus?
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  request ParentRequest @relation(fields: [schoolId, requestId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  author  User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, requestId, createdAt])
+  @@map("request_comments")
+}
+
+/// Days a student is on approved leave: their registers start at Leave for those days.
+model AttendanceLeave {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  fromDate  DateTime @map("from_date") @db.Date
+  toDate    DateTime @map("to_date") @db.Date
+  reason    String?
+  /// the parent request it came from
+  requestId String?  @map("request_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  student Student @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, requestId])
+  @@index([schoolId, studentId, fromDate])
+  @@map("attendance_leaves")
 }

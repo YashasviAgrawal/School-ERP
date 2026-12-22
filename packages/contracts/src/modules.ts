@@ -13,6 +13,7 @@ export const MODULES = {
   syllabus: "Syllabus and pacing",
   homework: "Teacher daily log and homework",
   notices: "Notices and messages",
+  requests: "Parent requests and leave",
   exams: "Exams and marks",
   report_cards: "Report cards",
   papers: "Question bank and exam papers",

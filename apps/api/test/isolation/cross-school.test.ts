@@ -150,7 +150,12 @@ beforeAll(async () => {
     });
     // a request from B's family to delete their child's data, still open
     const dataRequest = await tx.dataRequest.create({ data: { schoolId: w.B.id, studentId: student.id, kind: "erase", requestedById: w.people.parent.id } });
+    // a leave application from B's family, waiting for B's office
+    const request = await tx.parentRequest.create({
+      data: { schoolId: w.B.id, sessionId: session.id, studentId: student.id, sectionId: section.id, kind: "leave", routedTo: "office", raisedById: w.people.parent.id, raisedByName: "B's parent", details: "B's leave", fromDate: new Date("2026-12-14"), toDate: new Date("2026-12-15") },
+    });
     return {
+      request: request.id,
       dataRequest: dataRequest.id,
       feeHead: feeHead.id,
       feeInstalment: feeInstalment.id,
@@ -297,6 +302,9 @@ describe("lock 3: School A asks for School B's records", () => {
     const register = await w.db.school(w.B.id, (tx) => tx.attendanceDay.findFirst({ where: { id: ids.attendanceDay }, include: { records: true } }));
     expect(register).toMatchObject({ absent: 1, present: 0, changedAt: null });
     expect(register?.records.map((r) => [r.studentId, r.status, r.note])).toEqual([[ids.student, "absent", "B's note"]]);
+    const request = await w.db.school(w.B.id, (tx) => tx.parentRequest.findFirst({ where: { id: ids.request }, include: { comments: true } }));
+    expect(request).toMatchObject({ status: "submitted", decidedAt: null });
+    expect(request?.comments).toEqual([]);
     const syllabus = await w.db.school(w.B.id, (tx) => tx.syllabus.findFirst({ where: { id: ids.syllabus }, include: { chapters: { include: { topics: true } } } }));
     expect(syllabus?.chapters.map((ch) => [ch.title, ch.weeks, ch.topics.map((t) => t.title)])).toEqual([["B's chapter", 2, ["B's topic"]]]);
     const lesson = await w.db.school(w.B.id, (tx) => tx.lessonLog.findFirst({ where: { id: ids.lesson }, include: { topics: true, homework: true } }));

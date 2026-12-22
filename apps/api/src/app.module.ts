@@ -28,6 +28,7 @@ import { FeesModule } from "./fees/fees.controller";
 import { AccessLogModule } from "./privacy/access-log.service";
 import { PrivacyModule } from "./privacy/privacy.controller";
 import { SchoolProfileModule } from "./school/school-profile.controller";
+import { RequestsModule } from "./requests/requests.controller";
 
 @Module({
   imports: [
@@ -74,6 +75,7 @@ import { SchoolProfileModule } from "./school/school-profile.controller";
     SyllabusModule,
     ExamsModule,
     FeesModule,
+    RequestsModule,
     AccessLogModule,
     PrivacyModule,
     SchoolProfileModule,

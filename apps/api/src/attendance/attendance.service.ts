@@ -206,6 +206,12 @@ export class AttendanceService implements OnModuleInit {
     const rec = new Map((day?.records ?? []).map((r) => [r.studentId, r]));
     const pupils = await this.pupils(tx, schoolId, session.id, s.id, date, [...rec.keys()]);
     const canEdit = this.mayEdit(c, s, cal, date);
+    const on = dayDate(date)!;
+    const leaves = await tx.attendanceLeave.findMany({
+      where: { schoolId, studentId: { in: pupils.map((p) => p.id) }, fromDate: { lte: on }, toDate: { gte: on } },
+      select: { studentId: true, reason: true },
+    });
+    const leaveOf = new Map(leaves.map((l) => [l.studentId, l]));
     return {
       section: { id: s.id, label: s.label, classTeacher: s.classTeacher },
       date,
@@ -228,6 +234,7 @@ export class AttendanceService implements OnModuleInit {
             status: r?.status ?? null,
             note: r?.note ?? null,
             alerted: !!r?.alertedAt && r.status === "absent",
+            onLeave: leaveOf.has(p.id) ? { reason: leaveOf.get(p.id)!.reason } : null,
           };
         }),
       ),
@@ -330,6 +337,34 @@ export class AttendanceService implements OnModuleInit {
       for (const k of corrections) await this.notify.queue({ schoolId: c.who.schoolId, notificationIds: k.ids, kind: "attendance" });
       return view;
     });
+  }
+
+  /**
+   * Approved leave (from a parent's request): the student's registers start
+   * at Leave on those days, and absences already marked on them become Leave.
+   * Runs inside the caller's transaction. Returns the days changed.
+   */
+  async applyLeave(
+    tx: Tx,
+    schoolId: string,
+    leave: { studentId: string; from: string; to: string; reason: string | null; requestId: string },
+  ): Promise<string[]> {
+    const fromDate = dayDate(leave.from)!;
+    const toDate = dayDate(leave.to)!;
+    await tx.attendanceLeave.upsert({
+      where: { schoolId_requestId: { schoolId, requestId: leave.requestId } },
+      create: { schoolId, studentId: leave.studentId, fromDate, toDate, reason: leave.reason, requestId: leave.requestId },
+      update: {},
+    });
+    const absences = await tx.attendanceRecord.findMany({
+      where: { schoolId, studentId: leave.studentId, date: { gte: fromDate, lte: toDate }, status: "absent" },
+      select: { id: true, dayId: true, date: true },
+    });
+    for (const r of absences) {
+      await tx.attendanceRecord.update({ where: { id: r.id }, data: { status: "leave", note: leave.reason?.slice(0, 120) ?? null } });
+      await tx.attendanceDay.update({ where: { id: r.dayId }, data: { absent: { decrement: 1 }, leave: { increment: 1 } } });
+    }
+    return absences.map((r) => isoDay(r.date)!).sort();
   }
 
   /** "Not absent after all": to the parents already told, in the app only (an SMS needs its own DLT template). */

@@ -73,5 +73,5 @@ export class MyAttendanceController {
   }
 }
 
-@Module({ imports: [NoticesModule], controllers: [AttendanceController, MyAttendanceController], providers: [AttendanceService] })
+@Module({ imports: [NoticesModule], controllers: [AttendanceController, MyAttendanceController], providers: [AttendanceService], exports: [AttendanceService] })
 export class AttendanceModule {}

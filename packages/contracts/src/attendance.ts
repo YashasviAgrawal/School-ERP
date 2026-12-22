@@ -51,6 +51,8 @@ export const RegisterStudent = z.object({
   note: z.string().nullable(),
   /** the parents have been told of this absence */
   alerted: z.boolean(),
+  /** approved leave covers this day: an unmarked register starts the student at Leave */
+  onLeave: z.object({ reason: z.string().nullable() }).nullable(),
 });
 export type RegisterStudent = z.infer<typeof RegisterStudent>;
 

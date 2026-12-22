@@ -19,3 +19,4 @@ export * from "./fees";
 export * from "./privacy";
 export * from "./school-profile";
 export * from "./parents";
+export * from "./requests";
