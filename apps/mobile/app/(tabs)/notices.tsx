@@ -6,10 +6,10 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cell, Chip, Dot, Empty, Header, TAG_COLOR, TagChip } from "../../src/components/kit";
 import { NoticeRow } from "../../src/components/notice-row";
-import { Button, Note, Segmented } from "../../src/components/ui";
+import { BackButton, Button, Note, Segmented } from "../../src/components/ui";
 import { useT } from "../../src/i18n";
 import { useAgo, useWhen } from "../../src/i18n/time";
-import { canWriteNotices } from "../../src/lib/home-features";
+import { canWriteNotices, shownTabs } from "../../src/lib/home-features";
 import { useSession } from "../../src/lib/session";
 import { refreshUnread } from "../../src/lib/unread";
 import { usePaged } from "../../src/lib/use-fetch";
@@ -33,6 +33,12 @@ function NoticesFor({ me }: { me: Me }) {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
       <View style={styles.head}>
+        {/* under More for parents and teachers: a way back */}
+        {shownTabs(me).has("notices") ? null : (
+          <View style={{ flexDirection: "row" }}>
+            <BackButton />
+          </View>
+        )}
         <Header
           title={t("notices.title")}
           subtitle={view === "mine" ? t("notices.subtitle") : undefined}

@@ -13,10 +13,10 @@ import { Avatar, Note, RolePill } from "../../src/components/ui";
 import { useLocale, useT, type Key, type T } from "../../src/i18n";
 import { pickChild, useChildren } from "../../src/lib/children";
 import { firstName, fullDate, greetingKey } from "../../src/lib/format";
-import { canWriteNotices, homeKind, seesRequests, upcomingFeatures } from "../../src/lib/home-features";
+import { canWriteNotices, homeKind, seesRequests, shownTabs, upcomingFeatures } from "../../src/lib/home-features";
 import { errorMessage } from "../../src/lib/api";
 import { useSession } from "../../src/lib/session";
-import { refreshUnread } from "../../src/lib/unread";
+import { refreshUnread, useUnread } from "../../src/lib/unread";
 import { useFetch } from "../../src/lib/use-fetch";
 import { font, useTheme } from "../../src/theme";
 
@@ -76,9 +76,12 @@ function HomeFor({ me }: { me: Me }) {
             </Text>
             {me.otherMemberships > 0 ? <Ionicons name="chevron-down" size={16} color={c.mutedForeground} /> : null}
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("tabs.account")} onPress={() => router.navigate("/account")} hitSlop={6}>
-            <Avatar name={me.user.name} color={me.role.color} size={38} />
-          </Pressable>
+          <View style={styles.topRight}>
+            {shownTabs(me).has("inbox") ? null : <Bell />}
+            <Pressable accessibilityRole="button" accessibilityLabel={t("tabs.more")} onPress={() => router.navigate("/account")} hitSlop={6}>
+              <Avatar name={me.user.name} color={me.role.color} size={38} />
+            </Pressable>
+          </View>
         </View>
 
         <View style={{ gap: 6 }}>
@@ -220,6 +223,29 @@ function HomeFor({ me }: { me: Me }) {
  * A parent's children, one at a time (chips to switch when there are more),
  * or the student themselves. The picked child is kept for the next launch.
  */
+/** Alerts behind a bell when they're not on the bar (parents, students, teachers), with the unread count. */
+function Bell() {
+  const { c } = useTheme();
+  const t = useT();
+  const { inbox } = useUnread(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={inbox > 0 ? t("home.alertsNew", { n: inbox }) : t("home.alerts")}
+      onPress={() => router.navigate("/inbox")}
+      hitSlop={6}
+      style={({ pressed }) => [styles.bell, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+    >
+      <Ionicons name="notifications-outline" size={20} color={c.foreground} />
+      {inbox > 0 ? (
+        <View style={[styles.bellCount, { backgroundColor: c.danger, borderColor: c.background }]}>
+          <Text style={styles.bellCountText}>{inbox > 99 ? "99+" : inbox}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 function ChildCard({
   kind,
   kids,
@@ -416,6 +442,7 @@ const styles = StyleSheet.create({
   also: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1, minHeight: 30 },
   page: { flexGrow: 1, padding: 20, gap: 22, maxWidth: 560, width: "100%", alignSelf: "center", paddingBottom: 32 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  topRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   school: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1, minHeight: 44 },
   schoolMark: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   hero: { padding: 20, gap: 10 },
@@ -423,6 +450,20 @@ const styles = StyleSheet.create({
   kidAvatar: { borderWidth: 2, borderRadius: 30, padding: 2 },
   kidFoot: { flexDirection: "row", alignItems: "center", gap: 6, borderTopWidth: 1, paddingTop: 10, marginTop: 2 },
   leftTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+  bell: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  bellCount: {
+    position: "absolute",
+    top: -4,
+    right: -6,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bellCountText: { color: "#fff", fontSize: 10, fontWeight: "700" },
   kidChip: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 4, paddingRight: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
   write: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderWidth: 1 },
   writeIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },

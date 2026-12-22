@@ -1,4 +1,5 @@
 import { type AttachFile, type DiaryKind, type FileRef, type HomeworkBody, type HomeworkView, type MyLessonDay, subjectColor } from "@erp/contracts";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { HomeworkFields } from "../src/components/homework-fields";
@@ -23,7 +24,9 @@ export default function NewHomeworkScreen() {
   const q = useFetch<MyLessonDay>("/daily-log/mine");
   const today = q.data?.today ?? "";
   const [kind, setKind] = useState<DiaryKind>("homework");
-  const [pick, setPick] = useState<string | null>(null);
+  // My classes opens the form on one section and subject
+  const { target } = useLocalSearchParams<{ target?: string }>();
+  const [pick, setPick] = useState<string | null>(target ?? null);
   const [draft, setDraft] = useState<HomeworkDraft | null>(null);
   const [added, setAdded] = useState<PickedFile[]>([]);
   const [kept] = useState<FileRef[]>([]);

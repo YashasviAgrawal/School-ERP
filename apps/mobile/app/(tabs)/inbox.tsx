@@ -5,11 +5,13 @@ import type { ComponentProps } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cell, Dot, Empty, Header, TextButton } from "../../src/components/kit";
-import { Button, Note } from "../../src/components/ui";
+import { BackButton, Button, Note } from "../../src/components/ui";
 import { useT, type Key } from "../../src/i18n";
 import { useAgo } from "../../src/i18n/time";
 import { api } from "../../src/lib/api";
 import { linkFor } from "../../src/lib/calendar";
+import { shownTabs } from "../../src/lib/home-features";
+import { useSession } from "../../src/lib/session";
 import { refreshUnread } from "../../src/lib/unread";
 import { usePaged } from "../../src/lib/use-fetch";
 import { font, useTheme } from "../../src/theme";
@@ -29,6 +31,7 @@ const KNOWN = new Set(["notice", "homework", "attendance", "fees", "exams"]);
 /** Everything the school has sent this person, newest first. Tapping one marks it read and opens what it's about. */
 export default function Inbox() {
   const { c } = useTheme();
+  const { me } = useSession();
   const t = useT();
   const list = usePaged<NotificationView, NotificationPage>("/notifications", { limit: 30 });
   const unread = list.data?.unread ?? 0;
@@ -62,6 +65,12 @@ export default function Inbox() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.background }}>
       <View style={styles.head}>
+        {/* behind the bell on Home and under More for most people: a way back */}
+        {me && shownTabs(me).has("inbox") ? null : (
+          <View style={{ flexDirection: "row" }}>
+            <BackButton />
+          </View>
+        )}
         <Header
           title={t("inbox.title")}
           subtitle={t("inbox.subtitle")}

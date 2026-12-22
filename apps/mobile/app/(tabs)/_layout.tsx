@@ -6,7 +6,7 @@ import { LockOffer } from "../../src/components/lock";
 import { PrivacyGate } from "../../src/components/privacy-notice";
 import { Offline, Splash } from "../../src/components/session-states";
 import { useT } from "../../src/i18n";
-import { TABS, homeKind, seesRequests } from "../../src/lib/home-features";
+import { shownTabs } from "../../src/lib/home-features";
 import { useAppLock } from "../../src/lib/lock";
 import { usePush } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
@@ -17,10 +17,14 @@ type IconName = ComponentProps<typeof Ionicons>["name"];
 
 const ICONS: Record<string, [IconName, IconName]> = {
   home: ["home", "home-outline"],
+  diary: ["book", "book-outline"],
+  results: ["ribbon", "ribbon-outline"],
+  classes: ["people", "people-outline"],
+  week: ["time", "time-outline"],
   notices: ["megaphone", "megaphone-outline"],
   requests: ["chatbox-ellipses", "chatbox-ellipses-outline"],
   inbox: ["notifications", "notifications-outline"],
-  account: ["person-circle", "person-circle-outline"],
+  account: ["grid", "grid-outline"],
 };
 
 /**
@@ -45,16 +49,19 @@ export default function TabsLayout() {
   // then, once after signing in on this phone: lock the app with a PIN?
   if (lock.ready && !lock.rec && lock.offeredTo !== me.user.id) return <LockOffer />;
 
-  const kind = homeKind(me);
-  const shown = new Set(TABS[kind].filter((k) => (k !== "notices" || me.modules.includes("notices")) && (k !== "requests" || seesRequests(me))));
+  const shown = shownTabs(me);
+  // Notices and Alerts not on the bar are under More: its badge counts theirs
+  const moreUnread = (shown.has("notices") ? 0 : unread.notices) + (shown.has("inbox") ? 0 : unread.inbox);
   const badge = (n: number) => (n > 0 ? (n > 99 ? "99+" : n) : undefined);
   const icon = (name: string) =>
     function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
       return <Ionicons name={ICONS[name]![focused ? 0 : 1]} size={23} color={typeof color === "string" ? color : c.mutedForeground} />;
     };
 
+  // back from a page opened from More or Home returns there, not to Home
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: c.brand,
@@ -65,7 +72,11 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: c.background },
       }}
     >
-      <Tabs.Screen name="home" options={{ title: t(kind === "teacher" ? "tabs.today" : "tabs.home"), tabBarIcon: icon("home") }} />
+      <Tabs.Screen name="home" options={{ title: t("tabs.home"), tabBarIcon: icon("home") }} />
+      <Tabs.Screen name="diary" options={{ title: t("tabs.diary"), tabBarIcon: icon("diary"), href: shown.has("diary") ? undefined : null }} />
+      <Tabs.Screen name="results" options={{ title: t("tabs.results"), tabBarIcon: icon("results"), href: shown.has("results") ? undefined : null }} />
+      <Tabs.Screen name="classes" options={{ title: t("tabs.classes"), tabBarIcon: icon("classes"), href: shown.has("classes") ? undefined : null }} />
+      <Tabs.Screen name="week" options={{ title: t("tabs.timetable"), tabBarIcon: icon("week"), href: shown.has("week") ? undefined : null }} />
       <Tabs.Screen
         name="notices"
         options={{ title: t("tabs.notices"), tabBarIcon: icon("notices"), tabBarBadge: badge(unread.notices), href: shown.has("notices") ? undefined : null }}
@@ -75,7 +86,7 @@ export default function TabsLayout() {
         name="inbox"
         options={{ title: t("tabs.inbox"), tabBarIcon: icon("inbox"), tabBarBadge: badge(unread.inbox), href: shown.has("inbox") ? undefined : null }}
       />
-      <Tabs.Screen name="account" options={{ title: t("tabs.account"), tabBarIcon: icon("account") }} />
+      <Tabs.Screen name="account" options={{ title: t("tabs.more"), tabBarIcon: icon("account"), tabBarBadge: badge(moreUnread) }} />
     </Tabs>
   );
 }

@@ -26,19 +26,70 @@ export function upcomingFeatures(me: Me) {
   return FEATURES[homeKind(me)].filter((f) => me.modules.includes(f.module));
 }
 
-type TabKey = "home" | "notices" | "requests" | "inbox" | "account";
+export type TabKey = "home" | "diary" | "results" | "classes" | "week" | "notices" | "requests" | "inbox" | "account";
 
 /**
- * The tabs each kind of person gets. Later modules add theirs here (a
- * teacher's registers, a parent's fees); a tab whose module the school's
- * plan leaves out is hidden.
+ * The bottom bar for each kind of person, as the design lays it out. Parents:
+ * Home, Diary, Results, Requests, More. Students: the same app, read-only (no
+ * requests). Teachers: Home, My classes, Timetable, Requests, More. Other
+ * staff in the app: Home, Notices, Requests, Alerts, More. A tab whose module
+ * the school's plan leaves out is hidden; Notices and Alerts not on the bar
+ * are under More (and Alerts behind the bell on Home).
  */
 export const TABS: Record<HomeKind, TabKey[]> = {
-  parent: ["home", "notices", "requests", "inbox", "account"],
-  student: ["home", "notices", "inbox", "account"],
-  teacher: ["home", "notices", "requests", "inbox", "account"],
+  parent: ["home", "diary", "results", "requests", "account"],
+  student: ["home", "diary", "results", "account"],
+  teacher: ["home", "classes", "week", "requests", "account"],
   staff: ["home", "notices", "requests", "inbox", "account"],
 };
+
+const TAB_MODULE: Partial<Record<TabKey, ModuleKey>> = { diary: "homework", results: "exams", week: "timetable", notices: "notices" };
+
+/** The tabs this person sees on the bar: their kind's, less those the school's plan or their role leaves out. */
+export function shownTabs(me: Me): Set<TabKey> {
+  return new Set(
+    TABS[homeKind(me)].filter((k) => {
+      const module = TAB_MODULE[k];
+      if (module && !me.modules.includes(module)) return false;
+      return k !== "requests" || seesRequests(me);
+    }),
+  );
+}
+
+export type MoreLink = { key: string; icon: ComponentProps<typeof Ionicons>["name"]; title: Key; path: string; family?: boolean; badge?: "notices" | "inbox" };
+
+/**
+ * What More lists for this person: the pages that are not on their bar,
+ * each where the school's plan and their role allow. Family pages open for
+ * the child picked on Home.
+ */
+export function moreLinks(me: Me): MoreLink[] {
+  const kind = homeKind(me);
+  const on = shownTabs(me);
+  const has = (m: ModuleKey) => me.modules.includes(m);
+  const can = (p: string) => Boolean(me.permissions[p]);
+  const links: (MoreLink | false)[] = [
+    !on.has("notices") && has("notices") && { key: "notices", icon: "megaphone-outline", title: "notices.title", path: "/notices", badge: "notices" },
+    !on.has("inbox") && { key: "inbox", icon: "notifications-outline", title: "inbox.title", path: "/inbox", badge: "inbox" },
+  ];
+  if (kind === "parent" || kind === "student") {
+    links.push(
+      has("attendance") && { key: "attendance", icon: "calendar-outline", title: "feature.attendance", path: "/attendance", family: true },
+      has("timetable") && { key: "timetable", icon: "time-outline", title: "tt.title", path: "/timetable", family: true },
+      { key: "calendar", icon: "calendar-number-outline", title: "calendar.title", path: "/calendar", family: true },
+      has("fees") && { key: "fees", icon: "wallet-outline", title: "fees.title", path: "/fees", family: true },
+    );
+  } else {
+    links.push(
+      has("homework") && can("homework.post") && { key: "log", icon: "book-outline", title: "log.title", path: "/log" },
+      has("exams") && (can("marks.enter") || can("marks.verify")) && { key: "marks", icon: "ribbon-outline", title: "marks.title", path: "/marks" },
+      has("exams") && can("tests.manage") && { key: "tests", icon: "document-text-outline", title: "tests.title", path: "/tests" },
+      has("timetable") && !on.has("week") && { key: "timetable", icon: "time-outline", title: "tt.title", path: "/timetable" },
+      (can("calendar.view") || can("calendar.manage")) && { key: "calendar", icon: "calendar-number-outline", title: "calendar.title", path: "/calendar" },
+    );
+  }
+  return links.filter((l): l is MoreLink => Boolean(l));
+}
 
 /** Parents raise requests for their children; teachers and office staff answer them (the school's plan permitting). */
 export function seesRequests(me: Me) {

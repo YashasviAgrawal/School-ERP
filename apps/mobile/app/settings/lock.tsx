@@ -16,7 +16,7 @@ type Step = "home" | "current" | "new" | "confirm" | "bio";
 type Purpose = "set" | "change" | "off";
 
 /**
- * Account > App lock: set a PIN, change it, open with a fingerprint, or turn
+ * More > App lock: set a PIN, change it, open with a fingerprint, or turn
  * the lock off. Changing it or turning it off asks for the current PIN first,
  * and wrong ones count as they do on the lock screen.
  */

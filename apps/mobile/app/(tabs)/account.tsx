@@ -10,15 +10,22 @@ import { Avatar, Button, Note, RolePill, Screen, Segmented } from "../../src/com
 import { setLocale, useLocale, useT, type Locale } from "../../src/i18n";
 import { errorMessage } from "../../src/lib/api";
 import { brand } from "../../src/lib/brand";
+import { useChildren } from "../../src/lib/children";
+import { firstName } from "../../src/lib/format";
+import { type MoreLink, moreLinks } from "../../src/lib/home-features";
 import { useAppLock } from "../../src/lib/lock";
 import { forgetPushDevice } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
-import { clearUnread } from "../../src/lib/unread";
+import { clearUnread, useUnread } from "../../src/lib/unread";
 import { font, useTheme } from "../../src/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
-/** Who is signed in, the app's language, notifications, switching school and signing out. */
+/**
+ * The design's More tab: the pages that are not on the person's bar (notices,
+ * alerts and the rest, with their unread counts), then who is signed in, the
+ * app's language, notifications, switching school or role, and signing out.
+ */
 export default function Account() {
   const { me } = useSession();
   return me ? <AccountFor me={me} /> : null;
@@ -34,6 +41,22 @@ function AccountFor({ me }: { me: Me }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<"out" | "everywhere" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const unread = useUnread(false);
+  const kids = useChildren(me.role.audience === "parent" ? me.membershipId : null);
+  const child = kids.picked;
+  const links = moreLinks(me);
+  // with more than one child, the child's pages say whose they are
+  const named = Boolean(child && kids.list && kids.list.length > 1);
+  const groups = (
+    named
+      ? [
+          { label: t("more.pages"), links: links.filter((l) => !l.family) },
+          { label: t("more.forChild", { name: firstName(child!.name) }), links: links.filter((l) => l.family) },
+        ]
+      : [{ label: t("more.pages"), links }]
+  ).filter((g) => g.links.length > 0);
+  const open = (l: MoreLink) =>
+    router.push(l.family && child && me.role.audience === "parent" ? { pathname: l.path as "/fees", params: { studentId: child.id } } : (l.path as "/fees"));
   const contact = [me.user.phone ? `+91 ${formatPhone(me.user.phone)}` : null, me.user.email].filter((v): v is string => Boolean(v));
 
   async function run(kind: "out" | "everywhere") {
@@ -52,7 +75,7 @@ function AccountFor({ me }: { me: Me }) {
 
   return (
     <Screen>
-      <Header title={t("account.title")} />
+      <Header title={t("more.title")} />
 
       <Box>
         <View style={styles.profile}>
@@ -75,6 +98,17 @@ function AccountFor({ me }: { me: Me }) {
         </View>
       </Box>
 
+      {groups.map((g) => (
+        <View key={g.label} style={{ gap: 10 }}>
+          <SectionLabel>{g.label}</SectionLabel>
+          <Box padded={false}>
+            {g.links.map((l, i) => (
+              <Row key={l.key} icon={l.icon} title={t(l.title)} count={l.badge ? unread[l.badge] : 0} onPress={() => open(l)} divider={i > 0} />
+            ))}
+          </Box>
+        </View>
+      ))}
+
       <View style={{ gap: 10 }}>
         <SectionLabel>{t("account.language")}</SectionLabel>
         <Segmented<Locale>
@@ -87,6 +121,7 @@ function AccountFor({ me }: { me: Me }) {
         />
       </View>
 
+      <SectionLabel>{t("more.settings")}</SectionLabel>
       <Box padded={false}>
         <Row
           icon="notifications-outline"
@@ -150,11 +185,26 @@ function AccountFor({ me }: { me: Me }) {
   );
 }
 
-function Row({ icon, title, hint, onPress, divider }: { icon: IconName; title: string; hint?: string; onPress: () => void; divider?: boolean }) {
+function Row({
+  icon,
+  title,
+  hint,
+  count = 0,
+  onPress,
+  divider,
+}: {
+  icon: IconName;
+  title: string;
+  hint?: string;
+  count?: number;
+  onPress: () => void;
+  divider?: boolean;
+}) {
   const { c, radius } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={[count > 0 ? `${title}, ${count}` : title, hint].filter(Boolean).join(". ")}
       onPress={onPress}
       style={({ pressed }) => [styles.row, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, { opacity: pressed ? 0.7 : 1 }]}
     >
@@ -165,6 +215,11 @@ function Row({ icon, title, hint, onPress, divider }: { icon: IconName; title: s
         <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
         {hint ? <Text style={[font.small, { color: c.mutedForeground }]}>{hint}</Text> : null}
       </View>
+      {count > 0 ? (
+        <View style={[styles.count, { backgroundColor: c.danger }]}>
+          <Text style={styles.countText}>{count > 99 ? "99+" : count}</Text>
+        </View>
+      ) : null}
       <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
     </Pressable>
   );
@@ -175,4 +230,6 @@ const styles = StyleSheet.create({
   where: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: StyleSheet.hairlineWidth, marginTop: 14, paddingTop: 12, flexWrap: "wrap" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, minHeight: 60 },
   rowIcon: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
+  countText: { color: "#fff", fontSize: 12, fontWeight: "700" },
 });
