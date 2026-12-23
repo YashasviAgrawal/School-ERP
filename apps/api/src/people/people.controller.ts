@@ -10,6 +10,9 @@ import {
   GuardianInput,
   ImportKind,
   MoveStudent,
+  MyPhotoConfirm,
+  MyPhotoUpload,
+  MyProfileInput,
   type Permission as Perm,
   Phone,
   SetStudentStatus,
@@ -236,6 +239,37 @@ export class StaffController {
   }
 }
 
+/** The app's My profile for staff: their own profile; they change their photo and address (the service answers 404 to families). */
+@Controller("my/profile")
+export class MyProfileController {
+  constructor(private readonly staff: StaffService) {}
+
+  @SignedIn()
+  @Get()
+  mine(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.staff.mine(schoolCtx(who, req));
+  }
+
+  @SignedIn()
+  @Patch()
+  update(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(MyProfileInput)) body: z.output<typeof MyProfileInput>) {
+    return this.staff.updateMine(schoolCtx(who, req), body);
+  }
+
+  @SignedIn()
+  @Post("photo/upload")
+  @HttpCode(200)
+  photoUpload(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(MyPhotoUpload)) body: MyPhotoUpload) {
+    return this.staff.myPhotoUpload(schoolCtx(who, req), body);
+  }
+
+  @SignedIn()
+  @Put("photo")
+  setPhoto(@Member() who: SchoolAccess, @Req() req: Request, @Body(new ZodPipe(MyPhotoConfirm)) body: MyPhotoConfirm) {
+    return this.staff.setMyPhoto(schoolCtx(who, req), body);
+  }
+}
+
 /** The app's own view: a parent's children (or the signed-in student), for the child switcher. */
 @Controller("my/children")
 export class MyChildrenController {
@@ -342,7 +376,16 @@ export class ImportsController {
 
 @Module({
   imports: [NoticesModule],
-  controllers: [StudentsController, StaffController, MyChildrenController, UploadsController, ImportsController, CertificatesController, ParentsController],
+  controllers: [
+    StudentsController,
+    StaffController,
+    MyProfileController,
+    MyChildrenController,
+    UploadsController,
+    ImportsController,
+    CertificatesController,
+    ParentsController,
+  ],
   providers: [StudentsService, StaffService, ImportService, CertificatesService, ParentsService, LeaversService],
 })
 export class PeopleModule {}

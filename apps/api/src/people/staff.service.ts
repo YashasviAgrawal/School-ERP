@@ -2,6 +2,9 @@ import { Inject, Injectable } from "@nestjs/common";
 import {
   type AddStaffResult,
   type AttachFile,
+  type MyPhotoConfirm,
+  type MyPhotoUpload,
+  type MyProfileInput,
   type StaffDetail,
   type StaffListItem,
   type StaffProfileInput,
@@ -9,6 +12,7 @@ import {
   sectionLabel,
 } from "@erp/contracts";
 import { Prisma, hashPassword } from "@erp/db";
+import type { z } from "zod";
 import { can } from "../auth/access";
 import { Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school-ctx";
@@ -346,6 +350,10 @@ export class StaffService {
   }
 
   setPhoto(c: SchoolCtx, id: string, input: AttachFile): Promise<StaffDetail> {
+    return this.putPhoto(c, id, input, "staff.photo");
+  }
+
+  private putPhoto(c: SchoolCtx, id: string, input: AttachFile, action: "staff.photo" | "profile.photo"): Promise<StaffDetail> {
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
       const m = await this.findMember(tx, schoolId, id);
@@ -358,7 +366,7 @@ export class StaffService {
         update: { photoFileId: file.id },
       });
       await auditBy(tx, c, {
-        action: "staff.photo",
+        action,
         entity: "membership",
         entityId: m.id,
         subject: m.user.name,
@@ -367,5 +375,57 @@ export class StaffService {
       });
       return this.view(await this.findMember(tx, schoolId, m.id));
     });
+  }
+
+  /* ------------------------------------------------------------ their own */
+
+  /** Only staff have a staff profile; a parent or student is told there is none. */
+  private ownOnly(c: SchoolCtx) {
+    if (c.who.audience !== "staff") throw Errors.notFound("Staff profile");
+  }
+
+  /** The signed-in member of staff's own profile: what the school keeps, and what they teach this year. */
+  mine(c: SchoolCtx): Promise<StaffDetail> {
+    this.ownOnly(c);
+    return this.get(c, c.who.membershipId);
+  }
+
+  /** Their own address (the rest of the profile, and their sign-in, the office changes). */
+  updateMine(c: SchoolCtx, input: z.output<typeof MyProfileInput>): Promise<StaffDetail> {
+    this.ownOnly(c);
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const m = await this.findMember(tx, schoolId, c.who.membershipId);
+      const before = m.staffProfile?.address ?? null;
+      const address = input.address ?? null;
+      if (before !== address) {
+        await tx.staffProfile.upsert({
+          where: { schoolId_membershipId: { schoolId, membershipId: m.id } },
+          create: { schoolId, membershipId: m.id, address },
+          update: { address },
+        });
+        await auditBy(tx, c, {
+          action: "profile.update",
+          entity: "membership",
+          entityId: m.id,
+          subject: m.user.name,
+          before: { address: before },
+          after: { address },
+        });
+      }
+      return this.view(await this.findMember(tx, schoolId, m.id));
+    });
+  }
+
+  /** Where the app sends their new photo (straight to the school's store). */
+  myPhotoUpload(c: SchoolCtx, input: MyPhotoUpload) {
+    this.ownOnly(c);
+    return this.files.createUpload(c.who.schoolId, { purpose: "staff-photo", contentType: input.contentType, size: input.size, name: input.name });
+  }
+
+  /** Their new photo, once uploaded: it shows on their profile in the panel and the app. */
+  setMyPhoto(c: SchoolCtx, input: MyPhotoConfirm): Promise<StaffDetail> {
+    this.ownOnly(c);
+    return this.putPhoto(c, c.who.membershipId, input, "profile.photo");
   }
 }

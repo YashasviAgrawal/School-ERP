@@ -38,12 +38,21 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Teacher Home: Quick actions after today, as the design orders it | ✅ | **Post to the diary** and **Write a notice** under a **Quick actions** heading right after the registers, roll call and marks (the design: pending, today's periods, quick actions), before Coming up; both buttons now have spoken names |
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
+| X | Staff's own profile in the app | ✅ | **My profile** from **More**: the design's teacher profile (employee number, designation, department, joining date, qualifications, this year's classes, contact); their photo and address are theirs to change, the office sees both, each change in the audit log |
 | X | Certificate requests end with the certificate in the parent's app | ✅ | **Issue certificate** on a parent's certificate request opens the form filled in from it; issuing closes the request with the certificate, tells the parent, and the app has **Download the certificate** |
 | X | Audit log as Excel; every Excel download in the audit log | ✅ | **Excel** on the Audit log with the page's filters (up to 5,000 entries; the change field by field); each list downloaded as Excel is an entry (list, filters, file, rows); times in every Excel download on the school's clock |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-23 · App — a member of staff's own profile, with their photo and address
+
+- **Why:** the design's profile section: "Teacher profile: employee ID, name, photo, contact, qualifications, joining date, this session's assignments" and "Teachers can change their own photo and contact details; everything else goes through the admin." Staff had no profile in the app, and only someone with "Add and edit staff" could change a photo or an address.
+- **API:** `GET /my/profile` (the signed-in member of staff's own profile, the same view the office gets), `PATCH /my/profile` (their address only; any other field sent is ignored), `POST /my/profile/photo/upload` (a signed upload for a JPG, PNG or WebP of up to 5 MB into the school's own folder) and `PUT /my/profile/photo`. Families get 404. Changes are audited as `profile.update` and `profile.photo`; the office's own routes still need "Add and edit staff".
+- **Why only the address:** the mobile number and email are the person's sign-in, at every school they use, so the office (or the platform team) changes those; the screen says so.
+- **App:** tapping your name at the top of **More** opens **My profile**: the photo with **Add a photo** / **Change photo**, name, designation and role, **At school** (employee number, designation, department, joined, qualifications), **This year** (class teacher of, the subjects and sections taught), **Contact** (mobile, email, the address with **Edit**). The card on More shows the photo. English and Hindi.
+- **Checked:** 5 API tests (the profile with this year's classes; families refused; the address changed and audited, other fields ignored, unchanged saves leave no entry; the photo type, size and folder checked, set, shown to the office and audited; each school's own), 4 isolation registry entries. Browser: More opened My profile with the seed teacher's details and class; the address saved; a photo uploaded and showed on the profile and on More; the admin panel's staff profile showed both; the audit log read "Sunita Verma changed their own address in the app" and "... photo in the app"; no console errors.
 
 ### 2026-12-23 · Parent requests — a certificate request ends with the certificate in the parent's app
 
@@ -699,7 +708,7 @@ _Newest first. Each entry: date · module · what changed._
 - Money paid beyond the year's fees shows as paid ahead; carrying it into next year and refunds are not built.
 - The diary's digest goes at the school's time in the school's time zone; a family whose phone is set to quiet hours gets it then all the same (the app's own notification settings apply). A digest only covers posts for today or earlier: homework set ahead for tomorrow goes in tomorrow's.
 - Photos and PDFs on a diary post are added in the app; the admin panel's **Post to the diary** takes text only.
-- A meeting's time is the teacher's choice; it isn't checked against the teacher's timetable or other meetings. A certificate request is closed by hand once the office has made the certificate in **People > Certificates**; the two aren't linked.
+- A meeting's time is the teacher's choice; it isn't checked against the teacher's timetable or other meetings.
 - Razorpay has been exercised against a stand-in (orders, signatures, the webhook, captured payments) and the test gateway; a real account's keys, and its webhook reaching a public address, have not been tried here.
 - Receipts and reminders by WhatsApp and SMS need the school's approved templates (`fee_receipt`, `fee_reminder`, and DLT ids for SMS); here they went through the console drivers.
 - The principal and office check and publish marks in the admin panel; the app's Marks card is on a teacher's home only. A principal's app home could show sheets waiting to be checked if schools ask.

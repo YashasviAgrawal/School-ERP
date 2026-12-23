@@ -273,6 +273,26 @@ const StaffProfileFields = {
 export const StaffProfileInput = z.object(StaffProfileFields);
 export type StaffProfileInput = z.input<typeof StaffProfileInput>;
 
+/**
+ * A member of staff's own profile, from the app: the design lets them change
+ * their photo and contact details, and everything else goes through the office.
+ * The mobile number and email are their sign-in (at every school they use), so
+ * the office changes those; the address is theirs to keep up to date.
+ */
+export const MyProfileInput = z.object({ address: optionalText(300) });
+export type MyProfileInput = z.input<typeof MyProfileInput>;
+
+export const STAFF_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const STAFF_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const MyPhotoUpload = z.object({
+  contentType: z.enum(STAFF_PHOTO_TYPES, "Use a JPG, PNG or WebP photo."),
+  size: z.number().int().positive().max(STAFF_PHOTO_MAX_BYTES, "The photo must be 5 MB or smaller."),
+  name: z.string().trim().min(1).max(200).optional(),
+});
+export type MyPhotoUpload = z.infer<typeof MyPhotoUpload>;
+export const MyPhotoConfirm = MyPhotoUpload.extend({ key: z.string().min(10).max(300) });
+export type MyPhotoConfirm = z.infer<typeof MyPhotoConfirm>;
+
 /** A new member of staff: their account, role and profile together. */
 export const AddStaff = z
   .object({

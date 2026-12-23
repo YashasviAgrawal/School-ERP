@@ -197,6 +197,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "staff.add": "Added a member of staff",
   "staff.update": "Edited a staff profile",
   "staff.photo": "Changed a staff photo",
+  "profile.update": "Changed their own profile",
+  "profile.photo": "Changed their own photo",
   "staff.import": "Imported staff from Excel",
   "certificate.issue": "Issued a certificate",
   "certificate.cancel": "Cancelled a certificate",

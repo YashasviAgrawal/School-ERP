@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { formatPhone, type Me } from "@erp/contracts";
+import { formatPhone, type Me, type StaffDetail } from "@erp/contracts";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { useState, type ComponentProps } from "react";
@@ -18,6 +18,7 @@ import { useOutbox } from "../../src/lib/offline";
 import { forgetPushDevice } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
 import { clearUnread, useUnread } from "../../src/lib/unread";
+import { useFetch } from "../../src/lib/use-fetch";
 import { font, useTheme } from "../../src/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -46,6 +47,9 @@ function AccountFor({ me }: { me: Me }) {
   const [error, setError] = useState<string | null>(null);
   const unread = useUnread(false);
   const kids = useChildren(me.role.audience === "parent" ? me.membershipId : null);
+  // staff: their profile (photo, classes, address) opens from the card at the top
+  const staff = me.role.audience === "staff";
+  const profile = useFetch<StaffDetail>(staff ? "/my/profile" : null);
   const child = kids.picked;
   const links = moreLinks(me);
   // with more than one child, the child's pages say whose they are
@@ -81,8 +85,14 @@ function AccountFor({ me }: { me: Me }) {
       <Header title={t("more.title")} />
 
       <Box>
-        <View style={styles.profile}>
-          <Avatar name={me.user.name} color={me.role.color} size={56} />
+        <Pressable
+          disabled={!staff}
+          accessibilityRole={staff ? "button" : undefined}
+          accessibilityLabel={staff ? `${me.user.name}. ${t("profile.open")}` : undefined}
+          onPress={() => router.push("/profile")}
+          style={({ pressed }) => [styles.profile, pressed && { opacity: 0.7 }]}
+        >
+          <Avatar name={me.user.name} color={me.role.color} size={56} src={profile.data?.photoUrl} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={[font.heading, { color: c.foreground, fontSize: 19 }]}>{me.user.name}</Text>
             {contact.map((line) => (
@@ -91,7 +101,8 @@ function AccountFor({ me }: { me: Me }) {
               </Text>
             ))}
           </View>
-        </View>
+          {staff ? <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} /> : null}
+        </Pressable>
         <View style={[styles.where, { borderTopColor: c.border }]}>
           <Ionicons name="school-outline" size={16} color={c.mutedForeground} />
           <Text numberOfLines={1} style={[font.small, { color: c.foreground, fontWeight: "600", flexShrink: 1 }]}>

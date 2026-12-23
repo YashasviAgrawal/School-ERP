@@ -1,7 +1,19 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { forwardRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextInputProps,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useT } from "../i18n";
 import { font, useTheme } from "../theme";
@@ -193,7 +205,11 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 const TITLES = /^(dr|mr|mrs|ms|shri|smt|prof)\.?$/i;
 
 /** Initials in a coloured circle ("Dr. Rajesh Mehta" → RM). */
-export function Avatar({ name, color, size = 44 }: { name: string; color: string; size?: number }) {
+export function Avatar({ name, color, size = 44, src }: { name: string; color: string; size?: number; src?: string | null }) {
+  if (src)
+    return (
+      <Image source={{ uri: src }} accessibilityIgnoresInvertColors style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
+    );
   const initials = name
     .split(/\s+/)
     .filter((w) => w && !TITLES.test(w))

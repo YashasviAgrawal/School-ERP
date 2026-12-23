@@ -554,6 +554,10 @@ function schoolSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj
       return <>edited {who}&apos;s staff profile</>;
     case "staff.photo":
       return <>changed {who}&apos;s photo</>;
+    case "profile.update":
+      return <>changed their own address in the app</>;
+    case "profile.photo":
+      return <>changed their own photo in the app</>;
     case "certificate.issue":
     case "certificate.cancel": {
       const kind = CERTIFICATE_LABEL[a.kind as CertificateKind]?.toLowerCase() ?? "certificate";
