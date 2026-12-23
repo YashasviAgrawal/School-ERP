@@ -133,6 +133,8 @@ function DueChip({ label, on, disabled, onPress }: { label: string; on: boolean;
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ checked: on, disabled }}
+      aria-checked={on}
+      aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [

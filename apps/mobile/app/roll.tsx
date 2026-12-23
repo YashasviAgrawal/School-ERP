@@ -1,14 +1,17 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { type AttendanceStatus, type PeriodRoll, clock } from "@erp/contracts";
+import { type AttendanceStatus, type PeriodRoll, type SavePeriodRoll, clock } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Box, Chip, Empty } from "../src/components/kit";
+import { CopyNote, SaveOnPhone } from "../src/components/offline";
 import { BackButton, Button, Note, Screen } from "../src/components/ui";
 import { useLocale, useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
 import { STATUSES, STATUS_KEY, STATUS_LETTER, statusColor, statusSoft } from "../src/lib/attendance";
 import { dayTitle, indiaDate, timeLabel } from "../src/lib/format";
+import { outbox, owner, useOutboxItem, useWhenSent } from "../src/lib/offline";
+import { rollWithSave, waitsForNetwork } from "../src/lib/offline-core";
 import { useFetch } from "../src/lib/use-fetch";
 import { font, useTheme } from "../src/theme";
 
@@ -22,7 +25,8 @@ const wasHere = (s: PeriodRoll["students"][number]) => s.morning === "present" |
  * starts from the morning register (absent and on leave stay so, everyone
  * else is here) and a tap marks the few who aren't. A child who was here
  * this morning but not now has missed the period; the parents hear of it a
- * few minutes after the roll is saved.
+ * few minutes after the roll is saved. Opened earlier today, it opens again
+ * with no signal, and a save waits on the phone until it is back online.
  */
 export default function RollScreen() {
   const { sectionId, periodNo } = useLocalSearchParams<{ sectionId: string; periodNo: string }>();
@@ -30,19 +34,27 @@ export default function RollScreen() {
   const locale = useLocale();
   const { c } = useTheme();
   const date = indiaDate();
-  const roll = useFetch<PeriodRoll>(`/attendance/sections/${sectionId}/${date}/periods/${periodNo}`);
+  const path = `/attendance/sections/${sectionId}/${date}/periods/${periodNo}`;
+  const roll = useFetch<PeriodRoll>(path, undefined, { keep: true });
+  const queued = useOutboxItem(path);
   const [marks, setMarks] = useState<Marks | null>(null);
   const [seen, setSeen] = useState<PeriodRoll | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<"plain" | "missed" | null>(null);
+  const [saved, setSaved] = useState<"plain" | "missed" | "phone" | null>(null);
+  useWhenSent(path, () => {
+    void roll.reload();
+    setSaved((s) => (s === "phone" ? "plain" : s));
+  });
+  // the school's roll, or today's copy on the phone, with any save still waiting
+  const shown = useMemo(() => (roll.data && queued ? rollWithSave(roll.data, queued.body as SavePeriodRoll) : roll.data), [roll.data, queued]);
 
-  if (roll.data && roll.data !== seen) {
-    setSeen(roll.data);
-    if (!marks || !seen || !changed(marks, seen)) setMarks(fromRoll(roll.data));
+  if (shown && shown !== seen) {
+    setSeen(shown);
+    if (!marks || !seen || !changed(marks, seen)) setMarks(fromRoll(shown));
   }
 
-  const r = roll.data;
+  const r = shown;
   const dirty = Boolean(r && marks && (!r.period.taken || changed(marks, r)));
   const counts = { present: 0, absent: 0, late: 0, leave: 0 };
   for (const m of Object.values(marks ?? {})) counts[m] += 1;
@@ -54,11 +66,19 @@ export default function RollScreen() {
     setError(null);
     try {
       const body = { marks: Object.entries(marks).flatMap(([studentId, status]) => (status === "present" ? [] : [{ studentId, status }])) };
-      const next = await api.put<PeriodRoll>(`/attendance/sections/${sectionId}/${date}/periods/${periodNo}`, body);
-      setMarks(fromRoll(next));
-      setSeen(next);
-      roll.setData(next);
-      setSaved(next.students.some((s) => s.status === "absent" && wasHere(s)) ? "missed" : "plain");
+      const who = owner();
+      try {
+        const next = await api.put<PeriodRoll>(path, body);
+        if (who && queued) await outbox.drop(who, path);
+        setMarks(fromRoll(next));
+        setSeen(next);
+        roll.setData(next);
+        setSaved(next.students.some((s) => s.status === "absent" && wasHere(s)) ? "missed" : "plain");
+      } catch (e) {
+        if (!who || !waitsForNetwork(e)) throw e;
+        await outbox.put({ owner: who, path, kind: "roll", body, title: t("roll.title", { section: r.section.label, no: r.period.periodNo }), date });
+        setSaved("phone");
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -72,10 +92,10 @@ export default function RollScreen() {
         <View style={{ maxWidth: 560, width: "100%", alignSelf: "center", gap: 6 }}>
           {dirty && r.period.taken ? <Text style={[font.small, { color: c.warning, textAlign: "center", fontWeight: "600" }]}>{t("reg.unsaved")}</Text> : null}
           <Button
-            label={saved && !dirty ? t("roll.saved") : r.period.taken ? t("reg.saveChanges") : t("roll.save")}
-            icon={saved && !dirty ? "checkmark-circle" : "save-outline"}
+            label={saved === "phone" ? t("off.savedPhone") : saved && !dirty ? t("roll.saved") : r.period.taken ? t("reg.saveChanges") : t("roll.save")}
+            icon={saved === "phone" ? "phone-portrait-outline" : saved && !dirty ? "checkmark-circle" : "save-outline"}
             busy={busy}
-            disabled={!dirty}
+            disabled={!dirty || saved === "phone"}
             onPress={save}
           />
         </View>
@@ -119,7 +139,14 @@ export default function RollScreen() {
           ) : !p.taken ? (
             <Note tone="info">{t(r.registerMarked ? "roll.startsFromRegister" : "roll.noRegister")}</Note>
           ) : null}
-          {saved && !dirty ? <Note tone="success">{t(saved === "missed" ? "roll.savedMissed" : "roll.saved")}</Note> : null}
+          {roll.savedAt ? <CopyNote savedAt={roll.savedAt} /> : null}
+          {saved === "phone" ? (
+            <Note tone="warning">{t("off.queuedMarks")}</Note>
+          ) : queued ? (
+            <SaveOnPhone item={queued} onDiscarded={roll.reload} />
+          ) : saved && !dirty ? (
+            <Note tone="success">{t(saved === "missed" ? "roll.savedMissed" : "roll.saved")}</Note>
+          ) : null}
           {error ? <Note tone="danger">{error}</Note> : null}
 
           {r.students.length === 0 ? (
@@ -206,6 +233,8 @@ function Pupil({
               accessibilityRole="radio"
               accessibilityLabel={t(STATUS_KEY[st])}
               accessibilityState={{ checked: on, disabled: !editable }}
+              aria-checked={on}
+              aria-disabled={!editable}
               disabled={!editable}
               hitSlop={4}
               onPress={() => onChange(st)}

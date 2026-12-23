@@ -1,14 +1,17 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { AttendanceStatus, Register, RegisterStudent } from "@erp/contracts";
+import type { AttendanceStatus, Register, RegisterStudent, SaveRegister } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Box, Chip, Empty, TextButton } from "../../src/components/kit";
+import { CopyNote, SaveOnPhone } from "../../src/components/offline";
 import { BackButton, Button, Note, Screen } from "../../src/components/ui";
 import { useLocale, useT } from "../../src/i18n";
 import { api, errorMessage } from "../../src/lib/api";
 import { STATUSES, STATUS_KEY, STATUS_LETTER, statusColor, statusSoft } from "../../src/lib/attendance";
 import { dayTitle, indiaDate, timeLabel } from "../../src/lib/format";
+import { outbox, owner, useOutboxItem, useWhenSent } from "../../src/lib/offline";
+import { offlineRegister, registerWithSave, waitsForNetwork } from "../../src/lib/offline-core";
 import { useFetch } from "../../src/lib/use-fetch";
 import { font, useTheme } from "../../src/theme";
 
@@ -28,7 +31,8 @@ const fromRegister = (r: Register): Marks => Object.fromEntries(r.students.map((
  * Today's register for one section, as the class teacher marks it: everyone
  * starts present and a tap marks who is absent, late or on leave. Saving
  * again replaces the day's marks; parents hear of an absence a few minutes
- * after it is saved.
+ * after it is saved. With no signal it opens from the copy on the phone and
+ * the save waits there until the phone is back online.
  */
 export default function RegisterScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -36,20 +40,36 @@ export default function RegisterScreen() {
   const locale = useLocale();
   const { c } = useTheme();
   const date = indiaDate();
-  const reg = useFetch<Register>(`/attendance/sections/${id}/${date}`);
+  const path = `/attendance/sections/${id}/${date}`;
+  // one copy per section, whatever the day: offline on a new morning, the class list is still there
+  const reg = useFetch<Register>(path, undefined, { keep: `register:${id}` });
+  const queued = useOutboxItem(path);
   const [marks, setMarks] = useState<Marks | null>(null);
   const [seen, setSeen] = useState<Register | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<"plain" | "absent" | null>(null);
+  const [saved, setSaved] = useState<"plain" | "absent" | "phone" | null>(null);
+  // the save on the phone reached the school: its register, and the usual "saved" in place of "on this phone"
+  useWhenSent(path, (item) => {
+    void reg.reload();
+    const absent = ((item.body as SaveRegister).marks ?? []).some((m) => m.status === "absent");
+    setSaved((s) => (s === "phone" ? (absent ? "absent" : "plain") : s));
+  });
 
-  // a fresh register from the server replaces the marks unless some are being changed
-  if (reg.data && reg.data !== seen) {
-    setSeen(reg.data);
-    if (!marks || !dirtyAgainst(marks, seen)) setMarks(fromRegister(reg.data));
+  // the register shown: the school's, or the copy on the phone (blank for today if it's an older day's), with any save still waiting
+  const blank = Boolean(reg.data && reg.savedAt && reg.data.date !== date);
+  const shown = useMemo(() => {
+    const base = reg.data && reg.savedAt ? offlineRegister(reg.data, date) : reg.data;
+    return base && queued ? registerWithSave(base, queued.body as SaveRegister) : base;
+  }, [reg.data, reg.savedAt, date, queued]);
+
+  // a fresh register replaces the marks unless some are being changed
+  if (shown && shown !== seen) {
+    setSeen(shown);
+    if (!marks || !dirtyAgainst(marks, seen)) setMarks(fromRegister(shown));
   }
 
-  const r = reg.data;
+  const r = shown;
   const dirty = Boolean(r && marks && dirtyAgainst(marks, r));
   const counts = { present: 0, absent: 0, late: 0, leave: 0 };
   for (const m of Object.values(marks ?? {})) counts[m.status] += 1;
@@ -69,11 +89,20 @@ export default function RegisterScreen() {
           .filter(([, m]) => m.status !== "present")
           .map(([studentId, m]) => ({ studentId, status: m.status, note: m.note.trim() || null })),
       };
-      const next = await api.put<Register>(`/attendance/sections/${id}/${date}`, body);
-      setMarks(fromRegister(next));
-      setSeen(next);
-      reg.setData(next);
-      setSaved(body.marks.some((m) => m.status === "absent") ? "absent" : "plain");
+      const who = owner();
+      try {
+        const next = await api.put<Register>(path, body);
+        // saved straight to the school: an older save still on the phone must not follow it
+        if (who && queued) await outbox.drop(who, path);
+        setMarks(fromRegister(next));
+        setSeen(next);
+        reg.setData(next);
+        setSaved(body.marks.some((m) => m.status === "absent") ? "absent" : "plain");
+      } catch (e) {
+        if (!who || !waitsForNetwork(e)) throw e;
+        await outbox.put({ owner: who, path, kind: "register", body, title: r.section.label, date });
+        setSaved("phone");
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -87,8 +116,8 @@ export default function RegisterScreen() {
         <View style={{ maxWidth: 560, width: "100%", alignSelf: "center", gap: 6 }}>
           {dirty ? <Text style={[font.small, { color: c.warning, textAlign: "center", fontWeight: "600" }]}>{t("reg.unsaved")}</Text> : null}
           <Button
-            label={saved && !dirty ? t("reg.saved") : r.marked ? t("reg.saveChanges") : t("reg.save")}
-            icon={saved && !dirty ? "checkmark-circle" : "save-outline"}
+            label={saved === "phone" && !dirty ? t("off.savedPhone") : saved && !dirty ? t("reg.saved") : r.marked ? t("reg.saveChanges") : t("reg.save")}
+            icon={saved === "phone" && !dirty ? "phone-portrait-outline" : saved && !dirty ? "checkmark-circle" : "save-outline"}
             busy={busy}
             disabled={Boolean(r.marked) && !dirty}
             onPress={save}
@@ -128,7 +157,14 @@ export default function RegisterScreen() {
           ) : !r.canEdit ? (
             <Note tone="info">{r.section.classTeacher ? t("reg.readOnly", { name: r.section.classTeacher }) : t("reg.readOnlyNone")}</Note>
           ) : null}
-          {saved && !dirty ? <Note tone="success">{t(saved === "absent" ? "reg.savedAbsent" : "reg.saved")}</Note> : null}
+          {reg.savedAt ? <CopyNote savedAt={reg.savedAt} blank={blank} /> : null}
+          {saved === "phone" && !dirty ? (
+            <Note tone="warning">{t("off.queuedRegister")}</Note>
+          ) : queued ? (
+            <SaveOnPhone item={queued} onDiscarded={reg.reload} />
+          ) : saved && !dirty ? (
+            <Note tone="success">{t(saved === "absent" ? "reg.savedAbsent" : "reg.saved")}</Note>
+          ) : null}
           {error ? <Note tone="danger">{error}</Note> : null}
 
           {r.students.length === 0 ? (
@@ -234,6 +270,8 @@ function StudentRow({
                 accessibilityRole="radio"
                 accessibilityLabel={t(STATUS_KEY[st])}
                 accessibilityState={{ checked: on, disabled: !editable }}
+                aria-checked={on}
+                aria-disabled={!editable}
                 disabled={!editable}
                 hitSlop={4}
                 onPress={() => onChange({ status: st, ...(st === "present" ? { note: "" } : {}) })}

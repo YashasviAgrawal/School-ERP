@@ -218,6 +218,7 @@ export default function NewTestScreen() {
                       accessibilityRole="radio"
                       accessibilityLabel={`${o.section.label} ${o.subject.name}`}
                       accessibilityState={{ checked: on }}
+                      aria-checked={on}
                       onPress={() => change({ pick: o.key, date: form.date && o.section.days.includes(form.date) ? form.date : null })}
                       style={({ pressed }) => [
                         styles.choice,

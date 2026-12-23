@@ -125,6 +125,7 @@ function Details({ form, setForm, onStarted }: { form: LinkForm; setForm: (f: Li
                 key={r}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
+                aria-checked={on}
                 onPress={() => set({ relation: r })}
                 style={[styles.chip, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.accent : c.card }]}
               >

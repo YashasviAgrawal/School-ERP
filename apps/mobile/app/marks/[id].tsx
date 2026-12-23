@@ -1,19 +1,23 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { type MarkSheetView, type SheetRow, fmtMarks } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Box, Chip, Empty } from "../../src/components/kit";
+import { CopyNote, SaveOnPhone } from "../../src/components/offline";
 import { BackButton, Button, Field, Note, Screen, type TextInputHandle } from "../../src/components/ui";
 import { type Key, useLocale, useT } from "../../src/i18n";
 import { api, errorMessage } from "../../src/lib/api";
 import { dayTitle, formatWhen, indiaDate, shortDay } from "../../src/lib/format";
 import { type BoxProblem, SHEET_STATUS, TEST_RELEASE, entriesOf, problemOf, sheetFigures, shownMark } from "../../src/lib/marks";
+import { outbox, owner, useOutboxItem, useWhenSent } from "../../src/lib/offline";
+import { type SheetSave, sheetWithSave, waitsForNetwork } from "../../src/lib/offline-core";
 import { useFetch } from "../../src/lib/use-fetch";
 import { font, useTheme } from "../../src/theme";
 
 type Texts = Record<string, string>;
-type Done = "saved" | "submitted" | "checked" | "returned" | "published" | "office";
+/** phone, phoneSubmit: saved (or sent for checking) with no signal, waiting on the phone */
+type Done = "saved" | "submitted" | "checked" | "returned" | "published" | "office" | "phone" | "phoneSubmit";
 
 const textsOf = (v: MarkSheetView): Texts => Object.fromEntries(v.rows.map((r) => [r.student.id, shownMark(r)]));
 const dirtyAgainst = (texts: Texts, v: MarkSheetView | null) =>
@@ -27,7 +31,10 @@ const DONE: Record<Done, Key> = {
   returned: "marks.returnedNote",
   published: "tests.publishedNote",
   office: "tests.officeNote",
+  phone: "off.queuedMarks",
+  phoneSubmit: "off.queuedSubmit",
 };
+const onPhone = (d: Done) => d === "phone" || d === "phoneSubmit";
 
 /**
  * One mark sheet: a box per student for the mark (or AB for absent, EX for
@@ -35,14 +42,17 @@ const DONE: Record<Done, Key> = {
  * send for checking, or for the class teacher, mark as checked or send back
  * with a note. A class test's sheet follows the school's rule for its marks:
  * the teacher's send, a check, or the office publishing them sends them to
- * families.
+ * families. With no signal the sheet opens from the copy on the phone, and
+ * a save (or a send for checking) waits there until it is back online.
  */
 export default function MarkSheetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useT();
   const locale = useLocale();
   const { c } = useTheme();
-  const q = useFetch<MarkSheetView>(`/marks/sheets/${id}`);
+  const path = `/marks/sheets/${id}`;
+  const q = useFetch<MarkSheetView>(path, undefined, { keep: true });
+  const queued = useOutboxItem(path);
   const [texts, setTexts] = useState<Texts | null>(null);
   const [seen, setSeen] = useState<MarkSheetView | null>(null);
   const [busy, setBusy] = useState<"save" | "submit" | "check" | "return" | "publish" | null>(null);
@@ -52,14 +62,22 @@ export default function MarkSheetScreen() {
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
   const boxes = useRef<(TextInputHandle | null)[]>([]);
+  // the save on the phone reached the school: the school's sheet (which shows a send for checking), and "saved"
+  useWhenSent(path, () => {
+    void q.reload();
+    setDone((d) => (d === "phone" ? "saved" : d === "phoneSubmit" ? null : d));
+  });
 
-  // fresh marks from the server replace the boxes unless some are being changed
-  if (q.data && q.data !== seen) {
-    setSeen(q.data);
-    if (!texts || !dirtyAgainst(texts, seen)) setTexts(textsOf(q.data));
+  // the school's sheet, or the copy on the phone, with any save still waiting
+  const shown = useMemo(() => (q.data && queued ? sheetWithSave(q.data, queued.body as SheetSave) : q.data), [q.data, queued]);
+
+  // fresh marks replace the boxes unless some are being changed
+  if (shown && shown !== seen) {
+    setSeen(shown);
+    if (!texts || !dirtyAgainst(texts, seen)) setTexts(textsOf(shown));
   }
 
-  const v = q.data;
+  const v = shown;
   const dirty = Boolean(v && texts && dirtyAgainst(texts, v));
   const ordered = v && texts ? v.rows.map((r) => texts[r.student.id] ?? "") : [];
   const figures = sheetFigures(ordered, v?.paper.passMarks ?? null);
@@ -85,8 +103,18 @@ export default function MarkSheetScreen() {
     setBusy(submit ? "submit" : "save");
     setError(null);
     try {
-      const next = await api.put<MarkSheetView>(`/marks/sheets/${id}`, { marks: entriesOf(v.rows, texts), submit });
-      accept(next, !submit ? "saved" : next.status === "published" ? "published" : next.release === "office" ? "office" : "submitted");
+      const body: SheetSave = { marks: entriesOf(v.rows, texts), submit };
+      const who = owner();
+      try {
+        const next = await api.put<MarkSheetView>(path, body);
+        // saved straight to the school: an older save still on the phone must not follow it
+        if (who && queued) await outbox.drop(who, path);
+        accept(next, !submit ? "saved" : next.status === "published" ? "published" : next.release === "office" ? "office" : "submitted");
+      } catch (e) {
+        if (!who || !waitsForNetwork(e)) throw e;
+        await outbox.put({ owner: who, path, kind: "marks", body, title: `${v.subject.name} · ${v.exam.name} · ${v.section.label}`, date: null });
+        setDone(submit ? "phoneSubmit" : "phone");
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -245,7 +273,7 @@ export default function MarkSheetScreen() {
   if (doneBelow && done)
     footer = (
       <Footer>
-        <Note tone="success">{t(DONE[done])}</Note>
+        <Note tone={onPhone(done) ? "warning" : "success"}>{t(DONE[done])}</Note>
       </Footer>
     );
 
@@ -312,7 +340,9 @@ export default function MarkSheetScreen() {
           {v.status === "open" && v.returnNote ? <Note tone="warning">{t("marks.sentBack", { note: v.returnNote })}</Note> : null}
           {lock && !done ? <Note tone="info">{t(lock.key, lock.params)}</Note> : null}
           {v.status === "published" && v.can.edit ? <Note tone="warning">{t("marks.editPublished")}</Note> : null}
-          {done && !dirty && !doneBelow ? <Note tone="success">{t(DONE[done])}</Note> : null}
+          {q.savedAt ? <CopyNote savedAt={q.savedAt} /> : null}
+          {queued && !(done && onPhone(done)) ? <SaveOnPhone item={queued} onDiscarded={q.reload} /> : null}
+          {done && !dirty && !doneBelow ? <Note tone={onPhone(done) ? "warning" : "success"}>{t(DONE[done])}</Note> : null}
           {error ? <Note tone="danger">{error}</Note> : null}
 
           {v.rows.length === 0 ? (
@@ -491,6 +521,7 @@ function MarkRow({
                 accessibilityRole="switch"
                 accessibilityLabel={`${s.name}: ${t(f.label)}`}
                 accessibilityState={{ checked: on }}
+                aria-checked={on}
                 hitSlop={4}
                 onPress={() => onChange(on ? "" : f.text)}
                 style={({ pressed }) => [styles.flag, { borderColor: on ? color : c.border, backgroundColor: on ? color : c.card, opacity: pressed ? 0.8 : 1 }]}

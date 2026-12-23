@@ -9,6 +9,7 @@ import { useLocaleStart } from "../src/i18n";
 import { setErrorReportsWho, startErrorReports } from "../src/lib/error-reports";
 import { whoFromMe } from "../src/lib/error-reports-core";
 import { useAppLock, useAppLockStart } from "../src/lib/lock";
+import { useOfflineSync } from "../src/lib/offline";
 import { useSession, useSessionStart } from "../src/lib/session";
 import { useTheme } from "../src/theme";
 
@@ -27,6 +28,8 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 export default function RootLayout() {
   const { c, scheme } = useTheme();
   useSessionStart();
+  // saves made with no signal go to the school when the phone is back online
+  useOfflineSync();
   useAppLockStart();
   useLocaleStart();
   // reports carry the school and role of whoever is signed in, never their name

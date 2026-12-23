@@ -4,13 +4,17 @@ import type { ClientKind, Me, RefreshResult, SignInResult } from "@erp/contracts
 /** Where the refresh token lives between launches (SecureStore on a phone). */
 export type TokenStore = { get(): Promise<string | null>; set(token: string | null): Promise<void> };
 
+/** A copy of the signed-in person, so some can open the app with no signal (teachers marking a register). */
+export type MeStore = { get(): Promise<Me | null>; set(me: Me | null): Promise<void> };
+
 export type SessionState =
   | { status: "loading" }
   /** "expired": the server ended the session (signed out elsewhere, suspended, too long unused) */
   | { status: "signed_out"; reason?: "expired" }
   /** a saved session that couldn't be checked: no network, or the server is down */
   | { status: "offline" }
-  | { status: "signed_in"; me: Me };
+  /** offline: opened from the saved copy of the person with no signal; the server hasn't been asked yet */
+  | { status: "signed_in"; me: Me; offline?: boolean };
 
 export type SessionOptions = {
   baseUrl: string;
@@ -23,6 +27,9 @@ export type SessionOptions = {
   store: TokenStore;
   /** how this device appears in "Signed-in devices" */
   device?: string;
+  /** keep a copy of the person for opening the app offline, for those `keepsOffline` allows */
+  saved?: MeStore;
+  keepsOffline?: (me: Me) => boolean;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -51,9 +58,22 @@ export function createSession(o: SessionOptions) {
     for (const fn of listeners) fn();
   }
 
+  /** Signed in with fresh details from the server: show them, and keep a copy for an offline start if allowed. */
+  function signedInAs(me: Me) {
+    set({ status: "signed_in", me });
+    if (o.saved) void o.saved.set(o.keepsOffline?.(me) ? me : null).catch(() => undefined);
+  }
+
+  /** No signal at launch: open from the saved copy if there is one, else the offline screen. */
+  async function offline() {
+    const saved = o.saved ? await o.saved.get().catch(() => null) : null;
+    set(saved && o.keepsOffline?.(saved) ? { status: "signed_in", me: saved, offline: true } : { status: "offline" });
+  }
+
   async function forget(reason?: "expired") {
     accessToken = null;
     await o.store.set(null);
+    await o.saved?.set(null).catch(() => undefined);
     set(reason ? { status: "signed_out", reason } : { status: "signed_out" });
   }
 
@@ -71,7 +91,7 @@ export function createSession(o: SessionOptions) {
         const r = await bare.post<RefreshResult>("/auth/refresh", saved ? { refreshToken: saved } : {});
         if (r.tokens.refreshToken) await o.store.set(r.tokens.refreshToken);
         accessToken = r.tokens.accessToken;
-        set({ status: "signed_in", me: r.me });
+        signedInAs(r.me);
         return true;
       } catch (e) {
         // another renewal with the same token is a moment ahead: wait for it to land, then use the new token
@@ -122,15 +142,25 @@ export function createSession(o: SessionOptions) {
         try {
           await renew();
         } catch {
-          set({ status: "offline" });
+          await offline();
         }
       })();
       return started;
     },
 
+    /** Opened offline: ask the server again (back online, the person's fresh details replace the copy). */
+    async reconnect() {
+      if (state.status !== "signed_in" || !state.offline) return true;
+      try {
+        return await renew();
+      } catch {
+        return false;
+      }
+    },
+
     /** The person changed on the server (the privacy notice accepted, say): show the fresh details. */
     setMe(me: Me) {
-      if (state.status === "signed_in") set({ status: "signed_in", me });
+      if (state.status === "signed_in") signedInAs(me);
     },
 
     /** Try again after "offline". */
@@ -139,7 +169,7 @@ export function createSession(o: SessionOptions) {
       try {
         await renew();
       } catch {
-        set({ status: "offline" });
+        await offline();
       }
     },
 
@@ -148,7 +178,7 @@ export function createSession(o: SessionOptions) {
       if (result.status !== "signed_in") throw new Error("Not signed in yet: choose a school first.");
       if (result.tokens.refreshToken) await o.store.set(result.tokens.refreshToken);
       accessToken = result.tokens.accessToken;
-      set({ status: "signed_in", me: result.me });
+      signedInAs(result.me);
       return result.me;
     },
 

@@ -241,6 +241,7 @@ function PayCard({ fees, parent, onStarted }: { fees: MyFees; parent: boolean; o
               key={d.id}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
+              aria-checked={on}
               accessibilityLabel={[d.name, rupees(owedOn(d)), dueWords(t, d, locale)].join(". ")}
               onPress={() => {
                 setError(null);

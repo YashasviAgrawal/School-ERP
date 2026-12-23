@@ -1,19 +1,45 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
+import { ApiError } from "@erp/api-client";
 import { api, errorMessage } from "./api";
+import { copies } from "./offline";
+import { worksOffline } from "./offline-core";
+import { useSession } from "./session";
 
 type Query = Record<string, string | number | boolean | undefined | null>;
+
+type Options = {
+  /**
+   * Keep a copy on the phone, and show it when the network can't carry the
+   * request (registers, mark sheets: the design's offline entry). A string
+   * names the copy, so one copy can serve several paths (a section's register
+   * on any day).
+   */
+  keep?: boolean | string;
+};
+
+const offline = (e: unknown) => e instanceof ApiError && e.status === 0;
 
 /**
  * GET a path when the screen comes into view (and again each time it does,
  * so a notice opened elsewhere shows as read), with pull-to-refresh. The last
- * data stays on screen while it reloads.
+ * data stays on screen while it reloads. `savedAt` is set while a saved copy
+ * is shown instead of the school's answer.
  */
-export function useFetch<T>(path: string | null, query?: Query) {
+export function useFetch<T>(path: string | null, query?: Query, options?: Options) {
   const [data, setData] = useState<T | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const key = path ? `${path}?${JSON.stringify(query ?? {})}` : null;
+  const keep = options?.keep ? (typeof options.keep === "string" ? options.keep : key) : null;
+  // whose copy: only for those who work offline (teachers); nothing of a family's is kept on the phone this way.
+  // A dependency, so a screen that opened before the session was read loads again once it is (from the copy, offline).
+  const { me } = useSession();
+  const owner = keep && me && worksOffline(me) ? me.membershipId : null;
+  // whether something is on screen, for a failed reload (read in the callback, not a dependency)
+  const shown = useRef(false);
+  shown.current = data !== null;
   // only the latest request may set the state
   const seq = useRef(0);
 
@@ -26,15 +52,30 @@ export function useFetch<T>(path: string | null, query?: Query) {
         const d = await api.get<T>(path, { query });
         if (mine !== seq.current) return;
         setData(d);
+        setSavedAt(null);
         setError(null);
+        if (owner && keep) void copies.save(owner, keep, d).catch(() => undefined);
       } catch (e) {
-        if (mine === seq.current) setError(errorMessage(e));
+        if (mine !== seq.current) return;
+        if (owner && keep && offline(e)) {
+          // offline: what is on screen stays; with nothing yet, the copy from the last time
+          if (shown.current) return setError(null);
+          const c = await copies.read<T>(owner, keep).catch(() => null);
+          if (mine !== seq.current) return;
+          if (c) {
+            setData(c.data);
+            setSavedAt(c.savedAt);
+            setError(null);
+            return;
+          }
+        }
+        setError(errorMessage(e));
       } finally {
         if (mine === seq.current) setRefreshing(false);
       }
     },
-    // the key stands for path and query
-    [key],
+    // the key stands for path and query; keep names the copy
+    [key, keep, owner],
   );
 
   useFocusEffect(
@@ -46,7 +87,7 @@ export function useFetch<T>(path: string | null, query?: Query) {
   // stable, so a screen can keep them in an effect's dependencies
   const refresh = useCallback(() => load(true), [load]);
   const reload = useCallback(() => load(), [load]);
-  return { data, setData, error, refreshing, refresh, reload };
+  return { data, setData, savedAt, error, refreshing, refresh, reload };
 }
 
 type Page<I> = { items: I[]; nextCursor: string | null };

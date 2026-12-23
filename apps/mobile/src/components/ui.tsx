@@ -5,6 +5,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useT } from "../i18n";
 import { font, useTheme } from "../theme";
+import { OfflineBar } from "./offline-bar";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 /** What a ref to a text box holds (focus, blur). */
@@ -17,6 +18,7 @@ export function Screen({ children, footer }: { children: ReactNode; footer?: Rea
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+          <OfflineBar />
           {children}
         </ScrollView>
         {footer}

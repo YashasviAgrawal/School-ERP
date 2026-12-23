@@ -161,6 +161,7 @@ export default function RequestScreen() {
                       key={d}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: on }}
+                      aria-checked={on}
                       accessibilityLabel={rangeWords(t, locale, d, d)}
                       onPress={() => setDay(d)}
                       style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card }]}
@@ -178,6 +179,7 @@ export default function RequestScreen() {
                       key={h}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: on }}
+                      aria-checked={on}
                       onPress={() => setTime(h)}
                       style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card }]}
                     >

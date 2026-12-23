@@ -3,6 +3,7 @@ import type { Me, MyNoticeItem, MyNoticePage, NoticeListItem, NoticePage } from 
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { OfflineBar } from "../../src/components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cell, Chip, Dot, Empty, Header, TAG_COLOR, TagChip } from "../../src/components/kit";
 import { NoticeRow } from "../../src/components/notice-row";
@@ -39,6 +40,7 @@ function NoticesFor({ me }: { me: Me }) {
             <BackButton />
           </View>
         )}
+        <OfflineBar />
         <Header
           title={t("notices.title")}
           subtitle={view === "mine" ? t("notices.subtitle") : undefined}
@@ -74,6 +76,7 @@ function NoticesFor({ me }: { me: Me }) {
                   key={String(u)}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
+                  aria-checked={on}
                   onPress={() => setUnreadOnly(u)}
                   style={[styles.filter, { backgroundColor: on ? c.foreground : c.card, borderColor: on ? c.foreground : c.border }]}
                 >

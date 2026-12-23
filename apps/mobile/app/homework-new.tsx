@@ -130,6 +130,7 @@ export default function NewHomeworkScreen() {
                     accessibilityRole="radio"
                     accessibilityLabel={`${x.section.label} ${name}`}
                     accessibilityState={{ checked: on }}
+                    aria-checked={on}
                     onPress={() => {
                       setDone(null);
                       setPick(key);

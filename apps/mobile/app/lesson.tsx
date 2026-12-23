@@ -305,6 +305,8 @@ function TopicRow({
         .filter(Boolean)
         .join(". ")}
       accessibilityState={{ checked: mark === "finished" ? true : mark === "covered" ? "mixed" : false, disabled }}
+      aria-checked={mark === "finished" ? true : mark === "covered" ? "mixed" : false}
+      aria-disabled={disabled}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [

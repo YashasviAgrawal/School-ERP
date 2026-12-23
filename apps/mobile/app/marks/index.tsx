@@ -3,6 +3,7 @@ import { type MySheets, type SheetItem, fmtMarks, subjectColor } from "@erp/cont
 import { router } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Box, Chip, Empty, SectionLabel } from "../../src/components/kit";
+import { CopyNote } from "../../src/components/offline";
 import { BackButton, Button, Note, Screen } from "../../src/components/ui";
 import { useLocale, useT } from "../../src/i18n";
 import { shortDay } from "../../src/lib/format";
@@ -21,7 +22,7 @@ type Kind = "enter" | "check" | "upcoming" | "done";
 export default function MarksScreen() {
   const t = useT();
   const { c } = useTheme();
-  const q = useFetch<MySheets>("/marks/mine");
+  const q = useFetch<MySheets>("/marks/mine", undefined, { keep: true });
   const { can } = useSession();
   const setsTests = can("tests.manage");
   const d = q.data;
@@ -70,6 +71,7 @@ export default function MarksScreen() {
         </Pressable>
       ) : null}
 
+      {q.savedAt ? <CopyNote savedAt={q.savedAt} /> : null}
       {q.error && !d ? (
         <View style={{ gap: 12 }}>
           <Note tone="danger">{q.error}</Note>

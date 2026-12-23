@@ -14,6 +14,7 @@ import { useChildren } from "../../src/lib/children";
 import { firstName } from "../../src/lib/format";
 import { type MoreLink, moreLinks } from "../../src/lib/home-features";
 import { useAppLock } from "../../src/lib/lock";
+import { useOutbox } from "../../src/lib/offline";
 import { forgetPushDevice } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
 import { clearUnread, useUnread } from "../../src/lib/unread";
@@ -36,6 +37,8 @@ function AccountFor({ me }: { me: Me }) {
   const t = useT();
   const locale = useLocale();
   const { signOut, signOutEverywhere } = useSession();
+  // saves made with no signal that haven't reached the school: they stay on the phone for this person's next sign-in
+  const { items: onPhone } = useOutbox();
   const lock = useAppLock();
   const [switching, setSwitching] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -156,6 +159,7 @@ function AccountFor({ me }: { me: Me }) {
       </Box>
 
       {error ? <Note tone="danger">{error}</Note> : null}
+      {onPhone.length > 0 ? <Note tone="warning">{onPhone.length === 1 ? t("off.signOutOne") : t("off.signOutMany", { n: onPhone.length })}</Note> : null}
 
       {confirming ? (
         <View style={{ gap: 10 }}>

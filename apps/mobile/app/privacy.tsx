@@ -191,6 +191,7 @@ function KindOption({ kind, name, on, onPress }: { kind: DataRequestKind; name: 
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
+      aria-checked={on}
       accessibilityLabel={t(`privacy.kind.${kind}`)}
       onPress={onPress}
       style={({ pressed }) => [

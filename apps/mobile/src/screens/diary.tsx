@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { type DiaryKind, type HomeworkView, type MyHomework, subjectColor } from "@erp/contracts";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { OfflineBar } from "../components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FileRow } from "../components/file-row";
 import { Box, Chip, Empty, SectionLabel } from "../components/kit";
@@ -54,6 +55,7 @@ export function Diary({ studentId: linked, tab = false }: { studentId?: string; 
         contentContainerStyle={styles.page}
         refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={() => void q.refresh()} tintColor={c.brand} colors={[c.brand]} />}
       >
+        <OfflineBar />
         {tab ? null : (
           <View style={{ flexDirection: "row" }}>
             <BackButton />

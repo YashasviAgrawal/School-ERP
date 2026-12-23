@@ -121,6 +121,7 @@ export default function NewRequestScreen() {
       key={k ?? label}
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
+      aria-checked={on}
       onPress={onPress}
       style={[styles.chip, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.accent : c.card }]}
     >
@@ -166,6 +167,7 @@ export default function NewRequestScreen() {
                     key={k}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: on }}
+                    aria-checked={on}
                     accessibilityLabel={`${t(KIND_KEY[k])}. ${t(KIND_HINT[k])}`}
                     onPress={() => {
                       setKind(k);
@@ -211,6 +213,7 @@ export default function NewRequestScreen() {
                         key={day}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: on }}
+                        aria-checked={on}
                         accessibilityLabel={rangeWords(t, locale, day, day)}
                         onPress={() => setFrom(day)}
                         style={[styles.day, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card }]}

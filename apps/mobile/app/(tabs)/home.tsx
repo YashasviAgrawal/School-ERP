@@ -7,6 +7,8 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, SectionLabel, TextButton } from "../../src/components/kit";
 import { NoticeRow } from "../../src/components/notice-row";
+import { OutboxCard } from "../../src/components/offline";
+import { OfflineBar } from "../../src/components/offline-bar";
 import { SwitchSchool } from "../../src/components/switch-school";
 import { ComingUp, FamilyToday, RequestsCard, StaffToday, TeacherToday } from "../../src/components/today";
 import { Avatar, Note, RolePill } from "../../src/components/ui";
@@ -84,6 +86,7 @@ function HomeFor({ me }: { me: Me }) {
           </View>
         </View>
 
+        <OfflineBar />
         <View style={{ gap: 6 }}>
           <Text style={[font.body, { color: c.mutedForeground }]}>{t(greetingKey())},</Text>
           <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
@@ -101,7 +104,10 @@ function HomeFor({ me }: { me: Me }) {
             <FamilyToday me={me} child={kids.picked} pull={pull} />
           </>
         ) : teacherDay ? (
-          <TeacherToday me={me} pull={pull} />
+          <>
+            <OutboxCard />
+            <TeacherToday me={me} pull={pull} />
+          </>
         ) : (
           <View style={[styles.hero, { backgroundColor: schoolColor, borderRadius: radius["2xl"] }]}>
             <View style={[styles.heroIcon, { backgroundColor: "rgba(255,255,255,0.18)", borderRadius: radius.lg }]}>

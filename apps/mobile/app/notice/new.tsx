@@ -280,6 +280,7 @@ function Toggle({
     <Pressable
       accessibilityRole={radio ? "radio" : "checkbox"}
       accessibilityState={{ checked: on }}
+      aria-checked={on}
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [

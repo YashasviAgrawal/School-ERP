@@ -21,7 +21,7 @@ import {
   toMinutes,
 } from "@erp/contracts";
 import { router } from "expo-router";
-import { type ComponentProps, type ReactNode, useEffect } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocale, useT } from "../i18n";
 import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
@@ -32,6 +32,8 @@ import { dueWords, postedToday, splitHomework } from "../lib/lessons";
 import { countdown, isFresh, splitExams, splitTests, testMark } from "../lib/marks";
 import { homeKind, seesRequests } from "../lib/home-features";
 import { type DayEntry, nowAndNext, rollRows, withCovers } from "../lib/periods";
+import { useRegistersOnPhone, useWhenAnySent } from "../lib/offline";
+import { offlineToday } from "../lib/offline-core";
 import { KIND_KEY } from "../lib/requests";
 import { useFetch } from "../lib/use-fetch";
 import { font, useTheme } from "../theme";
@@ -105,17 +107,27 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
   const marks = me.modules.includes("attendance") && Boolean(me.permissions["attendance.mark"]);
   const hasTimetable = me.modules.includes("timetable");
   const logs = me.modules.includes("homework") && Boolean(me.permissions["homework.post"]);
-  const day = useFetch<AttendanceToday>(marks ? "/attendance/today" : null);
+  // registers and sheets keep a copy on the phone, so Home still leads to them with no signal
+  const day = useFetch<AttendanceToday>(marks ? "/attendance/today" : null, undefined, { keep: true });
   const week = useFetch<MyTimetable>(hasTimetable ? "/my/timetable" : null);
   const lessons = useFetch<MyLessonDay>(logs ? "/daily-log/mine" : null);
   const examMarks = me.modules.includes("exams") && Boolean(me.permissions["marks.enter"] || me.permissions["marks.verify"]);
-  const sheets = useFetch<MySheets>(examMarks ? "/marks/mine" : null);
+  const sheets = useFetch<MySheets>(examMarks ? "/marks/mine" : null, undefined, { keep: true });
   const setsTests = me.modules.includes("exams") && Boolean(me.permissions["tests.manage"]);
   const tests = useFetch<ClassTestList>(setsTests ? "/tests" : null, { status: "upcoming", limit: 1 });
   usePull(pull, day.refresh, week.refresh, lessons.refresh, sheets.refresh, tests.refresh);
   const logOf = new Map((lessons.data?.periods ?? []).map((p) => [`${p.section.id}:${p.periodNo}`, p]));
 
-  const mine = day.data?.sections.filter((s) => s.canMark) ?? [];
+  const todayDate = indiaDate();
+  const dayData = useMemo(() => (day.data && day.savedAt ? offlineToday(day.data, todayDate) : day.data), [day.data, day.savedAt, todayDate]);
+  const onPhone = useRegistersOnPhone(todayDate);
+  // a register or mark sheet saved with no signal has reached the school: show it marked
+  useWhenAnySent(["register", "roll", "marks"], () => {
+    void day.reload();
+    void week.reload();
+    void sheets.reload();
+  });
+  const mine = dayData?.sections.filter((s) => s.canMark) ?? [];
   // the periods and registers taken today for absent colleagues come in with the teacher's own
   const { periods: today, registers: coverFor } = week.data
     ? withCovers(week.data.entries, week.data.covers, week.data.todayDay)
@@ -148,18 +160,21 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
           <Box padded={false}>
             {mine.map((s, i) => {
               const open = s.state === "open";
+              const phone = !s.marked && onPhone.has(s.section.id);
               const state = s.marked
                 ? `${t("today.markedAt", { time: s.markedAt ? timeLabel(s.markedAt, locale) : "" })} · ${t("today.counts", { present: s.counts.present + s.counts.late, absent: s.counts.absent })}`
-                : open
-                  ? t("today.notMarked")
-                  : (s.reason ?? "");
+                : phone
+                  ? t("off.classWaiting")
+                  : open
+                    ? t("today.notMarked")
+                    : (s.reason ?? "");
               const forName = coverFor.get(s.section.id);
               const line = forName ? `${t("today.coverFor", { name: forName })} · ${state}` : state;
               return (
                 <Row
                   key={s.section.id}
                   first={i === 0}
-                  icon={s.marked ? "checkmark-circle" : open ? "clipboard-outline" : "moon-outline"}
+                  icon={s.marked ? "checkmark-circle" : phone ? "phone-portrait-outline" : open ? "clipboard-outline" : "moon-outline"}
                   tint={s.marked ? c.success : open ? c.warning : c.mutedForeground}
                   soft={s.marked ? c.successSoft : open ? c.warningSoft : c.muted}
                   title={s.section.label}
@@ -167,7 +182,7 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
                   label={`${s.section.label}. ${line}`}
                   onPress={() => router.push(`/register/${s.section.id}`)}
                   right={
-                    !s.marked && open ? (
+                    !s.marked && open && !phone ? (
                       <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
                         <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.mark")}</Text>
                       </View>

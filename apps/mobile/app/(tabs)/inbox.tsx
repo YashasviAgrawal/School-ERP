@@ -3,6 +3,7 @@ import type { NotificationPage, NotificationView } from "@erp/contracts";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { OfflineBar } from "../../src/components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cell, Dot, Empty, Header, TextButton } from "../../src/components/kit";
 import { BackButton, Button, Note } from "../../src/components/ui";
@@ -71,6 +72,7 @@ export default function Inbox() {
             <BackButton />
           </View>
         )}
+        <OfflineBar />
         <Header
           title={t("inbox.title")}
           subtitle={t("inbox.subtitle")}

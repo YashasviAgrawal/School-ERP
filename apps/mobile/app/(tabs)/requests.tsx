@@ -3,6 +3,7 @@ import type { Me, MyRequests, RequestList } from "@erp/contracts";
 import { router } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { OfflineBar } from "../../src/components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, Empty, SectionLabel } from "../../src/components/kit";
 import { RequestRow } from "../../src/components/request-row";
@@ -47,6 +48,7 @@ function Page({
         contentContainerStyle={styles.page}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.brand} colors={[c.brand]} />}
       >
+        <OfflineBar />
         <View style={{ gap: 4 }}>
           <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
             {title}
@@ -84,6 +86,7 @@ function ParentRequests({ me }: { me: Me }) {
                 key={k.id}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
+                aria-checked={on}
                 onPress={() => pickChild(k.id)}
                 style={[styles.kid, { borderColor: on ? c.brand : c.border, backgroundColor: on ? c.accent : c.card }]}
               >
