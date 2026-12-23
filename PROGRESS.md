@@ -38,6 +38,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Teacher Home: Quick actions after today, as the design orders it | ✅ | **Post to the diary** and **Write a notice** under a **Quick actions** heading right after the registers, roll call and marks (the design: pending, today's periods, quick actions), before Coming up; both buttons now have spoken names |
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
+| X | Hindi (Devanagari) text in every PDF | ✅ | Certificates, report cards, question papers and fee receipts print Hindi names, remarks and questions as written, shaped correctly next to English, in one embedded typeface (Hind); receipts show ₹ |
 | X | Photos and PDFs on a diary post from the admin panel | ✅ | **Post to the diary** in the admin panel takes up to 5 photos, PDFs or Word files, as the app does; the photos show as thumbnails before posting, and families open the files from the post |
 | X | Staff's own profile in the app | ✅ | **My profile** from **More**: the design's teacher profile (employee number, designation, department, joining date, qualifications, this year's classes, contact); their photo and address are theirs to change, the office sees both, each change in the audit log |
 | X | Certificate requests end with the certificate in the parent's app | ✅ | **Issue certificate** on a parent's certificate request opens the form filled in from it; issuing closes the request with the certificate, tells the parent, and the app has **Download the certificate** |
@@ -46,6 +47,16 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-23 · PDFs — Hindi text in certificates, report cards, papers and receipts
+
+- **Why:** the design: "English and Hindi from day one". The PDFs used the standard PDF fonts, which have no Devanagari, so a Hindi name, a remark, a Hindi-medium question paper or a Hindi subject name was left out of the document.
+- **Typeface:** Hind (Indian Type Foundry, SIL Open Font License; `apps/api/assets/fonts`, licence beside it) in regular and bold, embedded through `@pdf-lib/fontkit` with only the glyphs a document uses (a certificate is about 8 KB of font). One face for Latin and Devanagari keeps a mixed line even. The exam paper's two italic captions are regular now (Hind has no italic), and the certificate's body moved from Times to the same face.
+- **Shaping:** fontkit's Indic shaper makes the conjuncts (क्ष, त्र, श्र, द्ध, ष्ट्र), puts the i-matra before its letter and the reph on top. fontkit shapes a whole string as the script of its first letter, which broke Hindi after English ("Issued by विद्या मंदिर" came out unshaped), so the kit lays out each script's stretch on its own (`scriptRuns`). The shaper needs `regenerator-runtime`, loaded once by the kit.
+- **Text:** `printable()` keeps whatever the face can draw (all of Latin-1, Devanagari, ₹, curly quotes); a letter it lacks falls back to its plain form (Ṛṣi → Rsi) and anything else (emoji, control characters) is left out. `fit()` shortens a whole syllable at a time. PDF titles keep their Hindi.
+- **Receipts:** amounts print with ₹ instead of "Rs.".
+- **Shipping:** the API package's `files` now includes `assets`, so `pnpm deploy` puts the fonts in the API and worker images; checked by building both bundles and embedding the fonts from each.
+- **Checked:** 3 new tests (script stretches; Hindi shaped the same after English as alone, in both weights; shortening and wrapping by syllable) and the printable test updated; all 43 PDF tests pass with one page each. Every document type was rendered with Hindi content and looked at: a transfer and a bonafide certificate, a report card (Hindi subjects, names and remark), a Hindi question paper and its key (MCQ options, mixed English-Hindi questions) and a fee receipt.
 
 ### 2026-12-23 · Diary — photos and PDFs on a post from the admin panel
 
@@ -729,7 +740,6 @@ _Newest first. Each entry: date · module · what changed._
 - The app's web build doesn't get push (Expo push tokens are for phones); web push for the installed web app can follow if schools use it.
 - Notice attachments open in the phone's browser; an in-app PDF viewer can follow.
 - Hindi covers the app's own words; what a school writes (notices) is shown as written.
-- Certificates, report cards and question papers use the PDF standard fonts, which cover English; names, remarks or questions in Devanagari (a Hindi paper, say) need a Unicode font embedded in the PDF kit.
 - Staff imported from Excel need a mobile number (an email-only person would need a temporary password each, which a bulk import can't show safely).
 - Parents of a student who has left lose access at once; a grace period (as the first build had) can be added if schools ask.
 - A parent who also uses another school can't have their number changed by one school (it is the same account at both); support changes it today. A platform-wide change, confirmed by the parent, could come later.

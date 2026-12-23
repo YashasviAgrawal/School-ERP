@@ -1,6 +1,6 @@
-import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+import { PDFDocument, degrees, rgb } from "pdf-lib";
 import { CERTIFICATE_LABEL, type CertificateKind, dateInWords, longDate } from "@erp/contracts";
-import { A4, INK, MARGIN, MUTED, RULE, centre, drawLetterhead, embedLogo, hex, type Letterhead, printable, wrap } from "../files/pdf-kit";
+import { A4, INK, MARGIN, MUTED, RULE, centre, drawLetterhead, embedFonts, embedLogo, hex, type Letterhead, printable, wrap } from "../files/pdf-kit";
 
 export { printable };
 
@@ -117,9 +117,7 @@ export async function certificatePdf(input: {
   doc.setSubject(printable(input.details.name));
   doc.setCreator("School ERP");
   const page = doc.addPage([A4.w, A4.h]);
-  const regular = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const serif = await doc.embedFont(StandardFonts.TimesRoman);
+  const { regular, bold } = await embedFonts(doc);
   const brand = hex(input.school.color);
   const logo = await embedLogo(doc, input.school.logo);
 
@@ -162,15 +160,15 @@ export async function certificatePdf(input: {
       page.drawLine({ start: { x: MARGIN, y: y + 9 }, end: { x: A4.w - MARGIN, y: y + 9 }, thickness: 0.4, color: RULE });
     });
     y -= 6;
-    for (const l of wrap("Certified that the above information is in accordance with the school's records.", serif, 11.5, width)) {
-      page.drawText(l, { x: MARGIN, y, size: 11.5, font: serif, color: INK });
+    for (const l of wrap("Certified that the above information is in accordance with the school's records.", regular, 11.5, width)) {
+      page.drawText(l, { x: MARGIN, y, size: 11.5, font: regular, color: INK });
       y -= 16;
     }
   } else {
     const paragraphs = input.kind === "bonafide" ? bonafideText(input.details) : characterText(input.details);
     for (const p of paragraphs) {
-      for (const l of wrap(p, serif, 13, width)) {
-        page.drawText(l, { x: MARGIN, y, size: 13, font: serif, color: INK, lineHeight: 20 });
+      for (const l of wrap(p, regular, 12.5, width)) {
+        page.drawText(l, { x: MARGIN, y, size: 12.5, font: regular, color: INK, lineHeight: 20 });
         y -= 21;
       }
       y -= 12;

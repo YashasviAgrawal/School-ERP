@@ -1,3 +1,8 @@
+// fontkit's Indic shaper (conjuncts, the i-matra, reph) expects this global
+import "regenerator-runtime/runtime";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import * as fontkit from "@pdf-lib/fontkit";
 import { type PDFDocument, type PDFFont, type PDFImage, type PDFPage, rgb } from "pdf-lib";
 import { letterheadContact, readSchoolContact, type SchoolAddress } from "@erp/contracts";
 import { readBrand } from "../platform/brand";
@@ -5,8 +10,9 @@ import type { FileStore } from "./store";
 
 /*
  * What every PDF the worker makes shares: an A4 page, the school's colours
- * and letterhead (logo, name, address, board, contact), text that fits the standard
- * fonts, and lines that wrap. Certificates, report cards and exam papers use it.
+ * and letterhead (logo, name, address, board, contact), one typeface for
+ * English and Hindi, and lines that wrap. Certificates, report cards, exam
+ * papers and fee receipts use it.
  */
 
 export const A4 = { w: 595.28, h: 841.89 };
@@ -28,6 +34,84 @@ export type Letterhead = {
 
 export type Fonts = { regular: PDFFont; bold: PDFFont };
 
+/*
+ * Hind (Indian Type Foundry, SIL Open Font License, assets/fonts/OFL-Hind.txt)
+ * draws Latin and Devanagari in one face, so a Hindi name, remark or question
+ * prints as written, conjuncts and matras shaped, next to English. Only the
+ * glyphs a document uses are embedded.
+ */
+const FONT_DIR = path.resolve(__dirname, "../../assets/fonts");
+let faces: { regular: Uint8Array; bold: Uint8Array } | null = null;
+let drawable: Set<number> | null = null;
+
+function fontFiles() {
+  return (faces ??= {
+    regular: readFileSync(path.join(FONT_DIR, "Hind-Regular.ttf")),
+    bold: readFileSync(path.join(FONT_DIR, "Hind-Bold.ttf")),
+  });
+}
+
+/** The characters both weights can draw. */
+function canDraw(cp: number) {
+  if (!drawable) {
+    const f = fontFiles();
+    const bold = new Set(fontkit.create(f.bold).characterSet);
+    drawable = new Set(fontkit.create(f.regular).characterSet.filter((c) => bold.has(c)));
+  }
+  return drawable.has(cp);
+}
+
+const DEVANAGARI = /\p{Script_Extensions=Devanagari}/u;
+const LETTER = /[\p{L}\p{M}]/u;
+
+/**
+ * Stretches of one script: Hindi, and everything else. Spaces, digits and
+ * punctuation stay with the stretch they are in.
+ */
+export function scriptRuns(text: string) {
+  const runs: string[] = [];
+  let run = "";
+  let deva: boolean | null = null;
+  for (const ch of text) {
+    const kind = DEVANAGARI.test(ch) ? true : LETTER.test(ch) ? false : null;
+    if (kind !== null && deva !== null && kind !== deva) {
+      runs.push(run);
+      run = "";
+    }
+    if (kind !== null) deva = kind;
+    run += ch;
+  }
+  if (run) runs.push(run);
+  return runs;
+}
+
+/*
+ * fontkit shapes a whole string as the script of its first letter, so in
+ * "Issued by विद्या मंदिर" the Hindi would lose its conjuncts and the i-matra
+ * would land after its letter. Each stretch is laid out on its own instead.
+ */
+const shapeByScript = {
+  create(bytes: Uint8Array, name?: string) {
+    const font = fontkit.create(bytes, name);
+    const layout = font.layout.bind(font);
+    font.layout = ((text: string, ...rest: unknown[]) => {
+      const runs = scriptRuns(text);
+      if (runs.length < 2) return layout(text, ...(rest as []));
+      const parts = runs.map((r) => layout(r, ...(rest as [])));
+      return { ...parts[0]!, glyphs: parts.flatMap((p) => p.glyphs), positions: parts.flatMap((p) => p.positions) };
+    }) as typeof font.layout;
+    return font;
+  },
+};
+
+/** The document's typeface, regular and bold. */
+export async function embedFonts(doc: PDFDocument): Promise<Fonts> {
+  doc.registerFontkit(shapeByScript);
+  const f = fontFiles();
+  const [regular, bold] = await Promise.all([doc.embedFont(f.regular, { subset: true }), doc.embedFont(f.bold, { subset: true })]);
+  return { regular, bold };
+}
+
 /** The school's colour, or the product's indigo. */
 export function hex(color: string | null) {
   const m = /^#?([0-9a-f]{6})$/i.exec(color ?? "");
@@ -43,18 +127,23 @@ export function tint(color: string | null, amount = 0.9) {
   return rgb(mix(c.red), mix(c.green), mix(c.blue));
 }
 
-/** The standard PDF fonts cover Western European text only; anything else is left out rather than breaking the PDF. */
+/**
+ * Text as the typeface can draw it: English (with accents) and Hindi as
+ * written; a letter it lacks falls back to its plain form (an accented
+ * letter outside Latin-1 loses the accent), and anything else is left out
+ * rather than printing as a box.
+ */
 export function printable(s: string) {
-  return s
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/[–—]/g, "-")
-    .replace(/[^\x20-\x7e\xa0-\xff]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  let out = "";
+  const text = s.normalize("NFC").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/\s+/g, " ");
+  for (const ch of text) {
+    if (canDraw(ch.codePointAt(0)!)) out += ch;
+    else for (const part of ch.normalize("NFKD")) if (!/\p{M}/u.test(part) && canDraw(part.codePointAt(0)!)) out += part;
+  }
+  return out.replace(/\s+/g, " ").trim();
 }
+
+const graphemes = new Intl.Segmenter("hi", { granularity: "grapheme" });
 
 /** Lines of at most `width` points; a blank line in the text stays a paragraph break. */
 export function wrap(text: string, font: PDFFont, size: number, width: number) {
@@ -75,10 +164,12 @@ export function wrap(text: string, font: PDFFont, size: number, width: number) {
 
 /** Shorten text with an ellipsis until it fits. */
 export function fit(text: string, font: PDFFont, size: number, width: number) {
-  let t = printable(text);
+  const t = printable(text);
   if (font.widthOfTextAtSize(t, size) <= width) return t;
-  while (t.length > 1 && font.widthOfTextAtSize(`${t}...`, size) > width) t = t.slice(0, -1);
-  return `${t.trimEnd()}...`;
+  // a whole letter at a time: a Hindi syllable (क्षि) never loses half of itself
+  const parts = Array.from(graphemes.segment(t), (g) => g.segment);
+  while (parts.length > 1 && font.widthOfTextAtSize(`${parts.join("")}...`, size) > width) parts.pop();
+  return `${parts.join("").trimEnd()}...`;
 }
 
 export function centre(page: PDFPage, text: string, font: PDFFont, size: number, y: number, color = INK) {

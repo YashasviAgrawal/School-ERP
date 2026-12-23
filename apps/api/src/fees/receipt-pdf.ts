@@ -1,13 +1,30 @@
-import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+import { PDFDocument, degrees, rgb } from "pdf-lib";
 import { PAYMENT_MODE_LABEL, type PaymentMode, longDate, rupees, rupeesInWords } from "@erp/contracts";
-import { A4, INK, MARGIN, MUTED, RULE, WASH, drawLetterhead, embedLogo, fit, footers, hex, type Letterhead, printable, right, tint } from "../files/pdf-kit";
+import {
+  A4,
+  INK,
+  MARGIN,
+  MUTED,
+  RULE,
+  WASH,
+  drawLetterhead,
+  embedFonts,
+  embedLogo,
+  fit,
+  footers,
+  hex,
+  type Letterhead,
+  printable,
+  right,
+  tint,
+} from "../files/pdf-kit";
 
 /*
  * A fee receipt as the worker makes it: the school's letterhead, the receipt
  * number and date, whose fees, a line for each fee paid (late fines on their
  * own line), the total in figures and words, how it was paid and who took it.
  * A cancelled receipt keeps its number and is stamped CANCELLED with the
- * reason. The standard PDF fonts have no rupee sign, so amounts read "Rs.".
+ * reason.
  */
 
 export type ReceiptData = {
@@ -26,16 +43,13 @@ export type ReceiptData = {
   cancelled: { on: string; reason: string; byName: string | null } | null;
 };
 
-const rs = (n: number) => rupees(n).replace("₹", "Rs. ");
-
 export async function receiptPdf(d: ReceiptData): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Fee receipt ${d.number}`);
   doc.setAuthor(printable(d.school.name));
   doc.setCreator("School ERP");
-  const regular = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const fonts = { regular, bold };
+  const fonts = await embedFonts(doc);
+  const { regular, bold } = fonts;
   const page = doc.addPage([A4.w, A4.h]);
   const logo = await embedLogo(doc, d.school.logo);
   const brand = hex(d.school.color);
@@ -75,13 +89,13 @@ export async function receiptPdf(d: ReceiptData): Promise<Uint8Array> {
   for (const l of d.lines) {
     page.drawText(fit(l.instalment, regular, 10, 150), { x: MARGIN + 10, y, size: 10, font: regular, color: INK });
     page.drawText(fit(l.head, regular, 10, 220), { x: MARGIN + 170, y, size: 10, font: regular, color: INK });
-    right(page, rs(l.amount), regular, 10, amountX, y);
+    right(page, rupees(l.amount), regular, 10, amountX, y);
     y -= 8;
     page.drawLine({ start: { x: MARGIN, y }, end: { x: A4.w - MARGIN, y }, thickness: 0.5, color: RULE });
     y -= 14;
   }
   page.drawText("Total received", { x: MARGIN + 170, y, size: 11, font: bold, color: INK });
-  right(page, rs(d.amount), bold, 12, amountX, y);
+  right(page, rupees(d.amount), bold, 12, amountX, y);
   y -= 18;
   page.drawText(fit(rupeesInWords(d.amount), regular, 9.5, width - 20), { x: MARGIN + 10, y, size: 9.5, font: regular, color: MUTED });
   y -= 30;
@@ -92,7 +106,7 @@ export async function receiptPdf(d: ReceiptData): Promise<Uint8Array> {
   field(d.source === "online" ? "Paid by (parent)" : "Received by", d.collectedByName, MARGIN + col, y, col - 12);
   y -= 36;
   if (d.note) {
-    page.drawText(fit(`Note: ${d.note.replace(/₹/g, "Rs. ")}`, regular, 9.5, width), { x: MARGIN, y, size: 9.5, font: regular, color: MUTED });
+    page.drawText(fit(`Note: ${d.note}`, regular, 9.5, width), { x: MARGIN, y, size: 9.5, font: regular, color: MUTED });
     y -= 20;
   }
 

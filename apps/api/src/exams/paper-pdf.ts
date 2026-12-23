@@ -1,4 +1,4 @@
-import { type PDFFont, type PDFImage, type PDFPage, PDFDocument, StandardFonts } from "pdf-lib";
+import { type PDFFont, type PDFImage, type PDFPage, PDFDocument } from "pdf-lib";
 import { type PaperLayoutSection, QUESTION_TYPE_LABEL, choiceLetter, fmtMarks } from "@erp/contracts";
 import {
   A4,
@@ -8,6 +8,7 @@ import {
   RULE,
   centre,
   drawLetterhead,
+  embedFonts,
   embedLogo,
   fit,
   footers,
@@ -72,9 +73,7 @@ export async function paperPdf(d: PaperPdfInput) {
   doc.setAuthor(printable(d.school.name));
   doc.setSubject(printable(`${d.className} ${d.subject}`));
   doc.setCreator("School ERP");
-  const regular = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const italic = await doc.embedFont(StandardFonts.HelveticaOblique);
+  const { regular, bold } = await embedFonts(doc);
   const brand = hex(d.school.color);
   const logo: PDFImage | null = await embedLogo(doc, d.school.logo);
   const width = A4.w - 2 * MARGIN;
@@ -143,7 +142,7 @@ export async function paperPdf(d: PaperPdfInput) {
     y -= 22;
     centre(page, s.title.toUpperCase(), bold, 11, y, brand);
     y -= 13;
-    centre(page, `${QUESTION_TYPE_LABEL[s.type]} questions · ${plural(s.marks, "mark")} each`, italic, 8.5, y, MUTED);
+    centre(page, `${QUESTION_TYPE_LABEL[s.type]} questions · ${plural(s.marks, "mark")} each`, regular, 8.5, y, MUTED);
     y -= 18;
     for (const q of s.questions) {
       const size = d.key ? 9.5 : 10.5;
@@ -174,7 +173,7 @@ export async function paperPdf(d: PaperPdfInput) {
 
   room(30);
   y -= 10;
-  centre(page, d.key ? "End of the answer key" : "End of the question paper", italic, 9, y, MUTED);
+  centre(page, d.key ? "End of the answer key" : "End of the question paper", regular, 9, y, MUTED);
 
   footers(pages, regular, `${d.school.name} · ${d.title} · ${d.className} ${d.subject} · ${d.code}`);
   return Buffer.from(await doc.save());

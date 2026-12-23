@@ -78,10 +78,12 @@ describe("certificate text", () => {
     expect(dateInWords("1999-12-31")).toBe("Thirty-First December One Thousand Nine Hundred and Ninety-Nine");
     expect(dateInWords("2020-01-20")).toBe("Twentieth January Two Thousand and Twenty");
     expect(longDate("2026-04-01")).toBe("1 April 2026");
-    expect(printable("Zoë “Ana” – Gupta नमस्ते")).toBe('Zoe "Ana" - Gupta');
+    expect(printable("Zoë “Ana” – Gupta नमस्ते")).toBe('Zoë "Ana" - Gupta नमस्ते');
+    // a letter the typeface lacks keeps its plain form; what has none is left out
+    expect(printable("Ṛṣi Śarmā\u0007 😀 क्षत्रिय")).toBe("Rsi Śarmā क्षत्रिय");
   });
 
-  it("makes a one-page PDF for each kind, even with a name the PDF fonts can't show", async () => {
+  it("makes a one-page PDF for each kind, with a name in Hindi", async () => {
     for (const kind of ["bonafide", "character", "transfer"] as const) {
       const pdf = await certificatePdf({
         kind,

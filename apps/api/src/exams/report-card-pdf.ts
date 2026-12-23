@@ -1,4 +1,4 @@
-import { type PDFFont, type PDFPage, PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { type PDFFont, type PDFPage, PDFDocument, rgb } from "pdf-lib";
 import { FLAG_SHORT, type GradeBand, type MarkFlag, fmtMarks, longDate } from "@erp/contracts";
 import {
   A4,
@@ -9,6 +9,7 @@ import {
   WASH,
   centre,
   drawLetterhead,
+  embedFonts,
   embedLogo,
   fit,
   hex,
@@ -77,8 +78,7 @@ export async function reportCardPdf(d: ReportCardData) {
   doc.setSubject(printable(d.student.name));
   doc.setCreator("School ERP");
   const page = doc.addPage([A4.w, A4.h]);
-  const regular = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const { regular, bold } = await embedFonts(doc);
   const brand = hex(d.school.color);
   const light = tint(d.school.color, 0.88);
   const logo = await embedLogo(doc, d.school.logo);
