@@ -15,6 +15,7 @@ import {
 import { z } from "zod";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
+import { Exported, xlsxFile } from "../common/export-log";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
 import { NoticesModule } from "../notices/notices.controller";
@@ -139,6 +140,14 @@ export class HomeworkController {
   @Get()
   list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(HomeworkQuery)) q: z.infer<typeof HomeworkQuery>) {
     return this.lessons.list(schoolCtx(who, req), q);
+  }
+
+  /** The diary as an Excel sheet: the same sections and days as the list. */
+  @Permission("homework.post", "homework.monitor")
+  @Get("export")
+  @Exported("diary")
+  async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(HomeworkQuery)) q: z.infer<typeof HomeworkQuery>) {
+    return xlsxFile(await this.lessons.export(schoolCtx(who, req), q));
   }
 
   /** When families hear about the diary, and whether they tap Seen. */

@@ -29,6 +29,7 @@ import { FilesService } from "../files/files.service";
 import { processor } from "../jobs/processors";
 import { coversPeriod } from "../cover/cover.service";
 import { NotifyService } from "../notify/notify.service";
+import { listWorkbook } from "../people/excel";
 import { type SchoolCalendar, addDays, loadCalendar } from "../timetable/calendar";
 import { myStudent } from "../timetable/family";
 import { teaches, teachingDays, teachingOf } from "./teaching";
@@ -843,7 +844,7 @@ export class LessonsService implements OnModuleInit {
     });
   }
 
-  list(c: SchoolCtx, q: { sectionId?: string; from?: string; to?: string }): Promise<HomeworkList> {
+  list(c: SchoolCtx, q: { sectionId?: string; from?: string; to?: string }, take = 300): Promise<HomeworkList> {
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;
       const cal = await loadCalendar(tx, schoolId);
@@ -868,10 +869,51 @@ export class LessonsService implements OnModuleInit {
         },
         include: homeworkInclude,
         orderBy: [{ setOn: "desc" }, { createdAt: "desc" }],
-        take: 300,
+        take,
       });
       return { items: await this.views(tx, c, rows) };
     });
+  }
+
+  /** The diary as Excel: the list's sections and days (up to 5,000 posts), newest first. */
+  async export(c: SchoolCtx, q: { sectionId?: string; from?: string; to?: string }) {
+    const list = await this.list(c, q, 5000);
+    const school = await this.run(c, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true, timezone: true } }));
+    const n = list.items.length;
+    const section = q.sectionId ? list.items[0]?.section.label : undefined;
+    const day = (d: string) =>
+      new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+    const data = await listWorkbook({
+      sheet: "Diary",
+      school: school.name,
+      timeZone: school.timezone,
+      columns: [
+        { header: "Date", width: 12, type: "date" },
+        { header: "Kind", width: 11 },
+        { header: "Section", width: 9 },
+        { header: "Subject", width: 18 },
+        { header: "Title", width: 36 },
+        { header: "Details", width: 50 },
+        { header: "Due", width: 12, type: "date" },
+        { header: "Posted by", width: 20 },
+        { header: "Files", width: 7, type: "number" },
+        { header: "Seen by families", width: 15 },
+      ],
+      rows: list.items.map((h) => [
+        h.setOn,
+        DIARY_KIND_LABEL[h.kind],
+        h.section.label,
+        h.subject?.name ?? "Whole section",
+        h.title,
+        h.details,
+        h.dueOn,
+        h.setBy,
+        h.files.length || null,
+        h.seen ? `${h.seen.families} of ${h.seen.of}` : null,
+      ]),
+      note: `${n} ${n === 1 ? "post" : "posts"}${section ? ` for ${section}` : ""}${q.from ? ` from ${day(q.from)}` : ""}${q.to ? ` to ${day(q.to)}` : ""}.`,
+    });
+    return { data, fileName: section ? `Diary ${section}.xlsx` : "Diary.xlsx" };
   }
 
   create(c: SchoolCtx, input: HomeworkFull): Promise<HomeworkView> {

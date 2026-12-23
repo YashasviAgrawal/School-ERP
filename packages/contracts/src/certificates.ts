@@ -101,6 +101,10 @@ export const CertificateQuery = z.object({
 });
 export type CertificateQuery = z.input<typeof CertificateQuery>;
 
+/** The register as Excel: the list's filters, every page. */
+export const CertificateExportQuery = CertificateQuery.omit({ cursor: true, limit: true });
+export type CertificateExportQuery = z.input<typeof CertificateExportQuery>;
+
 export const CertificatePage = z.object({ items: z.array(CertificateView), nextCursor: z.uuid().nullable() });
 export type CertificatePage = z.infer<typeof CertificatePage>;
 

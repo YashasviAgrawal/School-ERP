@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  CALENDAR_KIND_LABEL,
   type CalendarItem,
   type CalendarKind,
   type CalendarView,
@@ -24,8 +25,9 @@ import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school
 import { DB, type Db, type Tx } from "../db/db.module";
 import { familiesOf } from "../exams/families";
 import { NotifyService } from "../notify/notify.service";
+import { listWorkbook } from "../people/excel";
 import { teachingOf } from "../syllabus/teaching";
-import { type SchoolCalendar, loadCalendar } from "../timetable/calendar";
+import { type SchoolCalendar, addDays, loadCalendar } from "../timetable/calendar";
 import { myStudent } from "../timetable/family";
 
 type Out<T extends z.ZodType> = z.output<T>;
@@ -245,6 +247,62 @@ export class CalendarService {
   // -------------------------------------------------------------------------
 
   /** The calendar for staff: the whole school, one class, or a teacher's own classes. */
+  /**
+   * The academic year as Excel: every holiday, event, meeting, exam day and test,
+   * for the school (or a teacher's own classes) or one class, in date order.
+   */
+  async export(c: SchoolCtx, q: { classId?: string }) {
+    const cal = await this.run(c, (tx) => loadCalendar(tx, c.who.schoolId));
+    const first = isoDay(cal.session.startsOn)!;
+    const last = cal.endsOn;
+    // the calendar is read a stretch at a time (its limit), and an entry across two stretches is kept once
+    const seen = new Map<string, CalendarItem>();
+    let view: CalendarView | null = null;
+    for (let from = first; from <= last; from = addDays(from, 92)) {
+      const to = addDays(from, 91) < last ? addDays(from, 91) : last;
+      view = await this.view(c, { from, to, classId: q.classId });
+      for (const i of view.items) if (!seen.has(i.key)) seen.set(i.key, i);
+    }
+    const items = [...seen.values()].sort(
+      (a, b) => a.startsOn.localeCompare(b.startsOn) || (a.startsAt ?? "").localeCompare(b.startsAt ?? "") || a.title.localeCompare(b.title),
+    );
+    const school = await this.run(c, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true, timezone: true } }));
+    const className = q.classId ? view?.classes.find((k) => k.id === q.classId)?.name : undefined;
+    const year = cal.session.name;
+    const time = (i: CalendarItem) =>
+      i.startsAt ? (i.endsAt ? `${clock(i.startsAt)} to ${clock(i.endsAt)}` : `From ${clock(i.startsAt)}`) : i.kind === "holiday" ? null : "All day";
+    const whose = className ? className : view?.scope === "mine" ? "your classes and the school" : "the whole school";
+    const data = await listWorkbook({
+      sheet: "Academic calendar",
+      school: school.name,
+      timeZone: school.timezone,
+      columns: [
+        { header: "From", width: 12, type: "date" },
+        { header: "To", width: 12, type: "date" },
+        { header: "Time", width: 20 },
+        { header: "What", width: 22 },
+        { header: "Title", width: 32 },
+        { header: "For", width: 18 },
+        { header: "Place", width: 18 },
+        { header: "Details", width: 50 },
+        { header: "Added by", width: 20 },
+      ],
+      rows: items.map((i) => [
+        i.startsOn,
+        i.endsOn,
+        time(i),
+        CALENDAR_KIND_LABEL[i.kind],
+        i.title,
+        i.appliesTo,
+        i.place,
+        i.details,
+        i.kind === "event" || i.kind === "ptm" || i.kind === "test" ? i.by : null,
+      ]),
+      note: `${items.length} ${items.length === 1 ? "entry" : "entries"} in ${year} for ${whose}: holidays, events, parent-teacher meetings, exam days and class tests.`,
+    });
+    return { data, fileName: `Academic calendar ${year}${className ? ` ${className}` : ""}.xlsx` };
+  }
+
   view(c: SchoolCtx, q: Out<typeof CalendarQuery>): Promise<CalendarView> {
     return this.run(c, async (tx) => {
       const schoolId = c.who.schoolId;

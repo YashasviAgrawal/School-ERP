@@ -5,6 +5,7 @@ import { FilePlus2, Search } from "lucide-react";
 import { CERTIFICATE_LABEL, type CertificateKind, type RequestDetail, type StudentDetail } from "@erp/contracts";
 import { Button, Input, PageHeader, cn } from "@erp/ui";
 import { api } from "@/lib/api";
+import { ExcelButton } from "../excel-button";
 import { RequirePermission } from "../page-state";
 import type { PickedStudent } from "../students/student-picker";
 import { CertificateList } from "./certificate-list";
@@ -37,6 +38,7 @@ function Certificates() {
   const [student, setStudent] = React.useState<PickedStudent | null>(null);
   const [request, setRequest] = React.useState<ForRequest | null>(null);
   const [refreshKey, setRefreshKey] = React.useState(0);
+  const [count, setCount] = React.useState(0);
 
   React.useEffect(() => {
     const t = setTimeout(() => setQ(typed.trim()), 250);
@@ -81,15 +83,23 @@ function Certificates() {
         title="Certificates"
         description="Bonafide, transfer and character certificates on the school's letterhead, each numbered and kept as it was issued."
         actions={
-          <Button
-            onClick={() => {
-              setStudent(null);
-              setRequest(null);
-              setIssuing(true);
-            }}
-          >
-            <FilePlus2 /> Issue a certificate
-          </Button>
+          <>
+            <ExcelButton
+              path="/certificates/export"
+              query={{ kind: kind || undefined, q: q || undefined }}
+              fileName="Certificates.xlsx"
+              disabled={count === 0}
+            />
+            <Button
+              onClick={() => {
+                setStudent(null);
+                setRequest(null);
+                setIssuing(true);
+              }}
+            >
+              <FilePlus2 /> Issue a certificate
+            </Button>
+          </>
         }
       />
 
@@ -124,7 +134,7 @@ function Certificates() {
         </div>
       </div>
 
-      <CertificateList kind={kind || undefined} q={q} refreshKey={refreshKey} />
+      <CertificateList kind={kind || undefined} q={q} refreshKey={refreshKey} onCount={setCount} />
 
       <IssueCertificateDialog
         open={issuing}

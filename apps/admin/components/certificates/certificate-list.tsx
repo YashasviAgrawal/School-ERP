@@ -54,12 +54,15 @@ export function CertificateList({
   q,
   refreshKey,
   showStudent = !studentId,
+  onCount,
 }: {
   studentId?: string;
   kind?: CertificateKind;
   q?: string;
   refreshKey?: number;
   showStudent?: boolean;
+  /** how many certificates the list has (once loaded), for the page's Excel button */
+  onCount?: (n: number) => void;
 }) {
   const query = { studentId, kind, q: q || undefined };
   const first = useApi<CertificatePage>("/certificates", query);
@@ -88,6 +91,9 @@ export function CertificateList({
   }, [first.data, more]);
   const cursor = more.length ? next : (first.data?.nextCursor ?? null);
   const making = items.some((c) => c.status === "queued");
+  React.useEffect(() => {
+    if (first.data) onCount?.(items.length);
+  }, [first.data, items.length, onCount]);
 
   React.useEffect(() => {
     if (!making) return;

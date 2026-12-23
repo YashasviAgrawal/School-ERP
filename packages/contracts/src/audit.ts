@@ -22,6 +22,10 @@ export const EXPORT_LISTS = {
   class_results: "Class results",
   fee_receipts: "Fee receipts",
   fee_dues: "Fee dues",
+  certificates: "Certificates",
+  notices: "Notices",
+  diary: "Diary",
+  calendar: "Academic calendar",
   audit: "Audit log",
 } as const;
 export type ExportList = keyof typeof EXPORT_LISTS;

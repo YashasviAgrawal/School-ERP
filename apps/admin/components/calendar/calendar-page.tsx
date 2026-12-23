@@ -61,6 +61,7 @@ import { api, errorMessage } from "@/lib/api";
 import { indiaDay } from "@/lib/format";
 import { type FieldErrors, apiFieldErrors, check } from "@/lib/forms";
 import { useApi } from "@/lib/use-api";
+import { ExcelButton } from "../excel-button";
 import { addDays, addMonths, longDay, monthName, relativeDay, shortDay } from "../attendance/shared";
 import { Note } from "../bits";
 import { ConfirmDialog } from "../confirm";
@@ -161,11 +162,18 @@ function SchoolCalendar() {
           </>
         }
         actions={
-          (can.events || can.holidays) && (
-            <Button onClick={() => add(null)}>
-              <Plus /> Add to the calendar
-            </Button>
-          )
+          <>
+            <ExcelButton
+              path="/calendar/export"
+              query={{ classId: classId || undefined }}
+              fileName={`Academic calendar${data ? ` ${data.session.name}` : ""}.xlsx`}
+            />
+            {(can.events || can.holidays) && (
+              <Button onClick={() => add(null)}>
+                <Plus /> Add to the calendar
+              </Button>
+            )}
+          </>
         }
       />
 

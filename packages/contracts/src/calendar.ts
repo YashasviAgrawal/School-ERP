@@ -132,6 +132,10 @@ export const CalendarView = z.object({
 });
 export type CalendarView = z.infer<typeof CalendarView>;
 
+/** The whole academic year as Excel, for the school or one class. */
+export const CalendarExportQuery = z.object({ classId: z.uuid().optional() });
+export type CalendarExportQuery = z.input<typeof CalendarExportQuery>;
+
 /** A child's calendar: their class's holidays, exams and tests, and the school's events for families. */
 export const MyCalendarQuery = z
   .object({

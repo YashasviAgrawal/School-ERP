@@ -3,6 +3,7 @@ import type { Request } from "express";
 import {
   NoticeAudience,
   NoticeInput,
+  NoticeExportQuery,
   NoticeQuery,
   NotificationQuery,
   NotifyPrefs,
@@ -14,6 +15,7 @@ import {
 import { z } from "zod";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
+import { Exported, xlsxFile } from "../common/export-log";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
 import { FilesModule } from "../files/files.module";
@@ -43,6 +45,14 @@ export class NoticesController {
   @Get()
   list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(NoticeQuery)) q: z.output<typeof NoticeQuery>) {
     return this.notices.list(schoolCtx(who, req), q);
+  }
+
+  /** Notices as an Excel sheet, with the list's filters and the read and acknowledged counts. Before ":id". */
+  @Permission("notices.send_school", "notices.send_own")
+  @Get("export")
+  @Exported("notices")
+  async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(NoticeExportQuery)) q: z.output<typeof NoticeExportQuery>) {
+    return xlsxFile(await this.notices.export(schoolCtx(who, req), q));
   }
 
   /** The classes, sections and roles this person may send to. */

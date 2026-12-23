@@ -5,6 +5,8 @@ import {
   type MyNoticeDetail,
   type MyNoticeItem,
   type MyNoticePage,
+  NOTICE_STATUS_LABEL,
+  NOTICE_TAGS,
   NOTICE_TO_LABEL,
   NOTIFY_CATEGORIES,
   NoticeAudience,
@@ -41,6 +43,7 @@ import { FilesService } from "../files/files.service";
 import { JobsService } from "../jobs/jobs.service";
 import { processor } from "../jobs/processors";
 import { NO_APP, NotifyService, monthStart, notifySettings } from "../notify/notify.service";
+import { listWorkbook } from "../people/excel";
 
 export const SCHEDULED_NOTICE_JOB = "send-scheduled";
 /** Every minute: scheduled notices whose own job never ran (Redis lost it) still go out. */
@@ -611,6 +614,57 @@ export class NoticesService implements OnModuleInit {
         statusCounts,
       };
     });
+  }
+
+  /** Notices as Excel: the list's filters, every page (up to 5,000), with how many read and acknowledged each. */
+  async export(c: SchoolCtx, q: { status: "all" | NoticeStatus; q?: string }) {
+    const list = await this.list(c, { ...q, limit: 5000 });
+    const school = await this.run(c, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true, timezone: true } }));
+    const pct = (part: number, of: number) => (of ? Math.round((part / of) * 100) : null);
+    const n = list.items.length;
+    const data = await listWorkbook({
+      sheet: "Notices",
+      school: school.name,
+      timeZone: school.timezone,
+      columns: [
+        { header: "Title", width: 36 },
+        { header: "Kind", width: 10 },
+        { header: "Status", width: 11 },
+        { header: "Sent to", width: 28 },
+        { header: "Sent or due", width: 18, type: "datetime" },
+        { header: "Urgent", width: 8 },
+        { header: "Asks to acknowledge", width: 12 },
+        { header: "People", width: 9, type: "number" },
+        { header: "Read", width: 9, type: "number" },
+        { header: "Read %", width: 8, type: "number" },
+        { header: "Acknowledged", width: 13, type: "number" },
+        { header: "Acknowledged %", width: 14, type: "number" },
+        { header: "Attachments", width: 11, type: "number" },
+        { header: "Written by", width: 20 },
+      ],
+      rows: list.items.map((r) => {
+        const sent = r.status === "sent";
+        const k = r.counts;
+        return [
+          r.title,
+          NOTICE_TAGS[r.tag],
+          NOTICE_STATUS_LABEL[r.status],
+          r.audienceLabel,
+          r.sentAt ?? r.sendAt,
+          r.urgent ? "Yes" : null,
+          r.needsAck ? "Yes" : null,
+          sent ? k.total : null,
+          sent ? k.read : null,
+          sent ? pct(k.read, k.total) : null,
+          sent && r.needsAck ? k.acknowledged : null,
+          sent && r.needsAck ? pct(k.acknowledged, k.total) : null,
+          r.attachments || null,
+          r.createdByName,
+        ];
+      }),
+      note: `${n} ${n === 1 ? "notice" : "notices"}${q.status !== "all" ? `, ${NOTICE_STATUS_LABEL[q.status].toLowerCase()}` : ""}${q.q ? `, matching "${q.q}"` : ""}. People: everyone it was sent to; Read and Acknowledged count them in the app.`,
+    });
+    return { data, fileName: "Notices.xlsx" };
   }
 
   private async counts(tx: Tx, schoolId: string, noticeIds: string[]) {

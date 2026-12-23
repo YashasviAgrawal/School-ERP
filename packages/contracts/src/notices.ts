@@ -205,6 +205,9 @@ export const NoticeQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
 
+/** Notices as Excel: the list's filters, every page, with how many read and acknowledged. */
+export const NoticeExportQuery = NoticeQuery.omit({ cursor: true, limit: true });
+
 export const NoticeCounts = z.object({ total: z.number().int(), read: z.number().int(), acknowledged: z.number().int() });
 export type NoticeCounts = z.infer<typeof NoticeCounts>;
 

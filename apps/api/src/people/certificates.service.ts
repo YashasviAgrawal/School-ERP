@@ -23,6 +23,7 @@ import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school
 import { DB, type Db, type Tx } from "../db/db.module";
 import { newKey } from "../files/keys";
 import { letterheadOf } from "../files/pdf-kit";
+import { listWorkbook } from "./excel";
 import { FILE_STORE, type FileStore } from "../files/store";
 import { JobsService } from "../jobs/jobs.service";
 import { NotifyService } from "../notify/notify.service";
@@ -312,6 +313,48 @@ export class CertificatesService implements OnModuleInit {
       const page = rows.slice(0, q.limit);
       return { items: await Promise.all(page.map((r) => this.view(tx, schoolId, r))), nextCursor: more ? page[page.length - 1]!.id : null };
     });
+  }
+
+  /** The register as Excel: the list's filters, every page (up to 5,000), newest first. */
+  async export(c: SchoolCtx, q: { studentId?: string; kind?: CertificateKind; q?: string }) {
+    const list = await this.list(c, { ...q, limit: 5000 });
+    const school = await this.run(c, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true, timezone: true } }));
+    const state = (r: CertificateView) =>
+      r.cancelledAt ? "Cancelled" : r.status === "ready" ? "Issued" : r.status === "failed" ? "PDF not made" : "Making the PDF";
+    const n = list.items.length;
+    const data = await listWorkbook({
+      sheet: "Certificates",
+      school: school.name,
+      timeZone: school.timezone,
+      columns: [
+        { header: "Issued", width: 18, type: "datetime" },
+        { header: "Number", width: 16 },
+        { header: "Certificate", width: 22 },
+        { header: "Student", width: 22 },
+        { header: "Admission no.", width: 14 },
+        { header: "Class", width: 9 },
+        { header: "For", width: 30 },
+        { header: "Issued by", width: 20 },
+        { header: "Status", width: 14 },
+        { header: "Cancelled", width: 18, type: "datetime" },
+        { header: "Why cancelled", width: 36 },
+      ],
+      rows: list.items.map((r) => [
+        r.issuedAt,
+        r.number,
+        CERTIFICATE_LABEL[r.kind],
+        r.studentName,
+        r.admissionNo,
+        r.classLabel,
+        r.purpose,
+        r.issuedBy,
+        state(r),
+        r.cancelledAt,
+        r.cancelReason,
+      ]),
+      note: `${n} ${n === 1 ? "certificate" : "certificates"}${q.kind ? `, ${CERTIFICATE_LABEL[q.kind].toLowerCase()}s only` : ""}${q.q ? `, matching "${q.q}"` : ""}.`,
+    });
+    return { data, fileName: "Certificates.xlsx" };
   }
 
   get(c: SchoolCtx, id: string): Promise<CertificateView> {

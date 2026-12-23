@@ -8,6 +8,7 @@ import { Badge, Button, Card, EmptyState, Input, PageHeader, cn, toast } from "@
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
+import { ExcelButton } from "../excel-button";
 import { ErrorState, ListSkeleton, RequirePermission } from "../page-state";
 import { ReadBar, StatusBadge, TAG_TONE, TagBadge, UrgentBadge, pct, whenLine } from "./shared";
 
@@ -100,6 +101,12 @@ function Notices() {
                 </Link>
               </Button>
             )}
+            <ExcelButton
+              path="/notices/export"
+              query={{ status, q: q || undefined }}
+              fileName="Notices.xlsx"
+              disabled={!first.data || first.data.items.length === 0}
+            />
             <Button asChild>
               <Link href="/notices/new">
                 <PenLine /> Write a notice

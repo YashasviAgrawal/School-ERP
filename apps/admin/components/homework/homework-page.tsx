@@ -37,6 +37,7 @@ import { fileSize, uploadFile } from "@/lib/files";
 import { indiaDay } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
+import { ExcelButton } from "../excel-button";
 import { addDays, relativeDay } from "../attendance/shared";
 import { Note } from "../bits";
 import { ConfirmDialog } from "../confirm";
@@ -101,11 +102,19 @@ function Diary() {
         title="Homework & daily log"
         description="The diary: homework, classwork and notes for each section, from teachers in the app or from here. Families see a post in the app at once."
         actions={
-          canPost ? (
-            <Button onClick={() => setPosting(true)}>
-              <Plus /> Post to the diary
-            </Button>
-          ) : undefined
+          <>
+            <ExcelButton
+              path="/homework/export"
+              query={{ from: addDays(today, -Number(range)), sectionId: section || undefined }}
+              fileName="Diary.xlsx"
+              disabled={shown.length === 0}
+            />
+            {canPost ? (
+              <Button onClick={() => setPosting(true)}>
+                <Plus /> Post to the diary
+              </Button>
+            ) : null}
+          </>
         }
       />
       <HomeworkTabs />

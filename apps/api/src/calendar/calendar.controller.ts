@@ -1,9 +1,10 @@
 import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { CalendarEventBody, CalendarQuery, MyCalendarQuery, RemoveEventQuery } from "@erp/contracts";
+import { CalendarEventBody, CalendarExportQuery, CalendarQuery, MyCalendarQuery, RemoveEventQuery } from "@erp/contracts";
 import type { z } from "zod";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
+import { Exported, xlsxFile } from "../common/export-log";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
 import { NoticesModule } from "../notices/notices.controller";
@@ -18,6 +19,14 @@ export class CalendarController {
   @Get()
   view(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(CalendarQuery)) q: z.output<typeof CalendarQuery>) {
     return this.calendar.view(schoolCtx(who, req), q);
+  }
+
+  /** The whole academic year as an Excel sheet, for the school or one class. */
+  @Permission("calendar.view", "calendar.manage")
+  @Get("export")
+  @Exported("calendar")
+  async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(CalendarExportQuery)) q: z.output<typeof CalendarExportQuery>) {
+    return xlsxFile(await this.calendar.export(schoolCtx(who, req), q));
   }
 
   @Permission("calendar.manage")

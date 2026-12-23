@@ -225,6 +225,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/imports/:id/discard": { kind: "school", probe: { method: "POST", path: "/api/v2/imports/{importBatch}/discard" } },
   "GET /api/v2/imports/:id/problems": { kind: "school", probe: { method: "GET", path: "/api/v2/imports/{importBatch}/problems" } },
   "GET /api/v2/certificates": { kind: "school", probe: { method: "GET", path: "/api/v2/certificates?studentId={student}", expect: "no-leak" } },
+  "GET /api/v2/certificates/export": { kind: "school", probe: { method: "GET", path: "/api/v2/certificates/export?studentId={student}", expect: "no-leak-sheet" } },
   "POST /api/v2/certificates": { kind: "school", probe: { method: "POST", path: "/api/v2/certificates", body: { kind: "bonafide", studentId: "{student}", purpose: "Taken over" } } },
   "GET /api/v2/certificates/:id": { kind: "school", probe: { method: "GET", path: "/api/v2/certificates/{certificate}" } },
   "GET /api/v2/certificates/:id/url": { kind: "school", probe: { method: "GET", path: "/api/v2/certificates/{certificate}/url" } },
@@ -232,6 +233,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "POST /api/v2/certificates/:id/retry": { kind: "school", probe: { method: "POST", path: "/api/v2/certificates/{certificate}/retry" } },
   // notices and notifications (Module 6)
   "GET /api/v2/notices": { kind: "school", probe: { method: "GET", path: "/api/v2/notices", expect: "no-leak" } },
+  "GET /api/v2/notices/export": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/export", expect: "no-leak-sheet" } },
   "GET /api/v2/notices/options": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/options", expect: "no-leak" } },
   "POST /api/v2/notices/preview": { kind: "school", probe: { method: "POST", path: "/api/v2/notices/preview", body: { to: ["parents"], sectionIds: ["{section}"] } } },
   "GET /api/v2/notices/settings": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/settings", expect: "no-leak" } },
@@ -307,6 +309,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "DELETE /api/v2/calendar/holidays/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/calendar/holidays/{holiday}" } },
   // the academic calendar: events and parent-teacher meetings with the rest
   "GET /api/v2/calendar": { kind: "school", probe: { method: "GET", path: "/api/v2/calendar?from=2026-12-01&to=2027-01-10&classId={class}" } },
+  "GET /api/v2/calendar/export": { kind: "school", probe: { method: "GET", path: "/api/v2/calendar/export?classId={class}" } },
   "GET /api/v2/my/calendar": { kind: "school", probe: { method: "GET", path: "/api/v2/my/calendar?studentId={student}&from=2026-12-01&to=2027-01-10" } },
   "POST /api/v2/calendar/events": {
     kind: "school",
@@ -378,6 +381,7 @@ export const ROUTES: Record<string, RouteRule> = {
   },
   "DELETE /api/v2/daily-log/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/daily-log/{lesson}" } },
   "GET /api/v2/homework": { kind: "school", probe: { method: "GET", path: "/api/v2/homework?sectionId={section}" } },
+  "GET /api/v2/homework/export": { kind: "school", probe: { method: "GET", path: "/api/v2/homework/export?sectionId={section}" } },
   "POST /api/v2/homework": { kind: "school", probe: { method: "POST", path: "/api/v2/homework", body: { sectionId: "{section}", subjectId: "{subject}", title: "Taken over" } } },
   "PATCH /api/v2/homework/:id": { kind: "school", probe: { method: "PATCH", path: "/api/v2/homework/{homework}", body: { sectionId: "{section}", title: "Taken over" } } },
   "DELETE /api/v2/homework/:id": { kind: "school", probe: { method: "DELETE", path: "/api/v2/homework/{homework}" } },

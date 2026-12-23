@@ -38,6 +38,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Teacher Home: Quick actions after today, as the design orders it | ✅ | **Post to the diary** and **Write a notice** under a **Quick actions** heading right after the registers, roll call and marks (the design: pending, today's periods, quick actions), before Coming up; both buttons now have spoken names |
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
+| X | Excel on the certificate register, notices, the diary and the academic calendar | ✅ | Every list in the admin panel now downloads as Excel with its filters, and each download is in the audit log |
 | X | Hindi (Devanagari) text in every PDF | ✅ | Certificates, report cards, question papers and fee receipts print Hindi names, remarks and questions as written, shaped correctly next to English, in one embedded typeface (Hind); receipts show ₹ |
 | X | Photos and PDFs on a diary post from the admin panel | ✅ | **Post to the diary** in the admin panel takes up to 5 photos, PDFs or Word files, as the app does; the photos show as thumbnails before posting, and families open the files from the post |
 | X | Staff's own profile in the app | ✅ | **My profile** from **More**: the design's teacher profile (employee number, designation, department, joining date, qualifications, this year's classes, contact); their photo and address are theirs to change, the office sees both, each change in the audit log |
@@ -47,6 +48,16 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-23 · Excel on the last four lists — certificates, notices, the diary, the calendar
+
+- **Why:** the design: "Excel import and export on every list". Four lists in the admin panel had no download.
+- **Certificates** (`GET /certificates/export`, Issue certificates): the register with the list's tab and search: issued, number, certificate, student, admission number, class, what it was for, issued by, status (Issued, Making the PDF, PDF not made, Cancelled), when cancelled and why. **Excel** is greyed out while the register is empty.
+- **Notices** (`GET /notices/export`, either send permission; a teacher gets their own): title, kind, status, whom it went to, sent or due, urgent, asks to acknowledge, people, read and read %, acknowledged and acknowledged % (only for notices that ask), attachments, who wrote it. The design: "The sender sees read and acknowledged counts."
+- **Diary** (`GET /homework/export`, as the list): the days chosen and, if picked, one section (the file is named for it): date, kind, section, subject (or Whole section), title, details, due, posted by, files, seen by families. Up to 5,000 posts (the screen shows 300).
+- **Calendar** (`GET /calendar/export`, as the calendar): the whole academic year for the school (or a teacher's own classes) or one class: from, to, time, what, title, for, place, details (an exam day's papers by class), added by. The year is read three months at a time and an entry across two stretches is kept once.
+- **Shared:** every download goes through the audited export path (the audit log reads "downloaded Notices to Excel: 6 rows (Notices.xlsx)"); one `ExcelButton` in the admin panel. **Reports** now marks the Audit log as Excel (it has been since the audit log Excel) and lists the certificate register and notice readership.
+- **Checked:** 5 new tests (each sheet's header, rows, filters, note and who may download it; the audit entries), the four routes in the cross-school suite (278 pass). Browser check (1440 px): Excel greyed out on the empty register; two certificates issued, the register and the Character tab downloaded; notices with real counts (a PTM notice: 30 people, 18 read, 12 acknowledged); the diary for 14 days and for 6 A ("Diary 6 A.xlsx"); the 2026-27 calendar (39 entries in date order); an audit line for each; no console errors.
 
 ### 2026-12-23 · PDFs — Hindi text in certificates, report cards, papers and receipts
 
