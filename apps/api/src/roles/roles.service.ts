@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
 import {
   type AddMemberResult,
+  AUDIT_EXPORT_LIMIT,
   type AuditEntryView,
   formatPhone,
   type MemberPassword,
@@ -24,6 +25,8 @@ import { DB, type Db, type Tx } from "../db/db.module";
 import type { SchoolAccess } from "../auth/access";
 import { temporaryPassword } from "../console/temp-password";
 import { SignInLimits } from "../auth/limits";
+import { listWorkbook } from "../people/excel";
+import { AUDIT_COLUMNS, auditFileName, auditNote, auditRow } from "./audit-sheet";
 
 export type Ctx = { who: SchoolAccess; ip: string | null; requestId: string | null };
 
@@ -465,6 +468,24 @@ export class RolesService {
       }
       return { items, nextCursor: rows.length > q.limit ? page[page.length - 1]!.id : null };
     });
+  }
+
+  /** The log as an Excel sheet: the same filters as the page, newest first, at most AUDIT_EXPORT_LIMIT entries. */
+  async auditExport(c: Ctx, q: { q?: string; entity?: string; action?: string; actorId?: string; from?: string; to?: string }) {
+    const page = await this.audit(c, { ...q, limit: AUDIT_EXPORT_LIMIT });
+    const school = await this.run(c, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true, timezone: true } }));
+    // the person filtered on, named from this school's own entries only (an id from elsewhere names no one)
+    const person = q.actorId ? (page.items.find((i) => i.actor.id === q.actorId)?.actor.name ?? "the person chosen") : null;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: school.timezone }).format(new Date());
+    const data = await listWorkbook({
+      sheet: "Audit log",
+      school: school.name,
+      timeZone: school.timezone,
+      columns: AUDIT_COLUMNS,
+      rows: page.items.map(auditRow),
+      note: auditNote(page.items.length, page.nextCursor !== null, q, person),
+    });
+    return { data, fileName: auditFileName(q, today) };
   }
 }
 

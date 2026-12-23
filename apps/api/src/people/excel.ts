@@ -189,21 +189,54 @@ function styleHeader(ws: ExcelJS.Worksheet, columns: number) {
   if (columns) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns } };
 }
 
-function cellValue(v: Cell, type: Column["type"]) {
+/**
+ * Excel keeps a time without a zone and ExcelJS writes a Date's UTC fields, so
+ * a moment goes in as the school's clock shows it (10:00 IST, not 04:30).
+ */
+export function wallClock(d: Date, timeZone: string): Date {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(d)
+      .map((p) => [p.type, Number(p.value)]),
+  );
+  return new Date(Date.UTC(parts.year!, parts.month! - 1, parts.day!, parts.hour!, parts.minute!, parts.second!));
+}
+
+function cellValue(v: Cell, type: Column["type"], timeZone: string) {
   if (v == null || v === "") return null;
   if ((type === "date" || type === "datetime") && typeof v === "string") {
     // a plain date stays that calendar day in Excel
-    const d = type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00Z`) : new Date(v);
-    return Number.isNaN(d.getTime()) ? v : d;
+    if (type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(`${v}T00:00:00Z`);
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime())) return v;
+    return type === "datetime" ? wallClock(d, timeZone) : d;
   }
+  if (type === "datetime" && v instanceof Date) return wallClock(v, timeZone);
   return v;
 }
+
+/** How many rows each workbook's first sheet has, for the audit entry of its download. */
+const rowCounts = new WeakMap<Buffer, number>();
+export const rowsIn = (data: Buffer) => rowCounts.get(data) ?? null;
 
 /** One sheet of a list: coloured header, filters, frozen header row, real dates. */
 type ListSheet = { sheet: string; columns: Column[]; rows: Cell[][]; note?: string };
 
-/** A list as a spreadsheet: a styled header row, typed cells, a note under it; `more` adds further sheets the same way. */
-export async function listWorkbook(opts: ListSheet & { school?: string; more?: ListSheet[] }) {
+/**
+ * A list as a spreadsheet: a styled header row, typed cells, a note under it;
+ * `more` adds further sheets the same way. Times are shown in `timeZone` (the school's).
+ */
+export async function listWorkbook(opts: ListSheet & { school?: string; more?: ListSheet[]; timeZone?: string }) {
+  const timeZone = opts.timeZone ?? "Asia/Kolkata";
   const wb = new ExcelJS.Workbook();
   wb.creator = opts.school ?? "School ERP";
   wb.created = new Date();
@@ -211,7 +244,7 @@ export async function listWorkbook(opts: ListSheet & { school?: string; more?: L
     const ws = wb.addWorksheet(sheet.sheet.slice(0, 31));
     ws.columns = sheet.columns.map((c) => ({ header: c.header, width: c.width ?? Math.max(10, c.header.length + 4) }));
     styleHeader(ws, sheet.columns.length);
-    for (const r of sheet.rows) ws.addRow(sheet.columns.map((c, i) => cellValue(r[i], c.type)));
+    for (const r of sheet.rows) ws.addRow(sheet.columns.map((c, i) => cellValue(r[i], c.type, timeZone)));
     sheet.columns.forEach((c, i) => {
       if (c.type === "date") ws.getColumn(i + 1).numFmt = "dd/mm/yyyy";
       if (c.type === "datetime") ws.getColumn(i + 1).numFmt = "dd/mm/yyyy hh:mm";
@@ -221,7 +254,9 @@ export async function listWorkbook(opts: ListSheet & { school?: string; more?: L
       ws.addRow([sheet.note]).font = { italic: true, color: { argb: "FF64748B" } };
     }
   }
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  const data = Buffer.from(await wb.xlsx.writeBuffer());
+  rowCounts.set(data, opts.rows.length);
+  return data;
 }
 
 /**

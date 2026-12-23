@@ -120,6 +120,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "PUT /api/v2/school/logo": { kind: "self", why: "Sets the token's school's logo; a key outside that school's folder is refused." },
   "DELETE /api/v2/school/logo": { kind: "self", why: "Removes the token's school's logo; the route takes no id." },
   "GET /api/v2/audit": { kind: "school", probe: { method: "GET", path: "/api/v2/audit?actorId={user}", expect: "no-leak" } },
+  "GET /api/v2/audit/export": { kind: "school", probe: { method: "GET", path: "/api/v2/audit/export?actorId={user}", expect: "no-leak-sheet" } },
   "GET /api/v2/audit/platform-visits": { kind: "school", probe: { method: "GET", path: "/api/v2/audit/platform-visits", expect: "no-leak" } },
 
   // the academic structure (Module 5)

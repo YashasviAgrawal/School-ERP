@@ -1,21 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Headers,
-  HttpCode,
-  Module,
-  Param,
-  Patch,
-  Post,
-  Put,
-  Query,
-  type RawBodyRequest,
-  Req,
-  Res,
-  StreamableFile,
-} from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Module, Param, Patch, Post, Put, Query, type RawBodyRequest, Req, Res } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import {
@@ -44,15 +27,14 @@ import { Member, Permission, Public, SignedIn } from "../auth/decorators";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
 import { env } from "../config/env";
-import { disposition } from "../files/store";
 import { NoticesModule } from "../notices/notices.controller";
-import { XLSX } from "../people/excel";
 import { RecordAccessService } from "../privacy/access-log.service";
 import { FeesService } from "./fees.service";
 import { messagePage, newNonce, payCsp, payPage } from "./pay-page";
 import { PaymentsService } from "./payments.service";
 import { RecoveryService } from "./recovery.service";
 import { FeeSetupService } from "./setup.service";
+import { Exported, xlsxFile } from "../common/export-log";
 
 const ReceiptQuery = z.object({
   from: IsoDate.optional(),
@@ -267,9 +249,9 @@ export class FeesController {
 
   @Permission("fees.view")
   @Get("receipts/export")
+  @Exported("fee_receipts")
   async exportReceipts(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(ReceiptQuery)) q: z.infer<typeof ReceiptQuery>) {
-    const f = await this.fees.exportReceipts(schoolCtx(who, req), q);
-    return new StreamableFile(f.data, { type: XLSX, disposition: disposition(f.fileName), length: f.data.length });
+    return xlsxFile(await this.fees.exportReceipts(schoolCtx(who, req), q));
   }
 
   @Permission("fees.view")
@@ -309,9 +291,9 @@ export class FeesController {
 
   @Permission("fees.view", "recovery.view")
   @Get("dues/export")
+  @Exported("fee_dues")
   async exportDues(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(DuesQuery)) q: z.output<typeof DuesQuery>) {
-    const f = await this.fees.exportDues(schoolCtx(who, req), q);
-    return new StreamableFile(f.data, { type: XLSX, disposition: disposition(f.fileName), length: f.data.length });
+    return xlsxFile(await this.fees.exportDues(schoolCtx(who, req), q));
   }
 }
 

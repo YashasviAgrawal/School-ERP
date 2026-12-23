@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query, Req, StreamableFile } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import {
   BlueprintBody,
@@ -17,14 +17,13 @@ import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
-import { disposition } from "../files/store";
 import { NoticesModule } from "../notices/notices.controller";
-import { XLSX } from "../people/excel";
 import { ClassTestsController } from "./class-tests.controller";
 import { ClassTestsService } from "./class-tests.service";
 import { ExamsService } from "./exams.service";
 import { PapersService } from "./papers.service";
 import { ReportCardsService } from "./report-cards.service";
+import { Exported, xlsxFile } from "../common/export-log";
 
 const MyQuery = z.object({ studentId: z.uuid().optional(), year: z.uuid().optional() });
 const QuestionQuery = z.object({
@@ -103,9 +102,9 @@ export class ExamsController {
 
   @Permission("exams.manage", "marks.publish", "marks.verify")
   @Get(":id/classes/:classId/results/export")
+  @Exported("class_results")
   async exportResults(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Param("classId") classId: string) {
-    const f = await this.exams.exportResults(schoolCtx(who, req), id, classId);
-    return new StreamableFile(f.data, { type: XLSX, disposition: disposition(f.fileName), length: f.data.length });
+    return xlsxFile(await this.exams.exportResults(schoolCtx(who, req), id, classId));
   }
 
   @Permission("marks.publish")

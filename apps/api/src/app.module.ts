@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { Module } from "@nestjs/common";
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import type { Redis } from "ioredis";
 import { LoggerModule } from "nestjs-pino";
 import { env } from "./config/env";
 import { ErrorFilter } from "./common/error.filter";
+import { ExportLogInterceptor } from "./common/export-log";
 import { RedisThrottlerStorage } from "./common/throttler.storage";
 import { REDIS, RedisModule } from "./common/redis.module";
 import { AuthGuard } from "./auth/auth.guard";
@@ -94,6 +95,7 @@ import { RequestsModule } from "./requests/requests.controller";
     // rate limits first, then who may call the route (every route declares it)
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useExisting: AuthGuard },
+    { provide: APP_INTERCEPTOR, useClass: ExportLogInterceptor },
   ],
 })
 export class AppModule {}

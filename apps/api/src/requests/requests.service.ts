@@ -258,12 +258,15 @@ export class RequestsService implements OnModuleInit {
   /** The list as an Excel sheet: the same filters, every page (up to 5,000), one row per request. */
   async export(c: SchoolCtx, q: Omit<z.output<typeof RequestQuery>, "cursor" | "limit">) {
     const list = await this.list(c, { ...q, limit: 5000 });
-    const school = await this.db.school(c.who.schoolId, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true } }));
+    const school = await this.db.school(c.who.schoolId, (tx) =>
+      tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true, timezone: true } }),
+    );
     const what = (r: RequestView) =>
       r.kind === "profile" && r.field ? `${CORRECTION_FIELD_LABEL[r.field]}: ${r.value ?? ""}${r.details ? `. ${r.details}` : ""}` : r.details;
     const data = await listWorkbook({
       sheet: "Parent requests",
       school: school.name,
+      timeZone: school.timezone,
       columns: [
         { header: "Raised", width: 18, type: "datetime" },
         { header: "Request", width: 20 },

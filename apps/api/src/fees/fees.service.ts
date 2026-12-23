@@ -1010,7 +1010,7 @@ export class FeesService implements OnModuleInit {
   async exportDues(c: SchoolCtx, q: DuesFilterQuery) {
     const { list, school } = await this.run(c, async (tx) => ({
       list: await this.dues(c, q),
-      school: await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true } }),
+      school: await tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true, timezone: true } }),
     }));
     const columns: Column[] = [
       { header: "Class", width: 10 },
@@ -1053,6 +1053,7 @@ export class FeesService implements OnModuleInit {
       columns,
       rows,
       school: school.name,
+      timeZone: school.timezone,
       note: `Fees ${list.session.name} as on ${list.today}: ${list.totals.students} students, Rs ${list.totals.due} due, Rs ${list.totals.overdue} overdue.`,
     });
     return { data, fileName: `Fee dues ${list.today}.xlsx` };

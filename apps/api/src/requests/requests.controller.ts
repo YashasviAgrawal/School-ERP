@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Module, Param, Patch, Post, Put, Query, Req, StreamableFile } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { ActOnRequest, CommentOnRequest, RaiseRequest, RequestExportQuery, RequestQuery, RequestSettings } from "@erp/contracts";
 import { z } from "zod";
@@ -7,10 +7,9 @@ import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
-import { disposition } from "../files/store";
 import { NoticesModule } from "../notices/notices.controller";
-import { XLSX } from "../people/excel";
 import { RequestsService } from "./requests.service";
+import { Exported, xlsxFile } from "../common/export-log";
 
 const MyQuery = z.object({ studentId: z.uuid().optional() });
 
@@ -28,9 +27,9 @@ export class RequestsController {
   /** The list as an Excel sheet, with the same filters. Before ":id". */
   @Permission("requests.handle")
   @Get("export")
+  @Exported("requests")
   async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(RequestExportQuery)) q: z.output<typeof RequestExportQuery>) {
-    const f = await this.requests.export(schoolCtx(who, req), q);
-    return new StreamableFile(f.data, { type: XLSX, disposition: disposition(f.fileName), length: f.data.length });
+    return xlsxFile(await this.requests.export(schoolCtx(who, req), q));
   }
 
   @Permission("requests.handle", "settings.manage")

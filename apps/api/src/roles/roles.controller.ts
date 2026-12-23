@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { AddMember, AuditQuery, CreateRole, RoleGrants, TeamQuery, UpdateSignInSettings, UpdateMember, UpdateRole } from "@erp/contracts";
+import { AddMember, AuditExportQuery, AuditQuery, CreateRole, RoleGrants, TeamQuery, UpdateSignInSettings, UpdateMember, UpdateRole } from "@erp/contracts";
 import { ZodPipe } from "../common/zod.pipe";
+import { Exported, xlsxFile } from "../common/export-log";
 import type { SchoolAccess } from "../auth/access";
 import { Member, Permission } from "../auth/decorators";
 import { type Ctx, RolesService } from "./roles.service";
@@ -118,6 +119,14 @@ export class AuditController {
     @Query(new ZodPipe(AuditQuery)) q: { q?: string; entity?: string; action?: string; actorId?: string; from?: string; to?: string; cursor?: string; limit: number },
   ) {
     return this.roles.audit(ctx(who, req), q);
+  }
+
+  /** The log as an Excel sheet with the page's filters, newest first (up to 5,000 entries); the download is itself logged. */
+  @Permission("audit.view")
+  @Get("export")
+  @Exported("audit")
+  async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(AuditExportQuery)) q: { q?: string; entity?: string; action?: string; actorId?: string; from?: string; to?: string }) {
+    return xlsxFile(await this.roles.auditExport(ctx(who, req), q));
   }
 }
 

@@ -38,10 +38,20 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Teacher Home: Quick actions after today, as the design orders it | ✅ | **Post to the diary** and **Write a notice** under a **Quick actions** heading right after the registers, roll call and marks (the design: pending, today's periods, quick actions), before Coming up; both buttons now have spoken names |
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
+| X | Audit log as Excel; every Excel download in the audit log | ✅ | **Excel** on the Audit log with the page's filters (up to 5,000 entries; the change field by field); each list downloaded as Excel is an entry (list, filters, file, rows); times in every Excel download on the school's clock |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-23 · Admin — the audit log as Excel, and Excel downloads in the audit log
+
+- **Why:** the design's "Excel import and export on every list" and "Audit log for logins, data exports, marks changed after publishing, attendance edited". The audit log was the one list without an Excel download (the Reports page already promised it), and a list downloaded as Excel left no trace; only the platform's whole-school export was logged.
+- **Downloads logged:** each of the nine list downloads (students, staff, parents, parent requests, a section's month, the school attendance report, class results, fee receipts, fee dues) and the audit log's own writes a `data.export` entry once the file is made: the list, the filters as chosen (ids left out; picked students counted), the file name and the rows. One interceptor (`@Exported`, `xlsxFile`) does it for every route; a download whose entry can't be written fails rather than go unrecorded. On screen: "Anita Sharma downloaded **Students** to Excel: 43 rows (Students 2026-27.xlsx)", with a filter **Excel downloads**.
+- **The log as Excel:** `GET /audit/export` with the page's filters, newest first, up to 5,000 entries: When, Who, What, About, the changes field by field ("Name: Exam cell → Exam office") and the IP address, with a note naming the filters. The change lines, action labels and filter kinds now live in `@erp/contracts` (`auditChanges`, `AUDIT_KINDS`), shared by the page and the sheet; 16 actions that had no label (class tests, the calendar, cover, period rolls, child links, request settings, the platform export) have one, so they can be filtered and read.
+- **Fixed on the way:** Excel keeps no time zone and ExcelJS writes a moment's UTC fields, so times in downloads (a request's **Raised**, a parent's **Last in the app**, a due's **Last reminder**) showed 5½ hours early. Every workbook now writes times on the school's clock.
+- **Caught by the isolation suite:** the sheet's note first named the person filtered on from the platform-wide users table, so another school's user id would have shown that person's name; it now names them only from this school's own entries.
+- **Checked:** 6 API tests (downloads logged with list, filters, file and rows; refused and failed downloads leave no entry; the sheet's rows, changes, IST times and note; filters and file names; another school's log and people), 3 contracts tests, the isolation registry entry (the sheet's cells are read). Browser: downloading Students wrote the entry and the log shows it with its details; **Excel downloads** then **Excel** gave "Audit log 2026-12-23.xlsx" with the same entries in IST and the note; the log's own download appeared at once; the button sits in the filter card on a 390-pixel screen. No console errors.
 
 ### 2026-12-23 · App — attendance and marks entry work offline
 

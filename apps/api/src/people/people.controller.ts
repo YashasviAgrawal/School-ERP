@@ -40,6 +40,7 @@ import { StudentsService } from "./students.service";
 import { ParentsController } from "./parents.controller";
 import { LeaversService } from "./leavers.service";
 import { ParentsService } from "./parents.service";
+import { Exported, xlsxFile } from "../common/export-log";
 
 const LookupQuery = z.object({ phone: Phone });
 
@@ -59,9 +60,10 @@ export class StudentsController {
   /** The list (or the students picked) as an Excel sheet. */
   @Permission("students.view")
   @Get("export")
+  @Exported("students")
   async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(StudentExportQuery)) q: z.output<typeof StudentExportQuery>) {
     const { ids, ...filters } = q;
-    return workbook(await this.students.export(schoolCtx(who, req), filters, ids));
+    return xlsxFile(await this.students.export(schoolCtx(who, req), filters, ids));
   }
 
   /** "Is this number already a parent here?", for linking a sibling at admission. */
@@ -192,8 +194,9 @@ export class StaffController {
 
   @Permission("staff.view")
   @Get("export")
+  @Exported("staff")
   async export(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(StaffQuery)) q: z.output<typeof StaffQuery>) {
-    return workbook(await this.staff.export(schoolCtx(who, req), q));
+    return xlsxFile(await this.staff.export(schoolCtx(who, req), q));
   }
 
   @Permission("staff.view")

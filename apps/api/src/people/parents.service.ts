@@ -159,12 +159,13 @@ export class ParentsService {
   /** The list as an Excel sheet: the same search and filter, every page (up to 5,000), with each parent's children. */
   async export(c: SchoolCtx, q: Omit<Query, "cursor" | "limit">) {
     const page = await this.list(c, { ...q, limit: 5000 });
-    const school = await this.run(c, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true } }));
+    const school = await this.run(c, (tx) => tx.school.findUniqueOrThrow({ where: { id: c.who.schoolId }, select: { name: true, timezone: true } }));
     const APP: Record<ParentApp, string> = { using: "Uses the app", never: "Not signed in yet", closed: "Access closed" };
     const RELATION: Record<string, string> = { father: "father", mother: "mother", guardian: "guardian" };
     const data = await listWorkbook({
       sheet: "Parents",
       school: school.name,
+      timeZone: school.timezone,
       columns: [
         { header: "Name", width: 24 },
         { header: "Mobile", width: 14 },

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Param, Put, Query, Req, StreamableFile } from "@nestjs/common";
+import { Body, Controller, Get, Module, Param, Put, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { IsoDate, Month, SavePeriodRoll, SaveRegister } from "@erp/contracts";
 import { z } from "zod";
@@ -6,12 +6,11 @@ import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
 import { schoolCtx } from "../common/school-ctx";
 import { ZodPipe } from "../common/zod.pipe";
-import { disposition } from "../files/store";
 import { NoticesModule } from "../notices/notices.controller";
-import { XLSX } from "../people/excel";
 import { Errors } from "../common/errors";
 import { AttendanceService } from "./attendance.service";
 import { PeriodsService } from "./periods.service";
+import { Exported, xlsxFile } from "../common/export-log";
 
 const DayQuery = z.object({ date: IsoDate.optional() });
 const MonthQuery = z.object({ month: Month });
@@ -49,9 +48,9 @@ export class AttendanceController {
 
   @Permission("attendance.view", "attendance.mark", "attendance.edit_past")
   @Get("report/export")
+  @Exported("attendance_report")
   async exportReport(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(MonthQuery)) q: z.infer<typeof MonthQuery>) {
-    const f = await this.attendance.exportReport(schoolCtx(who, req), q.month);
-    return new StreamableFile(f.data, { type: XLSX, disposition: disposition(f.fileName), length: f.data.length });
+    return xlsxFile(await this.attendance.exportReport(schoolCtx(who, req), q.month));
   }
 
   @Permission("attendance.view", "attendance.mark", "attendance.edit_past")
@@ -62,9 +61,9 @@ export class AttendanceController {
 
   @Permission("attendance.view", "attendance.mark", "attendance.edit_past")
   @Get("sections/:id/month/export")
+  @Exported("attendance_month")
   async exportMonth(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Query(new ZodPipe(MonthQuery)) q: z.infer<typeof MonthQuery>) {
-    const f = await this.attendance.exportMonth(schoolCtx(who, req), id, q.month);
-    return new StreamableFile(f.data, { type: XLSX, disposition: disposition(f.fileName), length: f.data.length });
+    return xlsxFile(await this.attendance.exportMonth(schoolCtx(who, req), id, q.month));
   }
 
   @Permission("attendance.view", "attendance.mark", "attendance.edit_past")

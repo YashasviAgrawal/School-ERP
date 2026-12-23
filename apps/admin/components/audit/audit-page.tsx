@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   CalendarCheck2,
   CalendarClock,
+  Download,
   CalendarDays,
   CalendarHeart,
   CalendarRange,
@@ -40,6 +41,7 @@ import {
 } from "lucide-react";
 import {
   AUDIT_ACTIONS,
+  AUDIT_KINDS,
   CERTIFICATE_LABEL,
   DATA_REQUEST_KINDS,
   DOCUMENT_KINDS,
@@ -48,9 +50,9 @@ import {
   SCHOOL_STATUS_LABEL,
   idleLabel,
   leaverDaysLabel,
-  permissionInfo,
   rupees,
   type AuditEntryView,
+  auditChanges,
   type CertificateKind,
   type ProfileField,
   type SchoolStatus,
@@ -76,46 +78,13 @@ import {
 } from "@erp/ui";
 import { PlatformVisits } from "./platform-visits";
 import { api, errorMessage } from "@/lib/api";
+import { downloadFile } from "@/lib/files";
 import { dayLabel, formatDateTime, formatTime, indiaDay } from "@/lib/format";
 import { ErrorState, RequirePermission } from "../page-state";
 
-const KINDS = [
-  { v: "", label: "All changes" },
-  { v: "student.", label: "Students" },
-  { v: "guardian.", label: "Parents" },
-  { v: "staff.", label: "Staff" },
-  { v: "certificate.", label: "Certificates" },
-  { v: "class.", label: "Classes" },
-  { v: "section.", label: "Sections" },
-  { v: "subject.", label: "Subjects" },
-  { v: "assignment.", label: "Class and subject teachers" },
-  { v: "session.", label: "Academic years and promotion" },
-  { v: "notice.", label: "Notices" },
-  { v: "attendance.", label: "Attendance corrections" },
-  { v: "timetable.", label: "Timetable" },
-  { v: "timetable.cover.", label: "Cover for absent teachers" },
-  { v: "bells.", label: "Bell timings" },
-  { v: "holiday.", label: "Holidays" },
-  { v: "calendar.", label: "Calendar events" },
-  { v: "syllabus.", label: "Syllabus" },
-  { v: "lesson.", label: "Daily log" },
-  { v: "homework.", label: "Homework" },
-  { v: "exam.", label: "Exams and date sheets" },
-  { v: "marks.", label: "Marks" },
-  { v: "tests.", label: "Class tests" },
-  { v: "results.", label: "Results" },
-  { v: "grading.", label: "Grading scale" },
-  { v: "fees.", label: "Fees" },
-  { v: "request", label: "Parent requests" },
-  { v: "privacy.", label: "Privacy requests" },
-  { v: "school.", label: "School settings" },
-  { v: "role.", label: "Roles and permissions" },
-  { v: "member.", label: "Team access" },
-  { v: "auth.", label: "Sign-ins and passwords" },
-];
-
 const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   auth: { icon: LogIn, tone: "bg-info-soft text-info" },
+  data: { icon: Download, tone: "bg-warning-soft text-warning" },
   role: { icon: ShieldCheck, tone: "bg-primary/10 text-primary" },
   member: { icon: UserCog, tone: "bg-success-soft text-success" },
   student: { icon: GraduationCap, tone: "bg-primary/10 text-primary" },
@@ -235,6 +204,21 @@ function Audit() {
 
   const filtered = Boolean(filters.q || filters.action || filters.from || filters.to);
 
+  const [exporting, setExporting] = React.useState(false);
+  const exportSheet = async () => {
+    setExporting(true);
+    try {
+      const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
+      await downloadFile(`/audit/export${qs ? `?${qs}` : ""}`, "Audit log.xlsx");
+      // the download is itself an entry: show it
+      setRetry((r) => r + 1);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div>
       <Card className="mb-6 flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
@@ -249,7 +233,7 @@ function Audit() {
           />
         </div>
         <Select value={filters.action} onChange={(e) => setFilters({ ...filters, action: e.target.value })} className="lg:w-56" aria-label="Kind of change">
-          {KINDS.map((k) => (
+          {AUDIT_KINDS.map((k) => (
             <option key={k.v} value={k.v}>
               {k.label}
             </option>
@@ -286,6 +270,9 @@ function Audit() {
             <X /> Clear
           </Button>
         )}
+        <Button variant="outline" onClick={() => void exportSheet()} loading={exporting} disabled={loading || items.length === 0}>
+          <Download /> Excel
+        </Button>
       </Card>
 
       {page.error && !loading ? (
@@ -415,6 +402,16 @@ function sentence(it: AuditEntryView): React.ReactNode {
       return typeof a.plan === "string" ? <>moved the school to the {a.plan} plan</> : "changed the school's plan";
     case "team.sign_in_code":
       return a.signInCode ? "turned on the code after the password for the admin panel" : "turned off the code after the password for the admin panel";
+    case "data.export": {
+      const rows = typeof a.rows === "number" ? a.rows : null;
+      const file = str(a.file);
+      return (
+        <>
+          downloaded {who} to Excel{rows !== null && <>: {pluralize(rows, "row")}</>}
+          {file && <> ({file})</>}
+        </>
+      );
+    }
     case "team.idle": {
       const was = asObj(it.before).idleMinutes;
       return (
@@ -1196,7 +1193,7 @@ function Entry({ it }: { it: AuditEntryView }) {
   const family = it.action.startsWith("timetable.cover.") ? "cover" : it.action.split(".")[0]!;
   const look = ICONS[family] ?? { icon: KeyRound, tone: "bg-muted text-muted-foreground" };
   const after = asObj(it.after);
-  const changes = diff(it);
+  const changes = auditChanges(it.action, it.before, it.after);
   const signIn = it.action === "auth.sign_in";
 
   return (
@@ -1238,69 +1235,4 @@ function Entry({ it }: { it: AuditEntryView }) {
       </div>
     </div>
   );
-}
-
-const SCOPE: Record<string, string> = { all: "All classes", assigned: "Own classes" };
-const KEY_LABEL: Record<string, string> = {
-  status: "Access",
-  role: "Role",
-  name: "Name",
-  description: "Description",
-  color: "Colour",
-  permissions: "Permissions",
-  existingPerson: "Already had an account",
-  passwordSet: "First password set",
-  devices: "Devices signed out",
-  admissionNo: "Admission no.",
-  class: "Class",
-  rollNo: "Roll no.",
-  guardians: "Parents",
-  guardian: "Parent",
-  relation: "Relation",
-  primary: "Called first",
-  classTeacher: "Class teacher",
-  teacher: "Teacher",
-  employeeNo: "Employee no.",
-  leftOn: "Last day",
-  newAccounts: "New sign-ins",
-  parentLogins: "Parent sign-ins",
-  skipped: "Left out",
-  detained: "Kept in the same class",
-  starts: "Starts on",
-  set: "Set on",
-  due: "Due on",
-  by: "Set by",
-};
-const VALUE_LABEL: Record<string, string> = { active: "Active", suspended: "Suspended", true: "Yes", false: "No" };
-
-/** A value as words: lists joined, people by name, anything else as it was stored. */
-const show = (v: unknown): string => {
-  if (v === null || v === undefined || v === "") return "None";
-  if (Array.isArray(v)) {
-    if (!v.length) return "None";
-    return v.map((x) => (typeof x === "object" && x ? (str(asObj(x).name) ?? JSON.stringify(x)) : show(x))).join(", ");
-  }
-  if (typeof v === "object") return JSON.stringify(v);
-  return VALUE_LABEL[String(v)] ?? String(v);
-};
-
-/** Before and after, as lines a person can read. */
-function diff(it: AuditEntryView): { label: string; before?: string; after?: string }[] {
-  const b = asObj(it.before);
-  const a = asObj(it.after);
-  if (it.action === "role.permissions") {
-    const pb = asObj(b.permissions);
-    const pa = asObj(a.permissions);
-    return [...new Set([...Object.keys(pb), ...Object.keys(pa)])].map((k) => ({
-      label: permissionInfo(k)?.label ?? k,
-      before: k in pb ? (permissionInfo(k)?.assignable ? SCOPE[String(pb[k])] : "On") : undefined,
-      after: k in pa ? (permissionInfo(k)?.assignable ? SCOPE[String(pa[k])] : "On") : "Off",
-    }));
-  }
-  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => show(b[k]) !== show(a[k]));
-  return keys.map((k) => ({
-    label: KEY_LABEL[k] ?? k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()),
-    before: k in b ? show(b[k]) : undefined,
-    after: k in a ? show(a[k]) : undefined,
-  }));
 }
