@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { todayIn } from "@erp/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { REDIS } from "../src/common/redis.module";
+import { CertificatesService } from "../src/people/certificates.service";
 import { ConsoleSmsSender, SMS_SENDER } from "../src/notify/sms";
 import { RequestsService } from "../src/requests/requests.service";
 import { addDays } from "../src/timetable/calendar";
@@ -351,6 +352,60 @@ describe("certificates and corrections go to the office", () => {
     const done = await act(r.body.id, { action: "resolve" }, clerk);
     expect(done.body.status).toBe("resolved");
     expect(await last(w.people.parent.phone!)).toMatchObject({ title: "Aarav's certificate request is done", body: "The certificate is ready at the office." });
+  });
+
+  it("issued from the request, the certificate resolves it and the parent downloads it in the app", async () => {
+    const r = await raise({ studentId: students["Aarav Gupta"], kind: "certificate", certificate: "bonafide", details: "Bank account" });
+    const issue = (studentId: string) =>
+      api.post("/api/v2/certificates").set(auth(clerk)).send({ kind: "bonafide", studentId, purpose: "Bank account", requestId: r.body.id });
+    // only for the child on the request
+    const wrong = await issue(students["Kabir Gupta"]!);
+    expect(wrong.status).toBe(422);
+    expect(wrong.body.error.message).toMatch(/another student/);
+    const issued = await issue(students["Aarav Gupta"]!);
+    expect(issued.status, JSON.stringify(issued.body)).toBe(201);
+    const { id, number } = issued.body as { id: string; number: string };
+
+    // resolved with it; the parent is told and sees it on the request
+    const mine = await api.get(`/api/v2/my/requests/${r.body.id}`).set(auth(parent));
+    expect(mine.body).toMatchObject({ status: "resolved", decidedBy: "Office Clerk", issued: { id, number, kind: "bonafide", state: "making" } });
+    expect(mine.body.thread.at(-1)).toMatchObject({
+      status: "resolved",
+      body: `Bonafide certificate ${number} is ready. Download it from this request in the app.`,
+    });
+    expect(await last(w.people.parent.phone!)).toMatchObject({ title: "Aarav's bonafide certificate is ready" });
+
+    // the PDF once it is made, for this family only
+    const early = await api.get(`/api/v2/my/requests/${r.body.id}/certificate`).set(auth(parent));
+    expect(early.body.error.code).toBe("CERTIFICATE_NOT_READY");
+    await app.get(CertificatesService).render(w.A.id, id);
+    const link = await api.get(`/api/v2/my/requests/${r.body.id}/certificate`).set(auth(parent));
+    expect(link.status).toBe(200);
+    expect(link.body.url).toMatch(/^https?:/);
+    expect((await api.get(`/api/v2/my/requests/${r.body.id}/certificate`).set(auth(otherParent))).status).toBe(404);
+    expect((await api.get(`/api/v2/my/requests/${r.body.id}/certificate`).set(auth(clerk))).status).toBe(404);
+    expect((await api.get(`/api/v2/requests/${r.body.id}`).set(auth(clerk))).body.issued).toMatchObject({ number, state: "ready" });
+
+    // once: another certificate can't resolve it again
+    const again = await issue(students["Aarav Gupta"]!);
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe("REQUEST_CLOSED");
+
+    // cancelled by the school: the parent sees that, and gets no link
+    expect((await api.post(`/api/v2/certificates/${id}/cancel`).set(auth(clerk)).send({ reason: "Issued for the wrong purpose" })).status).toBe(201);
+    expect((await api.get(`/api/v2/my/requests/${r.body.id}`).set(auth(parent))).body.issued.state).toBe("cancelled");
+    expect((await api.get(`/api/v2/my/requests/${r.body.id}/certificate`).set(auth(parent))).body.error.code).toBe("CERTIFICATE_CANCELLED");
+
+    // a certificate can't resolve a request that isn't for a certificate
+    const q = await raise({ studentId: students["Aarav Gupta"], kind: "query", details: "When is the PTM?" });
+    expect(
+      (
+        await api
+          .post("/api/v2/certificates")
+          .set(auth(clerk))
+          .send({ kind: "bonafide", studentId: students["Aarav Gupta"], purpose: "Bank", requestId: q.body.id })
+      ).status,
+    ).toBe(404);
   });
 
   it("a correction is checked, approved only by someone who may edit students, and changes the profile", async () => {

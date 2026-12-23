@@ -2,13 +2,13 @@
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FilePlus2, Search } from "lucide-react";
-import { CERTIFICATE_LABEL, type CertificateKind, type StudentDetail } from "@erp/contracts";
+import { CERTIFICATE_LABEL, type CertificateKind, type RequestDetail, type StudentDetail } from "@erp/contracts";
 import { Button, Input, PageHeader, cn } from "@erp/ui";
 import { api } from "@/lib/api";
 import { RequirePermission } from "../page-state";
 import type { PickedStudent } from "../students/student-picker";
 import { CertificateList } from "./certificate-list";
-import { IssueCertificateDialog } from "./issue-dialog";
+import { type ForRequest, IssueCertificateDialog } from "./issue-dialog";
 
 export function CertificatesPage() {
   return (
@@ -30,10 +30,12 @@ function Certificates() {
   const pathname = usePathname();
   const params = useSearchParams();
   const [kind, setKind] = React.useState<CertificateKind | "">("");
-  const [typed, setTyped] = React.useState("");
+  // "View" on a request's certificate opens the list on its number
+  const [typed, setTyped] = React.useState(() => params.get("q") ?? "");
   const [q, setQ] = React.useState("");
   const [issuing, setIssuing] = React.useState(false);
   const [student, setStudent] = React.useState<PickedStudent | null>(null);
+  const [request, setRequest] = React.useState<ForRequest | null>(null);
   const [refreshKey, setRefreshKey] = React.useState(0);
 
   React.useEffect(() => {
@@ -55,6 +57,23 @@ function Certificates() {
       .catch(() => setIssuing(true));
   }, [askedFor, pathname, router]);
 
+  // "Issue the certificate" on a parent's request: the child, the kind and what it's for come from the request
+  const forRequest = params.get("request");
+  React.useEffect(() => {
+    if (!forRequest) return;
+    router.replace(pathname);
+    api
+      .get<RequestDetail>(`/requests/${forRequest}`)
+      .then(async (r) => {
+        setStudent(await api.get<StudentDetail>(`/students/${r.student.id}`));
+        if (r.kind === "certificate" && !r.issued && (r.status === "submitted" || r.status === "in_review")) {
+          setRequest({ id: r.id, kind: r.certificate, details: r.details, raisedBy: r.raisedBy });
+        }
+        setIssuing(true);
+      })
+      .catch(() => setIssuing(true));
+  }, [forRequest, pathname, router]);
+
   return (
     <div>
       <PageHeader
@@ -65,6 +84,7 @@ function Certificates() {
           <Button
             onClick={() => {
               setStudent(null);
+              setRequest(null);
               setIssuing(true);
             }}
           >
@@ -106,7 +126,16 @@ function Certificates() {
 
       <CertificateList kind={kind || undefined} q={q} refreshKey={refreshKey} />
 
-      <IssueCertificateDialog open={issuing} onOpenChange={setIssuing} student={student} onIssued={() => setRefreshKey((k) => k + 1)} />
+      <IssueCertificateDialog
+        open={issuing}
+        onOpenChange={setIssuing}
+        student={student}
+        request={request}
+        onIssued={() => {
+          setRequest(null);
+          setRefreshKey((k) => k + 1);
+        }}
+      />
     </div>
   );
 }

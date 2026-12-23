@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ActOnRequest, RequestDetail } from "@erp/contracts";
+import type { ActOnRequest, CertificateLink, RequestDetail } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -11,6 +11,7 @@ import { useAgo, useWhen } from "../../src/i18n/time";
 import { api, errorMessage } from "../../src/lib/api";
 import { addDays, clockLabel, dayParts, firstName, indiaDate } from "../../src/lib/format";
 import { homeKind } from "../../src/lib/home-features";
+import { openFetched } from "../../src/lib/open-file";
 import { KIND_ICON, KIND_KEY, MEETING_TIMES, STATUS_KEY, dobLabel, isOpen } from "../../src/lib/requests";
 import { useSession } from "../../src/lib/session";
 import { useFetch } from "../../src/lib/use-fetch";
@@ -37,7 +38,7 @@ export default function RequestScreen() {
   const q = useFetch<RequestDetail>(me ? base : null);
   const r = q.data;
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState<Action | null>(null);
+  const [busy, setBusy] = useState<Action | "download" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(sent ? t("req.form.sent") : null);
   const [confirm, setConfirm] = useState(false);
@@ -117,10 +118,25 @@ export default function RequestScreen() {
     }
   }
 
+  // the certificate the office issued for the request: a short link to its PDF, fetched on the tap
+  async function download() {
+    setError(null);
+    setBusy("download");
+    try {
+      await openFetched(async () => (await api.get<CertificateLink>(`${base}/certificate`)).url);
+    } catch (e) {
+      setError(errorMessage(e));
+      void q.reload();
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const facts: [string, ReactNode][] = [];
   if (r.kind === "leave" && r.from && r.to)
     facts.push([t("req.detail.away"), `${rangeWords(t, locale, r.from, r.to)}${r.days !== null ? ` · ${schoolDaysWords(t, r.days)}` : ""}`]);
   if (r.kind === "certificate" && r.certificate) facts.push([t("req.form.which"), t(`req.cert.${r.certificate}`)]);
+  if (r.issued && !family) facts.push([t("req.issued.label"), r.issued.number]);
   if (r.kind === "profile" && r.field) {
     facts.push([t("req.form.field"), t(`req.field.${r.field}`)]);
     const shown = (v: string) =>
@@ -288,6 +304,28 @@ export default function RequestScreen() {
         </View>
       </Box>
 
+      {family && r.issued ? (
+        <Box>
+          <View style={{ gap: 12 }}>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+              <View style={[styles.icon, { backgroundColor: (r.issued.state === "cancelled" ? c.mutedForeground : c.brand) + "1f", borderRadius: radius.lg }]}>
+                <Ionicons name="ribbon-outline" size={22} color={r.issued.state === "cancelled" ? c.mutedForeground : c.brand} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{t(`req.cert.${r.issued.kind}`)}</Text>
+                <Text style={[font.small, { color: c.mutedForeground }]}>
+                  {`${r.issued.number} · ${t(r.issued.state === "ready" ? "req.issued.ready" : r.issued.state === "making" ? "req.issued.making" : r.issued.state === "failed" ? "req.issued.failed" : "req.issued.cancelled")}`}
+                </Text>
+              </View>
+            </View>
+            {r.issued.state === "ready" ? (
+              <Button label={t("req.issued.download")} icon="download-outline" busy={busy === "download"} disabled={!!busy} onPress={() => void download()} />
+            ) : r.issued.state === "making" || r.issued.state === "failed" ? (
+              <Button label={t("req.issued.check")} icon="refresh" variant="secondary" onPress={() => void q.reload()} />
+            ) : null}
+          </View>
+        </Box>
+      ) : null}
       {family && r.kind === "leave" && open ? <Note tone="info">{t("req.detail.leaveNote", { name: child })}</Note> : null}
       {!family && open && !acts && r.can.comment ? <Note tone="info">{t("req.act.office")}</Note> : null}
 

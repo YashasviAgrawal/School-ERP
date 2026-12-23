@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlarmClock, ArrowUpRight, Check, CheckCheck, Download, Inbox, MessageSquareText, Search, Send, Settings2, X } from "lucide-react";
+import { AlarmClock, Check, CheckCheck, Download, FileBadge, Inbox, MessageSquareText, Search, Send, Settings2, X } from "lucide-react";
 import {
   CERTIFICATE_LABEL,
   CORRECTION_FIELD_LABEL,
@@ -287,7 +287,15 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 /** A date and time for a meeting, in the school's (India) time. */
 const meetingIso = (date: string, time: string) => (date && time ? `${date}T${time}:00+05:30` : null);
 
+const ISSUED_STATE: Record<NonNullable<RequestDetail["issued"]>["state"], string> = {
+  making: "PDF being made",
+  ready: "In the parent's app",
+  failed: "PDF failed: retry it on the Certificates page",
+  cancelled: "Cancelled",
+};
+
 function RequestPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
+  const session = useSession();
   const { data: r, error, reload, setData } = useApi<RequestDetail>(`/requests/${id}`);
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -384,6 +392,14 @@ function RequestPanel({ id, onChanged }: { id: string; onChanged: () => void }) 
             </Fact>
           )}
           {r.kind === "certificate" && r.certificate && <Fact label="Certificate">{CERTIFICATE_LABEL[r.certificate]}</Fact>}
+          {r.issued && (
+            <Fact label="Issued">
+              <Link href={`/certificates?q=${encodeURIComponent(r.issued.number)}`} className="font-medium tabular-nums hover:underline">
+                {r.issued.number}
+              </Link>
+              <span className="text-muted-foreground"> · {ISSUED_STATE[r.issued.state]}</span>
+            </Fact>
+          )}
           {r.kind === "profile" && r.field && (
             <>
               <Fact label="Detail">{CORRECTION_FIELD_LABEL[r.field]}</Fact>
@@ -414,10 +430,18 @@ function RequestPanel({ id, onChanged }: { id: string; onChanged: () => void }) 
           )}
         </dl>
 
-        {r.kind === "certificate" && open && (
-          <Link href="/certificates" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-            Issue it on the Certificates page <ArrowUpRight className="size-4" />
-          </Link>
+        {r.kind === "certificate" && open && session.can("certificates.issue") && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-4">
+            <div className="min-w-0 flex-1 text-sm">
+              <div className="font-medium">Issue the certificate from here</div>
+              <div className="text-muted-foreground">The request is resolved with it, and {first}&apos;s parent downloads it in the app.</div>
+            </div>
+            <Button asChild size="sm">
+              <Link href={`/certificates?request=${r.id}`}>
+                <FileBadge /> Issue certificate
+              </Link>
+            </Button>
+          </div>
         )}
 
         <section aria-label="Conversation">

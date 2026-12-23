@@ -1012,6 +1012,7 @@ function requestSentence(it: AuditEntryView, who: React.ReactNode, a: Obj): Reac
       return (
         <>
           closed the {who}
+          {str(a.certificate) && <>, issuing {str(a.certificate)}</>}
           {quote}
         </>
       );

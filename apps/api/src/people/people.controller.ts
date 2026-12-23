@@ -41,6 +41,7 @@ import { ParentsController } from "./parents.controller";
 import { LeaversService } from "./leavers.service";
 import { ParentsService } from "./parents.service";
 import { Exported, xlsxFile } from "../common/export-log";
+import { NoticesModule } from "../notices/notices.controller";
 
 const LookupQuery = z.object({ phone: Phone });
 
@@ -340,6 +341,7 @@ export class ImportsController {
 }
 
 @Module({
+  imports: [NoticesModule],
   controllers: [StudentsController, StaffController, MyChildrenController, UploadsController, ImportsController, CertificatesController, ParentsController],
   providers: [StudentsService, StaffService, ImportService, CertificatesService, ParentsService, LeaversService],
 })

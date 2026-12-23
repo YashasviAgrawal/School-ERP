@@ -35,15 +35,20 @@ const optional = (max: number) =>
     .nullable()
     .optional();
 
+/** issued for a parent's certificate request: it is resolved with this certificate, which the parent downloads in the app */
+const forRequest = z.uuid().nullish();
+
 export const IssueCertificate = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("bonafide"),
     studentId: z.uuid("Pick the student."),
+    requestId: forRequest,
     purpose: text(2, 120, "Say what the certificate is for."),
   }),
   z.object({
     kind: z.literal("character"),
     studentId: z.uuid("Pick the student."),
+    requestId: forRequest,
     conduct: Conduct,
     purpose: optional(120),
     remarks: optional(300),
@@ -51,6 +56,7 @@ export const IssueCertificate = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("transfer"),
     studentId: z.uuid("Pick the student."),
+    requestId: forRequest,
     leftOn: IsoDate,
     reason: text(2, 200, "Say why the student is leaving."),
     appliedOn: IsoDate.nullable().optional(),

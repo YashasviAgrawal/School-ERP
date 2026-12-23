@@ -3,7 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import {
+  CERTIFICATE_LABEL,
   CERTIFICATE_PREFIX,
+  OPEN_REQUEST,
+  REQUEST_KIND_INFO,
+  REQUEST_STATUS_LABEL,
   type CertificateKind,
   type CertificateLink,
   type CertificatePage,
@@ -21,6 +25,7 @@ import { newKey } from "../files/keys";
 import { letterheadOf } from "../files/pdf-kit";
 import { FILE_STORE, type FileStore } from "../files/store";
 import { JobsService } from "../jobs/jobs.service";
+import { NotifyService } from "../notify/notify.service";
 import { processor } from "../jobs/processors";
 import { currentSession } from "../academics/academics.service";
 import { type CertificateDetails, certificatePdf } from "./certificate-pdf";
@@ -57,6 +62,7 @@ export class CertificatesService implements OnModuleInit {
     @Inject(DB) private readonly db: Db,
     @Inject(FILE_STORE) private readonly store: FileStore,
     private readonly jobs: JobsService,
+    private readonly notify: NotifyService,
   ) {}
 
   onModuleInit() {
@@ -120,6 +126,7 @@ export class CertificatesService implements OnModuleInit {
 
   async issue(c: SchoolCtx, input: Issue): Promise<CertificateView> {
     const schoolId = c.who.schoolId;
+    let told: string[] = [];
     const view = await this.run(c, async (tx) => {
       if (!UUID.test(input.studentId)) throw Errors.notFound("Student");
       const s = await tx.student.findFirst({
@@ -214,10 +221,65 @@ export class CertificatesService implements OnModuleInit {
         subject: s.name,
         after: { kind: input.kind, number, purpose: cert.purpose, ...(statusChange ? { status: statusChange } : {}) },
       });
+      if (input.requestId) told = await this.resolveRequest(tx, c, input.requestId, s, { id: cert.id, kind: input.kind, number }, me?.name ?? "The office");
       return this.view(tx, schoolId, cert);
     });
     await this.queue(schoolId, view.id);
+    if (told.length) await this.notify.queue({ schoolId, notificationIds: told, kind: "notice" });
     return view;
+  }
+
+  /**
+   * A parent's certificate request, resolved with the certificate issued for
+   * it (the office may issue another kind than was asked, say a character
+   * certificate for a child who has left). The parent is told and downloads it
+   * from the request in the app. Returns the notifications to send.
+   */
+  private async resolveRequest(
+    tx: Tx,
+    c: SchoolCtx,
+    requestId: string,
+    student: { id: string; name: string },
+    cert: { id: string; kind: CertificateKind; number: string },
+    by: string,
+  ): Promise<string[]> {
+    const schoolId = c.who.schoolId;
+    if (!UUID.test(requestId)) throw Errors.notFound("Request");
+    // two people at once: the second waits here, then sees the request resolved
+    await tx.$queryRaw`select id from requests where id = ${requestId}::uuid and school_id = ${schoolId}::uuid for update`;
+    const r = await tx.parentRequest.findFirst({
+      where: { id: requestId, schoolId, kind: "certificate" },
+      select: { id: true, studentId: true, status: true, raisedById: true, section: { select: { name: true, class: { select: { name: true } } } } },
+    });
+    if (!r) throw Errors.notFound("Request");
+    if (r.studentId !== student.id) throw Errors.validation("This request is for another student. Issue the certificate for the child on the request.");
+    if (!OPEN_REQUEST.includes(r.status))
+      throw Errors.conflict("REQUEST_CLOSED", `This certificate request is already ${REQUEST_STATUS_LABEL[r.status].toLowerCase()}.`);
+    const label = CERTIFICATE_LABEL[cert.kind];
+    const line = `${label} ${cert.number} is ready. Download it from this request in the app.`;
+    await tx.parentRequest.update({ where: { id: r.id }, data: { status: "resolved", decidedByName: by, decidedAt: new Date(), certificateId: cert.id } });
+    await tx.requestComment.create({
+      data: { schoolId, requestId: r.id, authorId: c.who.userId, authorName: by, fromSchool: true, body: line, status: "resolved" },
+    });
+    await auditBy(tx, c, {
+      action: "request.resolve",
+      entity: "request",
+      entityId: r.id,
+      subject: `${REQUEST_KIND_INFO.certificate.label} for ${student.name} (${sectionLabel(r.section.class.name, r.section.name)})`,
+      before: { status: REQUEST_STATUS_LABEL[r.status] },
+      after: { status: REQUEST_STATUS_LABEL.resolved, certificate: cert.number },
+    });
+    if (!r.raisedById) return [];
+    const child = student.name.trim().split(/\s+/)[0] ?? student.name;
+    return this.notify.inbox(tx, schoolId, [
+      {
+        userId: r.raisedById,
+        category: "requests",
+        title: `${child}'s ${label.toLowerCase()} is ready`,
+        body: line,
+        data: { requestId: r.id, studentId: student.id },
+      },
+    ]);
   }
 
   /* -------------------------------------------------------------- read */

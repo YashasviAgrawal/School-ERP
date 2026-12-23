@@ -910,6 +910,8 @@ model Certificate {
   student Student          @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
   session AcademicSession? @relation(fields: [schoolId, sessionId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
   file    File?            @relation("CertificateFile", fields: [schoolId, fileId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
+  /// the parent's request it was issued for (one request, one certificate)
+  request ParentRequest?   @relation("RequestCertificate")
 
   @@unique([schoolId, id])
   @@unique([schoolId, number])
@@ -2503,6 +2505,8 @@ model ParentRequest {
   field         String?
   value         String?
   certificate   CertificateKind?
+  /// certificate: the one the office issued for it (the parent downloads it in the app)
+  certificateId String?          @map("certificate_id") @db.Uuid
   /// meeting: when the teacher will see the parent
   meetingAt     DateTime?        @map("meeting_at") @db.Timestamptz(3)
   decidedByName String?          @map("decided_by_name")
@@ -2516,10 +2520,12 @@ model ParentRequest {
   student  Student          @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
   section  Section          @relation(fields: [schoolId, sectionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
   raisedBy User?            @relation("RequestRaisedBy", fields: [raisedById], references: [id], onDelete: SetNull)
+  issued   Certificate?     @relation("RequestCertificate", fields: [schoolId, certificateId], references: [schoolId, id], onDelete: NoAction, onUpdate: NoAction)
   comments RequestComment[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, raisedById, clientKey])
+  @@unique([schoolId, certificateId])
   @@index([schoolId, status, createdAt(sort: Desc)])
   @@index([schoolId, studentId, createdAt(sort: Desc)])
   @@index([schoolId, sectionId, status])

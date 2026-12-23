@@ -5,6 +5,9 @@ describe("the audit log in words", () => {
   it("spells out a change field by field, before and after", () => {
     expect(auditChanges("member.role", { role: "Teacher" }, { role: "Office staff" })).toEqual([{ label: "Role", before: "Teacher", after: "Office staff" }]);
     expect(auditChangeText("member.status", { status: "active" }, { status: "suspended" })).toBe("Access: Active → Suspended");
+    expect(auditChangeText("request.resolve", { status: "Submitted" }, { status: "Resolved", certificate: "BC/2026-27/0004" })).toBe(
+      "Status: Submitted → Resolved\nCertificate: BC/2026-27/0004",
+    );
     // added and removed fields, and nothing for a field that stayed the same
     expect(auditChangeText("student.update", { name: "Aarav", rollNo: 4 }, { name: "Aarav", class: "6 A" })).toBe("Roll no.: was 4\nClass: 6 A");
   });

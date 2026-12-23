@@ -38,11 +38,22 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Teacher Home: Quick actions after today, as the design orders it | ✅ | **Post to the diary** and **Write a notice** under a **Quick actions** heading right after the registers, roll call and marks (the design: pending, today's periods, quick actions), before Coming up; both buttons now have spoken names |
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
+| X | Certificate requests end with the certificate in the parent's app | ✅ | **Issue certificate** on a parent's certificate request opens the form filled in from it; issuing closes the request with the certificate, tells the parent, and the app has **Download the certificate** |
 | X | Audit log as Excel; every Excel download in the audit log | ✅ | **Excel** on the Audit log with the page's filters (up to 5,000 entries; the change field by field); each list downloaded as Excel is an entry (list, filters, file, rows); times in every Excel download on the school's clock |
 
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-23 · Parent requests — a certificate request ends with the certificate in the parent's app
+
+- **Why:** the design's request types ("Certificate (bonafide, transfer certificate)", "certificates and profile corrections to the office"). A certificate request could only be closed with "The certificate is ready at the office": the office issued it separately on the Certificates page, nothing tied the two together, and the parent still had to come in for a PDF the school had already made.
+- **Linked:** `requests.certificate_id` points to the certificate issued for the request (a deferred composite key to the same school's certificates, one request per certificate, and only on certificate requests). `POST /certificates` takes an optional `requestId`: in the same transaction the request (open, for the same child) is locked, resolved with the certificate, given a thread note ("Bonafide certificate BC/2026-27/0004 is ready. Download it from this request in the app."), audited as `request.resolve` with the number, and the parent is told in the app. The office may issue another kind than was asked.
+- **The parent:** each request view carries `issued` (number, kind, and making, ready, failed or cancelled). `GET /my/requests/:id/certificate` gives a five-minute link to the PDF to the family whose request it is, and not once the school has cancelled it.
+- **Admin panel:** an open certificate request has **Issue certificate**; the form opens with the child (fixed to the one on the request), the kind and what it is for filled in, and a note that issuing closes the request. Afterwards the request shows **Issued** with the number (linked to the Certificates list, searched for it) and where it is (PDF being made, in the parent's app, cancelled).
+- **App:** the request shows the certificate with **Download the certificate** (or that it is being made, or cancelled); the list marks it **Ready to download**. English and Hindi.
+- **Fixed on the way:** the audit log labelled every `status` as "Access" (right for a person's access to the school, wrong for a request, a student or a school); it now says Status except for team members.
+- **Checked:** an API test (only for the child on the request, resolved with the certificate, the parent told, the link only once the PDF is made and only for this family, not twice, cancelled shown and refused, not for other kinds of request), the isolation registry entry, a contracts test. Browser: the parent sent a bonafide request from the app; **Issue certificate** on it opened the form filled in; issuing closed it with the number and the note; the parent was told, saw **Ready to download** and downloaded the PDF; the audit log reads "closed the Certificate for Aarav Gupta (6 A), issuing BC/2026-27/0001"; no console errors.
 
 ### 2026-12-23 · Admin — the audit log as Excel, and Excel downloads in the audit log
 

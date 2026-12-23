@@ -93,6 +93,13 @@ export class MyRequestsController {
     return this.requests.comment(schoolCtx(who, req), id, body, "family");
   }
 
+  /** The certificate the office issued for this request: a short link to its PDF. */
+  @SignedIn()
+  @Get(":id/certificate")
+  certificate(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
+    return this.requests.certificateLink(schoolCtx(who, req), id);
+  }
+
   @SignedIn()
   @Post(":id/withdraw")
   @HttpCode(200)

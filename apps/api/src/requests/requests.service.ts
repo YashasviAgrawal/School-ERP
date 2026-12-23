@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import {
   ActOnRequest,
+  type CertificateLink,
   CERTIFICATE_LABEL,
   CORRECTION_FIELD_LABEL,
   type CommentOnRequest,
@@ -35,6 +36,7 @@ import { Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy, dayDate, isoDay } from "../common/school-ctx";
 import { DB, type Db, REPORT_DB, type ReportDb, type Tx } from "../db/db.module";
 import { processor } from "../jobs/processors";
+import { FILE_STORE, type FileStore } from "../files/store";
 import { type InboxItem, NotifyService } from "../notify/notify.service";
 import { listWorkbook } from "../people/excel";
 import { type SchoolCalendar, addDays, loadCalendar } from "../timetable/calendar";
@@ -47,6 +49,7 @@ const include = {
   student: { select: { id: true, name: true, admissionNo: true } },
   section: { select: { id: true, name: true, classId: true, class: { select: { name: true } } } },
   comments: { orderBy: { createdAt: "desc" as const }, take: 1 },
+  issued: { select: { id: true, kind: true, number: true, status: true, cancelledAt: true } },
 } satisfies Prisma.ParentRequestInclude;
 type Row = Prisma.ParentRequestGetPayload<{ include: typeof include }>;
 
@@ -87,6 +90,7 @@ export class RequestsService implements OnModuleInit {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(REPORT_DB) private readonly report: ReportDb,
+    @Inject(FILE_STORE) private readonly store: FileStore,
     private readonly notify: NotifyService,
     private readonly attendance: AttendanceService,
   ) {}
@@ -238,6 +242,14 @@ export class RequestsService implements OnModuleInit {
         value: r.value,
         current: null,
         certificate: r.certificate,
+        issued: r.issued
+          ? {
+              id: r.issued.id,
+              kind: r.issued.kind,
+              number: r.issued.number,
+              state: r.issued.cancelledAt ? "cancelled" : r.issued.status === "ready" ? "ready" : r.issued.status === "failed" ? "failed" : "making",
+            }
+          : null,
         meetingAt: r.meetingAt?.toISOString() ?? null,
         decidedBy: r.decidedByName,
         decidedAt: r.decidedAt?.toISOString() ?? null,
@@ -379,6 +391,23 @@ export class RequestsService implements OnModuleInit {
       const session = await currentSession(tx, c.who.schoolId);
       return this.detailIn(tx, c, await this.viewer(tx, c, session.id), id);
     });
+  }
+
+  /** The certificate the office issued for a family's request: a five-minute link to its PDF (not once the school has cancelled it). */
+  async certificateLink(c: SchoolCtx, id: string): Promise<CertificateLink> {
+    this.familyOnly(c, "Request");
+    const file = await this.run(c, async (tx) => {
+      const r = await this.find(tx, c, { side: "family", userId: c.who.userId }, id);
+      if (!r.issued) throw Errors.notFound("Certificate");
+      if (r.issued.cancelledAt) throw Errors.conflict("CERTIFICATE_CANCELLED", "The school cancelled this certificate. Ask the office about a new one.");
+      if (r.issued.status !== "ready") throw Errors.conflict("CERTIFICATE_NOT_READY", "The certificate is still being made. Try again in a minute.");
+      const cert = await tx.certificate.findFirstOrThrow({ where: { id: r.issued.id, schoolId: c.who.schoolId }, select: { fileId: true } });
+      return cert.fileId ? tx.file.findFirst({ where: { id: cert.fileId, schoolId: c.who.schoolId, deletedAt: null } }) : null;
+    });
+    if (!file) throw Errors.conflict("CERTIFICATE_NOT_READY", "The certificate is still being made. Try again in a minute.");
+    const seconds = 5 * 60;
+    const url = await this.store.signDownload(file.key, { fileName: file.name, inline: true, expiresInSec: seconds });
+    return { url, expiresAt: new Date(Date.now() + seconds * 1000).toISOString() };
   }
 
   /** A family's requests for one child, newest first, and the kinds the school takes. */

@@ -69,7 +69,6 @@ const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
 const SCOPE: Record<string, string> = { all: "All classes", assigned: "Own classes" };
 const KEY_LABEL: Record<string, string> = {
-  status: "Access",
   role: "Role",
   name: "Name",
   description: "Description",
@@ -124,12 +123,14 @@ export function auditValue(v: unknown): string {
   }
   if (typeof v === "object") {
     const entries = Object.entries(v as Obj).filter(([, x]) => x !== undefined && x !== null && x !== "");
-    return entries.length ? entries.map(([k, x]) => `${INNER_LABEL[k] ?? labelOf(k)}: ${auditValue(x)}`).join(", ") : "None";
+    return entries.length ? entries.map(([k, x]) => `${INNER_LABEL[k] ?? labelOf(k, "")}: ${auditValue(x)}`).join(", ") : "None";
   }
   return VALUE_LABEL[String(v)] ?? String(v);
 }
 
-const labelOf = (k: string) => KEY_LABEL[k] ?? k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
+// a person's "status" is their access to the school; a request's, a student's or a school's is its status
+const labelOf = (k: string, action: string) =>
+  k === "status" ? (action.startsWith("member.") ? "Access" : "Status") : (KEY_LABEL[k] ?? k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()));
 
 export type AuditChange = { label: string; before?: string; after?: string };
 
@@ -148,7 +149,7 @@ export function auditChanges(action: string, before: unknown, after: unknown): A
   }
   const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => auditValue(b[k]) !== auditValue(a[k]));
   return keys.map((k) => ({
-    label: labelOf(k),
+    label: labelOf(k, action),
     before: k in b ? auditValue(b[k]) : undefined,
     after: k in a ? auditValue(a[k]) : undefined,
   }));

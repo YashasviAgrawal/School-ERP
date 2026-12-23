@@ -78,6 +78,7 @@ export function RequestRow({ r, staff, first, onPress }: { r: RequestView; staff
           <Text numberOfLines={1} style={[font.small, { color: c.mutedForeground, flexShrink: 1 }]}>
             {`${who} · ${ago(r.updatedAt)}`}
           </Text>
+          {!staff && r.issued?.state === "ready" ? <Chip label={t("req.issued.ready")} color={c.success} icon="download-outline" /> : null}
           {staff && r.overdue ? (
             <Chip
               label={t("req.overdue", { n: Math.max(1, Math.floor((Date.now() - Date.parse(r.raisedAt)) / 86_400_000)) })}

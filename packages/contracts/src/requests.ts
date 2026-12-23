@@ -179,6 +179,8 @@ export const RequestView = z.object({
   /** profile: what the record says now (staff only) */
   current: z.string().nullable(),
   certificate: CertificateKind.nullable(),
+  /** certificate: the one the office issued for it; "making" while its PDF is made, "cancelled" if the school withdrew it */
+  issued: z.object({ id: z.uuid(), kind: CertificateKind, number: z.string(), state: z.enum(["making", "ready", "failed", "cancelled"]) }).nullable(),
   meetingAt: IsoDateTime.nullable(),
   decidedBy: z.string().nullable(),
   decidedAt: IsoDateTime.nullable(),
