@@ -611,6 +611,47 @@ describe("homework on its own", () => {
     ]);
   });
 
+  it("carries a photo or a PDF, posted by the office, to the families", async () => {
+    const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+    const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000", "hex");
+    const pathOf = (url: string) => new URL(url).pathname + new URL(url).search;
+    const upload = async (who: string, contentType: string, bytes: Buffer, name: string) => {
+      const t = await api.post("/api/v2/uploads").set(auth(who)).send({ purpose: "homework-attachment", contentType, size: bytes.length, name });
+      expect(t.status, JSON.stringify(t.body)).toBe(201);
+      expect((await api.put(pathOf(t.body.url)).set("content-type", contentType).send(bytes)).status).toBe(201);
+      return { key: t.body.key as string, contentType, size: bytes.length, name };
+    };
+    const files = [await upload(admin, "application/pdf", PDF, "Picnic consent form.pdf"), await upload(admin, "image/png", PNG, "Route map.png")];
+    const made = await api
+      .post("/api/v2/homework")
+      .set(auth(admin))
+      .send({ kind: "note", sectionId: sections["6 A"], subjectId: null, title: "Picnic on Friday", attachments: files });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    expect(made.body.files.map((f: { name: string; contentType: string }) => [f.name, f.contentType])).toEqual([
+      ["Picnic consent form.pdf", "application/pdf"],
+      ["Route map.png", "image/png"],
+    ]);
+
+    // the family sees the note with both files, and can open them
+    const mine = await api.get("/api/v2/my/homework").set(auth(parent));
+    const note = mine.body.items.find((h: { title: string }) => h.title === "Picnic on Friday");
+    expect(note).toMatchObject({ kind: "note", subject: null, setBy: expect.any(String) });
+    expect(note.files).toHaveLength(2);
+    const got = await api.get(pathOf(note.files[0].url));
+    expect(got.status).toBe(200);
+    expect(Buffer.from(got.body).subarray(0, 5).toString()).toBe("%PDF-");
+
+    // a file from another school's folder isn't taken
+    const foreign = { key: `schools/${w.B.id}/homework-attachment/x.pdf`, contentType: "application/pdf", size: PDF.length, name: "x.pdf" };
+    const refused = await api
+      .post("/api/v2/homework")
+      .set(auth(admin))
+      .send({ kind: "note", sectionId: sections["6 A"], subjectId: null, title: "Not this", attachments: [foreign] });
+    expect(refused.status).toBe(403);
+
+    expect((await api.delete(`/api/v2/homework/${made.body.id}`).set(auth(admin))).status).toBe(200);
+  });
+
   it("is an add-on: a school without the homework module gets neither homework nor the daily log", async () => {
     for (const path of ["/api/v2/homework", "/api/v2/daily-log/review", "/api/v2/daily-log/mine"]) {
       expect((await api.get(path).set(auth(adminB))).body.error?.code, path).toBe("MODULE_DISABLED");

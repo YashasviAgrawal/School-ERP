@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { BellRing, BookMarked, Clock, Eye, NotebookPen, Paperclip, Plus, Trash2 } from "lucide-react";
+import { BellRing, BookMarked, Clock, Eye, FileText, Image as ImageIcon, Loader2, NotebookPen, Paperclip, Plus, Trash2, X } from "lucide-react";
 import {
   DIARY_DIGEST_TIMES,
   DIARY_KIND_LABEL,
@@ -33,6 +33,7 @@ import {
   toast,
 } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
+import { fileSize, uploadFile } from "@/lib/files";
 import { indiaDay } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
@@ -281,6 +282,11 @@ function SettingsDialog({ settings, onClose, onSaved }: { settings: DiarySetting
 
 /* --------------------------------------------------------------- posting */
 
+// as the app takes them: a photo, a PDF or a Word file, up to 10 MB each (the API checks both)
+const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,.docx";
+const MAX_FILES = 5;
+type Attachment = { key: string; name: string; size: number; contentType: string; preview: string | null };
+
 function PostDialog({ onClose, onPosted, digestAt }: { onClose: () => void; onPosted: () => void; digestAt: string | null }) {
   const today = indiaDay(new Date());
   const session = useSession();
@@ -296,8 +302,35 @@ function PostDialog({ onClose, onPosted, digestAt }: { onClose: () => void; onPo
   const [title, setTitle] = React.useState("");
   const [details, setDetails] = React.useState("");
   const [dueOn, setDueOn] = React.useState(addDays(today, 1));
+  const [files, setFiles] = React.useState<Attachment[]>([]);
+  const [uploading, setUploading] = React.useState(0);
+  const fileInput = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // the thumbnails are the picked photos themselves; let them go with the dialog
+  const previews = React.useRef<string[]>([]);
+  React.useEffect(() => () => previews.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
+  const addFiles = async (list: FileList | null) => {
+    if (!list?.length) return;
+    const room = MAX_FILES - files.length - uploading;
+    const picked = Array.from(list).slice(0, Math.max(room, 0));
+    if (list.length > picked.length) toast.error(`Attach up to ${MAX_FILES} files.`);
+    if (fileInput.current) fileInput.current.value = "";
+    setUploading((n) => n + picked.length);
+    for (const file of picked) {
+      try {
+        const a = await uploadFile("homework-attachment", file);
+        const preview = a.contentType.startsWith("image/") ? URL.createObjectURL(file) : null;
+        if (preview) previews.current.push(preview);
+        setFiles((fs) => [...fs, { key: a.key, name: a.name ?? file.name, size: a.size, contentType: a.contentType, preview }]);
+      } catch (x) {
+        toast.error(`${file.name}: ${x instanceof Error && !(x as { status?: number }).status ? x.message : errorMessage(x)}`);
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  };
   const subjects = options
     ? (options.subjects.get(sectionId) ?? [])
     : (structure.data?.classes.find((c) => c.id === sections.find((s) => s.id === sectionId)?.classId)?.subjects ?? []).map((s) => ({
@@ -324,6 +357,7 @@ function PostDialog({ onClose, onPosted, digestAt }: { onClose: () => void; onPo
         title,
         details: details || null,
         dueOn: kind === "homework" ? dueOn || null : null,
+        attachments: files.map(({ key, name, size, contentType }) => ({ key, name, size, contentType })),
       });
       toast.success(`${DIARY_KIND_LABEL[kind]} posted`, {
         description: digestAt ? `Families see it in the app now, and hear at ${clockLabel(digestAt)}.` : "Families see it in the app now.",
@@ -340,7 +374,7 @@ function PostDialog({ onClose, onPosted, digestAt }: { onClose: () => void; onPo
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Post to the diary</DialogTitle>
-          <DialogDescription>For one section. Teachers post from the app; photos and PDFs go up from there too.</DialogDescription>
+          <DialogDescription>For one section, with a photo or PDF if it helps. Teachers usually post from the app.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="mt-2 space-y-4">
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label="What it is">
@@ -403,13 +437,76 @@ function PostDialog({ onClose, onPosted, digestAt }: { onClose: () => void; onPo
               <Input type="date" value={dueOn} min={today} onChange={(e) => setDueOn(e.target.value)} className="sm:w-48" />
             </Field>
           )}
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <div className="text-[13px] font-medium">
+                Photos and files <span className="font-normal text-muted-foreground">· optional, up to {MAX_FILES}</span>
+              </div>
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                accept={ACCEPT}
+                className="hidden"
+                aria-label="Attach photos or files"
+                onChange={(e) => void addFiles(e.target.files)}
+              />
+              {(files.length > 0 || uploading > 0) && (
+                <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()} disabled={files.length + uploading >= MAX_FILES}>
+                  {uploading ? <Loader2 className="animate-spin" /> : <Paperclip />} Attach
+                </Button>
+              )}
+            </div>
+            {files.length === 0 && !uploading ? (
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-4 text-sm text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
+              >
+                <Paperclip className="size-4" /> Add a photo of the worksheet, a PDF or a Word file
+              </button>
+            ) : (
+              <ul className="space-y-2">
+                {files.map((f) => (
+                  <li key={f.key} className="flex items-center gap-3 rounded-xl border px-3 py-2">
+                    {f.preview ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- a local preview of the picked photo
+                      <img src={f.preview} alt="" className="size-10 shrink-0 rounded-lg border object-cover" />
+                    ) : (
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                        {f.contentType.startsWith("image/") ? <ImageIcon className="size-4" /> : <FileText className="size-4" />}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{f.name}</span>
+                      <span className="block text-xs text-muted-foreground">{fileSize(f.size)}</span>
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Remove ${f.name}`}
+                      onClick={() => setFiles((fs) => fs.filter((x) => x.key !== f.key))}
+                    >
+                      <X />
+                    </Button>
+                  </li>
+                ))}
+                {uploading > 0 && (
+                  <li className="flex items-center gap-3 rounded-xl border border-dashed px-3 py-2 text-sm text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" /> Uploading {pluralize(uploading, "file", "files")}…
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
           {wholeSection && <p className="text-sm text-muted-foreground">Goes to every family in the section, like a class teacher&apos;s note.</p>}
           {error && <Note tone="danger">{error}</Note>}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={busy}>
+            <Button type="submit" loading={busy} disabled={uploading > 0}>
               Post
             </Button>
           </DialogFooter>

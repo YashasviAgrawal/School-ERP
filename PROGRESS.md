@@ -38,6 +38,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Teacher Home: Quick actions after today, as the design orders it | ✅ | **Post to the diary** and **Write a notice** under a **Quick actions** heading right after the registers, roll call and marks (the design: pending, today's periods, quick actions), before Coming up; both buttons now have spoken names |
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
+| X | Photos and PDFs on a diary post from the admin panel | ✅ | **Post to the diary** in the admin panel takes up to 5 photos, PDFs or Word files, as the app does; the photos show as thumbnails before posting, and families open the files from the post |
 | X | Staff's own profile in the app | ✅ | **My profile** from **More**: the design's teacher profile (employee number, designation, department, joining date, qualifications, this year's classes, contact); their photo and address are theirs to change, the office sees both, each change in the audit log |
 | X | Certificate requests end with the certificate in the parent's app | ✅ | **Issue certificate** on a parent's certificate request opens the form filled in from it; issuing closes the request with the certificate, tells the parent, and the app has **Download the certificate** |
 | X | Audit log as Excel; every Excel download in the audit log | ✅ | **Excel** on the Audit log with the page's filters (up to 5,000 entries; the change field by field); each list downloaded as Excel is an entry (list, filters, file, rows); times in every Excel download on the school's clock |
@@ -45,6 +46,13 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-23 · Diary — photos and PDFs on a post from the admin panel
+
+- **Why:** the design's diary: the teacher posts "text, photo or PDF". The app could attach files; the admin panel's **Post to the diary** took text only, so the office couldn't send a circular or a scanned worksheet with a note.
+- **Admin panel:** **Photos and files** in the dialog: **Add a photo of the worksheet, a PDF or a Word file** opens the picker (several at once, up to 5); each file goes straight to the school's store with a signed link as it is picked, shows with its size (a photo with a thumbnail) and can be removed; **Post** waits for uploads to finish. The posts list already linked each file.
+- **API:** unchanged; it already took attachments (`homework-attachment`, PDF, photo or Word up to 10 MB, for anyone who may post). A new test covers the whole path: the office uploads a PDF and a photo, posts a note with them, the family's diary lists both and the PDF opens; a key in another school's folder is refused (403).
+- **Checked:** browser: the admin panel's dialog took a PDF and a photo (thumbnail shown), removed and re-attached one, posted; the diary list linked both and the PDF link served the PDF; the parent's app diary showed the note with both files; no console errors.
 
 ### 2026-12-23 · App — a member of staff's own profile, with their photo and address
 
@@ -707,7 +715,6 @@ _Newest first. Each entry: date · module · what changed._
 - A parent who signs in only on the web admin panel isn't asked to accept the notice (parents use the app); the API doesn't refuse calls before acceptance, the app holds them back.
 - Money paid beyond the year's fees shows as paid ahead; carrying it into next year and refunds are not built.
 - The diary's digest goes at the school's time in the school's time zone; a family whose phone is set to quiet hours gets it then all the same (the app's own notification settings apply). A digest only covers posts for today or earlier: homework set ahead for tomorrow goes in tomorrow's.
-- Photos and PDFs on a diary post are added in the app; the admin panel's **Post to the diary** takes text only.
 - A meeting's time is the teacher's choice; it isn't checked against the teacher's timetable or other meetings.
 - Razorpay has been exercised against a stand-in (orders, signatures, the webhook, captured payments) and the test gateway; a real account's keys, and its webhook reaching a public address, have not been tried here.
 - Receipts and reminders by WhatsApp and SMS need the school's approved templates (`fee_receipt`, `fee_reminder`, and DLT ids for SMS); here they went through the console drivers.
