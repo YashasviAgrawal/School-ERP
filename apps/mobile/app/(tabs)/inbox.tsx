@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { NotificationPage, NotificationView } from "@erp/contracts";
+import { NOTIFY_CATEGORIES, type NotificationPage, type NotificationView } from "@erp/contracts";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
@@ -26,9 +26,11 @@ const CATEGORY_ICON: Record<string, IconName> = {
   attendance: "calendar",
   fees: "wallet",
   exams: "ribbon",
+  requests: "chatbox-ellipses",
 };
 
-const KNOWN = new Set(["notice", "homework", "attendance", "fees", "exams"]);
+// every category the school sends, named in the app's language (a test checks each has its words)
+const KNOWN = new Set(Object.keys(NOTIFY_CATEGORIES));
 
 /** Everything the school has sent this person, newest first. Tapping one marks it read and opens what it's about. */
 export default function Inbox() {

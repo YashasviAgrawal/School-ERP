@@ -320,6 +320,8 @@ export const en = {
   "category.fees.hint": "Dues, reminders and receipts",
   "category.exams": "Exams and results",
   "category.exams.hint": "Date sheets, marks and report cards",
+  "category.requests": "Requests",
+  "category.requests.hint": "Leave, meetings, certificates and other requests, and their answers",
 
   // account
   "account.title": "Account",
@@ -1458,6 +1460,8 @@ export const hi: Record<Key, string> = {
   "category.fees.hint": "बकाया, याद दिलाना और रसीदें",
   "category.exams": "परीक्षा और रिज़ल्ट",
   "category.exams.hint": "डेट शीट, अंक और रिपोर्ट कार्ड",
+  "category.requests": "अनुरोध",
+  "category.requests.hint": "छुट्टी, मुलाकात, प्रमाणपत्र और दूसरे अनुरोध, और उनके जवाब",
 
   "account.title": "अकाउंट",
   "account.language": "भाषा",

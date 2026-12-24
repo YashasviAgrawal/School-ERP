@@ -215,9 +215,9 @@ describe("a section's register", () => {
     expect(closed.status).toBe(409);
     expect(closed.body.error).toMatchObject({ code: "DAY_CLOSED", message: "Attendance can't be marked on this day: Founders' Day." });
 
-    // Class 1 has no Sunday: the next one is a day off (said before "not yet")
+    // Class 1 has no Sunday: the next one is a day off (said before "not yet"); on a Friday the holiday above is that Sunday, so the one after
     let sunday = addDays(today(), 1);
-    while (new Date(`${sunday}T00:00:00Z`).getUTCDay() !== 0) sunday = addDays(sunday, 1);
+    while (new Date(`${sunday}T00:00:00Z`).getUTCDay() !== 0 || sunday === soon) sunday = addDays(sunday, 1);
     expect((await register("1 A", sunday)).body).toMatchObject({ state: "off", reason: "Sunday is not a school day" });
 
     const tomorrow = addDays(today(), 1);

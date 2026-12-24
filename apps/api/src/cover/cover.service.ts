@@ -505,8 +505,9 @@ export class CoverService {
   // Telling colleagues
   // -------------------------------------------------------------------------
 
-  private when(day: Day) {
-    return day.date === day.cal.today ? "today" : day.date === addDays(day.cal.today, 1) ? "tomorrow" : `on ${shortDay(day.date)}`;
+  /** Which day a message is about: today, tomorrow or another date. */
+  private dayOf(day: Day): "today" | "tomorrow" | "later" {
+    return day.date === day.cal.today ? "today" : day.date === addDays(day.cal.today, 1) ? "tomorrow" : "later";
   }
 
   /** "period 3, 9:30 am to 10:10 am, 6 A Mathematics" or "the 6 A register" */
@@ -553,27 +554,37 @@ export class CoverService {
 
   /** New cover: what each colleague now takes. */
   private taken(day: Day, rows: CoverRow[]): InboxItem[] {
-    const urgent = day.date === day.cal.today;
-    return [...this.grouped(day, rows)].map(([who, list]) => ({
-      userId: day.staff.get(who)!.userId,
-      category: "notice",
-      urgent,
-      title: `${urgent ? "Cover today" : `Cover ${this.when(day)}`}: ${this.headline(list.map((x) => x.slot))}`,
-      body: this.sentence(list),
-      data: { coverDate: day.date },
-    }));
+    const when = this.dayOf(day);
+    return [...this.grouped(day, rows)].map(([who, list]) => {
+      const what = this.headline(list.map((x) => x.slot));
+      return {
+        userId: day.staff.get(who)!.userId,
+        category: "notice",
+        urgent: when === "today",
+        // whole sentences, so each can be said in Hindi
+        title: when === "today" ? `Cover today: ${what}` : when === "tomorrow" ? `Cover tomorrow: ${what}` : `Cover on ${shortDay(day.date)}: ${what}`,
+        body: this.sentence(list),
+        data: { coverDate: day.date },
+      };
+    });
   }
 
   /** Cover taken away: what each colleague no longer takes (the absence called off, or given to someone else). */
   private released(day: Day, rows: CoverRow[], calledOff: boolean): InboxItem[] {
+    const when = this.dayOf(day);
     return [...this.grouped(day, rows)].map(([who, list]) => {
-      const back = calledOff ? `${list[0]!.away} is in after all. ` : "";
+      const headline = this.headline(list.map((x) => x.slot));
       const what = list.map((x) => this.words(x.slot)).join("; ");
       return {
         userId: day.staff.get(who)!.userId,
         category: "notice",
-        title: `No cover ${this.when(day)}: ${this.headline(list.map((x) => x.slot))}`,
-        body: `${back}No longer yours: ${what}.`,
+        title:
+          when === "today"
+            ? `No cover today: ${headline}`
+            : when === "tomorrow"
+              ? `No cover tomorrow: ${headline}`
+              : `No cover on ${shortDay(day.date)}: ${headline}`,
+        body: calledOff ? `${list[0]!.away} is in after all. No longer yours: ${what}.` : `No longer yours: ${what}.`,
         data: { coverDate: day.date },
       };
     });

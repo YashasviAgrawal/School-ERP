@@ -1,3 +1,4 @@
+import { NOTIFY_CATEGORIES } from "@erp/contracts";
 import { describe, expect, it } from "vitest";
 import { en, hi, type Key } from "../src/i18n/strings";
 import { translate } from "../src/i18n/translate";
@@ -19,6 +20,13 @@ describe("English and Hindi", () => {
     // names of the languages and a few loan words are the same in both
     const same = (Object.keys(en) as Key[]).filter((k) => hi[k] === en[k]);
     expect(same).toEqual(["common.language"]);
+  });
+
+  it("names every kind of alert the school sends, with its hint, in both languages", () => {
+    for (const k of Object.keys(NOTIFY_CATEGORIES)) {
+      expect(en[`category.${k}` as Key], k).toBeTruthy();
+      expect(en[`category.${k}.hint` as Key], k).toBeTruthy();
+    }
   });
 
   it("fills in placeholders, and leaves an unknown one as it is", () => {

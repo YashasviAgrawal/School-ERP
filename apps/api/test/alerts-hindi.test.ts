@@ -29,14 +29,11 @@ const ALERT_FILES: Record<string, AlertHelpers> = {
   "notices/notices.service.ts": {},
   "calendar/calendar.service.ts": {},
   "people/certificates.service.ts": {},
+  "cover/cover.service.ts": {},
 };
 
-/**
- * Files with inbox() that aren't above: the cover alerts to teachers are built
- * from small pieces ("the 6 A register and 2 periods") and stay in English for
- * now (PROGRESS, pending); the controller only reads the inbox.
- */
-const NOT_ALERTS = ["cover/cover.service.ts", "notices/notices.controller.ts"];
+/** Files with inbox() that aren't above: the controller only reads the inbox. */
+const NOT_ALERTS = ["notices/notices.controller.ts"];
 
 /**
  * Alert texts the reader can't follow, with where their sentences are. "as written":
@@ -77,6 +74,7 @@ const BY_HAND: { file: string; starts: string; sentences?: string[]; why?: strin
     ],
   },
   { file: "syllabus/lessons.service.ts", starts: "lines.join(", why: "the diary lines above" },
+  { file: "cover/cover.service.ts", starts: "this.sentence(", sentences: ["For {}: {}."] },
   {
     file: "calendar/calendar.service.ts",
     starts: "[this.when(item)",
@@ -212,6 +210,38 @@ describe("saying an alert in Hindi", () => {
     expect(sayAlert("Aarav is absent today", "en")).toBe("Aarav is absent today");
   });
 
+  it("says a teacher's cover in Hindi: the day, registers, periods and times", () => {
+    const cover = (title: string, body: string) => sayItem({ title, body, data: { coverDate: "2026-12-24" } }, "hi");
+    expect(
+      cover("Cover today: the 6 A register and 1 period", "For Teacher A: the 6 A register; period 2, 8:40 am to 9:20 am, 6 A Mathematics."),
+    ).toMatchObject({
+      title: "आज आपका कवर: 6 A का रजिस्टर और 1 पीरियड",
+      body: "Teacher A की जगह: 6 A का रजिस्टर; पीरियड 2, 8:40 am से 9:20 am तक, 6 A Mathematics।",
+    });
+    // for two colleagues away: one sentence each
+    expect(
+      cover(
+        "Cover on Mon, 28 Dec: 2 registers and 3 periods",
+        "For Farah Siddiqui: period 7, 12:55 pm to 1:35 pm, 6 B Science. For Ravi Kumar: the 7 B register.",
+      ),
+    ).toMatchObject({
+      title: "सोमवार, 28 दिसंबर को आपका कवर: 2 रजिस्टर और 3 पीरियड",
+      body: "Farah Siddiqui की जगह: पीरियड 7, 12:55 pm से 1:35 pm तक, 6 B Science। Ravi Kumar की जगह: 7 B का रजिस्टर।",
+    });
+    expect(
+      cover(
+        "No cover tomorrow: 6 A Mathematics",
+        "Teacher A is in after all. No longer yours: period 1, 8:00 am to 8:40 am, 6 A Mathematics; period 3, 9:30 am to 10:10 am, 6 B English.",
+      ),
+    ).toMatchObject({
+      title: "कल अब आपका कवर नहीं: 6 A Mathematics",
+      body: "Teacher A अब छुट्टी पर नहीं हैं। अब यह आपका नहीं: पीरियड 1, 8:00 am से 8:40 am तक, 6 A Mathematics; पीरियड 3, 9:30 am से 10:10 am तक, 6 B English।",
+    });
+    // short sentences are for the cover alert alone, and still only when what follows is ours
+    expect(sayAlert("For Diwali: bring sweets. For Teacher A: the 6 A register.", "hi")).toBe("For Diwali: bring sweets. For Teacher A: the 6 A register.");
+    expect(cover("Cover today: 6 A Art", "For Diwali: bring sweets.").body).toBe("For Diwali: bring sweets.");
+  });
+
   it("shows a school notice as written, saying only its Urgent:", () => {
     const notice = { title: "Urgent: School closed tomorrow", body: "Due to rain. Aarav is absent today", data: { noticeId: "n1" } };
     expect(sayItem(notice, "hi")).toEqual({ ...notice, title: "ज़रूरी: School closed tomorrow" });
@@ -265,6 +295,13 @@ describe("alerts reach people in their app's language", () => {
       .get("/api/v2/notifications?limit=10")
       .set({ authorization: `Bearer ${token}` });
     expect((en.body.items as { id: string; title: string }[]).find((n) => n.id === ids[0])!.title).toBe("Aarav is absent today");
+  });
+
+  it("lets a teacher choose about the parents' requests they are sent, not about their own child's fees", async () => {
+    const prefs = await client(app)
+      .get("/api/v2/notifications/prefs")
+      .set({ authorization: `Bearer ${token}` });
+    expect(prefs.body.categories.map((c: { key: string }) => c.key)).toEqual(["notice", "homework", "exams", "requests"]);
   });
 
   it("pushes to each phone in the language its app registered with", async () => {

@@ -61,6 +61,27 @@ const VALUES: [RegExp, (m: RegExpExecArray) => string | null][] = [
   [/^period (\d+)$/, (m) => `पीरियड ${m[1]}`],
   [/^period (\d+) \((.+)\)$/, (m) => `पीरियड ${m[1]} (${m[2]})`],
   [/^periods ([\d, ]+) and (\d+)$/, (m) => `पीरियड ${m[1]} और ${m[2]}`],
+  // what a colleague covers: "the 6 A register", "2 registers and 1 period", "period 3, 9:30 am to 10:10 am, 6 A Mathematics"
+  [/^the ([^;]+) register$/, (m) => `${m[1]} का रजिस्टर`],
+  [/^(\d+) registers$/, (m) => `${m[1]} रजिस्टर`],
+  [/^(\d+) periods?$/, (m) => `${m[1]} पीरियड`],
+  [
+    /^(the [^;]+ register|\d+ registers) and (\d+ periods?)$/,
+    (m) => {
+      const a = sayValue(m[1]!, 2);
+      const b = sayValue(m[2]!, 2);
+      return a && b ? `${a} और ${b}` : null;
+    },
+  ],
+  [new RegExp(`^period (\\d+), (${TIME}) to (${TIME}), ([^;]+)$`), (m) => `पीरियड ${m[1]}, ${m[2]} से ${m[3]} तक, ${m[4]}`],
+  // a list of those, each said
+  [
+    /^.+; .+$/,
+    (m) => {
+      const parts = m[0].split("; ").map((p) => sayValue(p, 2));
+      return parts.every((p) => p !== null) ? parts.join("; ") : null;
+    },
+  ],
   [/^(\d+) school days?$/, (m) => `${m[1]} स्कूल दिन`],
   [/^(\d+) days?$/, (m) => `${m[1]} दिन`],
   [/^(\d+) hours?$/, (m) => `${m[1]} घंटे`],
@@ -151,7 +172,7 @@ export function inHindi(text: string): string | null {
  * sentence (and each part between " · ") on its own, with what isn't ours (a
  * teacher's note, the school's own details) kept as written.
  */
-export function sayAlert(text: string, lang: Lang): string {
+export function sayAlert(text: string, lang: Lang, minLiteral = 8): string {
   if (lang !== "hi" || !text) return text;
   const whole = inHindi(text);
   if (whole !== null) return whole;
@@ -159,7 +180,7 @@ export function sayAlert(text: string, lang: Lang): string {
   const parts = text.split(/((?<=[.?!])\s+|\s·\s)/);
   let said = false;
   for (let i = 0; i < parts.length; i += 2) {
-    const hi = SENTENCES[parts[i]!] ?? match(parts[i]!, 0, 8);
+    const hi = SENTENCES[parts[i]!] ?? match(parts[i]!, 0, minLiteral);
     if (hi === null) continue;
     parts[i] = hi;
     said = true;
@@ -175,7 +196,9 @@ export function sayItem<T extends { title: string; body: string; data?: unknown 
   if (lang !== "hi") return n;
   const data = n.data && typeof n.data === "object" ? (n.data as Record<string, unknown>) : {};
   if (typeof data.noticeId === "string") return n.title.startsWith("Urgent: ") ? { ...n, title: `ज़रूरी: ${n.title.slice(8)}` } : n;
-  return { ...n, title: sayAlert(n.title, lang), body: sayAlert(n.body, lang) };
+  // a cover alert is the app's own words throughout ("For Farah Siddiqui: …. For Ravi Kumar: …."), so its short sentences can be said part by part
+  const short = typeof data.coverDate === "string" ? 0 : 8;
+  return { ...n, title: sayAlert(n.title, lang, short), body: sayAlert(n.body, lang, short) };
 }
 
 /** What to say in Hindi when a sentence has none: the meaning of its code, where that says enough. */

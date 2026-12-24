@@ -436,6 +436,16 @@ export const SENTENCES: Record<string, string> = {
   "Urgent: {}": "ज़रूरी: {0}",
   // a new event's title, "Sports day on Wed, 16 Dec"
   "{} on {}": "{0}, तारीख: {w1}",
+  // cover for an absent colleague (the app's "{name} की जगह")
+  "Cover today: {}": "आज आपका कवर: {0}",
+  "Cover tomorrow: {}": "कल आपका कवर: {0}",
+  "Cover on {}: {}": "{w0} को आपका कवर: {1}",
+  "No cover today: {}": "आज अब आपका कवर नहीं: {0}",
+  "No cover tomorrow: {}": "कल अब आपका कवर नहीं: {0}",
+  "No cover on {}: {}": "{w0} को अब आपका कवर नहीं: {1}",
+  "For {}: {}.": "{0} की जगह: {w1}।",
+  "No longer yours: {}.": "अब यह आपका नहीं: {w0}।",
+  "{} is in after all. No longer yours: {}.": "{0} अब छुट्टी पर नहीं हैं। अब यह आपका नहीं: {w1}।",
   "{} moved to {}": "{0} अब {w1} को",
   "{} on {}: new time": "{w1} का {0}: नया समय",
   "{} on {}: details changed": "{w1} का {0}: जानकारी बदली",

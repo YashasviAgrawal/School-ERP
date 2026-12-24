@@ -1034,9 +1034,13 @@ export class NoticesService implements OnModuleInit {
     });
   }
 
-  /** The categories this person can get: staff don't get attendance or fees about their own children unless they are parents too. */
+  /**
+   * The categories this person can get: staff don't get attendance or fees
+   * about their own children unless they are parents too; they do get parents'
+   * requests to answer.
+   */
   private categoriesFor(c: SchoolCtx): NotifyCategory[] {
-    if (c.who.audience === "staff") return ["notice", "homework", "exams"];
+    if (c.who.audience === "staff") return ["notice", "homework", "exams", "requests"];
     return Object.keys(NOTIFY_CATEGORIES) as NotifyCategory[];
   }
 
