@@ -7,6 +7,7 @@ import { OfflineBar } from "../../src/components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, Chip, Empty, Header } from "../../src/components/kit";
 import { CopyNote } from "../../src/components/offline";
+import { HelpButton } from "../../src/components/tour";
 import { Note } from "../../src/components/ui";
 import { useLocale, useT } from "../../src/i18n";
 import { classCards } from "../../src/lib/classes";
@@ -60,6 +61,7 @@ function ClassesFor({ me }: { me: Me }) {
         <Header
           title={t("classes.title")}
           subtitle={cards && cards.length > 0 ? t(cards.length === 1 ? "classes.one" : "classes.count", { n: cards.length }) : undefined}
+          right={<HelpButton topic="classes" />}
         />
         {q.error ? <Note tone="danger">{q.error}</Note> : null}
         {q.savedAt ? <CopyNote savedAt={q.savedAt} /> : null}

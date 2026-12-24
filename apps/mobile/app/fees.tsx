@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, Chip, Empty, SectionLabel, TextButton } from "../src/components/kit";
+import { HelpButton } from "../src/components/tour";
 import { BackButton, Button, Note } from "../src/components/ui";
 import { OfflineBar } from "../src/components/offline-bar";
 import { LeftNote, PastYearNote, YearPicker } from "../src/components/year-picker";
@@ -83,13 +84,16 @@ export default function FeesScreen() {
           <BackButton />
         </View>
         <OfflineBar />
-        <View style={{ gap: 4 }}>
-          <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-            {t("fees.title")}
-          </Text>
-          {d ? (
-            <Text style={[font.body, { color: c.mutedForeground }]}>{[d.student.name, d.student.section, d.session.name].filter(Boolean).join(" · ")}</Text>
-          ) : null}
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+          <View style={{ gap: 4, flex: 1 }}>
+            <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+              {t("fees.title")}
+            </Text>
+            {d ? (
+              <Text style={[font.body, { color: c.mutedForeground }]}>{[d.student.name, d.student.section, d.session.name].filter(Boolean).join(" · ")}</Text>
+            ) : null}
+          </View>
+          <HelpButton topic="fees" />
         </View>
         <YearPicker years={fy.years} value={fy.year} onChange={fy.setYear} />
         {fy.year ? <PastYearNote name={fy.child ? firstName(fy.child.name) : ""} /> : <LeftNote child={fy.child} />}

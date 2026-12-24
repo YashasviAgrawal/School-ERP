@@ -12,6 +12,7 @@ import { UpdateBanner } from "../../src/components/app-update";
 import { OfflineBar } from "../../src/components/offline-bar";
 import { SwitchSchool } from "../../src/components/switch-school";
 import { ComingUp, FamilyToday, RequestsCard, StaffToday, TeacherToday } from "../../src/components/today";
+import { HelpButton } from "../../src/components/tour";
 import { Avatar, Note, RolePill } from "../../src/components/ui";
 import { useLocale, useT, type Key, type T } from "../../src/i18n";
 import { pickChild, useChildren } from "../../src/lib/children";
@@ -89,15 +90,18 @@ function HomeFor({ me }: { me: Me }) {
 
         <OfflineBar />
         <UpdateBanner />
-        <View style={{ gap: 6 }}>
-          <Text style={[font.body, { color: c.mutedForeground }]}>{t(greetingKey())},</Text>
-          <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-            {firstName(me.user.name)}
-          </Text>
-          <View style={styles.roles}>
-            <RolePill name={me.role.name} color={me.role.color} />
-            {me.alsoHere ? <AlsoHere key={me.membershipId} other={me.alsoHere} /> : null}
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+          <View style={{ gap: 6, flex: 1 }}>
+            <Text style={[font.body, { color: c.mutedForeground }]}>{t(greetingKey())},</Text>
+            <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+              {firstName(me.user.name)}
+            </Text>
+            <View style={styles.roles}>
+              <RolePill name={me.role.name} color={me.role.color} />
+              {me.alsoHere ? <AlsoHere key={me.membershipId} other={me.alsoHere} /> : null}
+            </View>
           </View>
+          <HelpButton topic="home" />
         </View>
 
         {kind === "parent" || kind === "student" ? (

@@ -7,6 +7,7 @@ import { OfflineBar } from "../../src/components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cell, Chip, Dot, Empty, Header, TAG_COLOR, TagChip } from "../../src/components/kit";
 import { NoticeRow } from "../../src/components/notice-row";
+import { HelpButton } from "../../src/components/tour";
 import { BackButton, Button, Note, Segmented } from "../../src/components/ui";
 import { useT } from "../../src/i18n";
 import { useAgo, useWhen } from "../../src/i18n/time";
@@ -45,16 +46,19 @@ function NoticesFor({ me }: { me: Me }) {
           title={t("notices.title")}
           subtitle={view === "mine" ? t("notices.subtitle") : undefined}
           right={
-            writer ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("write.title")}
-                onPress={() => router.push("/notice/new")}
-                style={({ pressed }) => [styles.fab, { backgroundColor: c.brand, opacity: pressed ? 0.85 : 1 }]}
-              >
-                <Ionicons name="add" size={24} color={c.brandForeground} />
-              </Pressable>
-            ) : undefined
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+              <HelpButton topic="notices" />
+              {writer ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("write.title")}
+                  onPress={() => router.push("/notice/new")}
+                  style={({ pressed }) => [styles.fab, { backgroundColor: c.brand, opacity: pressed ? 0.85 : 1 }]}
+                >
+                  <Ionicons name="add" size={24} color={c.brandForeground} />
+                </Pressable>
+              ) : null}
+            </View>
           }
         />
         {writer ? (

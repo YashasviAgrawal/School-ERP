@@ -3,6 +3,7 @@ import { type BellRow, type MyTimetable, type WeekEntry, subjectColor, toMinutes
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Box, Chip, Empty } from "../components/kit";
+import { HelpButton } from "../components/tour";
 import { BackButton, Button, Note, Screen } from "../components/ui";
 import { useLocale, useT } from "../i18n";
 import { clockLabel, indiaMinutes, weekday } from "../lib/format";
@@ -31,11 +32,14 @@ export function Timetable({ studentId, tab = false }: { studentId?: string; tab?
           <BackButton />
         </View>
       )}
-      <View style={{ gap: 4 }}>
-        <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-          {d?.kind === "teacher" ? t("tt.titleTeacher") : t("tt.title")}
-        </Text>
-        {d ? <Text style={[font.body, { color: c.mutedForeground }]}>{d.title}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+        <View style={{ gap: 4, flex: 1 }}>
+          <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+            {d?.kind === "teacher" ? t("tt.titleTeacher") : t("tt.title")}
+          </Text>
+          {d ? <Text style={[font.body, { color: c.mutedForeground }]}>{d.title}</Text> : null}
+        </View>
+        <HelpButton topic="timetable" />
       </View>
 
       {q.error && !d ? (

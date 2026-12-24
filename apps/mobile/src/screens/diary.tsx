@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { FileRow } from "../components/file-row";
 import { Box, Chip, Empty, SectionLabel } from "../components/kit";
 import { ChildChips } from "../components/child-chips";
+import { HelpButton } from "../components/tour";
 import { BackButton, Button, Note } from "../components/ui";
 import { useLocale, useT } from "../i18n";
 import { api, errorMessage } from "../lib/api";
@@ -61,16 +62,19 @@ export function Diary({ studentId: linked, tab = false }: { studentId?: string; 
             <BackButton />
           </View>
         )}
-        <View style={{ gap: 4 }}>
-          <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-            {t("hw.title")}
-          </Text>
-          {d ? (
-            <Text style={[font.body, { color: c.mutedForeground }]}>
-              {d.student.name}
-              {d.student.section ? ` · ${d.student.section}` : ""}
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+          <View style={{ gap: 4, flex: 1 }}>
+            <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+              {t("hw.title")}
             </Text>
-          ) : null}
+            {d ? (
+              <Text style={[font.body, { color: c.mutedForeground }]}>
+                {d.student.name}
+                {d.student.section ? ` · ${d.student.section}` : ""}
+              </Text>
+            ) : null}
+          </View>
+          <HelpButton topic="diary" />
         </View>
         {tab ? <ChildChips kids={kids} /> : null}
 

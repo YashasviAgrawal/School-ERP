@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Box, Chip, SectionLabel } from "../src/components/kit";
+import { HelpButton } from "../src/components/tour";
 import { BackButton, Button, Note, Screen, Segmented } from "../src/components/ui";
 import { useLocale, useT } from "../src/i18n";
 import {
@@ -67,11 +68,14 @@ export default function CalendarScreen() {
       <View style={{ flexDirection: "row" }}>
         <BackButton />
       </View>
-      <View style={{ gap: 4 }}>
-        <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-          {t("calendar.title")}
-        </Text>
-        {subtitle ? <Text style={[font.body, { color: c.mutedForeground }]}>{subtitle}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+        <View style={{ gap: 4, flex: 1 }}>
+          <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+            {t("calendar.title")}
+          </Text>
+          {subtitle ? <Text style={[font.body, { color: c.mutedForeground }]}>{subtitle}</Text> : null}
+        </View>
+        <HelpButton topic="calendar" />
       </View>
 
       {q.error && !q.data ? (

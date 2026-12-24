@@ -4,6 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Box, Chip, SectionLabel } from "../src/components/kit";
+import { HelpButton } from "../src/components/tour";
 import { BackButton, Button, Note, Screen } from "../src/components/ui";
 import { LeftNote, PastYearNote, YearPicker } from "../src/components/year-picker";
 import { useLocale, useT } from "../src/i18n";
@@ -44,15 +45,18 @@ export default function AttendanceScreen() {
       <View style={{ flexDirection: "row" }}>
         <BackButton />
       </View>
-      <View style={{ gap: 4 }}>
-        <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-          {t("feature.attendance")}
-        </Text>
-        {q.data ? (
-          <Text style={[font.body, { color: c.mutedForeground }]}>
-            {q.data.student.name} · {q.data.student.section}
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+        <View style={{ gap: 4, flex: 1 }}>
+          <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+            {t("feature.attendance")}
           </Text>
-        ) : null}
+          {q.data ? (
+            <Text style={[font.body, { color: c.mutedForeground }]}>
+              {q.data.student.name} · {q.data.student.section}
+            </Text>
+          ) : null}
+        </View>
+        <HelpButton topic="attendance" />
       </View>
       <YearPicker years={fy.years} value={fy.year} onChange={pickYear} />
       {fy.year ? <PastYearNote name={fy.child ? firstName(fy.child.name) : ""} /> : <LeftNote child={fy.child} />}

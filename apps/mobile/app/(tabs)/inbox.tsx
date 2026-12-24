@@ -6,6 +6,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 import { OfflineBar } from "../../src/components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cell, Dot, Empty, Header, TextButton } from "../../src/components/kit";
+import { HelpButton } from "../../src/components/tour";
 import { BackButton, Button, Note } from "../../src/components/ui";
 import { useT, type Key } from "../../src/i18n";
 import { useAgo } from "../../src/i18n/time";
@@ -77,14 +78,17 @@ export default function Inbox() {
           title={t("inbox.title")}
           subtitle={t("inbox.subtitle")}
           right={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("inbox.settings")}
-              onPress={() => router.push("/settings/notifications")}
-              style={({ pressed }) => [styles.gear, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
-            >
-              <Ionicons name="options-outline" size={20} color={c.foreground} />
-            </Pressable>
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+              <HelpButton topic="inbox" />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("inbox.settings")}
+                onPress={() => router.push("/settings/notifications")}
+                style={({ pressed }) => [styles.gear, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <Ionicons name="options-outline" size={20} color={c.foreground} />
+              </Pressable>
+            </View>
           }
         />
         {unread > 0 ? (

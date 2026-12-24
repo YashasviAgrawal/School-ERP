@@ -5,11 +5,13 @@ import type { ColorValue } from "react-native";
 import { LockOffer } from "../../src/components/lock";
 import { PrivacyGate } from "../../src/components/privacy-notice";
 import { Offline, Splash } from "../../src/components/session-states";
+import { Tour } from "../../src/components/tour";
 import { useT } from "../../src/i18n";
-import { shownTabs } from "../../src/lib/home-features";
+import { homeKind, shownTabs } from "../../src/lib/home-features";
 import { useAppLock } from "../../src/lib/lock";
 import { usePush } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
+import { useTour, useTourStart } from "../../src/lib/tour";
 import { useUnread } from "../../src/lib/unread";
 import { useTheme } from "../../src/theme";
 
@@ -38,6 +40,8 @@ export default function TabsLayout() {
   const signedIn = state.status === "signed_in";
   const unread = useUnread(signedIn);
   const lock = useAppLock();
+  useTourStart();
+  const tour = useTour();
   // no push sign-up until a parent has accepted the privacy notice
   usePush(me && !me.privacyNeeded ? me.membershipId : null);
 
@@ -48,6 +52,10 @@ export default function TabsLayout() {
   if (me.privacyNeeded) return <PrivacyGate />;
   // then, once after signing in on this phone: lock the app with a PIN?
   if (lock.ready && !lock.rec && lock.offeredTo !== me.user.id) return <LockOffer />;
+  // then the three-screen tour, once for this kind of person on this phone
+  const kind = homeKind(me);
+  if (!tour.ready) return <Splash />;
+  if (!tour.seen[kind]) return <Tour kind={kind} />;
 
   const shown = shownTabs(me);
   // Notices and Alerts not on the bar are under More: its badge counts theirs

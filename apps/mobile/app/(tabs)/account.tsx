@@ -12,11 +12,12 @@ import { errorMessage } from "../../src/lib/api";
 import { brand } from "../../src/lib/brand";
 import { useChildren } from "../../src/lib/children";
 import { firstName } from "../../src/lib/format";
-import { type MoreLink, moreLinks } from "../../src/lib/home-features";
+import { homeKind, type MoreLink, moreLinks } from "../../src/lib/home-features";
 import { useAppLock } from "../../src/lib/lock";
 import { useOutbox } from "../../src/lib/offline";
 import { forgetPushDevice } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
+import { tour } from "../../src/lib/tour";
 import { clearUnread, useUnread } from "../../src/lib/unread";
 import { useFetch } from "../../src/lib/use-fetch";
 import { font, useTheme } from "../../src/theme";
@@ -164,6 +165,7 @@ function AccountFor({ me }: { me: Me }) {
         {me.role.audience === "parent" ? (
           <Row icon="person-add-outline" title={t("account.linkChild")} hint={t("account.linkChildHint")} onPress={() => router.push("/link-child")} divider />
         ) : null}
+        <Row icon="sparkles-outline" title={t("tour.again")} hint={t("tour.againHint")} onPress={() => void tour.again(homeKind(me))} divider />
         {me.otherMemberships > 0 ? (
           <Row icon="swap-horizontal" title={t("account.switch", { n: me.otherMemberships + 1 })} onPress={() => setSwitching(true)} divider />
         ) : null}

@@ -7,6 +7,7 @@ import { OfflineBar } from "../../src/components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, Empty, SectionLabel } from "../../src/components/kit";
 import { RequestRow } from "../../src/components/request-row";
+import { HelpButton } from "../../src/components/tour";
 import { Avatar, Button, Note, Segmented } from "../../src/components/ui";
 import { useT } from "../../src/i18n";
 import { pickChild, useChildren } from "../../src/lib/children";
@@ -49,11 +50,14 @@ function Page({
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.brand} colors={[c.brand]} />}
       >
         <OfflineBar />
-        <View style={{ gap: 4 }}>
-          <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-            {title}
-          </Text>
-          <Text style={[font.body, { color: c.mutedForeground }]}>{hint}</Text>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+          <View style={{ gap: 4, flex: 1 }}>
+            <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+              {title}
+            </Text>
+            <Text style={[font.body, { color: c.mutedForeground }]}>{hint}</Text>
+          </View>
+          <HelpButton topic="requests" />
         </View>
         {children}
       </ScrollView>
