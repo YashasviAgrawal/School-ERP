@@ -308,6 +308,12 @@ export const SENTENCES: Record<string, string> = {
   "This event is in an earlier year and can't be changed.": "यह कार्यक्रम पिछले साल का है और बदला नहीं जा सकता।",
   "This event is in an earlier year and can't be removed.": "यह कार्यक्रम पिछले साल का है और हटाया नहीं जा सकता।",
 
+  // a submit sent again (Idempotency-Key)
+  "The Idempotency-Key header must be 8 to 200 letters, digits, dots, colons, dashes or underscores.":
+    "Idempotency-Key हेडर में 8 से 200 अक्षर, अंक, बिंदु, कोलन, डैश या अंडरस्कोर होने चाहिए।",
+  "This key was already used for a different request. Send it again as a new one.": "यह कुंजी किसी दूसरे अनुरोध के लिए इस्तेमाल हो चुकी है। इसे नए सिरे से भेजें।",
+  "This is still being saved. Wait a moment, then check before sending it again.": "यह अभी सेव हो रहा है। थोड़ा रुकें, फिर दोबारा भेजने से पहले देख लें।",
+
   // ---------------------------------------------------------------------------
   // Alerts: the title and body of each inbox item, and its push (sayAlert)
   // ---------------------------------------------------------------------------

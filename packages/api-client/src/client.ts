@@ -37,6 +37,13 @@ export type ClientOptions = {
   headers?: Record<string, string>;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /**
+   * Give each write an Idempotency-Key, and send the same key when the same
+   * write is sent again after an answer that never came (no signal, a
+   * timeout) or "still being saved": the server saves it once. After any
+   * other answer the next write, even an identical one, is a new one.
+   */
+  idempotentWrites?: boolean;
 };
 
 export type RequestOptions<T> = {
@@ -49,9 +56,25 @@ export type RequestOptions<T> = {
   headers?: Record<string, string>;
   /** don't try a token refresh on 401 (the sign-in steps themselves) */
   skipRefresh?: boolean;
+  /** this write's Idempotency-Key, when the caller keeps it (an outbox, across launches) */
+  idempotencyKey?: string;
 };
 
 const PREFIX = "/api/v2";
+
+/** Sign-in and session calls: tokens and cookies, never answered from a kept copy. */
+const SESSION_CALL = /^\/(platform\/)?auth\//;
+/** The server's answer to a write sent again while the first is still being saved. */
+const STILL_SAVING = "REQUEST_IN_PROGRESS";
+
+/** A new Idempotency-Key: 32 random hex digits. */
+export function newIdempotencyKey() {
+  const bytes = new Uint8Array(16);
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c?.getRandomValues) c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return "k-" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 /** The sign-in steps: a 401 there means wrong details, not an expired token. */
 const SIGN_IN_STEP = /^\/(platform\/)?auth\/(password|otp\/request|otp\/verify|student|select|refresh|sign-in|sign-out)$/;
@@ -59,6 +82,8 @@ const SIGN_IN_STEP = /^\/(platform\/)?auth\/(password|otp\/request|otp\/verify|s
 export function createApiClient(opts: ClientOptions) {
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
   let refreshing: Promise<boolean> | null = null;
+  /** writes sent whose answer never came, by what was sent: their keys, for sending them again */
+  const unanswered = new Map<string, string>();
 
   const refreshOnce = () => {
     if (!opts.refresh) return Promise.resolve(false);
@@ -78,11 +103,27 @@ export function createApiClient(opts: ClientOptions) {
     return `${opts.baseUrl.replace(/\/$/, "")}${PREFIX}${path.startsWith("/") ? path : `/${path}`}${qs ? `?${qs}` : ""}`;
   }
 
+  const isFormBody = (body: unknown) => typeof FormData !== "undefined" && body instanceof FormData;
+  const writeOf = (method: string, path: string, body: unknown, query?: RequestOptions<unknown>["query"]) =>
+    `${method} ${url(path, query)} ${JSON.stringify(body ?? null)}`;
+
+  /** The key an identical write sends now: the unanswered one's, else a new one (kept until the server answers). */
+  function keyFor(method: string, path: string, body: unknown, query?: RequestOptions<unknown>["query"]) {
+    const write = writeOf(method, path, body, query);
+    let key = unanswered.get(write);
+    if (!key) {
+      key = newIdempotencyKey();
+      unanswered.set(write, key);
+      if (unanswered.size > 50) unanswered.delete(unanswered.keys().next().value!);
+    }
+    return key;
+  }
+
   async function send(path: string, o: RequestOptions<unknown>) {
     const headers: Record<string, string> = { Accept: "application/json", ...opts.headers, ...o.headers };
     const token = await opts.getAccessToken?.();
     if (token) headers.Authorization = `Bearer ${token}`;
-    const isForm = typeof FormData !== "undefined" && o.body instanceof FormData;
+    const isForm = isFormBody(o.body);
     if (o.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
     const timeout = AbortSignal.timeout(opts.timeoutMs ?? 20_000);
     const signal = o.signal ? AbortSignal.any([o.signal, timeout]) : timeout;
@@ -100,10 +141,15 @@ export function createApiClient(opts: ClientOptions) {
     }
   }
 
-  async function request<T = unknown>(path: string, o: RequestOptions<T> = {}): Promise<T> {
+  async function request<T = unknown>(path: string, given: RequestOptions<T> = {}): Promise<T> {
+    const method = given.method ?? (given.body === undefined ? "GET" : "POST");
+    // a write is saved once: an unanswered one sent again carries the same key
+    const keyed = method !== "GET" && !SESSION_CALL.test(path) && !isFormBody(given.body) && (given.idempotencyKey || opts.idempotentWrites);
+    const write = keyed ? writeOf(method, path, given.body, given.query) : null;
+    const key = keyed ? (given.idempotencyKey ?? keyFor(method, path, given.body, given.query)) : null;
+    const o = key ? { ...given, headers: { ...given.headers, "Idempotency-Key": key } } : given;
     const sentWith = await opts.getAccessToken?.();
     let res = await send(path, o);
-    const method = o.method ?? (o.body === undefined ? "GET" : "POST");
     const signInStep = method === "POST" && SIGN_IN_STEP.test(path);
     if (res.status === 401 && opts.refresh && !o.skipRefresh && !signInStep) {
       // a renewal landed while this call was on its way: try the new token before renewing again (each renewal rotates the refresh token)
@@ -116,8 +162,11 @@ export function createApiClient(opts: ClientOptions) {
     }
     const text = await res.text();
     const json: unknown = text ? safeJson(text) : undefined;
+    const answer = res.ok ? null : ApiErrorBody.safeParse(json);
+    // answered: the next write is a new one (unless the first is still being saved)
+    if (write && unanswered.get(write) === key && !(answer?.success && answer.data.error.code === STILL_SAVING)) unanswered.delete(write);
     if (!res.ok) {
-      const parsed = ApiErrorBody.safeParse(json);
+      const parsed = answer!;
       if (parsed.success) {
         const e = parsed.data.error;
         throw new ApiError(res.status, e.code, e.message, e.details, e.requestId ?? res.headers.get("x-request-id") ?? undefined);
@@ -129,6 +178,7 @@ export function createApiClient(opts: ClientOptions) {
 
   return {
     request,
+    keyFor,
     get: <T>(path: string, o: Omit<RequestOptions<T>, "method" | "body"> = {}) => request<T>(path, { ...o, method: "GET" }),
     post: <T>(path: string, body?: unknown, o: Omit<RequestOptions<T>, "method" | "body"> = {}) =>
       request<T>(path, { ...o, method: "POST", body: body ?? {} }),

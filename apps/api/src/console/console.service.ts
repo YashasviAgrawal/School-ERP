@@ -822,7 +822,8 @@ export class ConsoleService {
   async findPeople(v: Visit, q: string): Promise<SchoolPerson[]> {
     const digits = q.replace(/\D/g, "");
     const or: Prisma.UserWhereInput[] = [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }];
-    if (digits.length >= 4) or.push({ phone: { contains: digits.slice(-10) } });
+    // a number only when it reads as one (as the staff search does): an email with digits in it isn't a phone
+    if (/^[\d\s+()-]+$/.test(q) && digits.length >= 4) or.push({ phone: { contains: digits.slice(-10) } });
     const rows = await this.db.school(v.schoolId, (tx) =>
       tx.membership.findMany({
         where: { schoolId: v.schoolId, role: { audience: "staff" }, user: { OR: or } },

@@ -6,6 +6,7 @@ import type { Redis } from "ioredis";
 import { LoggerModule } from "nestjs-pino";
 import { env } from "./config/env";
 import { ErrorFilter } from "./common/error.filter";
+import { IdempotencyInterceptor } from "./common/idempotency";
 import { ExportLogInterceptor } from "./common/export-log";
 import { RedisThrottlerStorage } from "./common/throttler.storage";
 import { REDIS, RedisModule } from "./common/redis.module";
@@ -100,6 +101,8 @@ import { DashboardModule } from "./school/dashboard.controller";
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useExisting: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: ExportLogInterceptor },
+    // a submit sent again with its Idempotency-Key gets the first answer, not a second save
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
 })
 export class AppModule {}

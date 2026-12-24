@@ -8,6 +8,7 @@ import {
   createOutbox,
   isFamily,
   type Kv,
+  type OutboxItem,
   offlineRegister,
   offlineToday,
   opensOffline,
@@ -168,6 +169,33 @@ describe("the outbox", () => {
     expect(told).toHaveBeenCalledTimes(2);
     expect(second.mine(A)).toEqual([]);
     expect(kv.data.has("outbox")).toBe(false);
+  });
+
+  it("sends a save with the same key every time, across a restart, so the school saves it once", async () => {
+    const kv = memoryKv();
+    const keys: (string | undefined)[] = [];
+    let up = false;
+    const send = async (item: OutboxItem) => {
+      keys.push(item.key);
+      if (!up) throw new ApiError(0, "NETWORK", "offline");
+    };
+    // the screen's own attempt had a key: the outbox keeps it
+    const first = createOutbox(kv, send, undefined, (item) => `k-screen-${item.path.slice(-10)}`);
+    await first.put({ ...reg(S1, "2026-12-23"), body: { marks: [] } });
+    expect(await first.flush(A)).toBe("offline");
+    expect(await first.flush(A)).toBe("offline");
+    up = true;
+    const second = createOutbox(kv, send);
+    expect(await second.flush(A)).toBe("sent");
+    expect(keys).toEqual(["k-screen-2026-12-23", "k-screen-2026-12-23", "k-screen-2026-12-23"]);
+
+    // a newer save to the same place is a new save, with its own key
+    const box = createOutbox(memoryKv(), send);
+    const a1 = await box.put({ ...reg(S1, "2026-12-24"), body: { marks: [] } });
+    const a2 = await box.put({ ...reg(S1, "2026-12-24"), body: { marks: [{ studentId: S2, status: "absent" }] } });
+    expect(a1.key).toMatch(/^k-[0-9a-f]{32}$/);
+    expect(a2.key).toMatch(/^k-[0-9a-f]{32}$/);
+    expect(a2.key).not.toBe(a1.key);
   });
 
   it("keeps a refused save with the school's reason, sends the rest, and can try it again or drop it", async () => {

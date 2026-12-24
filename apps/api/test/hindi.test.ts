@@ -46,6 +46,7 @@ const APP_FACING = [
   "calendar/calendar.service.ts",
   "common/errors.ts",
   "common/zod.pipe.ts",
+  "common/idempotency.ts",
   "app-releases/app-releases.controller.ts",
   "app-releases/app-releases.service.ts",
 ];

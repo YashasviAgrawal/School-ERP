@@ -97,3 +97,71 @@ describe("api client", () => {
     await expect(api.health()).resolves.toMatchObject({ status: "ok" });
   });
 });
+
+describe("writes saved once (Idempotency-Key)", () => {
+  const keyOf = (fetch: ReturnType<typeof vi.fn>, call: number) =>
+    ((fetch.mock.calls[call] as unknown as [string, RequestInit])[1].headers as Record<string, string>)["Idempotency-Key"];
+  const offline = () => Promise.reject(new TypeError("Network request failed"));
+
+  it("sends the same key when an unanswered write is sent again, and a new one after an answer", async () => {
+    let up = false;
+    const fetch = vi.fn(async () => (up ? json(201, { id: "r1" }) : offline()));
+    const api = createApiClient({ baseUrl: "", fetch, idempotentWrites: true });
+    await expect(api.post("/my/requests", { kind: "leave" })).rejects.toMatchObject({ code: "NETWORK" });
+    up = true;
+    await api.post("/my/requests", { kind: "leave" });
+    expect(keyOf(fetch, 0)).toMatch(/^k-[0-9a-f]{32}$/);
+    expect(keyOf(fetch, 1)).toBe(keyOf(fetch, 0));
+    // answered: the same write again is a new one
+    await api.post("/my/requests", { kind: "leave" });
+    expect(keyOf(fetch, 2)).not.toBe(keyOf(fetch, 1));
+  });
+
+  it("keeps the key while the first is still being saved, and drops it after a refusal", async () => {
+    const answers = [
+      json(409, { error: { code: "REQUEST_IN_PROGRESS", message: "This is still being saved." } }),
+      json(422, { error: { code: "VALIDATION_FAILED", message: "Choose a date." } }),
+      json(200, {}),
+    ];
+    const fetch = vi.fn(async () => answers.shift()!);
+    const api = createApiClient({ baseUrl: "", fetch, idempotentWrites: true });
+    await api.put("/attendance/registers/s1/2026-07-01", { marks: [] }).catch(() => undefined);
+    await api.put("/attendance/registers/s1/2026-07-01", { marks: [] }).catch(() => undefined);
+    await api.put("/attendance/registers/s1/2026-07-01", { marks: [] });
+    expect(keyOf(fetch, 1)).toBe(keyOf(fetch, 0));
+    expect(keyOf(fetch, 2)).not.toBe(keyOf(fetch, 1));
+  });
+
+  it("gives a different write its own key, and keeps the key through a token refresh", async () => {
+    let token = "old";
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      (init?.headers as Record<string, string>).Authorization === "Bearer new" ? json(200, {}) : json(401, { error: { code: "UNAUTHENTICATED", message: "Sign in" } }),
+    );
+    const api = createApiClient({ baseUrl: "", fetch, idempotentWrites: true, getAccessToken: () => token, refresh: async () => ((token = "new"), true) });
+    await api.post("/homework", { title: "Maths" });
+    expect(keyOf(fetch, 1)).toBe(keyOf(fetch, 0));
+    await api.post("/homework", { title: "Science" });
+    expect(keyOf(fetch, 2)).not.toBe(keyOf(fetch, 1));
+  });
+
+  it("uses the caller's key, and the unanswered write's key through keyFor", async () => {
+    const fetch = vi.fn(offline);
+    const api = createApiClient({ baseUrl: "", fetch, idempotentWrites: true });
+    await api.put("/marks/sheets/m1", { rows: [1] }).catch(() => undefined);
+    // an outbox keeps the key the screen's own attempt used
+    expect(api.keyFor("PUT", "/marks/sheets/m1", { rows: [1] })).toBe(keyOf(fetch, 0));
+    await api.put("/marks/sheets/m1", { rows: [1] }, { idempotencyKey: "k-kept-by-the-outbox" }).catch(() => undefined);
+    expect(keyOf(fetch, 1)).toBe("k-kept-by-the-outbox");
+  });
+
+  it("leaves reads, sign-in, uploads and clients that don't ask without a key", async () => {
+    const fetch = vi.fn(async () => json(200, {}));
+    const api = createApiClient({ baseUrl: "", fetch, idempotentWrites: true });
+    await api.get("/my/requests");
+    await api.post("/auth/otp/request", { phone: "+919810000006" });
+    await api.post("/auth/switch", { membershipId: "m1" });
+    await api.post("/uploads/u1", new FormData());
+    await createApiClient({ baseUrl: "", fetch }).post("/homework", { title: "Maths" });
+    for (let i = 0; i < 5; i++) expect(keyOf(fetch, i)).toBeUndefined();
+  });
+});

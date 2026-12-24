@@ -126,6 +126,8 @@ export function createSession(o: SessionOptions) {
     baseUrl: o.baseUrl,
     headers,
     fetch: o.fetch,
+    // a save sent again after the signal dropped is saved once (the design: submit actions take an idempotency key)
+    idempotentWrites: true,
     getAccessToken: () => accessToken,
     refresh: () => renew().catch(() => false),
   });

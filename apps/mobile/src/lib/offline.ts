@@ -10,7 +10,13 @@ import { useSession } from "./session";
 export const copies = createCopies(deviceKv);
 
 /** Saves that couldn't reach the school yet: sent as they were made, when the phone is back online. */
-export const outbox = createOutbox(deviceKv, (item) => api.put(item.path, item.body));
+export const outbox = createOutbox(
+  deviceKv,
+  (item) => api.put(item.path, item.body, { idempotencyKey: item.key }),
+  undefined,
+  // the key of the screen's own attempt, so a save that reached the school before the signal dropped isn't done twice
+  (item) => api.keyFor("PUT", item.path, item.body),
+);
 
 /** The signed-in membership: copies and saves belong to it. */
 export function owner() {

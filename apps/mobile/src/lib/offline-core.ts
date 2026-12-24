@@ -1,4 +1,4 @@
-import { ApiError } from "@erp/api-client";
+import { ApiError, newIdempotencyKey } from "@erp/api-client";
 import type { AttendanceToday, MarkSheetView, Me, PeriodRoll, Register, SavePeriodRoll, SaveRegister } from "@erp/contracts";
 
 /**
@@ -114,6 +114,8 @@ export type OutboxItem = {
   status: "waiting" | "failed";
   /** why the school refused it */
   error: string | null;
+  /** its Idempotency-Key, kept across launches: however often it is sent, the school saves it once */
+  key?: string;
 };
 
 export type OutboxState = { ready: boolean; items: OutboxItem[]; sending: boolean };
@@ -125,7 +127,13 @@ export type FlushResult = "sent" | "offline" | "busy";
  * was closed, the sheet locked) is kept with the school's reason until the
  * teacher looks at it.
  */
-export function createOutbox(kv: Kv, send: (item: OutboxItem) => Promise<unknown>, now = () => new Date()) {
+export function createOutbox(
+  kv: Kv,
+  send: (item: OutboxItem) => Promise<unknown>,
+  now = () => new Date(),
+  /** the key a save is sent with: the one the screen's own attempt used, when it had one */
+  keyOf: (item: Pick<OutboxItem, "path" | "body">) => string = () => newIdempotencyKey(),
+) {
   const KEY = "outbox";
   let state: OutboxState = { ready: false, items: [], sending: false };
   let loading: Promise<void> | null = null;
@@ -163,9 +171,9 @@ export function createOutbox(kv: Kv, send: (item: OutboxItem) => Promise<unknown
     mine: (owner: string | null | undefined) => (owner ? state.items.filter((i) => i.owner === owner) : []),
     find: (owner: string | null | undefined, path: string) => (owner ? (state.items.find((i) => same(i, { owner, path })) ?? null) : null),
 
-    async put(item: Omit<OutboxItem, "savedAt" | "status" | "error">) {
+    async put(item: Omit<OutboxItem, "savedAt" | "status" | "error" | "key">) {
       await load();
-      const next: OutboxItem = { ...item, savedAt: now().toISOString(), status: "waiting", error: null };
+      const next: OutboxItem = { ...item, savedAt: now().toISOString(), status: "waiting", error: null, key: keyOf(item) };
       set({ items: [...state.items.filter((i) => !same(i, item)), next] });
       await persist();
       return next;
