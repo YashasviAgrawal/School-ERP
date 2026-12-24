@@ -11,11 +11,13 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { DraftNote } from "../src/components/draft";
 import { SectionLabel } from "../src/components/kit";
 import { rangeWords } from "../src/components/request-row";
 import { BackButton, Button, Field, Note, Screen } from "../src/components/ui";
 import { useLocale, useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
+import { useDraft } from "../src/lib/drafts";
 import { dayParts, firstName, indiaDate } from "../src/lib/format";
 import { KIND_HINT, KIND_ICON, KIND_KEY, clampDays, leaveStarts, leaveTo, newClientKey, parseDob } from "../src/lib/requests";
 import { useFetch } from "../src/lib/use-fetch";
@@ -26,10 +28,25 @@ const FIELDS: CorrectionField[] = ["name", "dateOfBirth", "gender", "bloodGroup"
 const GENDERS = ["male", "female", "other"] as const;
 const DAY_W = 58;
 
+/** What a request's draft keeps, with the request's id for a send that may already have gone through. */
+type RequestDraft = {
+  kind: RequestKind;
+  from: string;
+  days: number;
+  details: string;
+  cert: CertificateKind;
+  field: CorrectionField;
+  value: string;
+  key: string;
+};
+
 /**
  * A parent's request for one child: leave (the first day and how many),
  * a meeting with the class teacher, a question, a certificate, or a detail
  * on the child's record put right. It says who it goes to before it is sent.
+ * What is typed is kept on the phone as a draft until it is sent, with the
+ * request's id, so a send that went through just before the app closed
+ * can't make a second request.
  */
 export default function NewRequestScreen() {
   const params = useLocalSearchParams<{ studentId: string; kind?: string }>();
@@ -52,6 +69,44 @@ export default function NewRequestScreen() {
   const key = useRef(newClientKey());
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const starts = leaveStarts(today);
+
+  // the draft on the phone for this child, unless the form opened on another kind
+  const drafted = useDraft<RequestDraft>(params.studentId ? `request:${params.studentId}` : null);
+  const [took, setTook] = useState(false);
+  const [back, setBack] = useState<{ savedAt: string; json: string } | null>(null);
+  if (drafted.ready && !took) {
+    setTook(true);
+    const x = drafted.found?.data;
+    if (x && (!params.kind || params.kind === x.kind)) {
+      setKind(x.kind);
+      setFrom(starts.includes(x.from) ? x.from : today);
+      setDays(clampDays(x.days));
+      setDetails(x.details);
+      setCert(x.cert);
+      setField(x.field);
+      setValue(x.value);
+      key.current = x.key;
+      setBack({ savedAt: drafted.found!.savedAt, json: JSON.stringify(x) });
+    }
+  }
+  const typed = Boolean(details.trim() || value.trim());
+  const keepDraft = drafted.save;
+  useEffect(() => {
+    if (!took) return;
+    const data: RequestDraft | null = typed && kind ? { kind, from, days, details, cert, field, value, key: key.current } : null;
+    if (data && back && JSON.stringify(data) === back.json) return;
+    keepDraft(data);
+  }, [took, typed, kind, from, days, details, cert, field, value, back, keepDraft]);
+
+  const discard = () => {
+    drafted.drop();
+    setBack(null);
+    setDetails("");
+    setValue("");
+    setFrom(today);
+    setDays(1);
+    key.current = newClientKey();
+  };
 
   // the one kind the school takes needs no choosing
   useEffect(() => {
@@ -92,6 +147,7 @@ export default function NewRequestScreen() {
     setBusy(true);
     try {
       const r = await api.post<RequestView>("/my/requests", body);
+      drafted.drop();
       key.current = newClientKey();
       router.replace({ pathname: "/request/[id]", params: { id: r.id, sent: "1" } });
     } catch (e) {
@@ -112,6 +168,7 @@ export default function NewRequestScreen() {
             </View>
           ) : null}
           <Button label={t("req.form.send")} icon="send" busy={busy} onPress={() => void send()} />
+          {typed ? <Text style={[font.small, { color: c.mutedForeground, textAlign: "center" }]}>{t("draft.kept")}</Text> : null}
         </View>
       </View>
     ) : null;
@@ -157,6 +214,7 @@ export default function NewRequestScreen() {
         <Note tone="info">{t("req.form.noClass", { name })}</Note>
       ) : (
         <>
+          {back ? <DraftNote savedAt={back.savedAt} onDiscard={discard} /> : null}
           <View style={{ gap: 10 }}>
             <SectionLabel>{t("req.form.what")}</SectionLabel>
             <View style={{ gap: 8 }} accessibilityRole="radiogroup">

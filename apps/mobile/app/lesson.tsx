@@ -1,13 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { type AttachFile, type FileRef, type LessonForm, type LessonView, subjectColor } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { DraftNote } from "../src/components/draft";
 import { HomeworkFields } from "../src/components/homework-fields";
 import { Box, Chip, SectionLabel, TextButton } from "../src/components/kit";
 import { BackButton, Button, Field, Note, Screen } from "../src/components/ui";
 import { useLocale, useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
+import { useDraft } from "../src/lib/drafts";
 import { dayTitle, shortDay } from "../src/lib/format";
 import { type LessonDraft, type TopicMark, draftFrom, dueOptions, isDirty, lessonBody, lessonProblem, nextMark, openChapters } from "../src/lib/lessons";
 import { type PickedFile, UploadError, uploadFile } from "../src/lib/upload";
@@ -19,8 +21,12 @@ import { font, useTheme } from "../src/theme";
  * finished), a note for the principal, and homework with a due day and
  * files. Homework set today reaches the section's families in the app.
  * Saving again changes the log; a period logged by another teacher is
- * read-only.
+ * read-only. What is ticked and typed is kept on the phone as a draft until
+ * it is saved, unless the log was changed at school meanwhile.
  */
+/** What a period's draft keeps: the ticks and words, the log as it was (to tell if it changed since), and how many files were picked (they aren't kept). */
+type LogDraft = { draft: LessonDraft; base: string; files: number };
+
 export default function LessonScreen() {
   const p = useLocalSearchParams<{ sectionId: string; subjectId?: string; date: string; periodNo?: string }>();
   const t = useT();
@@ -60,6 +66,28 @@ export default function LessonScreen() {
     }
   }
 
+  // the draft on the phone, brought back over the log only if the log is as it was then
+  const drafted = useDraft<LogDraft>(p.sectionId && p.date ? `lesson:${p.date}:${p.sectionId}:${p.subjectId ?? ""}:${p.periodNo ?? ""}` : null);
+  const [took, setTook] = useState(false);
+  const [back, setBack] = useState<{ savedAt: string; files: number; json: string } | null>(null);
+  if (drafted.ready && !took && form && base) {
+    setTook(true);
+    const d = drafted.found;
+    if (d && form.canLog && d.data.base === JSON.stringify(base)) {
+      setDraft(d.data.draft);
+      setOpen(openChapters(form, d.data.draft.marks));
+      setBack({ savedAt: d.savedAt, files: d.data.files, json: JSON.stringify(d.data) });
+    } else if (d) drafted.drop();
+  }
+  const keepDraft = drafted.save;
+  const canLog = Boolean(form?.canLog);
+  useEffect(() => {
+    if (!took || !draft || !base || !canLog) return;
+    const data: LogDraft | null = isDirty(draft, base) ? { draft, base: JSON.stringify(base), files: added.length } : null;
+    if (data && back && JSON.stringify(data) === back.json) return;
+    keepDraft(data);
+  }, [took, draft, base, canLog, added.length, back, keepDraft]);
+
   const edit = (patch: Partial<LessonDraft>) => {
     setSaved(null);
     setError(null);
@@ -78,6 +106,8 @@ export default function LessonScreen() {
       const files = draft.homework ? [...kept.map((f) => ({ fileId: f.id })), ...uploads] : [];
       const body = lessonBody(form, draft, files);
       const log = form.log ? await api.put<LessonView>(`/daily-log/${form.log.id}`, body) : await api.post<LessonView>("/daily-log", body);
+      drafted.drop();
+      setBack(null);
       setSaved(log.homework ? "homework" : "plain");
       setAdded([]);
       setKept(log.homework?.files ?? []);
@@ -143,6 +173,17 @@ export default function LessonScreen() {
           {readOnly ? <Note tone="info">{form.log ? t("lesson.readOnly", { name: form.log.teacher }) : t("lesson.cantLog")}</Note> : null}
           {saved && !dirty ? <Note tone="success">{t(saved === "homework" ? "lesson.savedHomework" : "lesson.saved")}</Note> : null}
           {error ? <Note tone="danger">{error}</Note> : null}
+          {back && dirty ? (
+            <DraftNote
+              savedAt={back.savedAt}
+              files={back.files}
+              onDiscard={() => {
+                drafted.drop();
+                setBack(null);
+                setDraft(base);
+              }}
+            />
+          ) : null}
 
           {form.chapters.length === 0 ? (
             <Note tone="info">{t("lesson.noSyllabus")}</Note>

@@ -1,13 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { type MarkSheetView, type SheetRow, fmtMarks } from "@erp/contracts";
+import { type MarkSheetView, type SheetDraft, type SheetRow, fmtMarks, mergeTyped, sheetDraft } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
-import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Box, Chip, Empty } from "../../src/components/kit";
+import { DraftNote } from "../../src/components/draft";
 import { CopyNote, SaveOnPhone } from "../../src/components/offline";
 import { BackButton, Button, Field, Note, Screen, type TextInputHandle } from "../../src/components/ui";
 import { type Key, useLocale, useT } from "../../src/i18n";
 import { api, errorMessage } from "../../src/lib/api";
+import { useDraft } from "../../src/lib/drafts";
 import { dayTitle, formatWhen, indiaDate, shortDay } from "../../src/lib/format";
 import { type BoxProblem, SHEET_STATUS, TEST_RELEASE, entriesOf, problemOf, sheetFigures, shownMark } from "../../src/lib/marks";
 import { outbox, owner, useOutboxItem, useWhenSent } from "../../src/lib/offline";
@@ -44,6 +46,8 @@ const onPhone = (d: Done) => d === "phone" || d === "phoneSubmit";
  * the teacher's send, a check, or the office publishing them sends them to
  * families. With no signal the sheet opens from the copy on the phone, and
  * a save (or a send for checking) waits there until it is back online.
+ * Marks typed and not saved are kept on the phone as a draft: they come
+ * back when the sheet opens again, except where the school's mark changed.
  */
 export default function MarkSheetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -77,13 +81,37 @@ export default function MarkSheetScreen() {
     if (!texts || !dirtyAgainst(texts, seen)) setTexts(textsOf(shown));
   }
 
+  // the draft on the phone, over the sheet as it is now, once both are here
+  const drafted = useDraft<SheetDraft>(`marks:${id}`);
+  const [took, setTook] = useState(false);
+  const [back, setBack] = useState<{ savedAt: string; skipped: number; json: string } | null>(null);
+  if (drafted.ready && !took && shown && texts) {
+    setTook(true);
+    const d = drafted.found;
+    const merged = d && shown.can.edit ? mergeTyped(d.data, textsOf(shown)) : null;
+    if (d && merged && merged.kept > 0) {
+      setTexts(merged.texts);
+      setBack({ savedAt: d.savedAt, skipped: merged.skipped, json: JSON.stringify(sheetDraft(textsOf(shown), merged.texts)) });
+    } else if (d) drafted.drop();
+  }
+
   const v = shown;
   const dirty = Boolean(v && texts && dirtyAgainst(texts, v));
+  const keepDraft = drafted.save;
+  const editable = Boolean(v?.can.edit);
+  useEffect(() => {
+    if (!took || !v || !texts || !editable) return;
+    const data = sheetDraft(textsOf(v), texts);
+    if (data && back && JSON.stringify(data) === back.json) return;
+    keepDraft(data);
+  }, [took, v, texts, editable, back, keepDraft]);
   const ordered = v && texts ? v.rows.map((r) => texts[r.student.id] ?? "") : [];
   const figures = sheetFigures(ordered, v?.paper.passMarks ?? null);
   const problems = v ? ordered.filter((x) => problemOf(x, v.paper.maxMarks)).length : 0;
 
   const accept = (next: MarkSheetView, what: Done) => {
+    drafted.drop();
+    setBack(null);
     setTexts(textsOf(next));
     setSeen(next);
     q.setData(next);
@@ -344,6 +372,17 @@ export default function MarkSheetScreen() {
           {queued && !(done && onPhone(done)) ? <SaveOnPhone item={queued} onDiscarded={q.reload} /> : null}
           {done && !dirty && !doneBelow ? <Note tone={onPhone(done) ? "warning" : "success"}>{t(DONE[done])}</Note> : null}
           {error ? <Note tone="danger">{error}</Note> : null}
+          {back && dirty ? (
+            <DraftNote
+              savedAt={back.savedAt}
+              skipped={back.skipped}
+              onDiscard={() => {
+                drafted.drop();
+                setBack(null);
+                if (v) setTexts(textsOf(v));
+              }}
+            />
+          ) : null}
 
           {v.rows.length === 0 ? (
             <Box>

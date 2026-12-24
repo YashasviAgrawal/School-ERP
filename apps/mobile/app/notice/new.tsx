@@ -11,19 +11,34 @@ import {
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { DraftNote } from "../../src/components/draft";
 import { Box, Header, SectionLabel, TAG_COLOR, Toggle as OnOff } from "../../src/components/kit";
 import { BackButton, Button, Field, Note, Screen, Segmented } from "../../src/components/ui";
 import { useT, type Key } from "../../src/i18n";
 import { api, errorMessage } from "../../src/lib/api";
+import { useDraft } from "../../src/lib/drafts";
 import { useSession } from "../../src/lib/session";
 import { font, useTheme } from "../../src/theme";
+
+/** What a notice's draft keeps. */
+type NoticeDraft = {
+  to: NoticeTo[];
+  pick: "all" | "pick";
+  sectionIds: string[];
+  title: string;
+  body: string;
+  tag: NoticeTag;
+  urgent: boolean;
+  needsAck: boolean;
+};
 
 const TO_KEY: Record<NoticeTo, Key> = { parents: "write.parents", students: "write.students", staff: "write.staff" };
 
 /**
  * A short notice from the phone: a teacher to the parents (or students) of
  * their own sections, the principal to anyone. Attachments, scheduling and
- * staff roles stay in the admin panel.
+ * staff roles stay in the admin panel. What is typed is kept on the phone
+ * as a draft until it is sent.
  */
 export default function WriteNotice() {
   const { c } = useTheme();
@@ -86,6 +101,50 @@ function Compose({ options }: { options: NoticeOptions }) {
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
 
+  // the draft on the phone, with only the people and sections this person may still write to
+  const drafted = useDraft<NoticeDraft>("notice");
+  const [took, setTook] = useState(false);
+  const [back, setBack] = useState<{ savedAt: string; json: string } | null>(null);
+  if (drafted.ready && !took) {
+    setTook(true);
+    const x = drafted.found?.data;
+    if (x) {
+      const sections = new Set(options.classes.flatMap((cl) => cl.sections.map((sec) => sec.id)));
+      setTo(x.to.filter((k) => options.to.includes(k)));
+      setPick(x.pick);
+      setSectionIds(x.sectionIds.filter((id) => sections.has(id)));
+      setTitle(x.title);
+      setBody(x.body);
+      setTag(x.tag);
+      setUrgent(x.urgent);
+      setNeedsAck(x.needsAck);
+      setBack({ savedAt: drafted.found!.savedAt, json: JSON.stringify(x) });
+    }
+  }
+  const typed = Boolean(title.trim() || body.trim());
+  const keepDraft = drafted.save;
+  useEffect(() => {
+    if (!took) return;
+    const data: NoticeDraft | null = typed ? { to, pick, sectionIds, title, body, tag, urgent, needsAck } : null;
+    if (data && back && JSON.stringify(data) === back.json) return;
+    keepDraft(data);
+  }, [took, typed, to, pick, sectionIds, title, body, tag, urgent, needsAck, back, keepDraft]);
+
+  function discard() {
+    drafted.drop();
+    setBack(null);
+    setTo(["parents"]);
+    setPick("all");
+    setSectionIds([]);
+    setTitle("");
+    setBody("");
+    setTag("general");
+    setUrgent(false);
+    setNeedsAck(false);
+    setTried(false);
+    setConfirming(false);
+  }
+
   const audience = useMemo<NoticeAudienceInput>(
     () => ({ to, classIds: [], sectionIds: pick === "pick" ? sectionIds : [], roleIds: [] }),
     [to, pick, sectionIds],
@@ -132,6 +191,7 @@ function Compose({ options }: { options: NoticeOptions }) {
     try {
       const draft = await api.post<NoticeDetail>("/notices", { title, body, tag, urgent, needsAck, audience, attachments: [] });
       const sent = await api.post<NoticeDetail>(`/notices/${draft.id}/send`, {});
+      drafted.drop();
       router.replace({ pathname: "/sent/[id]", params: { id: sent.id, fresh: "1" } });
     } catch (e) {
       setError(errorMessage(e));
@@ -144,6 +204,7 @@ function Compose({ options }: { options: NoticeOptions }) {
 
   return (
     <>
+      {back ? <DraftNote savedAt={back.savedAt} onDiscard={discard} /> : null}
       <View style={{ gap: 10 }}>
         <SectionLabel>{t("write.to")}</SectionLabel>
         <View style={styles.wrap}>
@@ -253,7 +314,10 @@ function Compose({ options }: { options: NoticeOptions }) {
           </View>
         </View>
       ) : (
-        <Button label={t("write.review")} icon="paper-plane-outline" onPress={review} />
+        <View style={{ gap: 6 }}>
+          <Button label={t("write.review")} icon="paper-plane-outline" onPress={review} />
+          {typed ? <Text style={[font.small, { color: c.mutedForeground, textAlign: "center" }]}>{t("draft.kept")}</Text> : null}
+        </View>
       )}
     </>
   );

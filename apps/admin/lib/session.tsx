@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { Me, Permission } from "@erp/contracts";
 import { ErrorReports, markActive } from "@erp/ui/shell";
 import { api, onSession, renew, setAccessToken } from "./api";
+import { drafts } from "./drafts-store";
 
 /** `why: "idle"` when the panel signed the person out after a while without use */
 type State = { status: "loading" } | { status: "signed_out"; why?: "idle" } | { status: "offline" } | { status: "signed_in"; me: Me };
@@ -47,6 +48,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       signOut: async (opts) => {
         await api.post("/auth/sign-out", {}).catch(() => undefined);
         setAccessToken(null);
+        // signing out leaves nothing typed in this browser; an idle sign-out keeps it for the same person
+        if (opts?.why !== "idle") await drafts.clear();
         setState({ status: "signed_out", why: opts?.why });
       },
       reload: async () => {

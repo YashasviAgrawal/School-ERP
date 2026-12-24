@@ -3,6 +3,7 @@ import { AppState, Platform } from "react-native";
 import { api, session } from "./api";
 import { connection, useConnection } from "./connection";
 import { deviceKv } from "./device-kv";
+import { drafts } from "./drafts";
 import { createCopies, createOutbox, type OutboxItem } from "./offline-core";
 import { useSession } from "./session";
 
@@ -88,7 +89,9 @@ export function useOfflineSync() {
   }, []);
 
   useEffect(() => {
-    if (state.status === "signed_out") void copies.clear();
+    if (state.status !== "signed_out") return;
+    void copies.clear();
+    void drafts.clear();
   }, [state.status]);
 
   useEffect(() => {

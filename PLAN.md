@@ -252,3 +252,4 @@ Acceptance: a parent pays online and gets the receipt; the counter collects with
 - [x] Porting playbook for moving the live VPS ERP (`/api/v2` proxy, shared JWT, module order) — `docs/porting.md`
 - [x] DPDP: privacy notice on first parent login, staff access log, data export and deletion on request
 - [x] Onboarding schools 2–10 (phase 6): setting a school up in an hour, a training sheet per role and the support playbook — `docs/onboarding.md`; the school answers forgotten passwords itself (Team access for staff, an SMS code in My profile, a student's App sign-in on their profile)
+- [x] Drafts save automatically (the design's rule for every screen): what is typed and not sent stays on the phone or in the browser until it is sent: the app's mark sheet, daily log, diary post, notice and parent request; the admin panel's notice and mark sheet. Marks come back only where the school's mark hasn't changed since; signing out clears them

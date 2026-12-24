@@ -17,11 +17,13 @@ import { Button, Card, Field, Input, PageHeader, Skeleton, Switch, Textarea, cn,
 import { api, errorMessage } from "@/lib/api";
 import { fileSize, uploadFile } from "@/lib/files";
 import { formatDateTime } from "@/lib/format";
+import { useDraft } from "@/lib/drafts";
 import { apiFieldErrors, check, type FieldErrors } from "@/lib/forms";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ConfirmDialog } from "../confirm";
+import { DraftNote } from "../draft-note";
 import { ErrorState, RequirePermission } from "../page-state";
 import { AudiencePicker, type AudienceDraft } from "./audience-picker";
 import { TAG_TONE, fromLocalInput, toLocalInput } from "./shared";
@@ -78,6 +80,25 @@ function Compose({ id }: { id?: string }) {
 
 type Attachment = { fileId?: string; key?: string; name: string; size: number; contentType: string };
 
+/**
+ * What the browser keeps of a notice being written, until it is saved or
+ * sent: the words and choices (files picked and not saved aren't kept).
+ * `stamp` is when the saved notice last changed, so typing over an older
+ * copy of it isn't brought back over someone else's newer save.
+ */
+type ComposeDraft = {
+  stamp: string | null;
+  title: string;
+  body: string;
+  tag: NoticeTag;
+  urgent: boolean;
+  needsAck: boolean;
+  audience: AudienceDraft;
+  when: "now" | "later";
+  sendAt: string;
+  files: number;
+};
+
 function ComposeForm({
   back,
   options,
@@ -116,6 +137,65 @@ function ComposeForm({
   const [confirming, setConfirming] = React.useState(false);
   const [savedId, setSavedId] = React.useState(existing?.id ?? null);
   const fileInput = React.useRef<HTMLInputElement>(null);
+
+  // what was typed here and not saved, brought back once
+  const drafted = useDraft<ComposeDraft>(`notice:${existing?.id ?? "new"}`);
+  const stamp = existing?.updatedAt ?? null;
+  const [took, setTook] = React.useState(false);
+  const [restored, setRestored] = React.useState<{ savedAt: string; files: number; json: string } | null>(null);
+  if (drafted.ready && !took) {
+    setTook(true);
+    const d = drafted.found;
+    if (d && d.data.stamp === stamp) {
+      const sections = new Set(options.classes.flatMap((c) => c.sections.map((x) => x.id)));
+      const classes = new Set(options.classes.map((c) => c.id));
+      const roles = new Set(options.roles.map((r) => r.id));
+      const a = d.data.audience;
+      setTitle(d.data.title);
+      setBody(d.data.body);
+      setTag(d.data.tag);
+      setUrgent(d.data.urgent);
+      setNeedsAck(d.data.needsAck);
+      setAudience({
+        ...a,
+        to: a.to.filter((x) => options.to.includes(x)),
+        classIds: a.classIds.filter((x) => classes.has(x)),
+        sectionIds: a.sectionIds.filter((x) => sections.has(x)),
+        roleIds: a.roleIds.filter((x) => roles.has(x)),
+      });
+      setWhen(d.data.when);
+      setSendAt(d.data.sendAt);
+      setRestored({ savedAt: d.savedAt, files: d.data.files, json: JSON.stringify(d.data) });
+    } else if (d) drafted.drop();
+  }
+  const newFiles = files.filter((f) => !f.fileId).length;
+  const current: ComposeDraft = { stamp, title, body, tag, urgent, needsAck, audience, when, sendAt, files: newFiles };
+  const currentJson = JSON.stringify(current);
+  // the form as it opened, so opening and leaving it keeps nothing
+  const [opened] = React.useState(currentJson);
+  const keepDraft = drafted.save;
+  React.useEffect(() => {
+    if (!took) return;
+    const json = currentJson;
+    if (restored && json === restored.json) return;
+    const unchanged = json === opened && !restored;
+    keepDraft(unchanged ? null : (JSON.parse(json) as ComposeDraft));
+  }, [took, currentJson, opened, restored, keepDraft]);
+
+  const discard = () => {
+    drafted.drop();
+    setRestored(null);
+    setTitle(existing?.title ?? "");
+    setBody(existing?.body ?? "");
+    setTag(existing?.tag ?? "general");
+    setUrgent(existing?.urgent ?? false);
+    setNeedsAck(existing?.needsAck ?? false);
+    const o = JSON.parse(opened) as ComposeDraft;
+    setAudience(o.audience);
+    setWhen(o.when);
+    setSendAt(o.sendAt);
+    setErrors({});
+  };
 
   const families = audience.to.some((t) => t !== "staff");
   const nothingPicked = families && audience.picking && audience.classIds.length + audience.sectionIds.length === 0;
@@ -187,6 +267,7 @@ function ComposeForm({
     setBusy("draft");
     try {
       const n = await save();
+      drafted.drop();
       toast.success(n.status === "scheduled" ? "Changes saved. It still goes out as scheduled." : "Saved as a draft");
       router.push(`/notices/${n.id}`);
     } catch (e) {
@@ -200,6 +281,7 @@ function ComposeForm({
     try {
       const n = await save();
       const sent = await api.post<NoticeDetail>(`/notices/${n.id}/send`, when === "later" ? { sendAt: fromLocalInput(sendAt) } : {});
+      drafted.drop();
       toast.success(
         sent.status === "scheduled" && sent.sendAt
           ? `Scheduled for ${formatDateTime(sent.sendAt)}`
@@ -251,6 +333,7 @@ function ComposeForm({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
+          {restored && <DraftNote savedAt={restored.savedAt} files={restored.files} onDiscard={discard} />}
           <Card className="p-5 sm:p-6">
             <SectionTitle n={1} title="Who it's for" />
             <AudiencePicker options={options} value={audience} onChange={setAudience} error={errors["audience.to"] ?? errors["audience.classIds"]} />

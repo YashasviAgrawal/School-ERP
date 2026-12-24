@@ -1,12 +1,14 @@
 import { type AttachFile, type DiaryKind, type FileRef, type HomeworkBody, type HomeworkView, type MyLessonDay, subjectColor } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { DraftNote } from "../src/components/draft";
 import { HomeworkFields } from "../src/components/homework-fields";
 import { Box, SectionLabel } from "../src/components/kit";
 import { BackButton, Button, Note, Screen, Segmented } from "../src/components/ui";
 import { useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
+import { useDraft } from "../src/lib/drafts";
 import { type HomeworkDraft, dueOptions } from "../src/lib/lessons";
 import { type PickedFile, UploadError, uploadFile } from "../src/lib/upload";
 import { useFetch } from "../src/lib/use-fetch";
@@ -16,7 +18,8 @@ import { font, useTheme } from "../src/theme";
  * A post to the diary outside a logged lesson: homework, classwork or a note,
  * for any section and subject the teacher teaches. A class teacher can also
  * write a note to the whole section. Families see it in the app at once and
- * hear about it in the school's daily digest.
+ * hear about it in the school's daily digest. What is typed is kept on the
+ * phone as a draft until it is posted (photos and files aren't).
  */
 export default function NewHomeworkScreen() {
   const t = useT();
@@ -43,6 +46,40 @@ export default function NewHomeworkScreen() {
   const chosen = targets.find((x) => x.key === pick) ?? (targets.length === 1 ? targets[0] : undefined);
   const form = draft ?? (today ? { title: "", details: "", dueOn: dueOptions(today)[0] ?? null } : null);
 
+  // the draft on the phone, brought back once the day is known
+  const drafted = useDraft<DiaryDraft>(`diary:${target ?? ""}`);
+  const [took, setTook] = useState(false);
+  const [back, setBack] = useState<{ savedAt: string; files: number; json: string } | null>(null);
+  if (drafted.ready && !took && today) {
+    setTook(true);
+    const d = drafted.found;
+    if (d) {
+      const due = d.data.form.dueOn && dueOptions(today).includes(d.data.form.dueOn) ? d.data.form.dueOn : (dueOptions(today)[0] ?? null);
+      setKind(d.data.kind);
+      if (d.data.pick && !target) setPick(d.data.pick);
+      setDraft({ ...d.data.form, dueOn: due });
+      setBack({ savedAt: d.savedAt, files: d.data.files, json: JSON.stringify(d.data) });
+    }
+  }
+  const typed = Boolean(draft && (draft.title.trim() || draft.details.trim()));
+  const keepDraft = drafted.save;
+  useEffect(() => {
+    if (!took) return;
+    const data: DiaryDraft | null = draft && typed ? { kind, pick, form: draft, files: added.length } : null;
+    // just opening the form doesn't count as typing it again
+    if (data && back && JSON.stringify(data) === back.json) return;
+    keepDraft(data);
+  }, [took, typed, draft, kind, pick, added.length, back, keepDraft]);
+
+  const discard = () => {
+    drafted.drop();
+    setBack(null);
+    setDraft(null);
+    setAdded([]);
+    setKind("homework");
+    setPick(target ?? null);
+  };
+
   async function save() {
     if (!form || !chosen) return setError(t("hwNew.pick"));
     if (!form.title.trim()) return setError(t("lesson.needHomeworkTitle"));
@@ -62,6 +99,8 @@ export default function NewHomeworkScreen() {
       };
       const hw = await api.post<HomeworkView>("/homework", body);
       setDone(t("hwNew.saved", { section: hw.section.label }));
+      drafted.drop();
+      setBack(null);
       setDraft(null);
       setAdded([]);
     } catch (e) {
@@ -76,6 +115,7 @@ export default function NewHomeworkScreen() {
       <View style={[styles.footer, { backgroundColor: c.card, borderTopColor: c.border }]}>
         <View style={{ maxWidth: 560, width: "100%", alignSelf: "center" }}>
           <Button label={t("hwNew.save")} icon="send" busy={busy} onPress={save} />
+          {typed ? <Text style={[font.small, { color: c.mutedForeground, textAlign: "center", marginTop: 6 }]}>{t("draft.kept")}</Text> : null}
         </View>
       </View>
     ) : null;
@@ -105,6 +145,7 @@ export default function NewHomeworkScreen() {
         <>
           {done ? <Note tone="success">{done}</Note> : null}
           {error ? <Note tone="danger">{error}</Note> : null}
+          {back ? <DraftNote savedAt={back.savedAt} files={back.files} onDiscard={discard} /> : null}
           <View style={{ gap: 10 }}>
             <SectionLabel>{t("hwNew.what")}</SectionLabel>
             <Segmented
@@ -174,6 +215,8 @@ export default function NewHomeworkScreen() {
 
 const KINDS: DiaryKind[] = ["homework", "classwork", "note"];
 type Target = { key: string; section: { id: string; label: string }; subject: { id: string; name: string } | null };
+/** What a diary post's draft keeps: the words and choices, and how many files were picked (they aren't kept). */
+type DiaryDraft = { kind: DiaryKind; pick: string | null; form: HomeworkDraft; files: number };
 
 const styles = StyleSheet.create({
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 14 },

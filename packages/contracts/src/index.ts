@@ -28,3 +28,4 @@ export * from "./cover";
 export * from "./setup";
 export * from "./dashboard";
 export * from "./app-releases";
+export * from "./drafts";

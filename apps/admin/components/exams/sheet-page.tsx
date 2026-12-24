@@ -10,8 +10,11 @@ import {
   type GradingScaleView,
   type MarkFlag,
   type MarkSheetView,
+  type SheetDraft,
   type SheetStatus,
   type TestResults,
+  mergeTyped,
+  sheetDraft,
 } from "@erp/contracts";
 import {
   Badge,
@@ -33,10 +36,12 @@ import {
   toast,
 } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useDraft } from "@/lib/drafts";
 import { type FieldErrors, apiFieldErrors, check } from "@/lib/forms";
 import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ConfirmDialog } from "../confirm";
+import { DraftNote } from "../draft-note";
 import { ErrorState, RequirePermission } from "../page-state";
 import { SHEET, marks, shortDay } from "./shared";
 
@@ -85,6 +90,33 @@ function Sheet({ id }: { id: string }) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  // marks typed and not saved stay in this browser, and come back over the sheet as it is then
+  const drafted = useDraft<SheetDraft>(`marks:${id}`);
+  const [took, setTook] = React.useState(false);
+  const [restored, setRestored] = React.useState<{ savedAt: string; skipped: number; json: string } | null>(null);
+  const saved = React.useMemo(() => (data ? Object.fromEntries(data.rows.map((r) => [r.student.id, shown(r)])) : null), [data]);
+  if (drafted.ready && !took && data && saved) {
+    setTook(true);
+    const d = drafted.found;
+    const merged = d && data.can.edit ? mergeTyped(d.data, saved) : null;
+    if (d && merged && merged.kept > 0) {
+      setText(merged.texts);
+      setRestored({ savedAt: d.savedAt, skipped: merged.skipped, json: JSON.stringify(sheetDraft(saved, merged.texts)) });
+    } else if (d) drafted.drop();
+  }
+  const keepDraft = drafted.save;
+  const editable = Boolean(data?.can.edit);
+  React.useEffect(() => {
+    if (!took || !saved || !editable) return;
+    const d = sheetDraft(saved, text);
+    if (d && restored && JSON.stringify(d) === restored.json) return;
+    keepDraft(d);
+  }, [took, saved, text, editable, restored, keepDraft]);
+  const forgetDraft = () => {
+    drafted.drop();
+    setRestored(null);
+  };
 
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (!data)
@@ -146,6 +178,7 @@ function Sheet({ id }: { id: string }) {
     setBusy("save");
     try {
       setData(await api.put<MarkSheetView>(`/marks/sheets/${v.id}`, body(false)));
+      forgetDraft();
       setErrors({});
       toast.success(published ? (test ? "Marks changed: families see the new marks" : "Marks changed: report cards are being made again") : "Marks saved");
     } catch (e) {
@@ -160,6 +193,7 @@ function Sheet({ id }: { id: string }) {
   const submit = async () => {
     try {
       setData(await api.put<MarkSheetView>(`/marks/sheets/${v.id}`, body(true)));
+      forgetDraft();
       setErrors({});
       toast.success(submitSends ? "The marks are out: each family sees their child's mark" : "Submitted for checking");
     } catch (e) {
@@ -259,6 +293,16 @@ function Sheet({ id }: { id: string }) {
               ? "A mark you change here reaches the family's app at once, and each change is in the audit log with the before and after."
               : "A mark you change here reaches the family's app at once, the class's report cards are made again, and each change is in the audit log with the before and after."}
           </Note>
+        )}
+        {restored && dirty && (
+          <DraftNote
+            savedAt={restored.savedAt}
+            skipped={restored.skipped}
+            onDiscard={() => {
+              forgetDraft();
+              if (saved) setText(saved);
+            }}
+          />
         )}
         {v.lockedBecause && (
           <Note tone="info">
@@ -385,7 +429,7 @@ function Sheet({ id }: { id: string }) {
             <p className="text-sm text-muted-foreground">
               {editing
                 ? dirty
-                  ? "Changes not saved yet"
+                  ? "Changes not saved yet. They're kept in this browser until you save."
                   : published
                     ? "Changes reach families when saved"
                     : `${filled} of ${v.rows.length} entered`
