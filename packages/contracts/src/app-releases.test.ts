@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppReleaseBody, appClientId, belowVersion, compareVersions, parseClientId, updateFor } from "./app-releases";
+import { AppClientBody, AppReleaseBody, appClientId, belowVersion, compareVersions, parseClientId, updateFor } from "./app-releases";
 
 describe("app versions", () => {
   it("compares versions as numbers, not text", () => {
@@ -57,5 +57,22 @@ describe("X-Client-Id", () => {
   it("reads nothing else as a client", () => {
     for (const v of [undefined, null, "", "mobile", "app.stanthony", "app.stanthony.windows", "app.St Anthony.ios", "app.a.b.android", "admin"])
       expect(parseClientId(v)).toBeNull();
+  });
+});
+
+describe("registering an app (app_clients)", () => {
+  it("takes a name and one school, or none for every school", () => {
+    expect(AppClientBody.parse({ name: "  St. Anthony's  ", schoolId: "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" })).toEqual({
+      name: "St. Anthony's",
+      schoolId: "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+    });
+    expect(AppClientBody.parse({ name: "School ERP", schoolId: null }).schoolId).toBeNull();
+  });
+
+  it("refuses an empty or long name, and a school that isn't an id", () => {
+    expect(AppClientBody.safeParse({ name: "  ", schoolId: null }).error?.issues[0]?.message).toBe("Enter the app's name, as it shows on the phone");
+    expect(AppClientBody.safeParse({ name: "x".repeat(61), schoolId: null }).success).toBe(false);
+    expect(AppClientBody.safeParse({ name: "App", schoolId: "STANTHONY" }).success).toBe(false);
+    expect(AppClientBody.safeParse({ name: "App" }).success).toBe(false);
   });
 });

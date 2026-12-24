@@ -97,6 +97,8 @@ export const ROUTES: Record<string, RouteRule> = {
   "PATCH /api/v2/platform/plans/:id": { kind: "platform", why: "Plans (a platform table); super admins." },
   "GET /api/v2/platform/app-releases": { kind: "platform", why: "App versions (a platform table) and how many sign-ins use each version, counted across schools by the reports role." },
   "PUT /api/v2/platform/app-releases/:brand/:platform": { kind: "platform", why: "App versions (a platform table); super admins." },
+  "PUT /api/v2/platform/app-clients/:brand": { kind: "platform", why: "Which school each app reaches (app_clients, a platform table); super admins." },
+  "DELETE /api/v2/platform/app-clients/:brand": { kind: "platform", why: "Takes an app off app_clients (a platform table); super admins." },
   "GET /api/v2/platform/team": { kind: "platform", why: "The console team (a platform table); super admins." },
   "POST /api/v2/platform/team": { kind: "platform", why: "The console team; super admins." },
   "PATCH /api/v2/platform/team/:id": { kind: "platform", why: "The console team; super admins." },

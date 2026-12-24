@@ -5,9 +5,12 @@ import {
   AppBrandSlug,
   AppPlatform,
   AppVersion,
+  COMMON_APP,
   compareVersions,
   parseClientId,
   updateFor,
+  type AppClientBody,
+  type AppClientInfo,
   type AppConfig,
   type AppReleaseApp,
   type AppReleaseBody,
@@ -16,6 +19,7 @@ import {
 } from "@erp/contracts";
 import type { Db, ReportDb } from "@erp/db";
 import type { PlatformAccess } from "../auth/access";
+import { AppClientsService } from "../auth/app-clients";
 import { Errors } from "../common/errors";
 import { DB, REPORT_DB } from "../db/db.module";
 
@@ -37,6 +41,26 @@ export function appStamp(headers: Headers): AppStamp | null {
   return brand.success && platform.success ? { brand: brand.data, platform: platform.data, version: version.data } : null;
 }
 
+/** Which app a call comes from, with its version when it sends one. */
+export type AppIdentity = { brand: string; platform: AppPlatform; version: string | null };
+
+/**
+ * Which app is signing in, version or not: the brand decides which schools the
+ * sign-in reaches (app_clients), so a call that leaves the version out is held
+ * to its app's school all the same. appStamp, which needs the version, is for
+ * the update checks.
+ */
+export function appOf(headers: Headers): AppIdentity | null {
+  const stamp = appStamp(headers);
+  if (stamp) return stamp;
+  const client = parseClientId(one(headers[APP_HEADERS.client]));
+  if (client?.kind === "app") return { brand: client.brand, platform: client.platform, version: null };
+  if (client) return null;
+  const brand = AppBrandSlug.safeParse(one(headers[APP_HEADERS.brand]));
+  const platform = AppPlatform.safeParse(one(headers[APP_HEADERS.platform]));
+  return brand.success && platform.success ? { brand: brand.data, platform: platform.data, version: null } : null;
+}
+
 type Rule = { minVersion: string | null; latestVersion: string | null; storeUrl: string | null; note: string | null };
 
 /** The rules are a handful of rows read on every app call: kept for this long, and dropped at once when this server changes one. */
@@ -51,6 +75,7 @@ export class AppReleasesService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(REPORT_DB) private readonly report: ReportDb,
+    private readonly clients: AppClientsService,
   ) {}
 
   private rules(): Promise<Map<string, Rule>> {
@@ -92,8 +117,11 @@ export class AppReleasesService {
 
   /** The console's page: every app seen lately or with a rule (the common app always), each platform with its rule and the versions in use. */
   async list(): Promise<AppReleaseList> {
-    const [rows, seen] = await Promise.all([
+    const [rows, registered, seen] = await Promise.all([
       this.db.platform((tx) => tx.appRelease.findMany({ include: { updatedBy: { select: { name: true } } } })),
+      this.db.platform((tx) =>
+        tx.appClient.findMany({ include: { onlySchool: { select: { id: true, code: true, name: true } }, updatedBy: { select: { name: true } } } }),
+      ),
       this.report.query<{ app_brand: string; app_platform: AppPlatform; app_version: string; n: number; schools: string[] }>(
         `select t.app_brand, t.app_platform::text as app_platform, t.app_version, count(*)::int as n, array_agg(distinct t.school_id::text) as schools
            from refresh_tokens t
@@ -113,8 +141,8 @@ export class AppReleasesService {
           ])
         : [],
     );
-    const brands = [...new Set(["common", ...rows.map((r) => r.brand), ...seen.map((s) => s.app_brand)])].sort((a, b) =>
-      a === "common" ? -1 : b === "common" ? 1 : a.localeCompare(b),
+    const brands = [...new Set([COMMON_APP, ...registered.map((c) => c.brand), ...rows.map((r) => r.brand), ...seen.map((s) => s.app_brand)])].sort((a, b) =>
+      a === COMMON_APP ? -1 : b === COMMON_APP ? 1 : a.localeCompare(b),
     );
     const apps: AppReleaseApp[] = brands.map((brand) => {
       const platforms: AppReleaseRow[] = APP_PLATFORMS.map((platform) => {
@@ -136,7 +164,11 @@ export class AppReleasesService {
         };
       });
       const schools = [...new Set(seen.filter((s) => s.app_brand === brand).flatMap((s) => s.schools))].map((id) => names.get(id) ?? "A school").sort();
-      return { brand, schools, platforms };
+      const c = registered.find((x) => x.brand === brand);
+      const client: AppClientInfo | null = c
+        ? { name: c.name, school: c.onlySchool, updatedAt: c.updatedAt.toISOString(), updatedBy: c.updatedBy?.name ?? c.updatedByName ?? null }
+        : null;
+      return { brand, schools, client, platforms };
     });
     return { apps, days: IN_USE_DAYS };
   }
@@ -169,5 +201,42 @@ export class AppReleasesService {
     const row = list.apps.find((a) => a.brand === brand.data)?.platforms.find((p) => p.platform === platform.data);
     if (!row) throw Errors.notFound("App");
     return row;
+  }
+
+  /**
+   * Register an app, or change its name or school (the design's onboarding:
+   * "Register the school's app clients"). A school's own app reaches that
+   * school alone; the common app reaches every school and stays registered.
+   */
+  async setClient(who: PlatformAccess, brandRaw: string, b: AppClientBody): Promise<AppReleaseApp> {
+    const brand = AppBrandSlug.safeParse(brandRaw);
+    if (!brand.success) throw Errors.notFound("App");
+    if (brand.data === COMMON_APP && b.schoolId) {
+      throw Errors.validation("The common app reaches every school", { schoolId: ["The common app reaches every school"] });
+    }
+    if (b.schoolId) {
+      const school = await this.db.platform((tx) => tx.school.findUnique({ where: { id: b.schoolId! }, select: { status: true } }));
+      if (!school || school.status === "archived") throw Errors.notFound("School");
+    }
+    const data = { name: b.name, onlySchoolId: b.schoolId, updatedById: who.platformUserId, updatedByName: who.name };
+    await this.db.platform((tx) => tx.appClient.upsert({ where: { brand: brand.data }, create: { brand: brand.data, ...data }, update: data }));
+    this.clients.drop();
+    return this.card(brand.data);
+  }
+
+  /** Take an app off the list: it signs no one in, and its sign-ins end at their next renewal. */
+  async removeClient(brandRaw: string): Promise<void> {
+    const brand = AppBrandSlug.safeParse(brandRaw);
+    if (!brand.success) throw Errors.notFound("App");
+    if (brand.data === COMMON_APP) throw Errors.validation("The common app stays registered: it is the app for every school");
+    const gone = await this.db.platform((tx) => tx.appClient.deleteMany({ where: { brand: brand.data } }));
+    if (gone.count === 0) throw Errors.notFound("App");
+    this.clients.drop();
+  }
+
+  private async card(brand: string): Promise<AppReleaseApp> {
+    const app = (await this.list()).apps.find((a) => a.brand === brand);
+    if (!app) throw Errors.notFound("App");
+    return app;
   }
 }

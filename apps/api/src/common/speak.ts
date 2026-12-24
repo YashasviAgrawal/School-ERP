@@ -13,6 +13,9 @@ type Pattern = { re: RegExp; hi: string; literal: number; allSaid: boolean };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** A title's full stop ("St. Anthony's", "Dr. Rao", "Smt. Gupta") doesn't end a sentence. */
+const TITLE = /\b(?:St|Dr|Mr|Mrs|Ms|Smt|Shri|Prof|Sr|Jr|No)\.\s/g;
+
 /** The sentences with values in them, most specific first (the longest fixed text). */
 const PATTERNS: Pattern[] = Object.entries(SENTENCES)
   .filter(([en]) => en.includes("{}"))
@@ -148,7 +151,7 @@ function match(text: string, depth: number, minLiteral = 0): string | null {
     if (!m) continue;
     const values = m.slice(1);
     // a value doesn't run across sentences: "{}." isn't a whole paragraph
-    if (values.some((v) => /[.?!]\s|\s·\s/.test(v))) continue;
+    if (values.some((v) => /[.?!]\s|\s·\s/.test(v.replace(TITLE, "")))) continue;
     let ok = true;
     const out = p.hi.replace(/\{(w?)(\d)\}/g, (_, must: string, n: string) => {
       const v = values[Number(n)] ?? "";
@@ -177,7 +180,7 @@ export function sayAlert(text: string, lang: Lang, minLiteral = 8): string {
   const whole = inHindi(text);
   if (whole !== null) return whole;
   // pieces and the spaces or " · " between them, alternately
-  const parts = text.split(/((?<=[.?!])\s+|\s·\s)/);
+  const parts = text.split(/((?<=[.?!])(?<!\b(?:St|Dr|Mr|Mrs|Ms|Smt|Shri|Prof|Sr|Jr|No)\.)\s+|\s·\s)/);
   let said = false;
   for (let i = 0; i < parts.length; i += 2) {
     const hi = SENTENCES[parts[i]!] ?? match(parts[i]!, 0, minLiteral);

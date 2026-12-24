@@ -55,7 +55,7 @@ export class AuthGuard implements CanActivate {
       familyId: typeof claims.fid === "string" ? claims.fid : null,
     });
     if (!who) throw Errors.unauthenticated();
-    req.auth = who;
+    req.auth = { ...who, appBrand: typeof claims.app === "string" ? claims.app : null };
     this.checkTemporaryPassword(ctx, who.mustChangePassword);
 
     if (rule.kind === "member") {

@@ -18,8 +18,8 @@ export class LinkChildController {
   @SignedIn()
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get("schools")
-  schools(@Query(new ZodPipe(LinkSchoolsQuery)) q: LinkSchoolsQuery) {
-    return this.link.schools(q.q);
+  schools(@Member() who: SchoolAccess, @Query(new ZodPipe(LinkSchoolsQuery)) q: LinkSchoolsQuery) {
+    return this.link.schools(who, q.q);
   }
 
   @SignedIn()

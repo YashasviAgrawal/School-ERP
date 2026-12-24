@@ -35,6 +35,7 @@ import { audit } from "@erp/db";
 import type { z } from "zod";
 import { assignedSectionIds, currentSession } from "../academics/academics.service";
 import { can, scopeOf } from "../auth/access";
+import { AppClientsService } from "../auth/app-clients";
 import { env } from "../config/env";
 import { Errors } from "../common/errors";
 import { type SchoolCtx, UUID, auditBy } from "../common/school-ctx";
@@ -77,6 +78,7 @@ export class NoticesService implements OnModuleInit {
     private readonly files: FilesService,
     private readonly notify: NotifyService,
     private readonly jobs: JobsService,
+    private readonly apps: AppClientsService,
   ) {}
 
   onModuleInit() {
@@ -1011,10 +1013,15 @@ export class NoticesService implements OnModuleInit {
   }
 
   /** The app's push token: the same phone signed in again simply moves to this person. */
-  registerDevice(c: SchoolCtx, input: z.output<typeof RegisterDevice>) {
+  async registerDevice(c: SchoolCtx, input: z.output<typeof RegisterDevice>) {
+    // the school a school's own app reaches, from its registration (read before the school's transaction)
+    const reach = c.who.appBrand ? await this.apps.reach(c.who.appBrand) : null;
     return this.run(c, async (tx) => {
       let brandSchoolId: string | null = null;
-      if (input.brand) {
+      if (reach) {
+        brandSchoolId = reach.kind === "school" ? reach.school.id : reach.kind === "none" ? c.who.schoolId : null;
+      } else if (input.brand) {
+        // builds from before the app named itself send their school's code
         const s = await tx.school.findFirst({ where: { code: input.brand.toUpperCase() }, select: { id: true } });
         brandSchoolId = s?.id ?? null;
       }

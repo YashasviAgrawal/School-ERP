@@ -99,10 +99,31 @@ export const AppReleaseRow = z.object({
 });
 export type AppReleaseRow = z.infer<typeof AppReleaseRow>;
 
+/**
+ * The design's app_clients: which school an app may reach. A school's own app
+ * reaches that school alone, and the server keeps every sign-in from it there;
+ * the common app reaches every school. An app that isn't registered can't sign
+ * anyone in.
+ */
+export const AppClientInfo = z.object({
+  /** the app's name on the phone */
+  name: z.string(),
+  /** the one school it reaches; null for every school */
+  school: z.object({ id: z.string(), code: z.string(), name: z.string() }).nullable(),
+  updatedAt: z.string(),
+  updatedBy: z.string().nullable(),
+});
+export type AppClientInfo = z.infer<typeof AppClientInfo>;
+
+/** The common app: on every school's listing, never tied to one school. */
+export const COMMON_APP = "common";
+
 export const AppReleaseApp = z.object({
   brand: z.string(),
   /** the schools whose people signed in with it lately (a school's own app has one) */
   schools: z.array(z.string()),
+  /** null: not registered, so it signs no one in */
+  client: AppClientInfo.nullable(),
   platforms: z.array(AppReleaseRow),
 });
 export type AppReleaseApp = z.infer<typeof AppReleaseApp>;
@@ -129,6 +150,18 @@ export const AppReleaseBody = z
     path: ["minVersion"],
   });
 export type AppReleaseBody = z.infer<typeof AppReleaseBody>;
+
+/** PUT /platform/app-clients/:brand: register an app, or change its name or school. */
+export const AppClientBody = z.object({
+  name: z.string().trim().min(1, "Enter the app's name, as it shows on the phone").max(60),
+  /** the one school it reaches; null for every school */
+  schoolId: z.uuid().nullable(),
+});
+export type AppClientBody = z.infer<typeof AppClientBody>;
+
+/** Error codes: an app that isn't registered, and a person with no place in the app's school. */
+export const APP_NOT_REGISTERED = "APP_NOT_REGISTERED";
+export const NOT_IN_APP_SCHOOL = "NOT_IN_APP_SCHOOL";
 
 /** How many of the phones in use a minimum would send to the update screen. */
 export function belowVersion(inUse: { version: string; count: number }[], min: string | null): number {

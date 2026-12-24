@@ -18,6 +18,7 @@ import { AppError, Errors } from "../common/errors";
 import { DB, type Db } from "../db/db.module";
 import { SMS_SENDER, type SmsSender } from "../notify/sms";
 import { AccessService, type PlatformAccess, type SchoolAccess, schoolPaused } from "./access";
+import { AppClientsService, type AppReach, appNotRegistered, notInAppSchool, reaches } from "./app-clients";
 import { signJwt, verifyJwt } from "./jwt";
 import { OTP_COOLDOWN_SECONDS, SignInLimits } from "./limits";
 import { type Issued, SessionService } from "./sessions";
@@ -25,10 +26,10 @@ import { verifyTotp } from "./totp";
 import { phoneEnding, readStep, stepToken, trustToken, trusted } from "./sign-in-code";
 import { logoUrl, readBrand } from "../platform/brand";
 import { mustAcceptPrivacy } from "../privacy/consent";
-import type { AppStamp } from "../app-releases/app-releases.service";
+import type { AppIdentity } from "../app-releases/app-releases.service";
 
 /** `trust`: the browser's trusted-computer token (cookie), which skips the admin panel's sign-in code. */
-export type Meta = { ip: string | null; device: string | null; requestId?: string | null; trust?: string; app?: AppStamp | null };
+export type Meta = { ip: string | null; device: string | null; requestId?: string | null; trust?: string; app?: AppIdentity | null };
 /** What a successful sign-in hands the controller: the body, the refresh token for the cookie or the app, and a new trusted-computer token. */
 export type SignedIn = { body: SignInResult; issued?: Issued; trust?: { token: string; expires: Date } };
 
@@ -53,6 +54,7 @@ export class AuthService {
     private readonly access: AccessService,
     private readonly sessions: SessionService,
     private readonly limits: SignInLimits,
+    private readonly apps: AppClientsService,
   ) {}
 
   /* ------------------------------------------------------------ sign in */
@@ -88,7 +90,7 @@ export class AuthService {
     meta: Meta,
   ): Promise<{ ask: SignedIn } | { method: string }> {
     if (input.surface !== "admin") return { method: "password" };
-    const open = (await this.choices(user.id, "admin", input.school)).filter((c) => !c.paused);
+    const open = (await this.choices(user.id, "admin", input.school, await this.apps.reach(meta.app?.brand))).filter((c) => !c.paused);
     if (open.length === 0) return { method: "password" };
     const asking = await this.db.platform((tx) => tx.school.count({ where: { id: { in: open.map((c) => c.school.id) }, signInCode: true } }));
     if (asking === 0) return { method: "password" };
@@ -136,7 +138,8 @@ export class AuthService {
   }
 
   /** Send a sign-in code. The answer is the same whether or not the number is registered. */
-  async requestOtp(input: { phone: string; surface: Surface }): Promise<OtpSent> {
+  async requestOtp(input: { phone: string; surface: Surface }, app?: AppIdentity | null): Promise<OtpSent> {
+    if ((await this.apps.reach(app?.brand)).kind === "none") throw appNotRegistered();
     const wait = await this.limits.otpSend(input.phone);
     if (wait > 0) {
       throw new AppError("RATE_LIMITED", `Please wait ${wait} seconds before asking for another code.`, HttpStatus.TOO_MANY_REQUESTS, { resendIn: wait });
@@ -241,6 +244,10 @@ export class AuthService {
     const school = await this.db.platform((tx) =>
       tx.school.findFirst({ where: { OR: [{ code: input.school.toUpperCase() }, { slug: input.school.toLowerCase() }] }, select: { id: true, status: true } }),
     );
+    // a school's own app signs in its own students only
+    const reach = await this.apps.reach(meta.app?.brand);
+    if (reach.kind === "none") throw appNotRegistered();
+    if (reach.kind === "school" && school && school.id !== reach.school.id) throw notInAppSchool(reach.school.name, "student");
     const key = `${school?.id ?? input.school}:${input.admissionNo}`;
     await this.limits.assertOpen("st", key);
     const found = school
@@ -273,11 +280,14 @@ export class AuthService {
     if (!allowed.includes(input.membershipId)) throw Errors.notFound("School");
     const m = await this.db.user(claims.sub, (tx) => tx.membership.findFirst({ where: { id: input.membershipId, userId: claims.sub, status: "active" }, select: { schoolId: true } }));
     if (!m) throw Errors.notFound("School");
+    const reach = await this.apps.reach(meta.app?.brand);
+    if (reach.kind === "none") throw appNotRegistered();
+    if (!reaches(reach, m.schoolId)) throw Errors.notFound("School");
     return this.begin({ userId: claims.sub, schoolId: m.schoolId, membershipId: input.membershipId }, String(claims.method ?? "password"), input.client, meta);
   }
 
-  /** The person's active memberships in schools that are open, for this surface. */
-  async choices(userId: string, surface: Surface, schoolHint?: string): Promise<(MembershipChoice & { paused: boolean })[]> {
+  /** The person's active memberships in schools that are open, for this surface (and the calling app's reach). */
+  async choices(userId: string, surface: Surface, schoolHint?: string, reach?: AppReach): Promise<(MembershipChoice & { paused: boolean })[]> {
     const rows = await this.db.user(userId, (tx) =>
       tx.membership.findMany({
         where: { userId, status: "active" },
@@ -288,6 +298,7 @@ export class AuthService {
     return rows
       .filter((m) => surface === "app" || m.role.audience === "staff")
       .filter((m) => !hint || m.school.code.toLowerCase() === hint || m.school.slug === hint)
+      .filter((m) => !reach || reaches(reach, m.school.id))
       .map((m) => ({
         membershipId: m.id,
         school: brief(m.school),
@@ -298,13 +309,17 @@ export class AuthService {
   }
 
   private async afterIdentity(userId: string, method: string, input: { surface: Surface; client: ClientKind; school?: string; as?: "parent" | "staff" }, meta: Meta): Promise<SignedIn> {
-    const all = await this.choices(userId, input.surface, input.school);
+    // the design: "At login the server collects the user's links, keeps only those the app's client is allowed"
+    const reach = await this.apps.reach(meta.app?.brand);
+    if (reach.kind === "none") throw appNotRegistered();
+    const all = await this.choices(userId, input.surface, input.school, reach);
     const unpaused = all.filter((c) => !c.paused);
     // a teacher who is also a parent (one account, two scopes): the role they chose in the app, when they have it
     const chosen = input.as ? unpaused.filter((c) => c.role.audience === input.as) : [];
     const open = chosen.length ? chosen : unpaused;
     if (open.length === 0) {
       if (all.length > 0) throw schoolPaused();
+      if (reach.kind === "school") throw notInAppSchool(reach.school.name, method === "otp" ? "number" : "account");
       throw new AppError(
         "NO_ACCESS",
         input.surface === "admin"
@@ -371,7 +386,12 @@ export class AuthService {
   /* ------------------------------------------------------------ session */
 
   async refresh(token: string | undefined, client: ClientKind, meta: Meta) {
-    const { issued, extra: who } = await this.sessions.rotate(token, client, meta, (tx, ids) => this.access.load(tx, ids));
+    // read before the renewal's transaction, so nothing waits on a second connection inside it
+    const reachOf = await this.apps.snapshot();
+    const { issued, extra: who } = await this.sessions.rotate(token, client, meta, (tx, ids) =>
+      // a sign-in whose app no longer reaches this school (moved or removed in the console) ends here
+      reaches(reachOf(ids.app), ids.schoolId) ? this.access.load(tx, ids) : Promise.resolve(null),
+    );
     const me = await this.me({ ...who, familyId: issued.familyId });
     return {
       body: { tokens: { accessToken: issued.accessToken, expiresAt: issued.expiresAt, refreshToken: client === "app" ? issued.refreshToken : undefined }, me },
@@ -413,13 +433,15 @@ export class AuthService {
 
   /** The person's schools and roles open on this surface, marking the one they are in. */
   async memberships(who: SchoolAccess, surface: Surface): Promise<MembershipOption[]> {
-    const all = await this.choices(who.userId, surface);
+    const all = await this.choices(who.userId, surface, undefined, await this.apps.reach(who.appBrand));
     return all.filter((c) => !c.paused).map(({ paused: _paused, ...c }) => ({ ...c, current: c.membershipId === who.membershipId }));
   }
 
   /** Move to another of the person's memberships: this device's sign-in ends and a new one starts there. */
   async switchTo(who: SchoolAccess, input: { membershipId: string; surface: Surface; client: ClientKind }, meta: Meta): Promise<SignedIn> {
-    const target = (await this.choices(who.userId, input.surface)).find((c) => c.membershipId === input.membershipId);
+    // the app the sign-in started in, and the one this call comes from
+    const reach = await this.apps.reachOf([who.appBrand, meta.app?.brand]);
+    const target = (await this.choices(who.userId, input.surface, undefined, reach)).find((c) => c.membershipId === input.membershipId);
     if (!target) throw Errors.notFound("School");
     if (target.paused) throw schoolPaused();
     if (who.familyId) {
@@ -430,7 +452,22 @@ export class AuthService {
         }),
       );
     }
-    return this.begin({ userId: who.userId, schoolId: target.school.id, membershipId: target.membershipId }, "switch", input.client, meta);
+    // the new sign-in stays the app's the old one was (a call without app headers mustn't drop it)
+    const app = who.appBrand && meta.app?.brand !== who.appBrand ? await this.familyApp(who) : meta.app;
+    return this.begin({ userId: who.userId, schoolId: target.school.id, membershipId: target.membershipId }, "switch", input.client, { ...meta, app });
+  }
+
+  /** The app (and version) this device's sign-in was last renewed from. */
+  private async familyApp(who: SchoolAccess): Promise<AppIdentity | null> {
+    if (!who.familyId) return null;
+    const row = await this.db.school(who.schoolId, (tx) =>
+      tx.refreshToken.findFirst({
+        where: { schoolId: who.schoolId, familyId: who.familyId! },
+        orderBy: { createdAt: "desc" },
+        select: { appBrand: true, appPlatform: true, appVersion: true },
+      }),
+    );
+    return row?.appBrand && row.appPlatform ? { brand: row.appBrand, platform: row.appPlatform, version: row.appVersion } : null;
   }
 
   signOutDevice(token: string | undefined) {

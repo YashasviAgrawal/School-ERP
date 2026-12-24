@@ -13,6 +13,8 @@ import {
 import { audit } from "@erp/db";
 import type { Redis } from "ioredis";
 import type { z } from "zod";
+import type { SchoolAccess } from "../auth/access";
+import { AppClientsService, reaches } from "../auth/app-clients";
 import { AppError, Errors } from "../common/errors";
 import { REDIS } from "../common/redis.module";
 import { type SchoolCtx, UUID, isoDay } from "../common/school-ctx";
@@ -49,14 +51,18 @@ export class LinkChildService {
     @Inject(REDIS) private readonly redis: Redis,
     @Inject(SMS_SENDER) private readonly sms: SmsSender,
     private readonly notify: NotifyService,
+    private readonly apps: AppClientsService,
   ) {}
 
-  /** Schools open on the platform whose name has these letters, or whose code this is. */
-  async schools(q: string): Promise<LinkSchool[]> {
+  /** Schools open on the platform whose name has these letters, or whose code this is; in a school's own app, that school only. */
+  async schools(who: SchoolAccess, q: string): Promise<LinkSchool[]> {
+    const reach = await this.apps.reach(who.appBrand);
+    if (reach.kind === "none") return [];
     const rows = await this.db.platform((tx) =>
       tx.school.findMany({
         where: {
           status: { in: ["trial", "active"] },
+          ...(reach.kind === "school" ? { id: reach.school.id } : {}),
           OR: [{ name: { contains: q, mode: "insensitive" } }, { code: q.toUpperCase() }],
         },
         select: { code: true, name: true, address: true },
@@ -83,6 +89,8 @@ export class LinkChildService {
       await this.miss(userId);
       throw Errors.notFound("School");
     }
+    // a school's own app links children at that school only (the design: its token never holds another school's child)
+    if (!reaches(await this.apps.reach(c.who.appBrand), school.id)) throw Errors.notFound("School");
     const me = await this.db.platform((tx) => tx.user.findUnique({ where: { id: userId }, select: { name: true, phone: true } }));
     if (!me?.phone) throw Errors.validation("Your account has no mobile number. Ask the school office to add you.");
 

@@ -21,6 +21,8 @@ export type SchoolAccess = {
   audience: Audience;
   /** the signed-in device's token family (null for tokens made without one) */
   familyId: string | null;
+  /** the app the sign-in started in (its brand), which decides the schools it may reach; null for the admin panel */
+  appBrand?: string | null;
   /** signed in with a temporary password: most routes wait until they choose their own */
   mustChangePassword: boolean;
   /** effective permissions: the role's grants that the school's plan includes */

@@ -8,6 +8,7 @@ import { OtpInput } from "../src/components/otp-input";
 import { BackButton, Button, Field, Note, Screen } from "../src/components/ui";
 import { useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
+import { brand } from "../src/lib/brand";
 import { useChildren } from "../src/lib/children";
 import { firstName } from "../src/lib/format";
 import { linkBody, linkProblem, schoolLine, searchable, type LinkForm } from "../src/lib/link-child";
@@ -25,8 +26,13 @@ type Step = { kind: "form" } | { kind: "code"; started: LinkStarted } | { kind: 
 export default function LinkChildScreen() {
   const { c } = useTheme();
   const t = useT();
+  const { me } = useSession();
+  // a school's own app links children at its own school only (the server holds it to that too)
+  const fixed: LinkSchool | null = brand.schoolCode && me ? { code: me.school.code, name: me.school.name, city: null } : null;
   const [step, setStep] = useState<Step>({ kind: "form" });
-  const [form, setForm] = useState<LinkForm>({ school: null, admissionNo: "", dob: "", relation: "father" });
+  const [entered, setForm] = useState<LinkForm>({ school: null, admissionNo: "", dob: "", relation: "father" });
+  // the app's school whenever the session is there (opened from a link, it arrives after the first render)
+  const form = fixed ? { ...entered, school: fixed } : entered;
 
   return (
     <Screen>
@@ -41,7 +47,7 @@ export default function LinkChildScreen() {
             : t("link.title")}
       </Text>
       {step.kind === "form" ? (
-        <Details form={form} setForm={setForm} onStarted={(started) => setStep({ kind: "code", started })} />
+        <Details form={form} setForm={setForm} fixed={Boolean(fixed)} onStarted={(started) => setStep({ kind: "code", started })} />
       ) : step.kind === "code" ? (
         <Code
           form={form}
@@ -63,7 +69,7 @@ export default function LinkChildScreen() {
   );
 }
 
-function Details({ form, setForm, onStarted }: { form: LinkForm; setForm: (f: LinkForm) => void; onStarted: (s: LinkStarted) => void }) {
+function Details({ form, setForm, fixed, onStarted }: { form: LinkForm; setForm: (f: LinkForm) => void; fixed: boolean; onStarted: (s: LinkStarted) => void }) {
   const { c, radius } = useTheme();
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -93,7 +99,12 @@ function Details({ form, setForm, onStarted }: { form: LinkForm; setForm: (f: Li
     <>
       <Text style={[font.body, { color: c.mutedForeground }]}>{t("link.intro")}</Text>
 
-      <SchoolPicker value={form.school} onChange={(school) => set({ school })} error={tried && problem === "link.needSchool" ? t(problem) : null} />
+      <SchoolPicker
+        value={form.school}
+        fixed={fixed}
+        onChange={(school) => set({ school })}
+        error={tried && problem === "link.needSchool" ? t(problem) : null}
+      />
 
       <Field
         label={t("link.admissionNo")}
@@ -143,7 +154,18 @@ function Details({ form, setForm, onStarted }: { form: LinkForm; setForm: (f: Li
   );
 }
 
-function SchoolPicker({ value, onChange, error }: { value: LinkSchool | null; onChange: (s: LinkSchool | null) => void; error: string | null }) {
+function SchoolPicker({
+  value,
+  fixed,
+  onChange,
+  error,
+}: {
+  value: LinkSchool | null;
+  /** a school's own app: its school, with no other to pick */
+  fixed: boolean;
+  onChange: (s: LinkSchool | null) => void;
+  error: string | null;
+}) {
   const { c, radius } = useTheme();
   const t = useT();
   const [q, setQ] = useState("");
@@ -179,9 +201,11 @@ function SchoolPicker({ value, onChange, error }: { value: LinkSchool | null; on
         <View style={[styles.picked, { borderRadius: radius.lg, borderColor: c.brand, backgroundColor: c.accent }]}>
           <Ionicons name="school" size={18} color={c.brand} />
           <Text style={[font.body, { color: c.foreground, fontWeight: "600", flex: 1 }]}>{schoolLine(value)}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("link.change")} hitSlop={8} onPress={() => onChange(null)}>
-            <Text style={[font.small, { color: c.brand, fontWeight: "700" }]}>{t("link.change")}</Text>
-          </Pressable>
+          {fixed ? null : (
+            <Pressable accessibilityRole="button" accessibilityLabel={t("link.change")} hitSlop={8} onPress={() => onChange(null)}>
+              <Text style={[font.small, { color: c.brand, fontWeight: "700" }]}>{t("link.change")}</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     );

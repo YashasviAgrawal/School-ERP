@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Headers, Injectable, Module, Param, Put, type CanActivate, type ExecutionContext } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Injectable, Module, Param, Put, type CanActivate, type ExecutionContext } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Throttle } from "@nestjs/throttler";
 import type { Request } from "express";
-import { APP_UPDATE_REQUIRED, AppReleaseBody } from "@erp/contracts";
+import { APP_UPDATE_REQUIRED, AppClientBody, AppReleaseBody } from "@erp/contracts";
 import type { PlatformAccess } from "../auth/access";
 import { PlatformOnly, PlatformUser, Public } from "../auth/decorators";
 import { AppError } from "../common/errors";
@@ -45,6 +45,25 @@ export class ConsoleAppReleasesController {
   }
 }
 
+/** The console: which school each app reaches (a school's own app, that school alone). Super admins register and change them. */
+@Controller("platform/app-clients")
+export class ConsoleAppClientsController {
+  constructor(private readonly releases: AppReleasesService) {}
+
+  @PlatformOnly("super_admin")
+  @Put(":brand")
+  set(@PlatformUser() who: PlatformAccess, @Param("brand") brand: string, @Body(new ZodPipe(AppClientBody)) body: AppClientBody) {
+    return this.releases.setClient(who, brand, body);
+  }
+
+  @PlatformOnly("super_admin")
+  @Delete(":brand")
+  @HttpCode(204)
+  remove(@Param("brand") brand: string): Promise<void> {
+    return this.releases.removeClient(brand);
+  }
+}
+
 /**
  * What an app answers to without being up to date: its version check, the
  * health check, renewing its session and signing out. Renewal stays open so a
@@ -75,7 +94,7 @@ export class AppVersionGuard implements CanActivate {
 }
 
 @Module({
-  controllers: [PublicAppConfigController, ConsoleAppReleasesController],
+  controllers: [PublicAppConfigController, ConsoleAppReleasesController, ConsoleAppClientsController],
   providers: [AppReleasesService, { provide: APP_GUARD, useClass: AppVersionGuard }],
   exports: [AppReleasesService],
 })

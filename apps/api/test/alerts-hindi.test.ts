@@ -170,6 +170,12 @@ describe("Hindi for every alert", () => {
 });
 
 describe("saying an alert in Hindi", () => {
+  it("doesn't cut a sentence at a title's full stop", () => {
+    expect(sayAlert('There is already an exam called "St. Xavier Prelims" this year. Ask the office.', "hi")).toBe(
+      'इस साल "St. Xavier Prelims" नाम की परीक्षा पहले से है। Ask the office.',
+    );
+  });
+
   it("says dates, periods, money due and day counts", () => {
     expect(sayAlert("Aarav Gupta (6 A) was marked absent today, Wed, 16 Dec. If you didn't know, please call the school.", "hi")).toBe(
       "Aarav Gupta (6 A) आज, बुधवार, 16 दिसंबर, अनुपस्थित दर्ज हुए हैं। अगर आपको पता नहीं था, तो कृपया स्कूल को फ़ोन करें।",

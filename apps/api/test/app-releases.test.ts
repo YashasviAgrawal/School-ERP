@@ -38,12 +38,15 @@ beforeAll(async () => {
   );
   madePlatform.push(u.id);
   support = platformToken(u.id);
+  // an app signs people in only once it is registered; this one reaches every school
+  await w.db.platform((tx) => tx.appClient.create({ data: { brand, name: "Test app" } }));
 });
 
 afterAll(async () => {
   if (w) {
     await w.db.platform(async (tx) => {
       await tx.appRelease.deleteMany({ where: { brand } });
+      await tx.appClient.deleteMany({ where: { brand } });
       await tx.platformUser.deleteMany({ where: { id: { in: madePlatform } } });
     });
     await w.cleanup();

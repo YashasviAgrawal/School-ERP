@@ -1,15 +1,19 @@
 "use client";
 import * as React from "react";
-import { Apple, Globe, Pencil, Smartphone } from "lucide-react";
+import { Apple, Globe, Pencil, Plus, School, Smartphone, TriangleAlert } from "lucide-react";
 import {
   APP_PLATFORM_LABEL,
+  AppBrandSlug,
+  AppClientBody,
   AppReleaseBody,
+  COMMON_APP,
   belowVersion,
   compareVersions,
   type AppPlatform,
   type AppReleaseApp,
   type AppReleaseList,
   type AppReleaseRow,
+  type PlatformSchool,
 } from "@erp/contracts";
 import {
   Button,
@@ -24,6 +28,7 @@ import {
   Field,
   Input,
   PageHeader,
+  Select,
   Textarea,
   cn,
   toast,
@@ -36,29 +41,40 @@ import { ErrorState, ListSkeleton } from "./page-state";
 
 const ICON: Record<AppPlatform, typeof Smartphone> = { android: Smartphone, ios: Apple, web: Globe };
 
-const appName = (brand: string) => (brand === "common" ? "The common app" : `${brand} (a school's own app)`);
+const appName = (app: { brand: string; client: AppReleaseApp["client"] }) =>
+  app.client?.name ?? (app.brand === COMMON_APP ? "The common app" : `${app.brand} (a school's own app)`);
 
 function when(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /**
- * Keeping the apps up to date: for each app and platform, the oldest version
- * that still works (older ones see "Please update") and the newest one out
- * (older ones see a banner they can close).
+ * The apps: which school each one reaches (the design's app_clients: a
+ * school's own app reaches that school alone, the common app every school),
+ * and for each platform the oldest version that still works (older ones see
+ * "Please update") and the newest one out (older ones see a banner).
  */
 export function AppReleases() {
   const { is } = useSession();
   const canEdit = is("super_admin");
   const { data, error, reload } = useApi<AppReleaseList>("/platform/app-releases");
   const [editing, setEditing] = React.useState<AppReleaseRow | null>(null);
+  // the app whose details are open; "new" to register one
+  const [details, setDetails] = React.useState<AppReleaseApp | "new" | null>(null);
 
   return (
     <div>
       <PageHeader
         eyebrow="Platform"
-        title="App versions"
-        description="Which versions of the apps still work. People on a version older than the oldest that works see “Please update” and can't go on until they do; people behind the newest see a banner they can close."
+        title="Apps"
+        description="The common app reaches every school; a school's own app reaches that school alone, and the server keeps everyone who signs in with it there. Below each app, which versions still work: older than the oldest that works see “Please update”, behind the newest see a banner they can close."
+        actions={
+          canEdit && (
+            <Button onClick={() => setDetails("new")}>
+              <Plus /> Register an app
+            </Button>
+          )
+        }
       />
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />
@@ -67,31 +83,65 @@ export function AppReleases() {
       ) : (
         <div className="space-y-5">
           {data.apps.map((app) => (
-            <AppCard key={app.brand} app={app} days={data.days} canEdit={canEdit} onEdit={setEditing} />
+            <AppCard key={app.brand} app={app} days={data.days} canEdit={canEdit} onEdit={setEditing} onDetails={() => setDetails(app)} />
           ))}
           <p className="text-xs text-muted-foreground">
-            In use: phones and browsers signed in with the app in the last {data.days} days. A school&apos;s own app shows here once someone signs in with it,
-            or once it has a rule.
+            In use: phones and browsers signed in with the app in the last {data.days} days. Register a school&apos;s own app before its first build goes out:
+            until then it can&apos;t sign anyone in.
           </p>
         </div>
       )}
-      <ReleaseDialog row={editing} onClose={() => setEditing(null)} onSaved={reload} />
+      <ReleaseDialog row={editing} apps={data?.apps ?? []} onClose={() => setEditing(null)} onSaved={reload} />
+      <ClientDialog app={details} registered={data?.apps.filter((a) => a.client).map((a) => a.brand) ?? []} onClose={() => setDetails(null)} onSaved={reload} />
     </div>
   );
 }
 
-function AppCard({ app, days, canEdit, onEdit }: { app: AppReleaseApp; days: number; canEdit: boolean; onEdit: (r: AppReleaseRow) => void }) {
+function AppCard({
+  app,
+  days,
+  canEdit,
+  onEdit,
+  onDetails,
+}: {
+  app: AppReleaseApp;
+  days: number;
+  canEdit: boolean;
+  onEdit: (r: AppReleaseRow) => void;
+  onDetails: () => void;
+}) {
   return (
     <Card>
       <CardContent className="p-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b px-6 py-4">
-          <div>
-            <h2 className="text-base font-semibold tracking-tight">{appName(app.brand)}</h2>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b px-6 py-4">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold tracking-tight">{appName(app)}</h2>
+              <span className="font-mono text-xs text-muted-foreground">{app.brand}</span>
+            </div>
+            <Reach app={app} />
             <p className="text-xs text-muted-foreground">
               {app.schools.length ? `Used at ${app.schools.join(", ")}` : `Nobody signed in with it in the last ${days} days`}
             </p>
           </div>
-          <span className="font-mono text-xs text-muted-foreground">{app.brand}</span>
+          {canEdit && (
+            <Button
+              variant={app.client ? "outline" : "default"}
+              size="sm"
+              onClick={onDetails}
+              aria-label={`${app.client ? "Details of" : "Register"} ${appName(app)}`}
+            >
+              {app.client ? (
+                <>
+                  <Pencil /> App details
+                </>
+              ) : (
+                <>
+                  <Plus /> Register
+                </>
+              )}
+            </Button>
+          )}
         </div>
         <ul className="divide-y">
           {app.platforms.map((r) => (
@@ -100,6 +150,33 @@ function AppCard({ app, days, canEdit, onEdit }: { app: AppReleaseApp; days: num
         </ul>
       </CardContent>
     </Card>
+  );
+}
+
+/** Which school the app reaches, in a word, or why it reaches none. */
+function Reach({ app }: { app: AppReleaseApp }) {
+  if (!app.client)
+    return (
+      <p className="flex items-center gap-1.5 text-sm font-medium text-danger">
+        <TriangleAlert className="size-4 shrink-0" aria-hidden /> Not registered: it can&apos;t sign anyone in
+      </p>
+    );
+  return (
+    <p className="flex items-center gap-1.5 text-sm">
+      {app.client.school ? (
+        <>
+          <School className="size-4 shrink-0 text-primary-ink" aria-hidden />
+          <span>
+            Reaches <span className="font-medium">{app.client.school.name}</span> only
+          </span>
+        </>
+      ) : (
+        <>
+          <Globe className="size-4 shrink-0 text-primary-ink" aria-hidden />
+          <span>Reaches every school</span>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -190,7 +267,7 @@ const formOf = (r: AppReleaseRow | null): Form => ({
   note: r?.note ?? "",
 });
 
-function ReleaseDialog({ row, onClose, onSaved }: { row: AppReleaseRow | null; onClose: () => void; onSaved: () => void }) {
+function ReleaseDialog({ row, apps, onClose, onSaved }: { row: AppReleaseRow | null; apps: AppReleaseApp[]; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = React.useState<Form>(() => formOf(row));
   const [last, setLast] = React.useState(row);
   const [error, setError] = React.useState<string | null>(null);
@@ -237,7 +314,11 @@ function ReleaseDialog({ row, onClose, onSaved }: { row: AppReleaseRow | null; o
           <DialogHeader>
             <DialogTitle>{row ? `${APP_PLATFORM_LABEL[row.platform]} versions` : ""}</DialogTitle>
             <DialogDescription>
-              {row && <span className="block font-medium text-foreground">{appName(row.brand)}</span>}
+              {row && (
+                <span className="block font-medium text-foreground">
+                  {appName({ brand: row.brand, client: apps.find((a) => a.brand === row.brand)?.client ?? null })}
+                </span>
+              )}
               {web
                 ? "The web app updates when the page is reloaded; people on an older page are asked to reload."
                 : "Raise the oldest version that works only once the new version is in the store, and after the old API version's end date."}
@@ -302,6 +383,164 @@ function ReleaseDialog({ row, onClose, onSaved }: { row: AppReleaseRow | null; o
             <Button type="submit" disabled={busy} variant={raising ? "destructive" : "default"}>
               {raising ? `Save: ${number(willBlock)} must update` : "Save"}
             </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Register an app, or change its name and school. The brand is the name of its
+ * build file (apps/mobile/brands/<brand>.json) and can't be changed once
+ * registered; the common app always reaches every school.
+ */
+function ClientDialog({
+  app,
+  registered,
+  onClose,
+  onSaved,
+}: {
+  app: AppReleaseApp | "new" | null;
+  registered: string[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const isNew = app === "new";
+  const current = app && app !== "new" ? app : null;
+  const isCommon = current?.brand === COMMON_APP;
+  const [brand, setBrand] = React.useState("");
+  const [name, setName] = React.useState("");
+  const [schoolId, setSchoolId] = React.useState("");
+  const [last, setLast] = React.useState(app);
+  const [error, setError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [removing, setRemoving] = React.useState(false);
+  if (app !== last) {
+    setLast(app);
+    setBrand(current?.brand ?? "");
+    setName(current?.client?.name ?? "");
+    setSchoolId(current?.client?.school?.id ?? "");
+    setError(null);
+    setRemoving(false);
+  }
+  const { data: schools } = useApi<PlatformSchool[]>(app && !isCommon ? "/platform/schools" : null);
+  const open = (schools ?? []).filter((s) => s.status !== "archived");
+  const school = open.find((s) => s.id === schoolId);
+  const slug = (isNew ? brand : (current?.brand ?? "")).trim();
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isNew) {
+      if (!AppBrandSlug.safeParse(slug).success) return setError("The app's id is its build file's name: small letters, digits and dashes, like stanthony.");
+      // one already registered is changed from its own details, not registered over
+      if (registered.includes(slug)) return setError("That app is already registered. Open its details on this page to change it.");
+    }
+    const body = { name: name.trim(), schoolId: isCommon ? null : schoolId || null };
+    const parsed = AppClientBody.safeParse(body);
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Check the details.");
+    if (!isCommon && !body.schoolId) return setError("Pick the school this app is for.");
+    setBusy(true);
+    try {
+      await api.put(`/platform/app-clients/${slug}`, parsed.data);
+      toast.success(current?.client ? `${parsed.data.name} saved` : `${parsed.data.name} registered`);
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!current) return;
+    setBusy(true);
+    try {
+      await api.delete(`/platform/app-clients/${current.brand}`);
+      toast.success(`${appName(current)} taken off the list`);
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={Boolean(app)} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={save} className="space-y-5">
+          <DialogHeader>
+            <DialogTitle>{isNew ? "Register an app" : current?.client ? "App details" : "Register this app"}</DialogTitle>
+            <DialogDescription>
+              {isCommon
+                ? "The common app reaches every school: people see each school they belong to."
+                : "A school's own app opens straight to its school. Everyone who signs in with it gets that school alone, even if they also belong to another."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            {isNew ? (
+              <Field label="App id" hint="The name of its build file, apps/mobile/brands/<id>.json. It can't be changed later.">
+                <Input value={brand} onChange={(e) => setBrand(e.target.value.toLowerCase())} placeholder="stanthony" className="font-mono" autoFocus />
+              </Field>
+            ) : (
+              <div className="text-sm">
+                <span className="text-muted-foreground">App id </span>
+                <span className="font-mono">{current?.brand}</span>
+              </div>
+            )}
+            <Field label="App name" hint="As it shows under the icon on the phone.">
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="St. Anthony's School" maxLength={60} />
+            </Field>
+            {!isCommon && (
+              <Field label="School it reaches" hint="Only this school's parents, teachers and students can sign in with it.">
+                <Select value={schoolId} onChange={(e) => setSchoolId(e.target.value)} aria-label="School it reaches">
+                  <option value="">{schools ? "Pick a school" : "Loading schools…"}</option>
+                  {open.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </div>
+          {current?.client?.school && school && school.id !== current.client.school.id && (
+            <Note tone="warning" title="Everyone signed in with it moves out">
+              People signed in to {current.client.school.name} with this app are signed out within a quarter of an hour. Only {school.name}&apos;s people can
+              sign in with it after this.
+            </Note>
+          )}
+          {removing && current && (
+            <Note tone="danger" title={`Take ${appName(current)} off the list?`}>
+              It won&apos;t sign anyone in, and everyone signed in with it is signed out within a quarter of an hour. Register it again to bring it back.
+            </Note>
+          )}
+          {error && <Note tone="danger">{error}</Note>}
+          <DialogFooter className="sm:justify-between">
+            {current?.client && !isCommon ? (
+              removing ? (
+                <Button type="button" variant="destructive" disabled={busy} onClick={remove}>
+                  Yes, take it off
+                </Button>
+              ) : (
+                <Button type="button" variant="ghost" className="text-danger" onClick={() => setRemoving(true)}>
+                  Take off the list
+                </Button>
+              )
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {current?.client ? "Save" : "Register"}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

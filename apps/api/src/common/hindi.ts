@@ -26,6 +26,8 @@ export const SENTENCES: Record<string, string> = {
   "This version of the app no longer works. Please update it to carry on.": "ऐप का यह वर्ज़न अब काम नहीं करता। आगे बढ़ने के लिए इसे अपडेट करें।",
   "This route has no access rule.": "इस पते के लिए कोई पहुँच नियम नहीं है।",
   "Add the store link, so people can update from the message": "स्टोर लिंक जोड़ें, ताकि लोग संदेश से ही अपडेट कर सकें",
+  "The common app reaches every school": "कॉमन ऐप हर स्कूल तक पहुँचता है",
+  "The common app stays registered: it is the app for every school": "कॉमन ऐप दर्ज रहता है: यह हर स्कूल का ऐप है",
 
   // signing in
   "Choose your own password before going on.": "आगे बढ़ने से पहले अपना पासवर्ड चुनें।",
@@ -37,6 +39,11 @@ export const SENTENCES: Record<string, string> = {
   "Your account has no mobile number for a code. Ask the school admin to set a new password for you.":
     "कोड भेजने के लिए आपके खाते में कोई मोबाइल नंबर नहीं है। स्कूल के एडमिन से नया पासवर्ड बनवाएँ।",
   "Your student sign-in is switched off. Please contact the school office.": "आपका छात्र साइन-इन बंद है। कृपया स्कूल ऑफ़िस से संपर्क करें।",
+  // a school's own app reaches that school alone
+  "This app isn't set up for signing in yet. Please contact the school office.": "यह ऐप अभी साइन इन के लिए तैयार नहीं है। कृपया स्कूल ऑफ़िस से संपर्क करें।",
+  "This number is not registered with {}. Please contact the school office.": "यह नंबर {0} में दर्ज नहीं है। कृपया स्कूल ऑफ़िस से संपर्क करें।",
+  "This account is not registered with {}. Please contact the school office.": "यह खाता {0} में दर्ज नहीं है। कृपया स्कूल ऑफ़िस से संपर्क करें।",
+  "This student is not registered with {}. Please contact the school office.": "यह छात्र {0} में दर्ज नहीं है। कृपया स्कूल ऑफ़िस से संपर्क करें।",
   "This account can't use the admin panel. Teachers, parents and students sign in on the app.":
     "यह खाता एडमिन पैनल नहीं खोल सकता। शिक्षक, अभिभावक और छात्र ऐप में साइन इन करते हैं।",
   "This account isn't linked to a school yet. Please contact your school office.": "यह खाता अभी किसी स्कूल से जुड़ा नहीं है। कृपया अपने स्कूल ऑफ़िस से संपर्क करें।",

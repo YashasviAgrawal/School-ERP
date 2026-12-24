@@ -241,7 +241,10 @@ panel after a week.
 
 The VPS app is this repository's app built with `APP_BRAND=vps`
 (`apps/mobile/brands/vps.json`, update channel `vps`). It shows only the modules in
-VPS's plan, so adding a module to the plan shows it in the app. Changes to the app's
+VPS's plan, so adding a module to the plan shows it in the app. Register it once in the
+console before the first v2 build goes out, or it signs no one in: **Apps** >
+**Register an app**, App id `vps`, its App name, and VPS as the school it reaches. It
+then reaches VPS alone, as the old app did. Changes to the app's
 code reach phones as an over-the-air update to the `vps` channel, with no store release:
 
 ```bash

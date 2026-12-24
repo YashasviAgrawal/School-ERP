@@ -18,7 +18,7 @@ export const CONSOLE_NAV: NavGroup[] = [
   {
     label: "Platform",
     items: [
-      { label: "App versions", href: "/apps", icon: Smartphone, hint: "Please update, new version banner" },
+      { label: "Apps", href: "/apps", icon: Smartphone, hint: "Which school each app reaches, which versions work" },
       { label: "Platform team", href: "/team", icon: ShieldCheck, permission: "role:super_admin" },
       { label: "Your account", href: "/account", icon: UserRound },
     ],

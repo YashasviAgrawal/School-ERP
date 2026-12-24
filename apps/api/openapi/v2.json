@@ -7422,6 +7422,54 @@
         "parameters": [{ "name": "token", "in": "path", "required": true, "schema": { "type": "string" } }]
       }
     },
+    "/platform/app-clients/{brand}": {
+      "delete": {
+        "operationId": "ConsoleAppClients.remove",
+        "tags": ["platform"],
+        "security": [{ "platform": [] }],
+        "x-access": { "kind": "platform", "roles": ["super_admin"] },
+        "responses": {
+          "204": { "description": "Done." },
+          "4XX": {
+            "description": "The one error shape, its message in the language asked for.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+          }
+        },
+        "parameters": [{ "name": "brand", "in": "path", "required": true, "schema": { "type": "string" } }]
+      },
+      "put": {
+        "operationId": "ConsoleAppClients.set",
+        "tags": ["platform"],
+        "security": [{ "platform": [] }],
+        "x-access": { "kind": "platform", "roles": ["super_admin"] },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppReleaseApp" } } }
+          },
+          "4XX": {
+            "description": "The one error shape, its message in the language asked for.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+                  "schoolId": { "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }] }
+                },
+                "required": ["name", "schoolId"]
+              }
+            }
+          }
+        },
+        "parameters": [{ "name": "brand", "in": "path", "required": true, "schema": { "type": "string" } }]
+      }
+    },
     "/platform/app-releases": {
       "get": {
         "operationId": "ConsoleAppReleases.list",
@@ -11852,6 +11900,63 @@
         "required": ["update", "minSupportedVersion", "latestVersion", "storeUrl", "note"]
       },
       "AppPlatform": { "type": "string", "enum": ["android", "ios", "web"] },
+      "AppReleaseApp": {
+        "type": "object",
+        "properties": {
+          "brand": { "type": "string" },
+          "schools": { "type": "array", "items": { "type": "string" } },
+          "client": {
+            "type": ["object", "null"],
+            "properties": {
+              "name": { "type": "string" },
+              "school": {
+                "type": ["object", "null"],
+                "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
+                "required": ["id", "code", "name"]
+              },
+              "updatedAt": { "type": "string" },
+              "updatedBy": { "type": ["string", "null"] }
+            },
+            "required": ["name", "school", "updatedAt", "updatedBy"]
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "brand": { "type": "string" },
+                "platform": { "$ref": "#/components/schemas/AppPlatform" },
+                "minVersion": { "type": ["string", "null"] },
+                "latestVersion": { "type": ["string", "null"] },
+                "storeUrl": { "type": ["string", "null"] },
+                "note": { "type": ["string", "null"] },
+                "updatedAt": { "type": ["string", "null"] },
+                "updatedBy": { "type": ["string", "null"] },
+                "inUse": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": { "version": { "type": "string" }, "count": { "type": "number" } },
+                    "required": ["version", "count"]
+                  }
+                }
+              },
+              "required": [
+                "brand",
+                "platform",
+                "minVersion",
+                "latestVersion",
+                "storeUrl",
+                "note",
+                "updatedAt",
+                "updatedBy",
+                "inUse"
+              ]
+            }
+          }
+        },
+        "required": ["brand", "schools", "client", "platforms"]
+      },
       "AppReleaseList": {
         "type": "object",
         "properties": {
@@ -11862,6 +11967,24 @@
               "properties": {
                 "brand": { "type": "string" },
                 "schools": { "type": "array", "items": { "type": "string" } },
+                "client": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "school": {
+                      "type": ["object", "null"],
+                      "properties": {
+                        "id": { "type": "string" },
+                        "code": { "type": "string" },
+                        "name": { "type": "string" }
+                      },
+                      "required": ["id", "code", "name"]
+                    },
+                    "updatedAt": { "type": "string" },
+                    "updatedBy": { "type": ["string", "null"] }
+                  },
+                  "required": ["name", "school", "updatedAt", "updatedBy"]
+                },
                 "platforms": {
                   "type": "array",
                   "items": {
@@ -11898,7 +12021,7 @@
                   }
                 }
               },
-              "required": ["brand", "schools", "platforms"]
+              "required": ["brand", "schools", "client", "platforms"]
             }
           },
           "days": { "type": "number" }

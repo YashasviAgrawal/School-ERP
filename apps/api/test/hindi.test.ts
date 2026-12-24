@@ -23,6 +23,7 @@ const CONTRACTS = join(__dirname, "../../../packages/contracts/src");
 const APP_FACING = [
   "auth/auth.guard.ts",
   "auth/auth.service.ts",
+  "auth/app-clients.ts",
   "auth/sessions.ts",
   "auth/limits.ts",
   "auth/access.ts",
@@ -209,6 +210,14 @@ describe("saying an answer in Hindi", () => {
     );
     expect(inHindi("That code is wrong. 1 try left.")).toBe("कोड गलत है। 1 बार और कोशिश कर सकते हैं।");
     expect(inHindi("Nothing like this was ever said.")).toBeNull();
+  });
+
+  it("keeps a name with a title's full stop in it whole (St. Anthony's, Dr. Rao)", () => {
+    expect(inHindi("This number is not registered with St. Anthony's Public School. Please contact the school office.")).toBe(
+      "यह नंबर St. Anthony's Public School में दर्ज नहीं है। कृपया स्कूल ऑफ़िस से संपर्क करें।",
+    );
+    // a value still can't run across two sentences
+    expect(inHindi("This number is not registered with Green Valley. Call us. Please contact the school office.")).toBeNull();
   });
 
   it("says the words inside a sentence, and a phrase inside a sentence", () => {

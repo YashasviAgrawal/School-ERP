@@ -5,7 +5,7 @@ import { env } from "../config/env";
 import { AppError, Errors } from "../common/errors";
 import { DB, type Db, type Tx } from "../db/db.module";
 import { signJwt } from "./jwt";
-import type { AppStamp } from "../app-releases/app-releases.service";
+import type { AppIdentity } from "../app-releases/app-releases.service";
 
 /**
  * Refresh tokens: "<school id>.<row id>.<secret>" for school members and
@@ -47,9 +47,10 @@ export function parsePlatformRefresh(token: string | undefined | null) {
 export class SessionService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  accessFor(ids: SchoolSessionIds & { familyId: string }) {
+  /** `app`: the app the sign-in started in (its brand), which decides the schools the token may reach */
+  accessFor(ids: SchoolSessionIds & { familyId: string; app?: string | null }) {
     const { token, exp } = signJwt(
-      { typ: "access", aud: "school", sub: ids.userId, sid: ids.schoolId, mid: ids.membershipId, fid: ids.familyId },
+      { typ: "access", aud: "school", sub: ids.userId, sid: ids.schoolId, mid: ids.membershipId, fid: ids.familyId, ...(ids.app ? { app: ids.app } : {}) },
       env().JWT_SECRET,
       env().ACCESS_TOKEN_MINUTES * 60,
     );
@@ -61,12 +62,12 @@ export class SessionService {
   }
 
   /** A new sign-in on a device: a new token family. Runs inside the school's transaction. */
-  async start(tx: Tx, ids: SchoolSessionIds, client: ClientKind, meta: { device?: string | null; ip?: string | null; app?: AppStamp | null }): Promise<Issued> {
+  async start(tx: Tx, ids: SchoolSessionIds, client: ClientKind, meta: { device?: string | null; ip?: string | null; app?: AppIdentity | null }): Promise<Issued> {
     const familyId = randomUUID();
     return this.create(tx, ids, familyId, new Date(Date.now() + this.days(client) * 86_400_000), meta);
   }
 
-  private async create(tx: Tx, ids: SchoolSessionIds, familyId: string, expiresAt: Date, meta: { device?: string | null; ip?: string | null; app?: AppStamp | null }): Promise<Issued> {
+  private async create(tx: Tx, ids: SchoolSessionIds, familyId: string, expiresAt: Date, meta: { device?: string | null; ip?: string | null; app?: AppIdentity | null }): Promise<Issued> {
     const secret = randomBytes(32).toString("base64url");
     const row = await tx.refreshToken.create({
       data: {
@@ -85,7 +86,7 @@ export class SessionService {
       },
       select: { id: true },
     });
-    return { ...this.accessFor({ ...ids, familyId }), refreshToken: `${ids.schoolId}.${row.id}.${secret}`, refreshExpires: expiresAt, familyId };
+    return { ...this.accessFor({ ...ids, familyId, app: meta.app?.brand }), refreshToken: `${ids.schoolId}.${row.id}.${secret}`, refreshExpires: expiresAt, familyId };
   }
 
   /**
@@ -96,8 +97,8 @@ export class SessionService {
   async rotate<T>(
     token: string | undefined | null,
     client: ClientKind,
-    meta: { ip?: string | null; app?: AppStamp | null },
-    check: (tx: Tx, ids: SchoolSessionIds & { familyId: string }) => Promise<T | null>,
+    meta: { ip?: string | null; app?: AppIdentity | null },
+    check: (tx: Tx, ids: SchoolSessionIds & { familyId: string; app: string | null }) => Promise<T | null>,
   ): Promise<{ issued: Issued; extra: T; ids: SchoolSessionIds }> {
     const parsed = parseSchoolRefresh(token);
     if (!parsed) throw Errors.unauthenticated();
@@ -114,7 +115,11 @@ export class SessionService {
         return { error: "reused" as const };
       }
       const ids = { userId: row.userId, schoolId: row.schoolId, membershipId: row.membershipId, familyId: row.familyId };
-      const extra = await check(tx, ids);
+      // a renewal without app headers (an older app) keeps the app it was last renewed from; a sign-in started in
+      // one app stays that app's (its brand decides which schools it reaches), whatever a renewal says it is
+      const recorded = row.appBrand && row.appPlatform ? { brand: row.appBrand, platform: row.appPlatform, version: row.appVersion } : null;
+      const app = recorded && meta.app && meta.app.brand !== recorded.brand ? recorded : (meta.app ?? recorded);
+      const extra = await check(tx, { ...ids, app: app?.brand ?? null });
       if (extra === null) {
         await tx.refreshToken.updateMany({ where: { schoolId: row.schoolId, familyId: row.familyId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "access_ended" } });
         return { error: "unknown" as const };
@@ -123,8 +128,6 @@ export class SessionService {
       const claimed = await tx.refreshToken.updateMany({ where: { id: row.id, schoolId: row.schoolId, rotatedAt: null }, data: { rotatedAt: new Date(), lastUsedAt: new Date() } });
       if (claimed.count !== 1) return { error: "race" as const };
       const expiresAt = new Date(Date.now() + this.days(client) * 86_400_000);
-      // a renewal without app headers (an older app) keeps the app it was last renewed from
-      const app = meta.app ?? (row.appBrand && row.appPlatform && row.appVersion ? { brand: row.appBrand, platform: row.appPlatform, version: row.appVersion } : null);
       const issued = await this.create(tx, ids, row.familyId, expiresAt, { device: row.device, ip: meta.ip, app });
       return { issued, extra, ids };
     });

@@ -160,6 +160,7 @@ Acceptance: with RLS on and the app role, a query without a school context retur
 - [x] Sign-in flows: staff email/phone + password; teacher phone + OTP or password; parent phone + OTP; student admission number + password; platform admin email + password + **TOTP** (authenticator) (API and the admin panel; the app's screens in part 4, the console's in Module 4)
 - [x] 15-min access JWT + rotating refresh (httpOnly cookie on web, SecureStore on mobile), sign out, sign out everywhere, revoke a lost phone
 - [x] School picker for people with several memberships (parent in two schools, teacher in two schools), and switching school without signing in again
+- [x] App clients enforced on the server: each app build's brand is registered in `app_clients` with one school or every school; a sign-in keeps only the places its app may reach (token, renewal, switcher, Link a child, push), and an app no one registered signs no one in (added 2026-12-24, B1)
 - [x] OTP via the SMS adapter with a DLT template id; resend limits; lockouts
 - [x] Admin panel: sign-in pages, role list, role editor (permissions by module; plan-limited ones disabled), assign roles to staff, audit log viewer with filters
 - [x] Lock-out guard: the last School admin keeps `roles.manage`
@@ -177,6 +178,7 @@ Acceptance: each of the seven roles signs in with its own method; a teacher sees
 - [x] All-schools reports through the read-only role (students, active users, fee totals) (students, staff, parents, active users in the last 7 days and schools by status and size; fee totals join when Fees lands)
 - [x] Export one school's data (ZIP of CSVs + files) for a school that leaves or asks (a worker job; one CSV per table without secrets, people.csv, files, README; kept 7 days)
 - [x] The school's admin panel at its own address: `<slug>` (or its custom domain) shows the school's name, logo and colour on sign-in
+- [x] Register the school's app clients (onboarding Stage 1 step 4): **Apps** in the console registers a school's own app with the school it reaches, changes it, or takes it off the list; each app's card says which school it reaches (added 2026-12-24, B1)
 Acceptance: from an empty database, a new school with its admin, plan and brand is live in minutes; its admin signs in to `<slug>` admin panel. ✅ (checked 2026-12-14 in the browser: console sign-in with an authenticator code; the five-step wizard creates a school with its plan, colour and first admin in about a minute; it is taken live, its plan changed and a logo uploaded; the admin signs in at `http://<slug>.localhost:3000` with the school's name and logo, is made to choose a password, and sees every console visit in the Audit log's Platform visits tab; a new console member signs in with the QR's code and chooses a password; a data export is made by the worker and downloaded)
 
 ### Module 5 — Academic structure & people

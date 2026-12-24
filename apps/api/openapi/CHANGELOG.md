@@ -13,6 +13,20 @@ change, run `pnpm --filter @erp/api openapi` (it writes the spec only when
 nothing breaks) and add an entry here, newest first, saying which side it is
 for: **Admin panel**, **Console**, **Apps**, or **All**.
 
+## 2026-12-24 · Which school each app reaches
+
+- **Console:** `PUT /platform/app-clients/{brand}` registers an app or changes
+  its name and school (`schoolId`, or null for every school);
+  `DELETE /platform/app-clients/{brand}` takes it off. The common app always
+  reaches every school and can't be removed. `GET /platform/app-releases` gives
+  each app's registration as `client` (null when it isn't registered).
+- **Apps:** a school's own app reaches that school alone. Sign-in keeps only
+  the person's places there and answers `403 NOT_IN_APP_SCHOOL` ("This number
+  is not registered with {school}. Please contact the school office.") when
+  there are none; an app that isn't registered gets `403 APP_NOT_REGISTERED`,
+  and no code is sent. The memberships list, switching, renewal, Link a child
+  and push registration keep to the school the sign-in's app reaches.
+
 ## 2026-12-24 · Client ids and retiring a version
 
 - **All:** every client sends `X-Client-Id`: `app.<brand>.<platform>` for an

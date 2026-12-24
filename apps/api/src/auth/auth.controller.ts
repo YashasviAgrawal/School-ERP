@@ -29,7 +29,7 @@ import { AuthService, type Meta } from "./auth.service";
 import { Member, PlatformOnly, PlatformUser, Public, SignedIn, TemporaryPasswordOk } from "./decorators";
 import type { Issued } from "./sessions";
 import { TRUST_COOKIE } from "./sign-in-code";
-import { appStamp } from "../app-releases/app-releases.service";
+import { appOf } from "../app-releases/app-releases.service";
 
 /** The web keeps its refresh token here: httpOnly, first-party (same origin through the proxy). */
 export const SCHOOL_COOKIE = "erp_rt";
@@ -48,7 +48,7 @@ function meta(req: Request, device?: string): Meta {
     device: device ?? deviceName(req.headers["user-agent"]),
     requestId: typeof (req as { id?: unknown }).id === "string" ? (req as { id: string }).id : null,
     trust: (req.cookies as Record<string, string> | undefined)?.[TRUST_COOKIE],
-    app: appStamp(req.headers),
+    app: appOf(req.headers),
   };
 }
 
@@ -103,8 +103,8 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post("otp/request")
   @HttpCode(200)
-  requestOtp(@Body(new ZodPipe(OtpRequest)) body: { phone: string; surface: "admin" | "app" }): Promise<OtpSent> {
-    return this.auth.requestOtp(body);
+  requestOtp(@Body(new ZodPipe(OtpRequest)) body: { phone: string; surface: "admin" | "app" }, @Req() req: Request): Promise<OtpSent> {
+    return this.auth.requestOtp(body, appOf(req.headers));
   }
 
   @Public()

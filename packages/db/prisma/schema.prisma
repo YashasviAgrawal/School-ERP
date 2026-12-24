@@ -110,6 +110,7 @@ model School {
   memberships    Membership[]
   refreshTokens  RefreshToken[]
   studentLogins  StudentLogin[]
+  appClients     AppClient[]
   exports        SchoolExport[]
   sessions       AcademicSession[]
   subjects       Subject[]
@@ -158,6 +159,7 @@ model PlatformUser {
   sessions    PlatformSession[]
   exports     SchoolExport[]
   appReleases AppRelease[]
+  appClients  AppClient[]
 
   @@map("platform_users")
 }
@@ -191,6 +193,28 @@ model AppRelease {
 
   @@unique([brand, platform])
   @@map("app_releases")
+}
+
+/// Each app build (the design's app_clients): the common app, or a school's
+/// own app, by its brand slug, and the school it may reach. A sign-in from a
+/// school's own app only ever gets that school; the common app reaches every
+/// school (no school). An app that isn't listed can't sign anyone in.
+model AppClient {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  brand         String        @unique
+  /// the app's name on the phone
+  name          String
+  /// the one school it reaches; null for every school (named so: a school_id column would make this a school table)
+  onlySchoolId  String?       @map("only_school_id") @db.Uuid
+  updatedById   String?       @map("updated_by_id") @db.Uuid
+  updatedByName String?       @map("updated_by_name")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  onlySchool    School?       @relation(fields: [onlySchoolId], references: [id], onDelete: Cascade)
+  updatedBy     PlatformUser? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([onlySchoolId])
+  @@map("app_clients")
 }
 
 model PlatformSession {
