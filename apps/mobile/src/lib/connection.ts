@@ -1,3 +1,4 @@
+import { getLocale } from "../i18n";
 import { appUpdate } from "./app-update";
 import { createStore, useStore } from "./store";
 
@@ -14,9 +15,16 @@ function setOnline(online: boolean) {
   if (connection.get().online !== online) connection.set({ online });
 }
 
-/** fetch, noting whether the network carried it. A request the app itself cancelled says nothing either way. */
-export const watchedFetch: typeof fetch = (input, init) =>
-  globalThis.fetch(input, init).then(
+/**
+ * fetch, noting whether the network carried it (a request the app itself
+ * cancelled says nothing either way), and asking for answers in the app's
+ * language: the design's Accept-Language on every call, so a phone in Hindi
+ * gets the school's messages in Hindi.
+ */
+export const watchedFetch: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers);
+  headers.set("accept-language", getLocale());
+  return globalThis.fetch(input, { ...init, headers }).then(
     (res) => {
       setOnline(true);
       // 426: this version of the app no longer works; the update screen takes over
@@ -28,3 +36,4 @@ export const watchedFetch: typeof fetch = (input, init) =>
       throw e;
     },
   );
+};

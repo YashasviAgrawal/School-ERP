@@ -63,6 +63,8 @@ const kindLabel = (k: RequestKind) => REQUEST_KIND_INFO[k].label;
 /** "leave application", "certificate request", … as a sentence needs it. */
 const kindWords = (k: RequestKind) =>
   ({ leave: "leave application", meeting: "meeting request", query: "question", certificate: "certificate request", profile: "correction request" })[k];
+/** How a closed request is said: "A question can't be approved." */
+const CLOSED_AS = { approve: "approved", reject: "declined", resolve: "marked done" } as const;
 const OFFICE = "The office";
 
 /** "13 Mar 2014" */
@@ -593,7 +595,7 @@ export class RequestsService implements OnModuleInit {
           throw Errors.forbidden("change a student's profile (ask someone who can edit students to approve it)");
         }
         if (!(REQUEST_CLOSERS[fresh.kind] as string[]).includes(input.action)) {
-          throw Errors.validation(`A ${kindWords(fresh.kind)} can't be ${input.action === "resolve" ? "resolved" : `${input.action}d`}.`);
+          throw Errors.validation(`A ${kindWords(fresh.kind)} can't be ${CLOSED_AS[input.action as keyof typeof CLOSED_AS]}.`);
         }
         throw Errors.forbidden("act on this request");
       }

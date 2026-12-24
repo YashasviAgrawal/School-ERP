@@ -160,7 +160,9 @@ export class LinkChildService {
       }
       await this.redis.set(this.key(id), JSON.stringify({ ...pending, tries }), "KEEPTTL");
       const left = CODE_TRIES - tries;
-      throw Errors.validation(`That code is wrong. ${left} ${left === 1 ? "try" : "tries"} left.`, [{ path: "code", message: "That code is wrong." }]);
+      throw Errors.validation(left === 1 ? "That code is wrong. 1 try left." : `That code is wrong. ${left} tries left.`, [
+        { path: "code", message: "That code is wrong." },
+      ]);
     }
     // the code works once
     if (!(await this.redis.del(this.key(id)))) throw new AppError("LINK_EXPIRED", "This code has run out. Start again to get a new one.", HttpStatus.GONE);

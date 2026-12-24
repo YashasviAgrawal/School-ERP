@@ -24,7 +24,13 @@ type CardsJob = { schoolId: string; examId: string; classId: string; cardIds: st
 
 const notReady = (status: string, error: string | null) =>
   status === "failed"
-    ? new AppError("REPORT_CARD_FAILED", `The report card couldn't be made${error ? ` (${error})` : ""}. Ask the school to make it again.`, 409)
+    ? new AppError(
+        "REPORT_CARD_FAILED",
+        error
+          ? `The report card couldn't be made (${error}). Ask the school to make it again.`
+          : "The report card couldn't be made. Ask the school to make it again.",
+        409,
+      )
     : new AppError("REPORT_CARD_NOT_READY", "The report card is being made. It will be ready in a moment.", 409);
 
 /**

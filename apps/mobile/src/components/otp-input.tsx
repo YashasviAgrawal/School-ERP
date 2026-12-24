@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useT } from "../i18n";
 import { useTheme } from "../theme";
 
 /**
@@ -21,6 +22,7 @@ export function OtpInput({
   autoFocus?: boolean;
 }) {
   const { c, radius } = useTheme();
+  const t = useT();
   const ref = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
   const active = Math.min(value.length, 5);
@@ -56,7 +58,7 @@ export function OtpInput({
         textContentType="oneTimeCode"
         autoComplete={Platform.OS === "android" ? "sms-otp" : "one-time-code"}
         maxLength={6}
-        accessibilityLabel="6-digit code"
+        accessibilityLabel={t("signin.codeLabel")}
         caretHidden
         style={[StyleSheet.absoluteFill, styles.hidden, Platform.OS === "web" ? ({ outlineStyle: "none", cursor: "text" } as object) : null]}
       />

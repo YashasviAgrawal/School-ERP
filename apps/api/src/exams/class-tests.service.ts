@@ -414,7 +414,9 @@ export class ClassTestsService {
       if (view.sheet.entered > 0)
         throw Errors.conflict(
           "MARKS_IN",
-          `${view.sheet.entered === 1 ? "1 student has" : `${view.sheet.entered} students have`} a mark already. Clear the marks first to remove the test.`,
+          view.sheet.entered === 1
+            ? "1 student has a mark already. Clear the marks first to remove the test."
+            : `${view.sheet.entered} students have a mark already. Clear the marks first to remove the test.`,
         );
       await tx.classTest.delete({ where: { id: t.id } });
       await auditBy(tx, c, {

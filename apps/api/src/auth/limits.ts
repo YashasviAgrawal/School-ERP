@@ -19,7 +19,9 @@ export const OTP_PER_HOUR = 5;
 export const locked = (minutes: number) =>
   new AppError(
     "SIGN_IN_LOCKED",
-    `Too many wrong attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}, or sign in with a code sent to your phone.`,
+    minutes === 1
+      ? "Too many wrong attempts. Try again in 1 minute, or sign in with a code sent to your phone."
+      : `Too many wrong attempts. Try again in ${minutes} minutes, or sign in with a code sent to your phone.`,
     HttpStatus.TOO_MANY_REQUESTS,
   );
 

@@ -884,7 +884,9 @@ export class ExamsService {
         const missing = view.rows.filter((r) => !marked.has(r.student.id)).map((r) => r.student.name);
         if (missing.length)
           throw Errors.validation(
-            `${missing.length === 1 ? "1 student has" : `${missing.length} students have`} no mark yet: ${listNames(missing)}. Enter marks, or AB (absent) or EX (exempt).`,
+            missing.length === 1
+              ? `1 student has no mark yet: ${listNames(missing)}. Enter marks, or AB (absent) or EX (exempt).`
+              : `${missing.length} students have no mark yet: ${listNames(missing)}. Enter marks, or AB (absent) or EX (exempt).`,
           );
         const me = await tx.membership.findFirstOrThrow({ where: { id: c.who.membershipId, schoolId }, select: { user: { select: { name: true } } } });
         await tx.markSheet.update({
@@ -1217,7 +1219,9 @@ export class ExamsService {
         const list = before.waiting.slice(0, 3).map((w) => `${w.section} ${w.subject}`);
         throw Errors.conflict(
           "SHEETS_NOT_CHECKED",
-          `${n === 1 ? "1 mark sheet isn't" : `${n} mark sheets aren't`} checked yet: ${listNames(list, n)}. Results go out when every sheet is checked.`,
+          n === 1
+            ? `1 mark sheet isn't checked yet: ${listNames(list, n)}. Results go out when every sheet is checked.`
+            : `${n} mark sheets aren't checked yet: ${listNames(list, n)}. Results go out when every sheet is checked.`,
         );
       }
       const me = await tx.membership.findFirstOrThrow({ where: { id: c.who.membershipId, schoolId }, select: { user: { select: { name: true } } } });

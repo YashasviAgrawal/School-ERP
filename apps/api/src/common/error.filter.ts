@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import type { ApiErrorBody } from "@erp/contracts";
 import { reportError, whoFrom } from "./error-reports";
 import { AppError } from "./errors";
+import { hindiError, langOf } from "./speak";
 
 const CODES: Record<number, string> = {
   400: "BAD_REQUEST",
@@ -16,7 +17,10 @@ const CODES: Record<number, string> = {
   429: "RATE_LIMITED",
 };
 
-/** One error shape for every answer: { error: { code, message, details?, requestId } }. */
+/**
+ * One error shape for every answer: { error: { code, message, details?, requestId } }.
+ * The app sends Accept-Language: a phone set to Hindi gets the message in Hindi (common/hindi.ts).
+ */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
   private readonly log = new Logger("Error");
@@ -42,6 +46,7 @@ export class ErrorFilter implements ExceptionFilter {
       const route = (req.route as { path?: string } | undefined)?.path;
       reportError(err, { ...whoFrom(req.auth), requestId, route: route ? `${req.method} ${route}` : req.method });
     }
+    if (langOf(req.headers?.["accept-language"]) === "hi") body = hindiError(body);
     res.status(status).json({ error: body } satisfies ApiErrorBody);
   }
 }

@@ -1,5 +1,6 @@
 import { ApiError } from "@erp/api-client";
 import type { Me } from "@erp/contracts";
+import { getLocale, translate } from "../i18n";
 import { APP_PLATFORM, appHeaders } from "./app-info";
 import { apiUrl } from "./brand";
 import { watchedFetch } from "./connection";
@@ -36,7 +37,9 @@ export const session = createSession({
 export const api = session.api;
 
 /** A sentence for any error, for inline messages. */
+/** What went wrong, for people: the school's own sentence (in Hindi when the app is), or the app's when the school wasn't reached. */
 export function errorMessage(e: unknown) {
-  if (e instanceof ApiError) return e.message;
-  return "Something went wrong. Please try again.";
+  if (e instanceof ApiError && e.code === "NETWORK") return translate(getLocale(), "err.network");
+  if (e instanceof ApiError && !e.code.startsWith("HTTP_")) return e.message;
+  return translate(getLocale(), "err.generic");
 }
