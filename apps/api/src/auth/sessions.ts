@@ -124,8 +124,9 @@ export class SessionService {
         await tx.refreshToken.updateMany({ where: { schoolId: row.schoolId, familyId: row.familyId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: "access_ended" } });
         return { error: "unknown" as const };
       }
-      // only one request can replace a token: the update matches only while rotated_at is still empty
-      const claimed = await tx.refreshToken.updateMany({ where: { id: row.id, schoolId: row.schoolId, rotatedAt: null }, data: { rotatedAt: new Date(), lastUsedAt: new Date() } });
+      // only one request can replace a token: the update matches only while rotated_at is still empty, and while
+      // nothing has revoked it meanwhile (a sign-out on another device, or the platform signing the school out)
+      const claimed = await tx.refreshToken.updateMany({ where: { id: row.id, schoolId: row.schoolId, rotatedAt: null, revokedAt: null }, data: { rotatedAt: new Date(), lastUsedAt: new Date() } });
       if (claimed.count !== 1) return { error: "race" as const };
       const expiresAt = new Date(Date.now() + this.days(client) * 86_400_000);
       const issued = await this.create(tx, ids, row.familyId, expiresAt, { device: row.device, ip: meta.ip, app });

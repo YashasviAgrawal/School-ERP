@@ -20,6 +20,7 @@ import {
   type SchoolFees,
   type SchoolPerson,
   type SchoolStatus,
+  type SignedOutEveryone,
   type SupportView,
   STATUS_MOVES,
   SCHOOL_STATUS_LABEL,
@@ -281,6 +282,7 @@ export class ConsoleService {
       modules: s.plan?.modules.map((m) => m.module) ?? [],
       limits: limitsOf(s.plan?.limits),
       checklist: this.checklist(s, counts, a.n, a.first_login, year ?? null),
+      signedOutAt: s.signedOutAt?.toISOString() ?? null,
     };
   }
 
@@ -727,6 +729,32 @@ export class ConsoleService {
       });
     });
     return this.detail(id);
+  }
+
+  /**
+   * Breach response: every sign-in at the school ends now. Access tokens issued before this moment are refused on
+   * their next request (the guard reads the school on every request) and the refresh tokens are revoked, so the
+   * admin panel and the apps go back to their sign-in screens. People sign in again as usual; nothing else changes.
+   * Logged as a visit (the school sees why) and in the school's audit log.
+   */
+  async signOutEveryone(a: Actor, id: string, input: { reason: string }): Promise<SignedOutEveryone> {
+    const s = await this.find(id);
+    const now = new Date();
+    const sessions = await this.db.school(id, async (tx) => {
+      await tx.school.update({ where: { id }, data: { signedOutAt: now } });
+      const live = await tx.refreshToken.count({ where: { schoolId: id, revokedAt: null, rotatedAt: null, expiresAt: { gt: now } } });
+      await tx.refreshToken.updateMany({ where: { schoolId: id, revokedAt: null }, data: { revokedAt: now, revokedReason: "signed_out_by_platform" } });
+      await this.visitRow(tx, a, id, input.reason, "POST", `/api/v2/platform/schools/${id}/sign-out-everyone`);
+      await this.auditAs(tx, a, id, {
+        action: "auth.sign_out_everyone",
+        entity: "school",
+        entityId: id,
+        subject: s.name,
+        after: { sessions: live, reason: input.reason },
+      });
+      return live;
+    });
+    return { signedOutAt: now.toISOString(), sessions };
   }
 
   /**

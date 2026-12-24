@@ -53,6 +53,7 @@ export class AuthGuard implements CanActivate {
       schoolId: claims.sid,
       membershipId: claims.mid,
       familyId: typeof claims.fid === "string" ? claims.fid : null,
+      issuedAt: claims.iat,
     });
     if (!who) throw Errors.unauthenticated();
     req.auth = { ...who, appBrand: typeof claims.app === "string" ? claims.app : null };

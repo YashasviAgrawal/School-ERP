@@ -354,6 +354,15 @@ function sentence(it: AuditEntryView): React.ReactNode {
         </>
       );
     }
+    case "auth.sign_out_everyone": {
+      const n = typeof a.sessions === "number" ? a.sessions : 0;
+      return (
+        <>
+          signed everyone at the school out ({pluralize(n, "open sign-in")} ended)
+          {typeof a.reason === "string" && <>: {a.reason}</>}
+        </>
+      );
+    }
     case "role.create":
       return <>created the role {who}</>;
     case "role.update":

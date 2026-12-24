@@ -13,6 +13,16 @@ change, run `pnpm --filter @erp/api openapi` (it writes the spec only when
 nothing breaks) and add an entry here, newest first, saying which side it is
 for: **Admin panel**, **Console**, **Apps**, or **All**.
 
+## 2026-12-24 · Sign everyone out of a school (console)
+
+- **Added:** `POST /platform/schools/{schoolId}/sign-out-everyone` (super
+  admins; body `{ reason }`, 5 to 300 characters) answers
+  `{ signedOutAt, sessions }`. Every sign-in at that school ends: an access
+  token issued before `signedOutAt` gets 401 on its next request and the
+  school's refresh tokens are revoked, so clients go back to sign-in as
+  they do for any 401.
+- **Added:** `signedOutAt` (nullable) on the console's school detail.
+
 ## 2026-12-24 · Which school a push is from
 
 - **Apps:** every push's `data` carries `schoolId`, so a tap can open it in

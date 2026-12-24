@@ -135,6 +135,19 @@ export const SetSchoolStatus = z.object({
 });
 export type SetSchoolStatus = z.input<typeof SetSchoolStatus>;
 
+/** Breach response: end every sign-in at one school now (the admin panel, the apps, students' sign-ins). */
+export const SignOutEveryone = z.object({
+  reason: z.string().trim().min(5, "Say why, in a few words. The school's admins can see it.").max(300),
+});
+export type SignOutEveryone = z.input<typeof SignOutEveryone>;
+
+export const SignedOutEveryone = z.object({
+  signedOutAt: z.string(),
+  /** sign-ins that were still open (one per device) */
+  sessions: z.number().int(),
+});
+export type SignedOutEveryone = z.infer<typeof SignedOutEveryone>;
+
 export const SetSchoolPlan = z.object({ planId: z.uuid() });
 
 export const PlanLimits = z.object({
@@ -207,6 +220,8 @@ export const PlatformSchoolDetail = PlatformSchool.extend({
   modules: z.array(z.string()),
   limits: PlanLimits,
   checklist: z.array(ChecklistItem),
+  /** the last time the platform signed everyone at the school out */
+  signedOutAt: z.string().nullable(),
 });
 export type PlatformSchoolDetail = z.infer<typeof PlatformSchoolDetail>;
 

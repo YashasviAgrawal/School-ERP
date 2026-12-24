@@ -68,6 +68,7 @@ import { useVisitReason } from "../reason";
 import { SchoolAdmins } from "./school-admins";
 import { SchoolBrand } from "./school-brand";
 import { SchoolExports } from "./school-exports";
+import { SignOutCard } from "./school-sign-out";
 import { SchoolSupport } from "./school-support";
 import { SchoolVisits } from "./school-visits";
 
@@ -229,6 +230,7 @@ function OverviewTab({ school, onChanged }: { school: PlatformSchoolDetail; onCh
         <ContactCard school={school} />
         <StatusCard school={school} onChanged={onChanged} />
         <PlanCard school={school} onChanged={onChanged} />
+        <SignOutCard school={school} onChanged={onChanged} />
       </div>
     </div>
   );

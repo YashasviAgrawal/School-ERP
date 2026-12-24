@@ -99,6 +99,8 @@ model School {
   testResults    String       @default("teacher") @map("test_results")
   /// parents of a child who has left keep read-only access to past records for this many days after the leaving date (0, 30, 90, 180 or 365; 0: none)
   leaverDays     Int          @default(90) @map("leaver_access_days")
+  /// the platform signed everyone at the school out at this moment (a suspected leak): sign-ins from before it no longer work
+  signedOutAt    DateTime?    @map("signed_out_at") @db.Timestamptz(3)
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 

@@ -55,19 +55,24 @@ export const schoolPaused = () =>
 export class AccessService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** The membership as it is now, or null when it no longer works (removed, suspended, person deactivated). */
-  async school(ids: { userId: string; schoolId: string; membershipId: string; familyId?: string | null }): Promise<SchoolAccess | null> {
+  /**
+   * The membership as it is now, or null when it no longer works (removed, suspended, person deactivated, or
+   * signed out by the platform after `issuedAt`, the access token's issue time in seconds).
+   */
+  async school(ids: { userId: string; schoolId: string; membershipId: string; familyId?: string | null; issuedAt?: number }): Promise<SchoolAccess | null> {
     return this.db.school(ids.schoolId, (tx) => this.load(tx, ids), { userId: ids.userId });
   }
 
-  async load(tx: Tx, ids: { userId: string; schoolId: string; membershipId: string; familyId?: string | null }): Promise<SchoolAccess | null> {
+  async load(tx: Tx, ids: { userId: string; schoolId: string; membershipId: string; familyId?: string | null; issuedAt?: number }): Promise<SchoolAccess | null> {
     // one after the other: a transaction is one connection
     const m = await tx.membership.findFirst({
       where: { id: ids.membershipId, schoolId: ids.schoolId, userId: ids.userId, status: "active" },
       include: { role: { include: { permissions: { select: { permission: true, scope: true } } } }, user: { select: { active: true, mustChangePassword: true } } },
     });
-    const school = await tx.school.findUnique({ where: { id: ids.schoolId }, select: { status: true, plan: { select: { modules: { select: { module: true } } } } } });
+    const school = await tx.school.findUnique({ where: { id: ids.schoolId }, select: { status: true, signedOutAt: true, plan: { select: { modules: { select: { module: true } } } } } });
     if (!m || !m.user.active || !school) return null;
+    // the platform signed everyone out (a suspected leak): a token from before then ends now, not when it expires
+    if (ids.issuedAt !== undefined && school.signedOutAt && ids.issuedAt * 1000 < school.signedOutAt.getTime()) return null;
     if (school.status === "suspended" || school.status === "archived") throw schoolPaused();
     const modules = school.plan?.modules.map((x) => x.module) ?? [];
     return {

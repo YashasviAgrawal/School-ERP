@@ -78,6 +78,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/platform/schools/:schoolId": { kind: "platform", why: "The school record and counts; nothing from inside the school beyond counts." },
   "PATCH /api/v2/platform/schools/:schoolId": { kind: "platform", why: "School record; the change is audited and logged as a visit in that school." },
   "PUT /api/v2/platform/schools/:schoolId/status": { kind: "platform", why: "Status with a reason, audited and logged as a visit in that school." },
+  "POST /api/v2/platform/schools/:schoolId/sign-out-everyone": { kind: "platform", why: "Breach response: ends every sign-in at that school, with a reason logged as a visit there." },
   "PUT /api/v2/platform/schools/:schoolId/plan": { kind: "platform", why: "Plan change, audited and logged as a visit in that school." },
   "GET /api/v2/platform/schools/:schoolId/visits": { kind: "platform", why: "That school's platform_access_log, read with the report role." },
   "GET /api/v2/platform/schools/:schoolId/admins": { kind: "platform", why: "The school's admins: inside the school's data.", visit: "read" },

@@ -3,7 +3,8 @@
 How the platform runs in production, following the tech plan's "Hosting, deployment
 and monthly cost" and "Notifications, files, backups and monitoring" sections. It covers
 setting it up once, then day-to-day work: deploys, school domains, backups and
-restores, monitoring, and the move to 50+ schools.
+restores, monitoring, the move to 50+ schools, and what to do when school data may have
+leaked (section 7).
 
 The files it refers to are in [`infra/`](../infra/README.md). Moving the live VPS ERP
 across is in [porting.md](porting.md).
@@ -466,6 +467,106 @@ and database stay the same; what runs them changes.
    migrate task, then updates the ECS services (or starts an instance refresh), which
    replaces servers one at a time with no downtime.
 6. **Errors**: Sentry Team.
+
+## 7. Breach response
+
+The design asks for "a breach response process" next to the privacy notice and the data
+export. A breach is any time school data may have reached someone who should not have
+it: a stolen office laptop with the admin panel open, a leaked password, a staff member
+taking a class list, a bug that showed one family another child's marks, or someone
+inside the server. Act first, then find out how far it went.
+
+Who does what:
+
+- **Platform lead** (a super admin in the console): runs this section, decides how wide
+  to contain, keeps the record.
+- **The school's admin or principal**: knows who should have what, contacts families.
+- **The school**, not VPS, decides why the data is collected; VPS processes it for the
+  school (the data processing agreement says so). So VPS tells the school, and the school
+  tells families and the authorities, with VPS's help.
+
+### 7.1 Contain (the first hour)
+
+Start narrow and widen only as far as you must. Each step is logged in the school's audit
+log.
+
+| How far                            | Do this                                                                                       | What happens                                                                                                                                                                |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One staff member's phone or laptop | The school: **Settings > Team access**, the person, **Sign out**. Or switch their access off. | Their sign-ins at that school end; access tokens run out within 15 minutes                                                                                                  |
+| One parent's phone                 | The school: **Students > Parents**, the parent, **Sign out**                                  | Their app sign-ins at that school end                                                                                                                                       |
+| A staff password that leaked       | Console: the school, **Support view**, find the person, **Reset password**                    | A temporary password; their sign-ins end at every school they use                                                                                                           |
+| Everyone at one school             | Console: the school, **Overview**, **Sign everyone out**, with the reason (super admins)      | Every sign-in at the school ends **at once**: the admin panel and the apps go to their sign-in screens on the next tap. Nothing else changes; people sign in again as usual |
+| Nobody at the school may use it    | Console: the school, **Status**, **Suspend**                                                  | Nobody can sign in until it is made live again. Families lose the app too: use it only if the school's data is still leaking with everyone signed out                       |
+| The server or its secrets          | See below                                                                                     | Everyone everywhere is signed out                                                                                                                                           |
+
+If the server, a database password or a key may be known to someone else, change the
+secrets in `production.app.env`, then `deploy.sh production restart` (staging has its own):
+
+- `JWT_SECRET`: every access token at every school stops working at once. Refresh tokens
+  are kept in the database and survive this; to end them too, sign everyone out of each
+  school in the console, or run
+  `update refresh_tokens set revoked_at = now(), revoked_reason = 'signed_out_by_platform' where revoked_at is null;`
+  as the owner role.
+- `FILES_SIGNING_KEY`: file links already handed out stop working (they last five minutes
+  anyway).
+- The database passwords (`erp_app`, `erp_report`, `erp_backup`, the owner) in RDS, the
+  S3 access keys in IAM, and the SMS, WhatsApp, Expo, Razorpay and Sentry keys at each
+  provider. Change each where it is issued first, then here.
+- `SECRETS_KEY` only encrypts the console's authenticator keys; it signs no one in.
+  Leave it as it is (the stored keys would no longer open), and if the server itself was
+  entered, treat every console user's authenticator key as known instead: a super admin
+  gives each of them a new password and authenticator key from **Platform team**, **Reset
+  sign-in**, and another super admin does the same for them.
+
+### 7.2 Find out what happened (the first day)
+
+Write down times as you go (IST). Look at:
+
+- **The school's audit log** (admin panel, **Settings > Audit log**, or its Excel):
+  sign-ins (`auth.sign_in`, with the address they came from), every Excel and data export
+  (`*.export`), marks changed after publishing, attendance edited after the day, and
+  role or access changes. Filter by the person or the dates.
+- **Who opened which child's record**: **Settings > Privacy**, the access log (the
+  design's staff access log), or **Who opened this record** on a student's page. Every
+  look at a profile, documents, fees or report card is there and can't be changed.
+- **Platform visits**: the console, the school, **Visits**: who from the platform opened
+  the school, when and why.
+- **Error reports and logs**: Sentry filtered by `school_id`, and Logs Insights by
+  `schoolId` and request id, for odd routes or a burst of 403s and 404s from one address.
+- **Open sign-ins**: `select membership_id, app_brand, app_platform, last_used_at, created_at from refresh_tokens where school_id = '<id>' and revoked_at is null;`
+- **The database**: RDS events and CloudTrail for who changed the instance, its users or
+  its snapshots.
+
+Answer, for the record: which schools, which kinds of data (names, numbers, marks, fee
+records, documents), roughly how many students and families, from when to when, and
+whether it was only seen or also copied or changed.
+
+### 7.3 Tell the people who must know
+
+- **The school**: within hours, by phone and then in writing: what happened, what was
+  contained, what is still being checked. Agree who tells families.
+- **Families**: the school sends a notice from **Announcements** (urgent, so it also goes
+  by SMS where the school has that on): what happened in plain words, what it means for
+  them, what they should do (for example, watch for calls asking for an OTP), and who to
+  call.
+- **The authorities**: as we read the DPDP Rules, 2025, the school (the data fiduciary)
+  tells each affected family and the Data Protection Board without delay, and sends the
+  Board a fuller report within 72 hours; CERT-In's 2022 directions ask for a cyber
+  incident to be reported within six hours of noticing it. VPS helps the school with
+  both. Check these with the lawyer named in the data processing agreement before
+  launch; this runbook is not legal advice.
+
+### 7.4 Recover and close
+
+- Fix the cause before reopening anything (a patch, a removed account, a changed role).
+- If records were changed, restore what was lost from a backup into staging and copy back
+  only the affected rows (section 4); don't restore a whole school over its newer data.
+- Make a suspended school live again from the console with the reason.
+- Watch the school's sign-ins and errors closely for two weeks.
+
+Keep a record for each breach, even a small one, in the platform's incident folder: the
+timeline, what was found in 7.2, each step in 7.1 with its time, who was told and when,
+and what will stop it happening again. The school gets a copy.
 
 ## Costs
 

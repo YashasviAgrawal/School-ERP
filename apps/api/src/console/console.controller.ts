@@ -14,6 +14,7 @@ import {
   SchoolsQuery,
   SetSchoolPlan,
   SetSchoolStatus,
+  SignOutEveryone,
   UpdatePlan,
   UpdatePlatformUser,
   UpdateSchool,
@@ -100,6 +101,19 @@ export class ConsoleSchoolsController {
     @Body(new ZodPipe(SetSchoolStatus)) body: z.infer<typeof SetSchoolStatus>,
   ) {
     return this.console.setStatus(actor(who, req), id, body);
+  }
+
+  /** Breach response: end every sign-in at the school now. Super admins only. */
+  @PlatformOnly("super_admin")
+  @Post("schools/:schoolId/sign-out-everyone")
+  @HttpCode(200)
+  signOutEveryone(
+    @PlatformUser() who: PlatformAccess,
+    @Req() req: Request,
+    @Param("schoolId") id: string,
+    @Body(new ZodPipe(SignOutEveryone)) body: z.infer<typeof SignOutEveryone>,
+  ) {
+    return this.console.signOutEveryone(actor(who, req), id, body);
   }
 
   @PlatformOnly("super_admin", "onboarding")

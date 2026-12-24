@@ -8380,6 +8380,37 @@
         "parameters": [{ "name": "schoolId", "in": "path", "required": true, "schema": { "type": "string" } }]
       }
     },
+    "/platform/schools/{schoolId}/sign-out-everyone": {
+      "post": {
+        "operationId": "ConsoleSchools.signOutEveryone",
+        "tags": ["platform"],
+        "security": [{ "platform": [] }],
+        "x-access": { "kind": "platform", "roles": ["super_admin"] },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SignedOutEveryone" } } }
+          },
+          "4XX": {
+            "description": "The one error shape, its message in the language asked for.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "reason": { "type": "string", "minLength": 5, "maxLength": 300 } },
+                "required": ["reason"]
+              }
+            }
+          }
+        },
+        "parameters": [{ "name": "schoolId", "in": "path", "required": true, "schema": { "type": "string" } }]
+      }
+    },
     "/platform/schools/{schoolId}/status": {
       "put": {
         "operationId": "ConsoleSchools.setStatus",
@@ -13225,7 +13256,8 @@
                   },
                   "required": ["key", "label", "detail", "done", "upcoming"]
                 }
-              }
+              },
+              "signedOutAt": { "type": ["string", "null"] }
             },
             "required": [
               "id",
@@ -13245,7 +13277,8 @@
               "counts",
               "modules",
               "limits",
-              "checklist"
+              "checklist",
+              "signedOutAt"
             ]
           },
           "admin": {
@@ -17244,7 +17277,8 @@
                   },
                   "required": ["key", "label", "detail", "done", "upcoming"]
                 }
-              }
+              },
+              "signedOutAt": { "type": ["string", "null"] }
             },
             "required": [
               "id",
@@ -17264,7 +17298,8 @@
               "counts",
               "modules",
               "limits",
-              "checklist"
+              "checklist",
+              "signedOutAt"
             ]
           },
           "switchedOff": {
@@ -17638,7 +17673,8 @@
               },
               "required": ["key", "label", "detail", "done", "upcoming"]
             }
-          }
+          },
+          "signedOutAt": { "type": ["string", "null"] }
         },
         "required": [
           "id",
@@ -17658,7 +17694,8 @@
           "counts",
           "modules",
           "limits",
-          "checklist"
+          "checklist",
+          "signedOutAt"
         ]
       },
       "PlatformTeamMember": {
@@ -19409,6 +19446,11 @@
       },
       "SheetKind": { "type": "string", "enum": ["exam", "test"] },
       "SheetStatus": { "type": "string", "enum": ["checked", "open", "published", "submitted"] },
+      "SignedOutEveryone": {
+        "type": "object",
+        "properties": { "signedOutAt": { "type": "string" }, "sessions": { "type": "number" } },
+        "required": ["signedOutAt", "sessions"]
+      },
       "SignInResult": {
         "anyOf": [
           {

@@ -17,6 +17,7 @@ const ACTION: Record<string, string> = {
   "member.update": "Changed a person's role",
   "member.remove": "Removed a person",
   "auth.password_reset": "Reset a password",
+  "auth.sign_out_everyone": "Signed everyone out",
   "school.create": "Set up the school",
   "school.update": "Changed the school's details",
   "school.logo": "Changed the logo",
