@@ -704,7 +704,14 @@ export class LessonsService implements OnModuleInit {
   /** "Mathematics homework: Exercise 4.2 (due Fri, 18 Dec)", "Class teacher note: …" */
   private diaryLine(h: { kind: HomeworkView["kind"]; title: string; dueOn: Date | null; subject: { name: string } | null }) {
     const due = h.kind === "homework" ? isoDay(h.dueOn) : null;
-    return `${h.subject?.name ?? "Class teacher"} ${DIARY_KIND_LABEL[h.kind].toLowerCase()}: ${h.title}${due ? ` (due ${shortDay(due)})` : ""}`;
+    const s = h.subject?.name;
+    // whole sentences, so each can be said in Hindi
+    if (h.kind === "homework") {
+      if (s) return due ? `${s} homework: ${h.title} (due ${shortDay(due)})` : `${s} homework: ${h.title}`;
+      return due ? `Class teacher homework: ${h.title} (due ${shortDay(due)})` : `Class teacher homework: ${h.title}`;
+    }
+    if (h.kind === "classwork") return s ? `${s} classwork: ${h.title}` : `Class teacher classwork: ${h.title}`;
+    return s ? `${s} note: ${h.title}` : `Class teacher note: ${h.title}`;
   }
 
   /** A post goes to families at once, in the Homework category (app inbox and push). */
@@ -712,16 +719,27 @@ export class LessonsService implements OnModuleInit {
     const h = await tx.homework.findFirstOrThrow({ where: { id: homeworkId, schoolId }, include: homeworkInclude });
     const people = (await this.familiesOf(tx, schoolId, [h.sectionId])).get(h.sectionId) ?? new Map();
     const due = h.kind === "homework" ? isoDay(h.dueOn) : null;
-    const label = DIARY_KIND_LABEL[h.kind];
-    const what = h.subject ? `${h.subject.name} ${label.toLowerCase()}` : label;
+    const section = sectionLabel(h.section.class.name, h.section.name);
+    const s = h.subject?.name;
     return this.notify.inbox(
       tx,
       schoolId,
       [...people.entries()].map(([userId, child]) => ({
         userId,
         category: "homework" as const,
-        title: `${what} for ${sectionLabel(h.section.class.name, h.section.name)}`,
-        body: `${h.title}${due ? `. Due ${shortDay(due)}.` : "."}`,
+        title:
+          h.kind === "homework"
+            ? s
+              ? `${s} homework for ${section}`
+              : `Homework for ${section}`
+            : h.kind === "classwork"
+              ? s
+                ? `${s} classwork for ${section}`
+                : `Classwork for ${section}`
+              : s
+                ? `${s} note for ${section}`
+                : `Note for ${section}`,
+        body: due ? `${h.title}. Due ${shortDay(due)}.` : `${h.title}.`,
         data: { homeworkId: h.id, studentId: child.id },
       })),
     );
@@ -785,7 +803,7 @@ export class LessonsService implements OnModuleInit {
           messages.push({
             userId,
             category: "homework" as const,
-            title: `${allToday ? "Today's diary" : "Diary"} for ${firstName(child.name)}`,
+            title: allToday ? `Today's diary for ${firstName(child.name)}` : `Diary for ${firstName(child.name)}`,
             body,
             data: { studentId: child.id, kind: "diary", date: today },
           });

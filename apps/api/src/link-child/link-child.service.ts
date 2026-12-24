@@ -199,12 +199,18 @@ export class LinkChildService {
 
         // everyone already linked hears of it: a code read out by mistake is caught at once
         const others = student.guardians.filter((g) => g.userId !== pending.userId);
+        const relation = RELATION_LABEL[pending.relation].toLowerCase();
         const items: InboxItem[] = others.map((g) => ({
           userId: g.userId,
           category: "notice",
           urgent: true,
           title: `${me.name} can now see ${first}`,
-          body: `${me.name} was added as ${first}'s ${RELATION_LABEL[pending.relation].toLowerCase()} in the school app, with the code sent to ${g.userId === pending.onRecord ? "your phone" : `${confirmedBy ?? "the parent"}'s phone`}. If no one in the family asked for this, tell the school office.`,
+          body:
+            g.userId === pending.onRecord
+              ? `${me.name} was added as ${first}'s ${relation} in the school app, with the code sent to your phone. If no one in the family asked for this, tell the school office.`
+              : confirmedBy
+                ? `${me.name} was added as ${first}'s ${relation} in the school app, with the code sent to ${confirmedBy}'s phone. If no one in the family asked for this, tell the school office.`
+                : `${me.name} was added as ${first}'s ${relation} in the school app, with the code sent to the parent's phone. If no one in the family asked for this, tell the school office.`,
           data: { studentId: student.id },
         }));
         queue = await this.notify.inbox(tx, school.id, items);

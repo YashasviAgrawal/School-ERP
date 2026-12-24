@@ -507,6 +507,7 @@ export class AttendanceService implements OnModuleInit {
         const to = parents.get(r.student_id) ?? [];
         const name = nameOf.get(r.student_id) ?? "Your child";
         if (!to.length) continue;
+        const label = labelOf.get(r.section_id) ?? "class";
         const notificationIds = await this.notify.inbox(
           tx,
           schoolId,
@@ -514,7 +515,7 @@ export class AttendanceService implements OnModuleInit {
             userId,
             category: "attendance",
             title: `${firstName(name)} is absent today`,
-            body: `${name} (${labelOf.get(r.section_id) ?? "class"}) was marked absent today, ${shortDay(today)}. If you didn't know, please call the school.`,
+            body: `${name} (${label}) was marked absent today, ${shortDay(today)}. If you didn't know, please call the school.`,
             data: { studentId: r.student_id, date: today, kind: "absence" },
           })),
         );

@@ -17,6 +17,7 @@ import type { SchoolAccess } from "../auth/access";
 import { Member, Permission, SignedIn } from "../auth/decorators";
 import { Exported, xlsxFile } from "../common/export-log";
 import { schoolCtx } from "../common/school-ctx";
+import { langOf, sayItem } from "../common/speak";
 import { ZodPipe } from "../common/zod.pipe";
 import { FilesModule } from "../files/files.module";
 import { ChannelsModule } from "../notify/channels";
@@ -167,8 +168,11 @@ export class NotificationsController {
 
   @SignedIn()
   @Get()
-  list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(NotificationQuery)) q: z.output<typeof NotificationQuery>) {
-    return this.notices.inbox(schoolCtx(who, req), q);
+  async list(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(NotificationQuery)) q: z.output<typeof NotificationQuery>) {
+    const page = await this.notices.inbox(schoolCtx(who, req), q);
+    // in the app's language (Accept-Language), whichever language the alert was first sent in
+    const lang = langOf(req.headers["accept-language"]);
+    return { ...page, items: page.items.map((n) => sayItem(n, lang)) };
   }
 
   @SignedIn()

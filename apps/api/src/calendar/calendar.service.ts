@@ -394,10 +394,13 @@ export class CalendarService {
 
   /** "9:00 am to 12:30 pm, at the school hall." */
   private when(item: CalendarItem) {
-    const time = item.startsAt ? (item.endsAt ? `${clock(item.startsAt)} to ${clock(item.endsAt)}` : `From ${clock(item.startsAt)}`) : null;
-    const where = item.place ? `at ${item.place}` : null;
-    const line = [time, where].filter(Boolean).join(", ");
-    return line ? `${line.charAt(0).toUpperCase()}${line.slice(1)}.` : "";
+    // whole sentences, so each can be said in Hindi
+    const from = item.startsAt ? clock(item.startsAt) : null;
+    const to = item.endsAt ? clock(item.endsAt) : null;
+    const at = item.place;
+    if (from && to) return at ? `${from} to ${to}, at ${at}.` : `${from} to ${to}.`;
+    if (from) return at ? `From ${from}, at ${at}.` : `From ${from}.`;
+    return at ? `Place: ${at}.` : "";
   }
 
   /**
@@ -438,7 +441,7 @@ export class CalendarService {
     const days = dayRange(item.startsOn, item.endsOn);
     const title =
       what === "new"
-        ? `${item.title}: ${days}`
+        ? `${item.title} on ${days}`
         : what === "moved"
           ? `${item.title} moved to ${days}`
           : what === "retimed"

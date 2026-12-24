@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { DEFAULT_NOTIFY_SETTINGS, NotifySettings, type NotifyKind, maskPhone as mask } from "@erp/contracts";
 import { env } from "../config/env";
+import { sayItem, langOf } from "../common/speak";
 import { DB, type Db, type Tx } from "../db/db.module";
 import { JobsService } from "../jobs/jobs.service";
 import { processor } from "../jobs/processors";
@@ -133,8 +134,8 @@ export class NotifyService implements OnModuleInit {
     });
     if (!plan) return { delivered: 0 };
 
-    const devicesOf = new Map<string, string[]>();
-    for (const d of plan.devices) devicesOf.set(d.userId, [...(devicesOf.get(d.userId) ?? []), d.token]);
+    const devicesOf = new Map<string, { token: string; locale: string }[]>();
+    for (const d of plan.devices) devicesOf.set(d.userId, [...(devicesOf.get(d.userId) ?? []), d]);
     const muted = new Map(plan.prefs.map((p) => [p.userId, new Set(p.muted)]));
     const phoneOf = new Map(plan.users.map((u) => [u.id, u.phone]));
     const out: Delivery[] = [];
@@ -148,17 +149,20 @@ export class NotifyService implements OnModuleInit {
       else if (!n.urgent && muted.get(n.userId)?.has(n.category))
         out.push({ notificationId: n.id, channel: "push", status: "skipped", error: "Muted by them" });
       else
-        for (const to of tokens)
+        for (const { token: to, locale } of tokens) {
+          // in the language that phone's app is in
+          const said = sayItem(n, langOf(locale));
           pushes.push({
             notificationId: n.id,
             msg: {
               to,
-              title: n.title,
-              body: n.body,
+              title: said.title,
+              body: said.body,
               data: { ...(n.data as Record<string, string>), notificationId: n.id },
               priority: n.urgent ? "high" : "default",
             },
           });
+        }
 
       const wants = (rule: "never" | "no_app" | "always") => rule === "always" || (rule === "no_app" && !hasApp);
       const phone = phoneOf.get(n.userId) ?? null;

@@ -427,7 +427,8 @@ export class PeriodsService implements OnModuleInit {
           const at = t ? clock(toHhmm(t.start)) : null;
           return [subject, at].filter(Boolean).join(" at ");
         });
-        const detail = mine.length === 1 ? (parts[0] ? ` (${parts[0]})` : "") : parts.some(Boolean) ? ` (${parts.filter(Boolean).join(", ")})` : "";
+        const detail = mine.length === 1 ? (parts[0] ?? "") : parts.filter(Boolean).join(", ");
+        const where = periodList(mine.map((r) => r.period_no));
         jobs.push(
           await this.notify.inbox(
             tx,
@@ -436,7 +437,9 @@ export class PeriodsService implements OnModuleInit {
               userId,
               category: "attendance",
               title: mine.length === 1 ? `${firstName(st.name)} missed a period today` : `${firstName(st.name)} missed ${mine.length} periods today`,
-              body: `${st.name} (${label}) was at school this morning but wasn't in ${periodList(mine.map((r) => r.period_no))}${detail} today, ${shortDay(today)}. If you didn't know, please call the school.`,
+              body: detail
+                ? `${st.name} (${label}) was at school this morning but wasn't in ${where} (${detail}) today, ${shortDay(today)}. If you didn't know, please call the school.`
+                : `${st.name} (${label}) was at school this morning but wasn't in ${where} today, ${shortDay(today)}. If you didn't know, please call the school.`,
               data: { studentId: st.id, date: today, kind: "period" },
             })),
           ),

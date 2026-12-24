@@ -264,7 +264,7 @@ export class ClassTestsService {
         userId,
         category: "exams",
         title: moved ? `${subject} ${t.name} moved to ${shortDay(t.date)}` : `${subject} test on ${shortDay(t.date)}`,
-        body: `${t.name}, out of ${fmtMarks(t.maxMarks)}${t.syllabus ? `: ${t.syllabus}` : "."}`,
+        body: t.syllabus ? `${t.name}, out of ${fmtMarks(t.maxMarks)}: ${t.syllabus}` : `${t.name}, out of ${fmtMarks(t.maxMarks)}.`,
         data: { testId: t.id, studentId },
       })),
     );

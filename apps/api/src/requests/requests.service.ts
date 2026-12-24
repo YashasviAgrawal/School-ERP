@@ -625,7 +625,9 @@ export class RequestsService implements OnModuleInit {
           const cal = await loadCalendar(tx, schoolId);
           const days = this.leaveDays(cal.session.id === fresh.sessionId ? cal : null, fresh.section.classId, from, to);
           title = `Leave approved for ${child}`;
-          line = `${from === to ? shortDay(from) : `${shortDay(from)} to ${shortDay(to)}`}${days !== null ? ` (${leaveDaysLabel(days)})` : ""}.${note ? ` ${note}` : ""}`;
+          const span = from === to ? shortDay(from) : `${shortDay(from)} to ${shortDay(to)}`;
+          const when = days !== null ? `${span} (${leaveDaysLabel(days)}).` : `${span}.`;
+          line = note ? `${when} ${note}` : when;
           audit.from = from;
           audit.to = to;
           if (changed.length) audit.absentToLeave = changed.map(shortDay).join(", ");
@@ -648,18 +650,15 @@ export class RequestsService implements OnModuleInit {
             update.value = value;
           }
           title = field === "other" ? `${child}'s profile is corrected` : `${child}'s ${CORRECTION_FIELD_LABEL[field].toLowerCase()} is corrected`;
-          line =
-            note ??
-            (field === "other" || field === "gender"
-              ? "The school has updated the record."
-              : `It now reads: ${field === "dateOfBirth" ? fullDate(value) : value}.`);
+          const shown = field === "dateOfBirth" ? fullDate(value) : value;
+          line = note ?? (field === "other" || field === "gender" ? "The school has updated the record." : `It now reads: ${shown}.`);
           audit.field = CORRECTION_FIELD_LABEL[field];
           if (field !== "other") audit.value = value;
         } else if (status === "rejected") {
           title = `${child}'s ${kindWords(fresh.kind)} wasn't approved`;
           line = note!;
         } else {
-          title = `${child}'s ${kindWords(fresh.kind)} is ${fresh.kind === "query" ? "answered" : "done"}`;
+          title = fresh.kind === "query" ? `${child}'s ${kindWords(fresh.kind)} is answered` : `${child}'s ${kindWords(fresh.kind)} is done`;
           line = note ?? (fresh.kind === "certificate" ? "The certificate is ready at the office." : "The school has dealt with it.");
         }
         if (note) audit.note = note;

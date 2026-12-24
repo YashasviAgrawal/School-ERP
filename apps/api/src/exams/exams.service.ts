@@ -674,7 +674,12 @@ export class ExamsService {
       for (const ps of byClass.values()) {
         const first = ps[0]!;
         const last = ps[ps.length - 1]!;
-        const body = `Starts ${shortDay(isoDay(first.date)!)} with ${first.subject.name}; ${ps.length} paper${ps.length === 1 ? "" : "s"} till ${shortDay(isoDay(last.date)!)}.`;
+        const from = shortDay(isoDay(first.date)!);
+        const till = shortDay(isoDay(last.date)!);
+        const body =
+          ps.length === 1
+            ? `Starts ${from} with ${first.subject.name}; 1 paper till ${till}.`
+            : `Starts ${from} with ${first.subject.name}; ${ps.length} papers till ${till}.`;
         const people = await familiesOf(
           tx,
           schoolId,
@@ -931,7 +936,7 @@ export class ExamsService {
       if (m?.flag === "exempt") return "exempt";
       return m?.value != null ? `${fmtMarks(m.value)}/${fmtMarks(a.maxMarks)}` : null;
     };
-    const average = stats.average != null ? ` (class average ${fmtMarks(stats.average)})` : "";
+    const average = stats.average != null ? fmtMarks(stats.average) : null;
     const ids = await this.notify.inbox(
       tx,
       schoolId,
@@ -942,7 +947,19 @@ export class ExamsService {
           userId,
           category: "exams",
           title: `${a.subject.name} ${a.name}: marks are out`,
-          body: mark ? `${name}: ${mark}${average}` : `${name}'s marks are in the app.`,
+          body: !mark
+            ? `${name}'s marks are in the app.`
+            : average === null
+              ? mark === "absent"
+                ? `${name}: absent`
+                : mark === "exempt"
+                  ? `${name}: exempt`
+                  : `${name}: ${mark}`
+              : mark === "absent"
+                ? `${name}: absent (class average ${average})`
+                : mark === "exempt"
+                  ? `${name}: exempt (class average ${average})`
+                  : `${name}: ${mark} (class average ${average})`,
           data: { testId: a.id, studentId },
         };
       }),
@@ -1244,7 +1261,7 @@ export class ExamsService {
           userId,
           category: "exams",
           title: `${e.name} results are out`,
-          body: `${first.get(studentId) ?? "Your child"}'s marks are in the app.`,
+          body: first.has(studentId) ? `${first.get(studentId)}'s marks are in the app.` : "Your child's marks are in the app.",
           data: { examId: e.id, studentId },
         })),
       );

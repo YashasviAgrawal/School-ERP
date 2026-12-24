@@ -4,7 +4,7 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
-import { getLocale } from "../i18n";
+import { getLocale, useLocale } from "../i18n";
 import { api } from "./api";
 import { brand } from "./brand";
 import { linkFor } from "./calendar";
@@ -59,12 +59,17 @@ export async function forgetPushDevice() {
   await prefs.set("pushToken", null);
 }
 
-/** Register this phone for the signed-in membership, and open what a tapped push points to. */
+/**
+ * Register this phone for the signed-in membership, and open what a tapped
+ * push points to. Registering again when the person switches language tells
+ * the school which language to send this phone's pushes in.
+ */
 export function usePush(membershipId: string | null) {
+  const locale = useLocale();
   useEffect(() => {
     if (!membershipId) return;
     register().catch(() => undefined);
-  }, [membershipId]);
+  }, [membershipId, locale]);
 
   useEffect(() => {
     if (!supported) return;
