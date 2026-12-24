@@ -108,8 +108,22 @@ describe("a tapped message opens", () => {
     expect(linkFor({ kind: "fee_receipt", studentId: "s1" })).toEqual({ pathname: "/fees", params: { studentId: "s1" } });
   });
 
+  it("the child's attendance on the month for an absence, a missed period or either taken back", () => {
+    for (const kind of ["absence", "absence_withdrawn", "period", "period_withdrawn"])
+      expect(linkFor({ kind, studentId: "s1", date: "2026-11-03" })).toEqual({ pathname: "/attendance", params: { studentId: "s1", month: "2026-11" } });
+    expect(linkFor({ kind: "period_withdrawn", studentId: "s1" })).toEqual({ pathname: "/attendance", params: { studentId: "s1" } });
+    expect(linkFor({ kind: "absence", studentId: "s1", date: "today" })).toEqual({ pathname: "/attendance", params: { studentId: "s1" } });
+  });
+
+  it("the child's diary for the evening diary, the fees for a credit, and Privacy for a data request", () => {
+    expect(linkFor({ kind: "diary", studentId: "s1", date: "2026-12-24" })).toEqual({ pathname: "/homework", params: { studentId: "s1" } });
+    expect(linkFor({ kind: "fee_credit", creditId: "c1", studentId: "s1" })).toEqual({ pathname: "/fees", params: { studentId: "s1" } });
+    // its requestId is a data request's, not a parent request's
+    expect(linkFor({ kind: "data_request", requestId: "d1" })).toEqual({ pathname: "/privacy", params: {} });
+  });
+
   it("nothing for a message that points nowhere", () => {
-    expect(linkFor({ kind: "absence" })).toBeNull();
+    expect(linkFor({ kind: "something_new" })).toBeNull();
     expect(linkFor(undefined)).toBeNull();
     expect(linkFor({ noticeId: 5 })).toBeNull();
   });

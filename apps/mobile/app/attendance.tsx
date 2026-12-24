@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { AttendanceStatus, MyAttendance } from "@erp/contracts";
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Box, Chip, SectionLabel } from "../src/components/kit";
 import { HelpButton } from "../src/components/tour";
@@ -22,15 +22,25 @@ import { font, useTheme } from "../src/theme";
  * the child wasn't there with the teacher's note.
  */
 export default function AttendanceScreen() {
-  const { studentId } = useLocalSearchParams<{ studentId?: string }>();
+  // an absence alert names the month it is about
+  const { studentId, month: linkedMonth } = useLocalSearchParams<{ studentId?: string; month?: string }>();
   const t = useT();
   const locale = useLocale();
   const { c, radius } = useTheme();
   const { me } = useSession();
   // the year on screen: this one, or a past one from the picker
   const fy = useFamilyYear(me?.membershipId ?? null, studentId);
-  const [month, setMonth] = useState<string | null>(null);
+  const linked = linkedMonth && /^\d{4}-\d{2}$/.test(linkedMonth) ? linkedMonth : null;
+  const [month, setMonth] = useState<string | null>(linked);
   const q = useFetch<MyAttendance>("/my/attendance", { studentId, month: month ?? undefined, year: fy.year ?? undefined });
+  // the alert's month isn't in this school year (an old alert): the month the screen opens on
+  const fellBack = useRef(false);
+  useEffect(() => {
+    if (q.error && !q.data && linked && month === linked && !fellBack.current) {
+      fellBack.current = true;
+      setMonth(null);
+    }
+  }, [q.error, q.data, linked, month]);
   const d = q.data && (!month || q.data.month === month) && fy.isShown(q.data.session) ? q.data : null;
   const pickYear = (id: string | null) => {
     setMonth(null);

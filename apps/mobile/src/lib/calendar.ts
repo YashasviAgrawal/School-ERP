@@ -72,20 +72,26 @@ export const holidayOn = (items: CalendarItem[] | undefined) => items?.find((i) 
 
 type Target =
   | { pathname: "/notice/[id]" | "/marks/[id]" | "/request/[id]"; params: { id: string } }
-  | { pathname: "/exams" | "/fees" | "/tests"; params: { studentId?: string } }
+  | { pathname: "/exams" | "/fees" | "/tests" | "/homework"; params: { studentId?: string } }
+  | { pathname: "/attendance"; params: { studentId?: string; month?: string } }
+  | { pathname: "/privacy"; params: Record<string, never> }
   | { pathname: "/calendar"; params: { studentId?: string; day?: string } }
   | { pathname: "/home"; params: Record<string, never> };
 
 /**
- * Where a tapped message (in the inbox, or a push) opens. Families' messages
- * carry the child they are about; a class test opens Exams for a family and
- * Class tests for a teacher.
+ * Where a tapped message (in the inbox, or a push) opens: the design's "every
+ * notification opens the exact item it is about, on the right child".
+ * Families' messages carry the child they are about; a class test opens Exams
+ * for a family and Class tests for a teacher.
  */
 export function linkFor(data: Record<string, unknown> | undefined, today = indiaDate()): Target | null {
   if (!data) return null;
   const str = (k: string) => (typeof data[k] === "string" && data[k] ? (data[k] as string) : undefined);
   const studentId = str("studentId");
   const child = studentId ? { studentId } : {};
+  const kind = str("kind");
+  // a request about the family's own data, on the Privacy screen (its id is not a parent request's)
+  if (kind === "data_request") return { pathname: "/privacy", params: {} };
   if (str("noticeId")) return { pathname: "/notice/[id]", params: { id: str("noticeId")! } };
   if (str("sheetId")) return { pathname: "/marks/[id]", params: { id: str("sheetId")! } };
   if (str("requestId")) return { pathname: "/request/[id]", params: { id: str("requestId")! } };
@@ -94,7 +100,13 @@ export function linkFor(data: Record<string, unknown> | undefined, today = india
   if (str("eventId")) return { pathname: "/calendar", params: { ...child, ...(on && /^\d{4}-\d{2}-\d{2}$/.test(on) ? { day: on } : {}) } };
   if (str("testId")) return studentId ? { pathname: "/exams", params: child } : { pathname: "/tests", params: {} };
   if (str("examId")) return { pathname: "/exams", params: child };
-  if (data.kind === "fee_receipt" || data.kind === "fee_reminder") return { pathname: "/fees", params: child };
+  if (kind === "fee_receipt" || kind === "fee_reminder" || kind === "fee_credit") return { pathname: "/fees", params: child };
+  // absent today, missed a period, or the school taking either back: the child's attendance, on that month
+  if (kind === "absence" || kind === "absence_withdrawn" || kind === "period" || kind === "period_withdrawn") {
+    const date = str("date");
+    return { pathname: "/attendance", params: { ...child, ...(date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? { month: date.slice(0, 7) } : {}) } };
+  }
+  if (kind === "diary") return { pathname: "/homework", params: child };
   // cover for a colleague: Today lists it on the day; a later day's alert already gives the periods and times
   const coverDate = str("coverDate");
   if (coverDate) return coverDate === today ? { pathname: "/home", params: {} } : null;
