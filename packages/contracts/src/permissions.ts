@@ -191,6 +191,7 @@ export const PERMISSION_GROUPS = [
       { key: "fees.manage", label: "Set fee heads, plans and online payment" },
       { key: "fees.waive", label: "Give concessions and waive late fines", description: "Every waiver is in the audit log." },
       { key: "fees.cancel", label: "Cancel a receipt", description: "The receipt keeps its number and shows as cancelled." },
+      { key: "fees.refund", label: "Refund money paid ahead, or carry it into next year", description: "Every refund and carry-over is in the audit log." },
     ],
   },
   {
@@ -309,7 +310,7 @@ export const DEFAULT_ROLES: { key: SystemRoleKey; name: string; description: str
     audience: "staff",
     color: "#0891b2",
     editable: true,
-    grants: all(["calendar.view", "students.view", "guardians.view", "fees.view", "fees.collect", "fees.manage", "fees.cancel", "recovery.view", "recovery.remind"]),
+    grants: all(["calendar.view", "students.view", "guardians.view", "fees.view", "fees.collect", "fees.manage", "fees.cancel", "fees.refund", "recovery.view", "recovery.remind"]),
   },
   {
     key: "front_office",

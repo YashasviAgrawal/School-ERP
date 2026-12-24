@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
-import { FileSpreadsheet, ReceiptText, Search } from "lucide-react";
-import { PAYMENT_MODES, PAYMENT_MODE_LABEL, rupees, type PaymentMode, type ReceiptList, type ReceiptRow } from "@erp/contracts";
+import Link from "next/link";
+import { ArrowRight, Banknote, FileSpreadsheet, ReceiptText, Search } from "lucide-react";
+import { PAYMENT_MODES, PAYMENT_MODE_LABEL, rupees, type PaymentMode, type ReceiptList, type ReceiptRow, type RefundList, paidBy } from "@erp/contracts";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Skeleton, Table, TBody, TD, TH, THead, TR, cn, pluralize, toast } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
 import { downloadFile } from "@/lib/files";
@@ -50,6 +51,7 @@ function Receipts() {
   const { from, to } = rangeOf(range, today, custom);
   const query = { from, to, mode: mode || undefined, status: status || undefined, source: source || undefined, q: q || undefined };
   const first = useApi<ReceiptList>("/fees/receipts", query);
+  const refunds = useApi<RefundList>("/fees/refunds", { from, to });
   const [more, setMore] = React.useState<ReceiptRow[]>([]);
   const [next, setNext] = React.useState<string | null>(null);
   const [loadingMore, setLoadingMore] = React.useState(false);
@@ -211,6 +213,8 @@ function Receipts() {
         </div>
       )}
 
+      {refunds.data && refunds.data.items.length > 0 && <Refunds list={refunds.data} />}
+
       {first.error && !first.data ? (
         <ErrorState error={first.error} onRetry={first.reload} />
       ) : !first.data ? (
@@ -284,5 +288,62 @@ function Receipts() {
 
       <ReceiptDialog id={open} onOpenChange={(v) => !v && setOpen(null)} onChanged={first.reload} />
     </div>
+  );
+}
+
+/** Money that went back out, or on into next year, in the same dates: so the day's cash adds up. */
+function Refunds({ list }: { list: RefundList }) {
+  const [all, setAll] = React.useState(false);
+  const rows = all ? list.items : list.items.slice(0, 5);
+  return (
+    <Card className="mb-5 overflow-hidden p-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b px-5 py-3">
+        <h2 className="font-semibold">Refunds and carry-overs</h2>
+        <div className="flex gap-6 text-sm">
+          <span>
+            <span className="text-muted-foreground">Handed back </span>
+            <span className="font-semibold tabular-nums">{rupees(list.totals.refunded)}</span>
+          </span>
+          <span>
+            <span className="text-muted-foreground">Carried into next year </span>
+            <span className="font-semibold tabular-nums">{rupees(list.totals.carried)}</span>
+          </span>
+        </div>
+      </div>
+      <ul className="divide-y">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link href={`/fees/students/${r.student.id}`} className="flex items-center gap-3 px-5 py-2.5 transition hover:bg-muted/40">
+              <span
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded-xl",
+                  r.cancelled ? "bg-muted text-muted-foreground" : r.kind === "refund" ? "bg-warning-soft text-warning" : "bg-primary/15 text-primary-ink",
+                )}
+              >
+                {r.kind === "refund" ? <Banknote className="size-4" /> : <ArrowRight className="size-4" />}
+              </span>
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block truncate font-medium">
+                  {r.student.name} <span className="font-normal text-muted-foreground">· {r.student.admissionNo}</span>
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {r.kind === "refund" ? `Refund${r.mode ? ` ${paidBy(r.mode)}` : ""}` : `Carried into ${r.toSession}`} · {shortDay(r.on)} · {r.byName}
+                  {r.reason ? ` · ${r.reason}` : ""}
+                </span>
+              </span>
+              {r.cancelled && <Badge tone="neutral">Undone</Badge>}
+              <span className={cn("text-sm font-semibold tabular-nums", r.cancelled && "text-muted-foreground line-through")}>{rupees(r.amount)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {list.items.length > 5 && (
+        <div className="border-t px-5 py-2">
+          <Button size="sm" variant="ghost" onClick={() => setAll((v) => !v)}>
+            {all ? "Show fewer" : `Show all ${list.items.length}`}
+          </Button>
+        </div>
+      )}
+    </Card>
   );
 }

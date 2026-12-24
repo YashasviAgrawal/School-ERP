@@ -118,7 +118,7 @@ describe("fees: what a student owes", () => {
     expect(computeDues(input({}, { plan: null })).plan).toBe("none");
   });
 
-  it("keeps money paid against an instalment outside the plan as paid ahead", () => {
+  it("uses money paid against an instalment outside the plan (a class change) for the fees still owed", () => {
     const d = computeDues(
       input({
         paid: [{ instalmentId: "old", headId: "tuition", amount: 4000, paidOn: "2026-05-01" }],
@@ -126,6 +126,60 @@ describe("fees: what a student owes", () => {
       }),
     );
     expect(d.instalments.find((i) => i.id === "old")).toMatchObject({ payable: 0, paid: 4000, advance: 4000, status: "paid" });
-    expect(d.totals.advance).toBe(4000);
+    expect(d.instalments.find((i) => i.id === "t1")).toMatchObject({ payable: 12000, paid: 0, credit: 4000, balance: 8000, clearedOn: null });
+    expect(d.totals).toMatchObject({ advance: 4000, balance: 8000 + 12000 });
+    expect(d.credit).toMatchObject({ paidAhead: 4000, used: 4000, left: 0, overdrawn: 0 });
+  });
+
+  it("uses money paid beyond an instalment (a concession given after it was paid) for the next one", () => {
+    const d = computeDues(
+      input({
+        paid: [{ instalmentId: "t1", headId: "tuition", amount: 12000, paidOn: "2026-04-05" }],
+        concessions: [{ mode: "percent", value: 25, headIds: ["tuition"] }],
+      }),
+    );
+    expect(d.instalments[0]).toMatchObject({ payable: 9000, paid: 12000, advance: 3000, balance: 0, status: "paid" });
+    expect(d.instalments[1]).toMatchObject({ payable: 9000, credit: 3000, balance: 6000 });
+    // the counter can only take what is still owed on each head
+    expect(d.instalments[1]!.lines[0]).toMatchObject({ payable: 9000, paid: 0, balance: 6000 });
+    expect(d.credit).toMatchObject({ paidAhead: 3000, used: 3000, left: 0 });
+  });
+
+  it("leaves money beyond the whole year's fees to refund or carry; refunds and carry-overs come out of it", () => {
+    const paid = [
+      { instalmentId: "t1", headId: "tuition", amount: 12000, paidOn: "2026-04-05" },
+      { instalmentId: "t2", headId: "tuition", amount: 12000, paidOn: "2026-10-01" },
+      { instalmentId: "old", headId: "tuition", amount: 5000, paidOn: "2026-05-01" },
+    ];
+    const otherInstalments = [{ id: "old", name: "Old term", dueOn: "2026-04-15", position: 0 }];
+    expect(computeDues(input({ paid, otherInstalments })).credit).toMatchObject({ left: 5000, refunded: 0, carriedForward: 0 });
+    const d = computeDues(input({ paid, otherInstalments, credits: { in: [], refunded: 2000, carriedOut: 1000 } }));
+    // paid ahead is what was paid beyond the instalments before the refund and the carry-over
+    expect(d.credit).toMatchObject({ paidAhead: 5000, used: 0, left: 2000, refunded: 2000, carriedForward: 1000, overdrawn: 0 });
+    // the instalment the money was paid on now holds what is left of it; the year's fees stay paid
+    expect(d.instalments.find((i) => i.id === "old")).toMatchObject({ paid: 2000, advance: 2000 });
+    expect(d.totals).toMatchObject({ balance: 0, due: 0 });
+  });
+
+  it("pays this year's instalments with money brought forward, oldest first, from the day it came in", () => {
+    const d = computeDues(input({ credits: { in: [{ amount: 15000, on: "2026-04-01", from: "2025-26" }], refunded: 0, carriedOut: 0 } }));
+    expect(d.instalments[0]).toMatchObject({ credit: 12000, balance: 0, clearedOn: "2026-04-01", status: "paid", fine: { amount: 0 } });
+    expect(d.instalments[1]).toMatchObject({ credit: 3000, balance: 9000 });
+    expect(d.credit).toMatchObject({ broughtForward: 15000, used: 15000, left: 0, from: ["2025-26"] });
+    expect(d.next).toMatchObject({ id: "t2", amount: 9000 + 500 });
+    // money that came in after the due date: the late fine runs until then, and it doesn't pay the fine
+    const late = computeDues(input({ credits: { in: [{ amount: 12000, on: "2026-05-01", from: "2025-26" }], refunded: 0, carriedOut: 0 } }));
+    expect(late.instalments[0]).toMatchObject({ balance: 0, clearedOn: "2026-05-01", fine: { amount: 210, owed: 210 }, status: "overdue" });
+    // more than this year's fees: the rest is left
+    const more = computeDues(input({ credits: { in: [{ amount: 30000, on: "2026-04-01", from: "2025-26" }], refunded: 0, carriedOut: 0 } }));
+    expect(more.credit).toMatchObject({ broughtForward: 30000, used: 24000, left: 6000 });
+  });
+
+  it("makes money refunded beyond what is paid ahead now (the fees went up afterwards) owed again", () => {
+    const d = computeDues(
+      input({ paid: [{ instalmentId: "t1", headId: "tuition", amount: 12000, paidOn: "2026-04-05" }], credits: { in: [], refunded: 3000, carriedOut: 0 } }),
+    );
+    expect(d.credit).toMatchObject({ left: 0, overdrawn: 3000 });
+    expect(d.instalments[0]).toMatchObject({ paid: 9000, balance: 3000, clearedOn: null, status: "overdue" });
   });
 });

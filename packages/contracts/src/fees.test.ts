@@ -28,6 +28,7 @@ const inst = (id: string, lines: [string, number][], fineOwed = 0): DueInstalmen
   paid: 0,
   balance: lines.reduce((s, [, b]) => s + b, 0),
   advance: 0,
+  credit: 0,
   fine: { amount: fineOwed, paid: 0, waived: 0, owed: fineOwed, days: fineOwed ? 5 : 0 },
   clearedOn: null,
   status: "overdue",

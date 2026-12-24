@@ -524,6 +524,13 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/fees/receipts/:id/pdf": { kind: "school", probe: { method: "GET", path: "/api/v2/fees/receipts/{feeReceipt}/pdf" } },
   "POST /api/v2/fees/receipts/:id/cancel": { kind: "school", probe: { method: "POST", path: "/api/v2/fees/receipts/{feeReceipt}/cancel", body: { reason: "Taken over" } } },
   "POST /api/v2/fees/receipts/:id/remake": { kind: "school", probe: { method: "POST", path: "/api/v2/fees/receipts/{feeReceipt}/remake" } },
+  "POST /api/v2/fees/students/:id/refunds": {
+    kind: "school",
+    probe: { method: "POST", path: "/api/v2/fees/students/{student}/refunds", body: { sessionId: "{session}", amount: 10, mode: "cash", refundedOn: "2026-12-20", reason: "Taken over" } },
+  },
+  "POST /api/v2/fees/students/:id/carry": { kind: "school", probe: { method: "POST", path: "/api/v2/fees/students/{student}/carry", body: { sessionId: "{session}", amount: 10 } } },
+  "POST /api/v2/fees/credits/:id/cancel": { kind: "school", probe: { method: "POST", path: "/api/v2/fees/credits/{feeCredit}/cancel", body: { reason: "Taken over" } } },
+  "GET /api/v2/fees/refunds": { kind: "school", probe: { method: "GET", path: "/api/v2/fees/refunds", expect: "no-leak" } },
   "GET /api/v2/fees/dues": { kind: "school", probe: { method: "GET", path: "/api/v2/fees/dues?classId={class}", expect: "no-leak" } },
   "GET /api/v2/fees/dues/export": { kind: "school", probe: { method: "GET", path: "/api/v2/fees/dues/export", expect: "no-leak-sheet" } },
   "GET /api/v2/my/fees": { kind: "school", probe: { method: "GET", path: "/api/v2/my/fees?studentId={student}" } },

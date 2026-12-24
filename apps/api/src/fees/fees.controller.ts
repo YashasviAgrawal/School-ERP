@@ -2,7 +2,9 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, Module, Param, Patch,
 import { SkipThrottle } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import {
+  CancelCreditBody,
   CancelReceiptBody,
+  CarryBody,
   CollectBody,
   ConcessionBody,
   CopyFeePlanBody,
@@ -16,6 +18,8 @@ import {
   IsoDate,
   OrderBody,
   PaymentMode,
+  RefundBody,
+  RefundQuery,
   RemindBody,
   StudentConcessionsBody,
   StudentHeadsBody,
@@ -29,6 +33,7 @@ import { ZodPipe } from "../common/zod.pipe";
 import { env } from "../config/env";
 import { NoticesModule } from "../notices/notices.controller";
 import { RecordAccessService } from "../privacy/access-log.service";
+import { CreditsService } from "./credits.service";
 import { FeesService } from "./fees.service";
 import { messagePage, newNonce, payCsp, payPage } from "./pay-page";
 import { PaymentsService } from "./payments.service";
@@ -195,6 +200,7 @@ export class FeeSetupController {
 export class FeesController {
   constructor(
     private readonly fees: FeesService,
+    private readonly credits: CreditsService,
     private readonly access: RecordAccessService,
   ) {}
 
@@ -264,6 +270,35 @@ export class FeesController {
   @Get("receipts/:id/pdf")
   pdf(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {
     return this.fees.receiptLink(schoolCtx(who, req), id);
+  }
+
+  @Permission("fees.refund")
+  @Post("students/:id/refunds")
+  refund(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Body(new ZodPipe(RefundBody)) body: z.output<typeof RefundBody>) {
+    return this.credits.refund(schoolCtx(who, req), id, body);
+  }
+
+  @Permission("fees.refund")
+  @Post("students/:id/carry")
+  carry(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string, @Body(new ZodPipe(CarryBody)) body: z.output<typeof CarryBody>) {
+    return this.credits.carry(schoolCtx(who, req), id, body);
+  }
+
+  @Permission("fees.refund")
+  @Post("credits/:id/cancel")
+  cancelCredit(
+    @Member() who: SchoolAccess,
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body(new ZodPipe(CancelCreditBody)) body: z.output<typeof CancelCreditBody>,
+  ) {
+    return this.credits.cancel(schoolCtx(who, req), id, body.reason);
+  }
+
+  @Permission("fees.view")
+  @Get("refunds")
+  refunds(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(RefundQuery)) q: z.output<typeof RefundQuery>) {
+    return this.credits.list(schoolCtx(who, req), q);
   }
 
   @Permission("fees.cancel")
@@ -424,7 +459,7 @@ export class WebhooksController {
 @Module({
   imports: [NoticesModule],
   controllers: [FeeSetupController, FeesController, RecoveryController, MyFeesController, PayController, WebhooksController],
-  providers: [FeeSetupService, FeesService, PaymentsService, RecoveryService],
+  providers: [FeeSetupService, FeesService, CreditsService, PaymentsService, RecoveryService],
   exports: [FeesService],
 })
 export class FeesModule {}

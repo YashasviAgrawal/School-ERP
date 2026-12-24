@@ -58,6 +58,7 @@ import { ConfirmDialog } from "../confirm";
 import { ErrorState, RequirePermission } from "../page-state";
 import { addDays, shortDay } from "../attendance/shared";
 import { CollectDialog } from "./collect-dialog";
+import { MoneyAheadCard } from "./credit-card";
 import { ReceiptDialog } from "./receipt";
 import { DueBadge, Money, RupeeInput, parseRupees } from "./shared";
 
@@ -209,11 +210,14 @@ function StudentFeesView({ id }: { id: string }) {
                       open={open === d.id}
                       onToggle={() => setOpen((o) => (o === d.id ? null : d.id))}
                       onWaive={may.waive && d.fine.owed > 0 ? () => setWaiving(d) : undefined}
+                      from={dues.credit.from}
                     />
                   ))}
                 </div>
               )}
             </Card>
+
+            <MoneyAheadCard fees={data} onSaved={setData} />
 
             <Card className="overflow-hidden p-0">
               <div className="flex items-center justify-between border-b px-5 py-3.5">
@@ -419,7 +423,20 @@ function StudentFeesView({ id }: { id: string }) {
   );
 }
 
-function InstalmentRow({ d, open, onToggle, onWaive }: { d: DueInstalment; open: boolean; onToggle: () => void; onWaive?: () => void }) {
+function InstalmentRow({
+  d,
+  open,
+  onToggle,
+  onWaive,
+  from,
+}: {
+  d: DueInstalment;
+  open: boolean;
+  onToggle: () => void;
+  onWaive?: () => void;
+  /** the years money was brought forward from */
+  from: string[];
+}) {
   return (
     <div>
       <button
@@ -443,7 +460,7 @@ function InstalmentRow({ d, open, onToggle, onWaive }: { d: DueInstalment; open:
         </span>
         <span className="hidden text-right text-xs text-muted-foreground sm:block">
           <span className="block">Paid</span>
-          <span className="tabular-nums text-foreground">{rupees(d.paid)}</span>
+          <span className="tabular-nums text-foreground">{rupees(d.paid + d.credit)}</span>
         </span>
         <span className="w-24 text-right">
           <span className="block text-xs text-muted-foreground">{d.status === "paid" ? "Fee" : "To pay"}</span>
@@ -503,7 +520,17 @@ function InstalmentRow({ d, open, onToggle, onWaive }: { d: DueInstalment; open:
               )}
             </tbody>
           </table>
-          {d.advance > 0 && <p className="text-xs text-muted-foreground">{rupees(d.advance)} paid beyond what it asks now, after a concession given later.</p>}
+          {d.credit > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {rupees(d.credit)} of it paid with money paid ahead{from.length ? ` (brought forward from ${from.join(", ")})` : " on another instalment"}.
+            </p>
+          )}
+          {d.advance > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {rupees(d.advance)} paid beyond what it asks now (a concession given later, or a class change). It pays the other instalments first; what is left
+              shows under Money paid ahead.
+            </p>
+          )}
           {onWaive && (
             <Button size="sm" variant="outline" onClick={onWaive}>
               <Undo2 /> Let the late fine go

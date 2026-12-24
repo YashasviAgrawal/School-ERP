@@ -146,6 +146,8 @@ beforeAll(async () => {
     });
     await tx.feeReceiptLine.create({ data: { schoolId: w.B.id, receiptId: feeReceipt.id, instalmentId: feeInstalment.id, headId: feeHead.id, amount: 1000 } });
     await tx.feeWaiver.create({ data: { schoolId: w.B.id, studentId: student.id, instalmentId: feeInstalment.id, amount: 50, reason: "B's reason", waivedByName: "Admin B" } });
+    // money B's office handed back to B's family
+    const feeCredit = await tx.feeCredit.create({ data: { schoolId: w.B.id, studentId: student.id, sessionId: session.id, kind: "refund", amount: 100, mode: "cash", on: new Date("2026-12-20"), reason: "B's refund", byName: "Admin B" } });
     // a payment B's parent has started in the app, still open
     const feeOrder = await tx.feeOrder.create({
       data: {
@@ -174,6 +176,7 @@ beforeAll(async () => {
       feeInstalment: feeInstalment.id,
       feeConcession: feeConcession.id,
       feeReceipt: feeReceipt.id,
+      feeCredit: feeCredit.id,
       feeOrder: feeOrder.id,
       exam: exam.id,
       sheet: sheet.id,
@@ -357,6 +360,9 @@ describe("lock 3: School A asks for School B's records", () => {
     expect(fees).toEqual([1, 1, 0, 1]);
     const order = await w.db.school(w.B.id, (tx) => tx.feeOrder.findFirst({ where: { id: ids.feeOrder } }));
     expect([order?.status, order?.receiptId]).toEqual(["created", null]);
+    const credit = await w.db.school(w.B.id, (tx) => tx.feeCredit.findFirst({ where: { id: ids.feeCredit } }));
+    expect([credit?.amount, credit?.cancelledAt]).toEqual([100, null]);
+    expect(await w.db.school(w.B.id, (tx) => tx.feeCredit.count())).toBe(1);
     expect(await w.db.school(w.B.id, (tx) => Promise.all([tx.feeReminder.count(), tx.feeFollowUp.count()]))).toEqual([0, 0]);
   });
 });

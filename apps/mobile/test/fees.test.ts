@@ -14,6 +14,7 @@ function inst(id: string, dueOn: string, balance: number, status: DueInstalment[
     paid: 12000 - balance,
     balance,
     advance: 0,
+    credit: 0,
     fine: fine(fineOwed),
     clearedOn: balance === 0 ? "2026-05-01" : null,
     status,

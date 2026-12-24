@@ -119,6 +119,7 @@ export default function FeesScreen() {
                 }}
               />
             ) : null}
+            <CreditNote fees={d} />
             <Instalments fees={d} />
             <Receipts receipts={d.receipts} />
           </>
@@ -336,6 +337,20 @@ function PendingNote({ fees, onCheck }: { fees: MyFees; onCheck: () => void }) {
   );
 }
 
+/** Money paid ahead: brought forward from last year, handed back, carried on, or left. */
+function CreditNote({ fees }: { fees: MyFees }) {
+  const t = useT();
+  const cr = fees.dues.credit;
+  const lines = [
+    cr.broughtForward > 0 ? t("fees.broughtForward", { amount: rupees(cr.broughtForward), from: cr.from.join(", ") }) : null,
+    cr.refunded > 0 ? t("fees.refunded", { amount: rupees(cr.refunded) }) : null,
+    cr.carriedForward > 0 ? t("fees.carried", { amount: rupees(cr.carriedForward) }) : null,
+    cr.left > 0 ? t("fees.paidAhead", { amount: rupees(cr.left) }) : null,
+  ].filter((l): l is string => l !== null);
+  if (!lines.length) return null;
+  return <Note tone="success">{lines.join(" ")}</Note>;
+}
+
 function Instalments({ fees }: { fees: MyFees }) {
   const t = useT();
   const [open, setOpen] = useState<string | null>(null);
@@ -394,6 +409,12 @@ function InstalmentRow({ d, first, open, onToggle }: { d: DueInstalment; first: 
               <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{rupees(l.payable)}</Text>
             </View>
           ))}
+          {d.credit > 0 ? (
+            <View style={styles.line}>
+              <Text style={[font.small, { color: c.success, flex: 1 }]}>{t("fees.creditUsed")}</Text>
+              <Text style={[font.small, { color: c.success, fontWeight: "600" }]}>{`−${rupees(d.credit)}`}</Text>
+            </View>
+          ) : null}
           {d.fine.amount > 0 ? (
             <View style={styles.line}>
               <Text style={[font.small, { color: c.foreground, flex: 1 }]}>{d.fine.waived >= d.fine.amount ? t("fees.fineWaived") : t("fees.fine")}</Text>

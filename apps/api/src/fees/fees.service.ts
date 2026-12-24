@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import {
+  NO_CREDIT,
   type CollectBody,
   type DuesList,
   DuesQuery,
@@ -45,6 +46,7 @@ import { NotifyService } from "../notify/notify.service";
 import { type Cell, type Column, listWorkbook } from "../people/excel";
 import { familyYear, myStudent } from "../timetable/family";
 import { familyFees, firstName, parentsOf, schoolToday } from "./common";
+import { studentCredit } from "./credits";
 import { type SessionRow, type StudentDuesRow, lateFineOf, loadDues, studentDues } from "./dues";
 import { liveProvider } from "./gateway";
 import { receiptPdf } from "./receipt-pdf";
@@ -607,14 +609,32 @@ export class FeesService implements OnModuleInit {
       if (!UUID.test(id)) throw Errors.notFound("Receipt");
       const r = await tx.feeReceipt.findFirst({
         where: { id, schoolId },
-        select: { id: true, number: true, amount: true, status: true, student: { select: { name: true } } },
+        select: {
+          id: true,
+          number: true,
+          amount: true,
+          status: true,
+          studentId: true,
+          student: { select: { name: true } },
+          session: { select: { id: true, name: true, startsOn: true, endsOn: true } },
+        },
       });
       if (!r) throw Errors.notFound("Receipt");
       if (r.status === "cancelled") throw Errors.conflict("ALREADY_CANCELLED", `Receipt ${r.number} is already cancelled.`);
+      // money it paid beyond the fees may already be refunded or carried into next year
+      const today = await schoolToday(tx, schoolId);
+      const overdrawn = async () => (await studentDues(tx, schoolId, r.session, r.studentId, today))?.dues.credit.overdrawn ?? 0;
+      const before = await overdrawn();
       await tx.feeReceipt.update({
         where: { id: r.id },
         data: { status: "cancelled", cancelledAt: new Date(), cancelledByName: await this.actor(c, tx), cancelReason: reason, fileStatus: "queued" },
       });
+      const after = await overdrawn();
+      if (after > before)
+        throw Errors.conflict(
+          "CREDIT_SPENT",
+          `${rupees(after - before)} it paid beyond the fees was refunded or carried into next year. Undo that on the student's fee page first.`,
+        );
       await auditBy(tx, c, {
         action: "fees.receipt_cancel",
         entity: "fee_receipt",
@@ -740,6 +760,7 @@ export class FeesService implements OnModuleInit {
     }
     const allHeads = await tx.feeHead.findMany({ where: { schoolId }, select: { id: true, name: true } });
     const names = new Map(allHeads.map((h) => [h.id, h.name]));
+    const credit = await studentCredit(tx, schoolId, st.id, session, row?.dues ?? null, today);
     const seesPhones = can(c.who, "guardians.view");
     const lateFine = await lateFineOf(tx, schoolId);
     return {
@@ -759,6 +780,7 @@ export class FeesService implements OnModuleInit {
         newAdmission: false,
         instalments: [],
         totals: { payable: 0, paid: 0, balance: 0, fineOwed: 0, overdue: 0, due: 0, advance: 0, concession: 0 },
+        credit: NO_CREDIT,
         next: null,
       },
       arrears,
@@ -790,12 +812,14 @@ export class FeesService implements OnModuleInit {
       })),
       followUps: followUps.map((f) => ({ id: f.id, note: f.note, promisedOn: isoDay(f.promisedOn), byName: f.byName, createdAt: f.createdAt.toISOString() })),
       guardians: guardians.map((g) => ({ name: g.user.name, relation: g.relation, phone: seesPhones ? g.user.phone : null, primary: g.primary })),
+      credit,
       can: {
         collect: can(c.who, "fees.collect"),
         waive: can(c.who, "fees.waive"),
         manage: can(c.who, "fees.manage"),
         remind: can(c.who, "recovery.remind"),
         cancel: can(c.who, "fees.cancel"),
+        refund: can(c.who, "fees.refund"),
       },
       options: {
         heads,
@@ -1097,6 +1121,7 @@ export class FeesService implements OnModuleInit {
           newAdmission: false,
           instalments: [],
           totals: { payable: 0, paid: 0, balance: 0, fineOwed: 0, overdue: 0, due: 0, advance: 0, concession: 0 },
+          credit: NO_CREDIT,
           next: null,
         },
         receipts: receipts.map((r) => ({

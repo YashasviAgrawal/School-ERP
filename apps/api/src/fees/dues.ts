@@ -1,9 +1,11 @@
 import {
+  type DueCredit,
   type DueInstalment,
   type DueLine,
   type FeeHeadApplies,
   type FeeHeadKind,
   LateFineRule,
+  NO_CREDIT,
   NO_LATE_FINE,
   type StudentDues,
   addDays,
@@ -19,6 +21,11 @@ import type { Tx } from "../db/db.module";
  * heads the office added for them, their concessions, the late-fine rule and
  * every receipt that isn't cancelled. Nothing is stored: change the plan or
  * give a concession and every screen shows the new figures at once.
+ *
+ * Money paid beyond what an instalment asks (a concession given after it was
+ * paid, a class change) and money brought forward from last year pay what is
+ * still owed, oldest instalment first. Only what is left beyond the whole
+ * year's fees can be refunded or carried into the next year.
  */
 
 export type HeadRow = { id: string; name: string; kind: FeeHeadKind; applies: FeeHeadApplies; position: number };
@@ -44,6 +51,8 @@ export type DuesInput = {
     /** instalments of receipts outside the plan (they moved class): shown as paid ahead */
     otherInstalments: { id: string; name: string; dueOn: string; position: number }[];
     waived: ReadonlyMap<string, number>;
+    /** money brought in from earlier years, and what was refunded or carried out of this one */
+    credits?: { in: { amount: number; on: string; from: string }[]; refunded: number; carriedOut: number };
   };
   rule: LateFineRule;
   today: string;
@@ -67,6 +76,7 @@ export function emptyDues(plan: StudentDues["plan"], newAdmission = false): Stud
     newAdmission,
     instalments: [],
     totals: { payable: 0, paid: 0, balance: 0, fineOwed: 0, overdue: 0, due: 0, advance: 0, concession: 0 },
+    credit: NO_CREDIT,
     next: null,
   };
 }
@@ -88,6 +98,7 @@ export function computeDues(x: DuesInput): StudentDues {
         paid: 0,
         balance: 0,
         advance: 0,
+        credit: 0,
         fine: { amount: 0, paid: 0, waived: 0, owed: 0, days: 0 },
         clearedOn: null,
         status: "due",
@@ -155,22 +166,96 @@ export function computeDues(x: DuesInput): StudentDues {
 
   const order = (id: string) => heads.get(id)?.position ?? 1e6;
   const list = [...byId.values()].sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.position - b.position);
+  const latestFirst = [...list].reverse();
+  for (const d of list) d.lines.sort((a, b) => order(a.headId) - order(b.headId) || a.head.localeCompare(b.head));
+
+  /** Take money off what an instalment's heads were paid (what was paid beyond each head first, the last heads first). */
+  const takePaid = (d: (typeof list)[number], amount: number) => {
+    let rest = amount;
+    for (const beyond of [true, false])
+      for (const l of [...d.lines].reverse()) {
+        const take = Math.min(beyond ? Math.max(0, l.paid - l.payable) : Math.max(0, l.paid), rest);
+        l.paid -= take;
+        rest -= take;
+      }
+    return amount - rest;
+  };
+
+  // Money to spare: paid beyond what an instalment asks, and brought forward from earlier years.
+  type Spare = { amount: number; on: string; from?: (typeof list)[number] };
+  const spare: Spare[] = [];
   for (const d of list) {
-    d.lines.sort((a, b) => order(a.headId) - order(b.headId) || a.head.localeCompare(b.head));
-    for (const l of d.lines) l.balance = Math.max(0, l.payable - l.paid);
+    const extra = sum(d.lines, (l) => l.paid) - sum(d.lines, (l) => l.payable);
+    if (extra <= 0) continue;
+    const dates = (paidOnOf.get(d.id) ?? []).map((p) => p.paidOn).sort();
+    spare.push({ amount: extra, on: dates[dates.length - 1] ?? d.dueOn, from: d });
+  }
+  const paidAhead = sum(spare, (m) => m.amount);
+  const ins = s.credits?.in ?? [];
+  for (const c of ins) spare.push({ amount: c.amount, on: c.on });
+  spare.sort((a, b) => a.on.localeCompare(b.on));
+  const refunded = s.credits?.refunded ?? 0;
+  const carriedForward = s.credits?.carriedOut ?? 0;
+
+  // Refunds and carry-overs left the school first (the latest money goes)...
+  let out = refunded + carriedForward;
+  for (const m of [...spare].reverse()) {
+    const take = Math.min(m.amount, out);
+    m.amount -= take;
+    out -= take;
+    if (m.from) takePaid(m.from, take);
+  }
+  // ...and anything beyond the money to spare came out of fees already paid (the fees went up afterwards): owed again
+  let overdrawn = 0;
+  for (const d of latestFirst) {
+    const take = takePaid(d, out);
+    out -= take;
+    overdrawn += take;
+  }
+  overdrawn += out;
+
+  // What is left pays what is still owed, oldest instalment first (heads in order); it counts as paid on the day it came in.
+  const coveredOn = new Map<string, { paidOn: string; amount: number }[]>();
+  const lineCredit = new Map<DueLine, number>();
+  for (const d of list) {
+    let owed = Math.max(0, sum(d.lines, (l) => l.payable) - sum(d.lines, (l) => l.paid));
+    for (const m of spare) {
+      if (owed <= 0) break;
+      const take = Math.min(m.amount, owed);
+      if (take <= 0) continue;
+      m.amount -= take;
+      owed -= take;
+      d.credit += take;
+      coveredOn.set(d.id, [...(coveredOn.get(d.id) ?? []), { paidOn: m.on, amount: take }]);
+    }
+    let give = d.credit;
+    for (const l of d.lines) {
+      const take = Math.min(give, Math.max(0, l.payable - l.paid));
+      if (take > 0) lineCredit.set(l, take);
+      give -= take;
+    }
+  }
+  const broughtForward = sum(ins, (c) => c.amount);
+  const used = sum(list, (d) => d.credit);
+  const left = sum(spare, (m) => m.amount);
+
+  for (const d of list) {
+    for (const l of d.lines) l.balance = Math.max(0, l.payable - l.paid - (lineCredit.get(l) ?? 0));
     d.payable = sum(d.lines, (l) => l.payable);
     d.paid = sum(d.lines, (l) => l.paid);
-    d.balance = Math.max(0, d.payable - d.paid);
+    d.balance = Math.max(0, d.payable - d.paid - d.credit);
     d.advance = Math.max(0, d.paid - d.payable);
     // the day it was paid off decides how late it was
+    d.clearedOn = null;
     let run = 0;
-    for (const p of (paidOnOf.get(d.id) ?? []).sort((a, b) => a.paidOn.localeCompare(b.paidOn))) {
-      run += p.amount;
-      if (d.payable > 0 && run >= d.payable) {
-        d.clearedOn = p.paidOn;
-        break;
+    if (d.balance <= 0)
+      for (const p of [...(paidOnOf.get(d.id) ?? []), ...(coveredOn.get(d.id) ?? [])].sort((a, b) => a.paidOn.localeCompare(b.paidOn))) {
+        run += p.amount;
+        if (d.payable > 0 && run >= d.payable) {
+          d.clearedOn = p.paidOn;
+          break;
+        }
       }
-    }
     if (d.payable <= 0) d.clearedOn = d.dueOn;
     const f = d.payable > 0 ? fineFor(rule, d.dueOn, d.clearedOn ?? today) : { amount: 0, days: 0 };
     d.fine.amount = Math.max(f.amount, d.fine.paid);
@@ -180,6 +265,16 @@ export function computeDues(x: DuesInput): StudentDues {
     d.status = d.balance <= 0 && d.fine.owed <= 0 ? "paid" : d.dueOn < today ? "overdue" : "due";
     d.daysOverdue = d.status === "overdue" ? daysBetween(d.dueOn, today) : 0;
   }
+  const credit: DueCredit = {
+    paidAhead,
+    broughtForward,
+    used,
+    refunded,
+    carriedForward,
+    left,
+    overdrawn,
+    from: [...new Set(ins.map((c) => c.from))],
+  };
   const instalments: DueInstalment[] = list.map(({ position: _p, ...d }) => d);
   const next = instalments.find((d) => d.status !== "paid") ?? null;
   return {
@@ -199,6 +294,7 @@ export function computeDues(x: DuesInput): StudentDues {
       advance: sum(instalments, (d) => d.advance),
       concession: sum(instalments, (d) => sum(d.lines, (l) => l.concession)),
     },
+    credit,
     next: next ? { id: next.id, name: next.name, dueOn: next.dueOn, amount: next.balance + next.fine.owed, status: next.status } : null,
   };
 }
@@ -314,11 +410,17 @@ export async function loadDues(
   const planByClass = new Map(plans.map((p) => [p.classId, { status: p.status, instalments: p.instalments.map((i) => ({ ...i, dueOn: isoDay(i.dueOn)! })) }]));
   const planInst = new Set(plans.flatMap((p) => p.instalments.map((i) => i.id)));
   const outside = [...new Set(paid.map((l) => l.instalmentId).filter((id) => !planInst.has(id)))];
-  const [others, waivers] = await Promise.all([
+  const [others, waivers, credits] = await Promise.all([
     outside.length
       ? tx.feeInstalment.findMany({ where: { schoolId, id: { in: outside } }, select: { id: true, name: true, dueOn: true, position: true } })
       : [],
     tx.feeWaiver.findMany({ where: { schoolId, studentId: { in: ids } }, select: { studentId: true, instalmentId: true, amount: true } }),
+    // refunds and carry-overs out of this year, and money carried into it
+    tx.feeCredit.findMany({
+      where: { schoolId, studentId: { in: ids }, cancelledAt: null, OR: [{ sessionId: session.id }, { toSessionId: session.id }] },
+      select: { studentId: true, kind: true, amount: true, sessionId: true, toSessionId: true, on: true, session: { select: { name: true } } },
+      orderBy: { on: "asc" },
+    }),
   ]);
   const otherById = new Map(others.map((i) => [i.id, { ...i, dueOn: isoDay(i.dueOn)! }]));
   const old = new Set(earlier.map((e) => e.studentId));
@@ -330,6 +432,7 @@ export async function loadDues(
   const optedBy = group(opted);
   const concBy = group(concessions);
   const waivedBy = group(waivers);
+  const creditBy = group(credits);
   const paidBy = group(
     paid.map((l) => ({ studentId: l.receipt.studentId, instalmentId: l.instalmentId, headId: l.headId, amount: l.amount, paidOn: isoDay(l.receipt.paidOn)! })),
   );
@@ -353,6 +456,7 @@ export async function loadDues(
         paid: mine,
         otherInstalments: [...new Set(mine.map((p) => p.instalmentId))].map((id) => otherById.get(id)).filter((i) => i !== undefined),
         waived,
+        credits: creditsOf(creditBy.get(e.studentId) ?? [], session.id),
       },
       rule,
       today,
@@ -371,6 +475,24 @@ export async function loadDues(
       dues,
     };
   });
+}
+
+type CreditLoad = { kind: "refund" | "carry"; amount: number; sessionId: string; toSessionId: string | null; on: Date; session: { name: string } };
+
+/** A year's refunds and carry-overs as the engine reads them. */
+export function creditsOf(rows: CreditLoad[], sessionId: string): NonNullable<DuesInput["student"]["credits"]> {
+  const out = rows.filter((r) => r.sessionId === sessionId);
+  return {
+    in: rows.filter((r) => r.toSessionId === sessionId).map((r) => ({ amount: r.amount, on: isoDay(r.on)!, from: r.session.name })),
+    refunded: sum(
+      out.filter((r) => r.kind === "refund"),
+      (r) => r.amount,
+    ),
+    carriedOut: sum(
+      out.filter((r) => r.kind === "carry"),
+      (r) => r.amount,
+    ),
+  };
 }
 
 /** One student's dues for a year, or null when they weren't enrolled. */

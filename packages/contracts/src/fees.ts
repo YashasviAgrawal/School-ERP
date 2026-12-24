@@ -374,6 +374,8 @@ export const DueInstalment = z.object({
   balance: z.number().int(),
   /** paid beyond what it asks (after a concession given later) */
   advance: z.number().int(),
+  /** paid by money brought forward from an earlier year */
+  credit: z.number().int(),
   fine: z.object({ amount: z.number().int(), paid: z.number().int(), waived: z.number().int(), owed: z.number().int(), days: z.number().int() }),
   /** the day it was paid off */
   clearedOn: IsoDate.nullable(),
@@ -396,12 +398,38 @@ export const DueTotals = z.object({
 });
 export type DueTotals = z.infer<typeof DueTotals>;
 
+/**
+ * Money paid beyond a year's fees and where it went: handed back (refunded),
+ * moved into the next year (carried forward), or, in the year it reaches,
+ * used to pay that year's instalments.
+ */
+export const DueCredit = z.object({
+  /** paid beyond what instalments ask (a concession given after payment, a class change), before any refund or carry-over */
+  paidAhead: z.number().int(),
+  /** brought into this year from an earlier one */
+  broughtForward: z.number().int(),
+  /** of the money paid ahead and brought forward, what paid this year's other instalments */
+  used: z.number().int(),
+  refunded: z.number().int(),
+  /** moved on into a later year */
+  carriedForward: z.number().int(),
+  /** paid beyond this year's fees and not yet refunded or carried: it can be handed back or carried */
+  left: z.number().int(),
+  /** refunded or carried beyond what is paid ahead now (the fees went up afterwards): owed again on the instalments */
+  overdrawn: z.number().int(),
+  /** the years it was brought from, "2025-26" */
+  from: z.array(z.string()),
+});
+export type DueCredit = z.infer<typeof DueCredit>;
+export const NO_CREDIT: DueCredit = { paidAhead: 0, broughtForward: 0, used: 0, refunded: 0, carriedForward: 0, left: 0, overdrawn: 0, from: [] };
+
 export const StudentDues = z.object({
   /** none: the class has no plan; draft: the school is still setting it */
   plan: z.enum(["none", "draft", "published"]),
   newAdmission: z.boolean(),
   instalments: z.array(DueInstalment),
   totals: DueTotals,
+  credit: DueCredit,
   /** the first instalment not yet paid off */
   next: z.object({ id: z.string(), name: z.string(), dueOn: IsoDate, amount: z.number().int(), status: DueStatus }).nullable(),
 });
@@ -459,6 +487,9 @@ export const PAYMENT_MODE_LABEL: Record<PaymentMode, string> = {
   bank: "Bank transfer",
   online: "Online",
 };
+/** How money changed hands, in a sentence: "in cash", "by UPI", "by bank transfer". */
+export const paidBy = (mode: PaymentMode) =>
+  mode === "cash" ? "in cash" : mode === "online" ? "online" : `by ${mode === "upi" ? "UPI" : PAYMENT_MODE_LABEL[mode].toLowerCase()}`;
 /** What the counter takes (online is only through the app). */
 export const COUNTER_MODES = ["cash", "upi", "card", "cheque", "bank"] as const satisfies readonly PaymentMode[];
 export const CounterMode = z.enum(COUNTER_MODES);
@@ -479,6 +510,70 @@ export const CollectBody = z
 export type CollectBody = z.input<typeof CollectBody>;
 
 export const CancelReceiptBody = z.object({ reason: z.string().trim().min(3, "Say why the receipt is cancelled.").max(200) });
+
+/** Hand money paid ahead back to the family. */
+export const RefundBody = z
+  .object({
+    /** the year the money was paid in */
+    sessionId: z.uuid(),
+    amount: z.number().int("Amounts are in whole rupees.").min(1, "Enter the amount handed back.").max(10_000_000),
+    mode: CounterMode,
+    reference: z.string().trim().max(60).nullish(),
+    refundedOn: IsoDate,
+    reason: z.string().trim().min(3, "Say why the money is handed back.").max(200),
+  })
+  .refine((v) => v.mode !== "cheque" || Boolean(v.reference), { path: ["reference"], message: "Enter the cheque number." });
+export type RefundBody = z.input<typeof RefundBody>;
+
+/** Move money paid ahead into the next year, where it pays the first instalments. */
+export const CarryBody = z.object({
+  sessionId: z.uuid(),
+  amount: z.number().int("Amounts are in whole rupees.").min(1, "Enter the amount to carry.").max(10_000_000),
+  note: z.string().trim().max(200).nullish(),
+});
+export type CarryBody = z.input<typeof CarryBody>;
+export const CancelCreditBody = z.object({ reason: z.string().trim().min(3, "Say why it is undone.").max(200) });
+
+export const FeeCreditKind = z.enum(["refund", "carry"]);
+export type FeeCreditKind = z.infer<typeof FeeCreditKind>;
+export const FeeCreditRow = z.object({
+  id: z.string(),
+  kind: FeeCreditKind,
+  amount: z.number().int(),
+  /** the year the money was paid in */
+  session: z.string(),
+  /** a carry: the year it went to */
+  toSession: z.string().nullable(),
+  mode: PaymentMode.nullable(),
+  reference: z.string().nullable(),
+  on: IsoDate,
+  reason: z.string().nullable(),
+  byName: z.string(),
+  createdAt: z.string(),
+  cancelled: z.object({ at: z.string(), byName: z.string(), reason: z.string() }).nullable(),
+  student: z.object({ id: z.string(), name: z.string(), admissionNo: z.string() }),
+});
+export type FeeCreditRow = z.infer<typeof FeeCreditRow>;
+
+/** A year with money paid ahead, on a student's fee page. */
+export const CreditYear = z.object({
+  session: z.object({ id: z.string(), name: z.string() }),
+  credit: DueCredit,
+  /** the year after, where money left can be carried (null: none set up yet) */
+  carryTo: z.object({ id: z.string(), name: z.string() }).nullable(),
+});
+export type CreditYear = z.infer<typeof CreditYear>;
+
+export const RefundQuery = z.object({
+  from: IsoDate.optional(),
+  to: IsoDate.optional(),
+  kind: FeeCreditKind.optional(),
+});
+export const RefundList = z.object({
+  items: z.array(FeeCreditRow),
+  totals: z.object({ refunded: z.number().int(), carried: z.number().int() }),
+});
+export type RefundList = z.infer<typeof RefundList>;
 export const WaiveFineBody = z.object({
   instalmentId: z.uuid(),
   amount: z.number().int().min(1, "Enter more than 0."),
@@ -573,8 +668,10 @@ export const StudentFees = z.object({
   ),
   followUps: z.array(FollowUpView),
   guardians: z.array(z.object({ name: z.string(), relation: z.string(), phone: z.string().nullable(), primary: z.boolean() })),
+  /** money paid ahead: this year and earlier years with some still left, and what was refunded or carried */
+  credit: z.object({ years: z.array(CreditYear), history: z.array(FeeCreditRow) }),
   /** what this person may do here */
-  can: z.object({ collect: z.boolean(), waive: z.boolean(), manage: z.boolean(), remind: z.boolean(), cancel: z.boolean() }),
+  can: z.object({ collect: z.boolean(), waive: z.boolean(), manage: z.boolean(), remind: z.boolean(), cancel: z.boolean(), refund: z.boolean() }),
   /** the heads the office can add and the concessions it can give */
   options: z.object({
     heads: z.array(z.object({ id: z.string(), name: z.string() })),

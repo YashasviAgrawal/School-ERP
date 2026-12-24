@@ -1067,6 +1067,29 @@ function feesSentence(it: AuditEntryView, who: React.ReactNode, a: Obj, b: Obj):
           {quote(a.reason)}
         </>
       );
+    case "fees.refund":
+      return (
+        <>
+          refunded {money(a.amount)} paid ahead to {who}&apos;s family
+          {str(a.mode) && <> {str(a.mode) === "Cash" ? "in cash" : `by ${str(a.mode) === "UPI" ? "UPI" : str(a.mode)!.toLowerCase()}`}</>}
+          {str(a.year) && <>, from {str(a.year)}</>}
+          {quote(a.reason)}
+        </>
+      );
+    case "fees.carry":
+      return (
+        <>
+          carried {money(a.amount)} paid ahead for {who} from {str(a.from) ?? "last year"} into {str(a.to) ?? "next year"}
+          {quote(a.note)}
+        </>
+      );
+    case "fees.credit_cancel":
+      return (
+        <>
+          undid a {a.kind === "carry" ? "carry-over" : "refund"} of {money(a.amount)} for {who}
+          {quote(a.reason)}
+        </>
+      );
     case "fees.fine_waive":
       return (
         <>

@@ -538,6 +538,8 @@ model AcademicSession {
   feeConcessions FeeStudentConcession[]
   feeReceipts    FeeReceipt[]
   feeOrders      FeeOrder[]
+  feeCredits     FeeCredit[]            @relation("FeeCreditFrom")
+  feeCreditsIn   FeeCredit[]            @relation("FeeCreditTo")
   requests       ParentRequest[]
   classTests     ClassTest[]
 
@@ -741,6 +743,7 @@ model Student {
   concessions  FeeStudentConcession[]
   receipts     FeeReceipt[]
   feeWaivers   FeeWaiver[]
+  feeCredits   FeeCredit[]
   feeOrders    FeeOrder[]
   feeReminders FeeReminder[]
   followUps    FeeFollowUp[]
@@ -2247,6 +2250,52 @@ model FeeWaiver {
   @@unique([schoolId, id])
   @@index([schoolId, studentId])
   @@map("fee_waivers")
+}
+
+enum FeeCreditKind {
+  /// handed back to the family
+  refund
+  /// moved into a later year's fees
+  carry
+
+  @@map("fee_credit_kind")
+}
+
+/// What happened to money paid beyond a year's fees: handed back (a refund) or moved into the next year, where it pays that
+/// year's instalments oldest first. Nothing is ever deleted: a wrong one is undone with a reason.
+model FeeCredit {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  schoolId        String        @map("school_id") @db.Uuid
+  studentId       String        @map("student_id") @db.Uuid
+  /// the year the money was paid in (or brought into)
+  sessionId       String        @map("session_id") @db.Uuid
+  kind            FeeCreditKind
+  amount          Int
+  /// a carry: the year it goes to
+  toSessionId     String?       @map("to_session_id") @db.Uuid
+  /// a refund: how it was handed back, and the cheque number or bank reference
+  mode            PaymentMode?
+  reference       String?
+  /// the day it was handed back or carried
+  on              DateTime      @db.Date
+  reason          String?
+  byMembershipId  String?       @map("by_membership_id") @db.Uuid
+  byName          String        @map("by_name")
+  cancelledAt     DateTime?     @map("cancelled_at") @db.Timestamptz(3)
+  cancelledByName String?       @map("cancelled_by_name")
+  cancelReason    String?       @map("cancel_reason")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  student   Student          @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  session   AcademicSession  @relation("FeeCreditFrom", fields: [schoolId, sessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+  toSession AcademicSession? @relation("FeeCreditTo", fields: [schoolId, toSessionId], references: [schoolId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, studentId])
+  @@index([schoolId, sessionId])
+  @@index([schoolId, toSessionId])
+  @@index([schoolId, on])
+  @@map("fee_credits")
 }
 
 /// A parent's online payment from the moment they tap Pay. The lines are fixed then, so the receipt shows exactly what was paid for.
