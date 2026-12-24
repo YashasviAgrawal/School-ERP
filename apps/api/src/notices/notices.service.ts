@@ -10,6 +10,8 @@ import {
   NOTICE_TO_LABEL,
   NOTIFY_CATEGORIES,
   NoticeAudience,
+  type NoticeStudentList,
+  type NoticeStudentQuery,
   type NoticeDetail,
   type NoticeGroupStats,
   NoticeInput,
@@ -128,6 +130,39 @@ export class NoticesService implements OnModuleInit {
     });
   }
 
+  /** Up to 20 students studying this year whose name or admission number has the words typed, in class order. */
+  findStudents(c: SchoolCtx, q: NoticeStudentQuery): Promise<NoticeStudentList> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const session = await currentSession(tx, schoolId);
+      const words = q.q.split(/\s+/).filter(Boolean).slice(0, 4);
+      const rows = await tx.enrolment.findMany({
+        where: {
+          schoolId,
+          sessionId: session.id,
+          status: { not: "left" },
+          student: {
+            status: "active",
+            AND: words.map((w) => ({
+              OR: [{ name: { contains: w, mode: "insensitive" as const } }, { admissionNo: { contains: w, mode: "insensitive" as const } }],
+            })),
+          },
+        },
+        orderBy: [{ section: { class: { position: "asc" } } }, { section: { name: "asc" } }, { rollNo: "asc" }, { student: { name: "asc" } }],
+        take: 20,
+        select: { student: { select: { id: true, name: true, admissionNo: true } }, section: { select: { name: true, class: { select: { name: true } } } } },
+      });
+      return {
+        items: rows.map((e) => ({
+          id: e.student.id,
+          name: e.student.name,
+          admissionNo: e.student.admissionNo,
+          classLabel: sectionLabel(e.section.class.name, e.section.name),
+        })),
+      };
+    });
+  }
+
   /** Check an audience against the sender's scope and the school, and put it in words. */
   private async target(tx: Tx, schoolId: string, scope: Scope, input: NoticeAudience): Promise<Target> {
     const a: NoticeAudience = {
@@ -135,6 +170,7 @@ export class NoticesService implements OnModuleInit {
       classIds: [...new Set(input.classIds)],
       sectionIds: [...new Set(input.sectionIds)],
       roleIds: [...new Set(input.roleIds)],
+      studentIds: [...new Set(input.studentIds ?? [])],
     };
     if (!scope.full && a.to.includes("staff")) throw Errors.forbidden("send notices to the staff");
     if (!a.to.includes("staff")) a.roleIds = [];
@@ -142,12 +178,31 @@ export class NoticesService implements OnModuleInit {
     if (!families) {
       a.classIds = [];
       a.sectionIds = [];
+      a.studentIds = [];
+    }
+    // chosen students stand in place of classes and sections
+    if (a.studentIds.length) {
+      a.classIds = [];
+      a.sectionIds = [];
     }
     const session = await currentSession(tx, schoolId);
-    const names = { classes: [] as string[], sections: [] as string[], roles: [] as string[] };
+    const names = { classes: [] as string[], sections: [] as string[], roles: [] as string[], students: [] as string[] };
     let sectionIds: string[] | null = null;
 
-    if (families && (a.classIds.length || a.sectionIds.length)) {
+    if (a.studentIds.length) {
+      if (!scope.full) throw Errors.forbidden("send notices to chosen students");
+      if (a.studentIds.some((id) => !UUID.test(id))) throw Errors.notFound("Student");
+      // studying this year at this school: a leaver, or another school's child, is not found
+      const picked = await tx.enrolment.findMany({
+        where: { schoolId, sessionId: session.id, studentId: { in: a.studentIds }, status: { not: "left" }, student: { status: "active" } },
+        orderBy: [{ section: { class: { position: "asc" } } }, { section: { name: "asc" } }, { rollNo: "asc" }],
+        select: { studentId: true, sectionId: true, student: { select: { name: true } } },
+      });
+      if (picked.length !== a.studentIds.length) throw Errors.notFound("Student");
+      a.studentIds = picked.map((e) => e.studentId);
+      names.students = picked.map((e) => e.student.name);
+      sectionIds = [...new Set(picked.map((e) => e.sectionId))];
+    } else if (families && (a.classIds.length || a.sectionIds.length)) {
       if ([...a.classIds, ...a.sectionIds].some((id) => !UUID.test(id))) throw Errors.notFound("Class");
       const classes = a.classIds.length
         ? await tx.schoolClass.findMany({
@@ -210,6 +265,7 @@ export class NoticesService implements OnModuleInit {
           status: { not: "left" },
           student: { status: "active" },
           ...(t.sectionIds ? { sectionId: { in: t.sectionIds } } : {}),
+          ...(t.audience.studentIds.length ? { studentId: { in: t.audience.studentIds } } : {}),
         },
         orderBy: [{ section: { class: { position: "asc" } } }, { section: { name: "asc" } }, { rollNo: "asc" }],
         select: {
@@ -718,6 +774,26 @@ export class NoticesService implements OnModuleInit {
     );
   }
 
+  /** The chosen students of a notice, with their class this year (a leaver's last class), in the order the picker lists them. */
+  private async pickedStudents(tx: Tx, schoolId: string, ids: string[]): Promise<NoticeDetail["students"]> {
+    if (!ids.length) return [];
+    const rows = await tx.student.findMany({
+      where: { schoolId, id: { in: ids } },
+      select: {
+        id: true,
+        name: true,
+        enrolments: { orderBy: { session: { startsOn: "desc" } }, take: 1, select: { section: { select: { name: true, class: { select: { name: true } } } } } },
+      },
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ids.flatMap((id) => {
+      const r = byId.get(id);
+      if (!r) return [];
+      const e = r.enrolments[0];
+      return [{ id: r.id, name: r.name, classLabel: e ? sectionLabel(e.section.class.name, e.section.name) : null }];
+    });
+  }
+
   private async detailIn(tx: Tx, c: SchoolCtx, id: string): Promise<NoticeDetail> {
     const schoolId = c.who.schoolId;
     const scope = await this.scope(tx, c);
@@ -765,15 +841,17 @@ export class NoticesService implements OnModuleInit {
       else if (g.status === "skipped" && g.channel === "push" && g.error === NO_APP) d.noApp += g._count._all;
       else if (g.status === "sent" && (g.channel === "push" || g.channel === "sms" || g.channel === "whatsapp")) d[g.channel] += g._count._all;
     }
+    const audience = NoticeAudience.parse(n.audience);
     return {
       ...this.item(n, counts.get(id), files.length),
       body: n.body,
-      audience: NoticeAudience.parse(n.audience),
+      audience,
       files,
       byGroup,
       bySection,
       deliveries: d,
       canEdit: n.status === "draft" || n.status === "scheduled",
+      students: await this.pickedStudents(tx, schoolId, audience.studentIds),
     };
   }
 

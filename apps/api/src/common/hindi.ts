@@ -160,6 +160,8 @@ export const SENTENCES: Record<string, string> = {
   "This notice doesn't ask for an acknowledgement.": "इस नोटिस पर पुष्टि नहीं माँगी गई है।",
   "This isn't a push token from the app.": "यह ऐप का पुश टोकन नहीं है।",
   "Pick who the notice is for.": "चुनें कि नोटिस किसके लिए है।",
+  "Pick up to 200 students.": "ज़्यादा से ज़्यादा 200 छात्र चुनें।",
+  "Type a name or admission number.": "नाम या प्रवेश संख्या लिखें।",
   "Give the notice a title.": "नोटिस का शीर्षक लिखें।",
   "Write the notice.": "नोटिस लिखें।",
 
@@ -566,6 +568,7 @@ export const WORDS: Record<string, string> = {
   "see the school's requests": "स्कूल के अनुरोध देखने",
   "send notices to classes you don't teach": "उन कक्षाओं को नोटिस भेजने जिन्हें आप नहीं पढ़ाते",
   "send notices to the staff": "स्टाफ़ को नोटिस भेजने",
+  "send notices to chosen students": "चुने हुए छात्रों को नोटिस भेजने",
   "send notices: you have no classes this year": "नोटिस भेजने: इस साल आपकी कोई कक्षा नहीं है",
   "send these marks back": "ये अंक वापस भेजने",
   "use this file": "यह फ़ाइल इस्तेमाल करने",

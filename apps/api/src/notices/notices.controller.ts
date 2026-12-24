@@ -5,6 +5,7 @@ import {
   NoticeInput,
   NoticeExportQuery,
   NoticeQuery,
+  NoticeStudentQuery,
   NotificationQuery,
   NotifyPrefs,
   NotifySettings,
@@ -61,6 +62,13 @@ export class NoticesController {
   @Get("options")
   options(@Member() who: SchoolAccess, @Req() req: Request) {
     return this.notices.options(schoolCtx(who, req));
+  }
+
+  /** Students studying this year, by name or admission number, to send a notice to (the school's senders only). */
+  @Permission("notices.send_school")
+  @Get("students")
+  students(@Member() who: SchoolAccess, @Req() req: Request, @Query(new ZodPipe(NoticeStudentQuery)) q: NoticeStudentQuery) {
+    return this.notices.findStudents(schoolCtx(who, req), q);
   }
 
   /** How many people an audience reaches, and how many of them have no app. */

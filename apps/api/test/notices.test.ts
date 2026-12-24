@@ -23,6 +23,8 @@ let motherPhone: string;
 let student: string;
 const sections: Record<string, string> = {};
 let classId: string;
+let aaravId: string;
+let riyaId: string;
 
 const auth = (t: string) => ({ authorization: `Bearer ${t}` });
 const pathOf = (url: string) => new URL(url).pathname;
@@ -100,6 +102,7 @@ beforeAll(async () => {
     w.admissionNo,
   );
   expect(a.status, JSON.stringify(a.body)).toBe(201);
+  aaravId = a.body.id;
   // admission numbers are kept in capitals; the student's sign-in follows the record
   await w.db.school(w.A.id, (tx) =>
     tx.studentLogin.updateMany({ where: { schoolId: w.A.id, admissionNo: w.admissionNo }, data: { admissionNo: a.body.admissionNo } }),
@@ -107,6 +110,7 @@ beforeAll(async () => {
   // Riya (6 B): the same father
   const r = await admit("Riya Gupta", "6 B", [{ name: "Parent of two", phone: w.people.parent.phone!.replace("+91", ""), relation: "father" }]);
   expect(r.status, JSON.stringify(r.body)).toBe(201);
+  riyaId = r.body.id;
   parent = await byCode(w.people.parent.phone!);
   mother = await byCode(`+91${motherPhone}`);
 });
@@ -541,5 +545,115 @@ describe("phones", () => {
 
     const all = await api.post("/api/v2/notifications/read-all").set(auth(mother));
     expect(all.body.unread).toBe(0);
+  });
+});
+
+describe("chosen students", () => {
+  const preview = (body: object, token = admin) => api.post("/api/v2/notices/preview").set(auth(token)).send(body);
+
+  it("are found by name or admission number, studying this year, by the school's senders only", async () => {
+    const find = (q: string, token = admin) => api.get(`/api/v2/notices/students?q=${encodeURIComponent(q)}`).set(auth(token));
+    const gupta = await find("gupta");
+    expect(gupta.status, JSON.stringify(gupta.body)).toBe(200);
+    expect(gupta.body.items.map((i: { name: string; classLabel: string }) => `${i.name}, ${i.classLabel}`)).toEqual(["Aarav Gupta, 6 A", "Riya Gupta, 6 B"]);
+    expect((await find("riya  gup")).body.items.map((i: { id: string }) => i.id)).toEqual([riyaId]);
+    expect((await find(w.admissionNo.toLowerCase())).body.items).toEqual([
+      { id: aaravId, name: "Aarav Gupta", admissionNo: w.admissionNo.toUpperCase(), classLabel: "6 A" },
+    ]);
+    expect((await find("nobody")).body.items).toEqual([]);
+    expect((await find(" ")).status).toBe(422);
+    expect((await find("gupta", teacher)).status).toBe(403);
+    expect((await find("gupta", parent)).status).toBe(403);
+  });
+
+  it("go to those children's parents (and the children with their own sign-in), named in the label", async () => {
+    const riya = await preview({ to: ["parents"], studentIds: [riyaId] });
+    expect(riya.status, JSON.stringify(riya.body)).toBe(200);
+    expect(riya.body).toMatchObject({ label: "Parents of Riya Gupta", parents: 1, students: 0, total: 1 });
+
+    // chosen students stand in place of classes, and are named in class order
+    const both = await preview({ to: ["parents", "students"], classIds: [classId], studentIds: [riyaId, aaravId, aaravId] });
+    expect(both.body).toMatchObject({ label: "Aarav Gupta and Riya Gupta, and their parents", parents: 2, students: 1, total: 3 });
+    const kids = await preview({ to: ["students"], studentIds: [aaravId, riyaId] });
+    expect(kids.body).toMatchObject({ label: "Aarav Gupta and Riya Gupta (students)", students: 1, parents: 0 });
+
+    // with the staff too; for staff alone, the children are dropped
+    const withStaff = await preview({ to: ["parents", "staff"], studentIds: [riyaId] });
+    expect(withStaff.body).toMatchObject({ label: "Parents of Riya Gupta; All staff", parents: 1, staff: 2 });
+    const staffOnly = await preview({ to: ["staff"], studentIds: [riyaId] });
+    expect(staffOnly.body).toMatchObject({ label: "All staff", parents: 0 });
+  });
+
+  it("sends to those parents only, says whose notice it is, and shows the children on the notice", async () => {
+    const made = await api
+      .post("/api/v2/notices")
+      .set(auth(admin))
+      .send({ title: "Aarav's football kit", body: "Please send Aarav's kit on Friday.", audience: { to: ["parents"], studentIds: [aaravId] } });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    expect(made.body).toMatchObject({
+      audienceLabel: "Parents of Aarav Gupta",
+      audience: { to: ["parents"], classIds: [], sectionIds: [], studentIds: [aaravId] },
+      students: [{ id: aaravId, name: "Aarav Gupta", classLabel: "6 A" }],
+    });
+    const sent = await api.post(`/api/v2/notices/${made.body.id}/send`).set(auth(admin)).send({});
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(sent.body.counts.total).toBe(2);
+    expect(sent.body.bySection.map((x: { label: string }) => x.label)).toEqual(["6 A"]);
+    // the father of both children hears about Aarav only
+    const father = await api.get("/api/v2/my/notices").set(auth(parent));
+    expect(father.body.items[0]).toMatchObject({ id: made.body.id, about: "Aarav Gupta, 6 A" });
+    const mum = await api.get("/api/v2/my/notices").set(auth(mother));
+    expect(mum.body.items[0]).toMatchObject({ id: made.body.id, about: "Aarav Gupta, 6 A" });
+    // a notice without chosen students lists none
+    expect((await api.get(`/api/v2/notices/${noticeId}`).set(auth(admin))).body.students).toEqual([]);
+  });
+
+  it("refuses a teacher, another school's child, a leaver and an unknown id", async () => {
+    expect((await preview({ to: ["parents"], studentIds: [aaravId] }, teacher)).status).toBe(403);
+    const mine = await api
+      .post("/api/v2/notices")
+      .set(auth(teacher))
+      .send({ title: "Just Aarav", body: "x", audience: { to: ["parents"], studentIds: [aaravId] } });
+    expect(mine.status).toBe(403);
+
+    const bChild = await w.db.school(w.B.id, async (tx) => {
+      const session = await tx.academicSession.create({
+        data: { schoolId: w.B.id, name: "2026-27", startsOn: new Date("2026-04-01"), endsOn: new Date("2027-03-31"), status: "current" },
+      });
+      const k = await tx.schoolClass.create({ data: { schoolId: w.B.id, sessionId: session.id, name: "Class 6", position: 1 } });
+      const section = await tx.section.create({ data: { schoolId: w.B.id, classId: k.id, name: "A" } });
+      const child = await tx.student.create({ data: { schoolId: w.B.id, admissionNo: `B-${w.tag}`, name: "B's Child" } });
+      await tx.enrolment.create({ data: { schoolId: w.B.id, studentId: child.id, sessionId: session.id, sectionId: section.id, rollNo: 1 } });
+      return child.id;
+    });
+    for (const ids of [[bChild], [aaravId, bChild], ["01a28043-0000-7000-8000-000000000000"]]) {
+      const res = await preview({ to: ["parents"], studentIds: ids });
+      expect(res.status, JSON.stringify(res.body)).toBe(404);
+      expect(res.body.error.message).toMatch(/Student/);
+    }
+    expect((await preview({ to: ["parents"], studentIds: ["not-an-id"] })).status).toBe(422);
+
+    const kabir = await api
+      .post("/api/v2/students")
+      .set(auth(admin))
+      .send({
+        name: "Kabir Rao",
+        gender: "male",
+        dateOfBirth: "2014-02-02",
+        sectionId: sections["6 B"],
+        guardians: [{ name: "Rao", phone: mobile(), relation: "father" }],
+      });
+    expect(kabir.status, JSON.stringify(kabir.body)).toBe(201);
+    expect((await preview({ to: ["parents"], studentIds: [kabir.body.id] })).body.parents).toBe(1);
+    await api
+      .put(`/api/v2/students/${kabir.body.id}/status`)
+      .set(auth(admin))
+      .send({ status: "left", leftOn: "2026-12-20", reason: "Moved to Pune" })
+      .expect(200);
+    expect((await preview({ to: ["parents"], studentIds: [kabir.body.id] })).status).toBe(404);
+    expect((await api.get("/api/v2/notices/students?q=kabir").set(auth(admin))).body.items).toEqual([]);
+
+    const many = await preview({ to: ["parents"], studentIds: Array.from({ length: 201 }, () => aaravId) });
+    expect(many.status).toBe(422);
   });
 });

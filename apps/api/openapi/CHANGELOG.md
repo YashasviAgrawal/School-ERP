@@ -13,6 +13,19 @@ change, run `pnpm --filter @erp/api openapi` (it writes the spec only when
 nothing breaks) and add an entry here, newest first, saying which side it is
 for: **Admin panel**, **Console**, **Apps**, or **All**.
 
+## 2026-12-24 · Notices to chosen students
+
+- **Admin panel:** `GET /notices/students?q=` finds up to 20 students
+  studying this year by name or admission number, for the school's senders
+  (`notices.send_school`), so a role that sends notices needn't open student
+  records.
+- **Admin panel:** a notice's audience takes `studentIds` (up to 200): the
+  chosen students' parents get it, and the students themselves with
+  `students`, in place of classes and sections. Only the school's senders may
+  choose students; another school's child, a leaver or an unknown id answers
+  `404`. A notice gives the chosen students, with their class, as `students`
+  (empty for every other notice).
+
 ## 2026-12-24 · Which school each app reaches
 
 - **Console:** `PUT /platform/app-clients/{brand}` registers an app or changes

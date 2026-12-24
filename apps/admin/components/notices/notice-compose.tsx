@@ -25,7 +25,7 @@ import { Note } from "../bits";
 import { ConfirmDialog } from "../confirm";
 import { DraftNote } from "../draft-note";
 import { ErrorState, RequirePermission } from "../page-state";
-import { AudiencePicker, type AudienceDraft } from "./audience-picker";
+import { AudiencePicker, audienceBody, nothingPicked as nonePicked, type AudienceDraft } from "./audience-picker";
 import { TAG_TONE, fromLocalInput, toLocalInput } from "./shared";
 
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,.docx";
@@ -119,8 +119,15 @@ function ComposeForm({
   const [audience, setAudience] = React.useState<AudienceDraft>(() => {
     const a = existing?.audience;
     return a
-      ? { to: a.to, classIds: a.classIds, sectionIds: a.sectionIds, roleIds: a.roleIds, picking: a.classIds.length + a.sectionIds.length > 0 }
-      : { to: ["parents"], classIds: [], sectionIds: [], roleIds: [], picking: false };
+      ? {
+          to: a.to,
+          classIds: a.classIds,
+          sectionIds: a.sectionIds,
+          roleIds: a.roleIds,
+          pick: existing.students.length ? "students" : a.classIds.length + a.sectionIds.length > 0 ? "classes" : "all",
+          students: existing.students,
+        }
+      : { to: ["parents"], classIds: [], sectionIds: [], roleIds: [], pick: "all", students: [] };
   });
   const [files, setFiles] = React.useState<Attachment[]>(() =>
     (existing?.files ?? []).map((f) => ({ fileId: f.id, name: f.name ?? "Attachment", size: f.size, contentType: f.contentType })),
@@ -158,6 +165,8 @@ function ComposeForm({
       setNeedsAck(d.data.needsAck);
       setAudience({
         ...a,
+        pick: options.scope === "school" || a.pick !== "students" ? a.pick : "all",
+        students: options.scope === "school" ? a.students : [],
         to: a.to.filter((x) => options.to.includes(x)),
         classIds: a.classIds.filter((x) => classes.has(x)),
         sectionIds: a.sectionIds.filter((x) => sections.has(x)),
@@ -197,11 +206,10 @@ function ComposeForm({
     setErrors({});
   };
 
-  const families = audience.to.some((t) => t !== "staff");
-  const nothingPicked = families && audience.picking && audience.classIds.length + audience.sectionIds.length === 0;
+  const nothingPicked = nonePicked(audience);
 
   // who it reaches, checked with the API a moment after each change
-  const audienceKey = JSON.stringify({ to: audience.to, classIds: audience.classIds, sectionIds: audience.sectionIds, roleIds: audience.roleIds });
+  const audienceKey = JSON.stringify(audienceBody(audience));
   const [preview, setPreview] = React.useState<{ key: string; data?: AudiencePreview; error?: string } | null>(null);
   React.useEffect(() => {
     if (!audience.to.length || nothingPicked) return;
@@ -226,14 +234,18 @@ function ComposeForm({
     tag,
     urgent,
     needsAck,
-    audience: { to: audience.to, classIds: audience.classIds, sectionIds: audience.sectionIds, roleIds: audience.roleIds },
+    audience: audienceBody(audience),
     attachments: files.map((f) => (f.fileId ? { fileId: f.fileId } : { key: f.key!, contentType: f.contentType, size: f.size, name: f.name })),
   });
 
   const validate = () => {
     const r = check(NoticeInput, payload());
     const errs: FieldErrors = r.ok ? {} : r.errors;
-    if (nothingPicked) errs["audience.classIds"] = "Pick at least one class or section, or choose the whole school.";
+    if (nothingPicked)
+      errs["audience.classIds"] =
+        audience.pick === "students"
+          ? "Pick at least one student, or choose the whole school."
+          : "Pick at least one class or section, or choose the whole school.";
     if (when === "later") {
       const t = new Date(fromLocalInput(sendAt)).getTime();
       if (!sendAt || Number.isNaN(t)) errs.sendAt = "Pick a date and time.";
@@ -336,7 +348,12 @@ function ComposeForm({
           {restored && <DraftNote savedAt={restored.savedAt} files={restored.files} onDiscard={discard} />}
           <Card className="p-5 sm:p-6">
             <SectionTitle n={1} title="Who it's for" />
-            <AudiencePicker options={options} value={audience} onChange={setAudience} error={errors["audience.to"] ?? errors["audience.classIds"]} />
+            <AudiencePicker
+              options={options}
+              value={audience}
+              onChange={setAudience}
+              error={errors["audience.to"] ?? (nothingPicked ? errors["audience.classIds"] : undefined) ?? errors["audience.studentIds"]}
+            />
           </Card>
 
           <Card className="space-y-5 p-5 sm:p-6">

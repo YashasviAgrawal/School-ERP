@@ -242,6 +242,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/notices": { kind: "school", probe: { method: "GET", path: "/api/v2/notices", expect: "no-leak" } },
   "GET /api/v2/notices/export": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/export", expect: "no-leak-sheet" } },
   "GET /api/v2/notices/options": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/options", expect: "no-leak" } },
+  "GET /api/v2/notices/students": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/students?q=B", expect: "no-leak" } },
   "POST /api/v2/notices/preview": { kind: "school", probe: { method: "POST", path: "/api/v2/notices/preview", body: { to: ["parents"], sectionIds: ["{section}"] } } },
   "GET /api/v2/notices/settings": { kind: "school", probe: { method: "GET", path: "/api/v2/notices/settings", expect: "no-leak" } },
   "PUT /api/v2/notices/settings": {

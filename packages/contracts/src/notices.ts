@@ -169,9 +169,19 @@ export const NoticeAudience = z.object({
   classIds: z.array(z.uuid()).max(100).default([]),
   sectionIds: z.array(z.uuid()).max(300).default([]),
   roleIds: z.array(z.uuid()).max(50).default([]),
+  /** chosen students (the school's senders only): their parents, and the students themselves with "students"; in place of classes and sections */
+  studentIds: z.array(z.uuid()).max(200, "Pick up to 200 students.").default([]),
 });
 export type NoticeAudience = z.output<typeof NoticeAudience>;
 export type NoticeAudienceInput = z.input<typeof NoticeAudience>;
+
+/** Finding students to send a notice to, by name or admission number (the school's senders). */
+export const NoticeStudentQuery = z.object({ q: z.string().trim().min(1, "Type a name or admission number.").max(80) });
+export type NoticeStudentQuery = z.infer<typeof NoticeStudentQuery>;
+export const NoticeStudent = z.object({ id: z.uuid(), name: z.string(), admissionNo: z.string(), classLabel: z.string() });
+export type NoticeStudent = z.infer<typeof NoticeStudent>;
+export const NoticeStudentList = z.object({ items: z.array(NoticeStudent) });
+export type NoticeStudentList = z.infer<typeof NoticeStudentList>;
 
 /** An attachment kept from before ({ fileId }) or just uploaded with a ticket. */
 export const NoticeAttachmentInput = z.union([z.object({ fileId: z.uuid() }), AttachFile]);
@@ -259,6 +269,8 @@ export const NoticeDetail = NoticeListItem.extend({
   deliveries: z.object({ push: z.number().int(), sms: z.number().int(), whatsapp: z.number().int(), failed: z.number().int(), noApp: z.number().int() }),
   /** this person may still change it (a draft or a scheduled notice they may send) */
   canEdit: z.boolean(),
+  /** the chosen students, when it went to chosen students: names and classes, as the picker shows them */
+  students: z.array(z.object({ id: z.uuid(), name: z.string(), classLabel: z.string().nullable() })),
 });
 export type NoticeDetail = z.infer<typeof NoticeDetail>;
 
@@ -340,18 +352,22 @@ export function excerpt(body: string, max = 140): string {
 }
 
 /** "Parents of 6 A and 6 B", "Everyone", "Staff (Teachers)": the audience in words. */
-export function audienceLabel(a: NoticeAudience, names: { sections: string[]; classes: string[]; roles: string[] }): string {
+export function audienceLabel(a: NoticeAudience, names: { sections: string[]; classes: string[]; roles: string[]; students?: string[] }): string {
   const where = [...names.classes, ...names.sections];
   const joinList = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  const short = (xs: string[]) => joinList(xs.length > 4 ? [...xs.slice(0, 3), `${xs.length - 3} more`] : xs);
   const families = a.to.filter((t) => t !== "staff");
+  const students = names.students ?? [];
   const parts: string[] = [];
-  if (families.length) {
+  if (families.length && students.length) {
+    // "Parents of Aarav Gupta and Diya Shekhawat", "Aarav Gupta and Diya Shekhawat, and their parents"
+    const who = short(students);
+    parts.push(families.length === 2 ? `${who}, and their parents` : families[0] === "parents" ? `Parents of ${who}` : `${who} (students)`);
+  } else if (families.length) {
     const who = families.length === 2 ? "Parents and students" : NOTICE_TO_LABEL[families[0]!];
-    parts.push(
-      where.length ? `${who} of ${joinList(where.length > 4 ? [...where.slice(0, 3), `${where.length - 3} more`] : where)}` : `${who} of the whole school`,
-    );
+    parts.push(where.length ? `${who} of ${short(where)}` : `${who} of the whole school`);
   }
   if (a.to.includes("staff")) parts.push(names.roles.length ? `Staff (${joinList(names.roles)})` : "All staff");
-  if (a.to.length === 3 && !where.length && !names.roles.length) return "Everyone in the school";
+  if (a.to.length === 3 && !where.length && !students.length && !names.roles.length) return "Everyone in the school";
   return parts.join("; ");
 }

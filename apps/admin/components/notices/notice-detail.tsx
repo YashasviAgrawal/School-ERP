@@ -138,6 +138,16 @@ function Detail({ id }: { id: string }) {
               <span>{whenLine(n)}</span>
               {n.createdByName && <span>by {n.createdByName}</span>}
             </div>
+            {n.students.length > 0 && (
+              <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Students it is about">
+                {n.students.map((s) => (
+                  <li key={s.id} className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+                    {s.name}
+                    {s.classLabel && <span className="font-normal text-muted-foreground"> · {s.classLabel}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             {n.canEdit && n.status === "draft" && (
@@ -195,8 +205,9 @@ function Detail({ id }: { id: string }) {
 
       {n.status === "scheduled" && n.sendAt && (
         <Note tone="info" title={`Goes out ${formatDateTime(n.sendAt)}`} className="mb-6">
-          To {n.audienceLabel.charAt(0).toLowerCase() + n.audienceLabel.slice(1)}, counted again at that moment, so new admissions are included. You can change
-          or cancel it until then.
+          {n.students.length > 0
+            ? `To ${n.audienceLabel.startsWith("Parents") ? "the parents" + n.audienceLabel.slice("Parents".length) : n.audienceLabel}. If one of them has left by then, it comes back here as a draft. You can change or cancel it until then.`
+            : `To ${n.audienceLabel.charAt(0).toLowerCase() + n.audienceLabel.slice(1)}, counted again at that moment, so new admissions are included. You can change or cancel it until then.`}
         </Note>
       )}
       {n.status === "draft" && (
