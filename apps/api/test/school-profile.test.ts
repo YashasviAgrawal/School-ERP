@@ -1,6 +1,9 @@
 import type { INestApplication } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@erp/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { signJwt } from "../src/auth/jwt";
+import { env } from "../src/config/env";
 import { letterheadOf } from "../src/files/pdf-kit";
 import type { FileStore } from "../src/files/store";
 import { startApp } from "./app";
@@ -91,6 +94,34 @@ describe("the school profile", () => {
       .set(auth(adminA))
       .send({ contact: { phone: "", email: "", website: "" }, board: null });
     expect(cleared.body).toMatchObject({ contact: null, board: null });
+  });
+
+  it("shows the platform console the contact the school keeps", async () => {
+    const platform = signJwt({ typ: "access", aud: "platform", sub: w.platform.id }, env().JWT_SECRET, 600).token;
+    const consoleView = async () => (await api.get(`/api/v2/platform/schools/${w.A.id}`).set(auth(platform))).body;
+    await api
+      .put("/api/v2/school/profile")
+      .set(auth(adminA))
+      .send({ contact: { phone: "0141 2345678", email: "office@school.test", website: "www.school.test" } });
+    expect((await consoleView()).contact).toEqual({ phone: "0141 2345678", email: "office@school.test", website: "www.school.test" });
+    // and in the list of schools
+    const listed = (await api.get("/api/v2/platform/schools").set(auth(platform))).body.find((x: { id: string }) => x.id === w.A.id);
+    expect(listed.contact.phone).toBe("0141 2345678");
+    // only what the school gave
+    await api
+      .put("/api/v2/school/profile")
+      .set(auth(adminA))
+      .send({ contact: { phone: "", email: "office@school.test", website: "" } });
+    expect((await consoleView()).contact).toEqual({ email: "office@school.test" });
+    await api
+      .put("/api/v2/school/profile")
+      .set(auth(adminA))
+      .send({ contact: { phone: "", email: "", website: "" } });
+    expect((await consoleView()).contact).toBeNull();
+    // a bad row written by hand doesn't break the page
+    await w.db.platform((tx) => tx.school.update({ where: { id: w.A.id }, data: { contact: { phone: 12 } } }));
+    expect((await consoleView()).contact).toBeNull();
+    await w.db.platform((tx) => tx.school.update({ where: { id: w.A.id }, data: { contact: Prisma.DbNull } }));
   });
 
   it("refuses what isn't a phone, an email, a web address, a PIN code or a colour", async () => {

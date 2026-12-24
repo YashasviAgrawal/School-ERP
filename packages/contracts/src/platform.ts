@@ -183,6 +183,8 @@ export const PlatformSchool = z.object({
   plan: PlanBrief.nullable(),
   brand: z.object({ color: z.string().nullable(), appName: z.string().nullable(), logoUrl: z.string().nullable() }),
   address: SchoolAddress.nullable(),
+  /** the office phone, email and website the school keeps in its profile (Settings > School profile) */
+  contact: z.object({ phone: z.string().optional(), email: z.string().optional(), website: z.string().optional() }).nullable(),
   customDomain: z.string().nullable(),
   /** https://<slug>.<ADMIN_BASE_DOMAIN> */
   adminUrl: z.string(),

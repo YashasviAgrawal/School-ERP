@@ -12,7 +12,11 @@ import {
   History,
   Layers,
   LifeBuoy,
+  Globe,
+  Mail,
+  MapPin,
   Palette,
+  Phone,
   ShieldCheck,
   UsersRound,
   Activity,
@@ -222,10 +226,65 @@ function OverviewTab({ school, onChanged }: { school: PlatformSchoolDetail; onCh
         </Card>
       </div>
       <div className="space-y-6">
+        <ContactCard school={school} />
         <StatusCard school={school} onChanged={onChanged} />
         <PlanCard school={school} onChanged={onChanged} />
       </div>
     </div>
+  );
+}
+
+/** How to reach the school's office: what the school keeps in Settings > School profile. */
+function ContactCard({ school }: { school: PlatformSchoolDetail }) {
+  const c = school.contact;
+  const a = school.address;
+  const place = [a?.line1, a?.city, [a?.state, a?.pincode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const site = c?.website ? (/^https?:\/\//i.test(c.website) ? c.website : `https://${c.website}`) : null;
+  const rows = [
+    c?.phone && { icon: Phone, label: "Office phone", value: c.phone, href: `tel:${c.phone.replace(/[^\d+]/g, "")}` },
+    c?.email && { icon: Mail, label: "Email", value: c.email, href: `mailto:${c.email}` },
+    site && { icon: Globe, label: "Website", value: c!.website!.replace(/^https?:\/\//i, ""), href: site, external: true },
+    place && { icon: MapPin, label: "Address", value: place },
+  ].filter(Boolean) as { icon: typeof Phone; label: string; value: string; href?: string; external?: boolean }[];
+  return (
+    <Card>
+      <CardHeader className="block">
+        <CardTitle>Reaching the school</CardTitle>
+        <CardDescription className="mt-1">What the school keeps in Settings &gt; School profile.</CardDescription>
+      </CardHeader>
+      <CardContent className="pt-0">
+        {rows.length ? (
+          <ul className="space-y-3">
+            {rows.map((r) => (
+              <li key={r.label} className="flex items-start gap-3">
+                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <r.icon className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">{r.label}</div>
+                  {r.href ? (
+                    <a
+                      href={r.href}
+                      {...(r.external ? { target: "_blank", rel: "noreferrer" } : {})}
+                      className="break-words text-sm font-medium hover:underline"
+                    >
+                      {r.value}
+                    </a>
+                  ) : (
+                    <div className="break-words text-sm font-medium">{r.value}</div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No phone, email or address yet. The school adds them in Settings &gt; School profile.</p>
+        )}
+        {rows.length > 0 && !c && (
+          <p className="mt-3 text-xs text-muted-foreground">No office phone, email or website yet: the school adds them in its profile.</p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

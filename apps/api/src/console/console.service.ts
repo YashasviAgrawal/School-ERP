@@ -24,6 +24,7 @@ import {
   SCHOOL_STATUS_LABEL,
   inPlan,
   permissionInfo,
+  readSchoolContact,
 } from "@erp/contracts";
 import { Prisma, audit, ensureCurrentSession, ensureDefaultRoles, hashPassword } from "@erp/db";
 import { AppError, Errors } from "../common/errors";
@@ -143,6 +144,7 @@ export class ConsoleService {
       plan: s.plan ? { id: s.plan.id, code: s.plan.code, name: s.plan.name } : null,
       brand: { color: brand.color ?? null, appName: brand.appName ?? null, logoUrl: logoUrl(s.id, brand) },
       address: (s.address as SchoolAddress | null) ?? null,
+      contact: readSchoolContact(s.contact),
       customDomain: s.customDomain,
       adminUrl: this.adminUrl(s.slug),
       createdAt: s.createdAt.toISOString(),

@@ -39,6 +39,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
 | X | Excel on the certificate register, notices, the diary and the academic calendar | ✅ | Every list in the admin panel now downloads as Excel with its filters, and each download is in the audit log |
+| C1 | Console: how to reach the school | ✅ | The school's console page shows **Reaching the school**: the office phone, email and website the school keeps in its profile, with its address (tap to call, write or open the site). The console's school views carry `contact` |
 | U6 | Every page checked at desktop and phone | ✅ | All 45 menu pages at 1440 px and on a phone, every dialog on a phone, the main areas in dark mode. Fixed: the Add staff dialog ran past a phone's edge (and the cause in every dialog and fieldset), Bell timings and Holidays were both titled "Timetable", a duplicate **Set by teachers** menu entry, a sideways scroll on Syllabus, old **Classes & sections** wording |
 | U5 | Students: the top strip and class chips | ✅ | **On the roll**, **New this month** (a tap lists just them) and **Do it now** above the list, and a chip per class with its count. `GET /students?admittedFrom=` |
 | U4 | Teachers, from the teacher's side | ✅ | **Assign** on each row of the staff list and **Assign a class** on a teacher's page: pick the section, then class teacher and/or subjects, each saying who has it now. The teacher's page takes them off a subject (with **Undo**) and shows **Their week**. Staff detail now carries each subject's id |
@@ -54,6 +55,13 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-24 · Console: how to reach the school (C1)
+
+- **Why:** the platform team calls a school's office for onboarding and support, and the school keeps its office phone, email and website in **Settings > School profile**, but the console didn't show them.
+- **API:** the console's school views (`GET /platform/schools` and `/platform/schools/:id`) carry `contact`: the phone, email and website the school gave, read safely (a row written by hand that isn't valid shows as nothing rather than breaking the page).
+- **Console:** **Reaching the school** on the school's **Overview**, above **Status**: **Office phone** (a `tel:` link), **Email** (`mailto:`), **Website** (opens in a new tab), and the **Address**. With none given yet, it says the school adds them in its profile.
+- **Checked:** API test (the console sees the contact the school saved, in the school's page and the list, only the fields given, nothing once cleared, nothing for a bad row); browser check at 1440 px and on a phone, 16 checks (the address and the note before, the three links after, nothing past the edge, no console errors), the school's contact put back after.
 
 ### 2026-12-24 · Every page checked at desktop and phone (U6)
 
@@ -819,7 +827,6 @@ _Newest first. Each entry: date · module · what changed._
 - A parent who also uses another school can't have their number changed by one school (it is the same account at both); support changes it today. A platform-wide change, confirmed by the parent, could come later.
 - The console's time zone stays Asia/Kolkata in the wizard; the API takes another when a school outside India comes. The current year is worked out in the school's own time zone.
 - The console's all-schools overview doesn't show fee totals yet; a school's onboarding checklist shows whether its fees are published.
-- The console's school page doesn't show the contact details (office phone, email, website) a school keeps in its profile yet.
 - The sign-in code goes by SMS only: staff with no mobile number sign in with the password alone (the Team access card lists them), and a school turning the code on doesn't sign out anyone already signed in; they get it at their next sign-in.
 - Signing out when idle is timed in the browser: the server sees the panel renew its sign-in, not whether someone is at the keyboard. Closing every tab and coming back later is caught on the next load; a browser with its storage blocked keeps a clock per tab.
 - The app lock's fingerprint and face unlock use the phone's own sensor (expo-local-authentication) and have been exercised in tests with a stand-in, not on a real phone: the web build has no sensor, so it offers the PIN only.

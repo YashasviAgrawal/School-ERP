@@ -36,7 +36,7 @@ The school is made with its seven roles (school admin, principal, teacher, accou
 
 Open the school from **Schools**. The tabs:
 
-- **Overview**: counts, the **Getting the school ready** checklist, status changes (**Take live**, **Suspend**, **Archive**, each asks for a reason) and the plan with **Change plan**.
+- **Overview**: counts, the **Getting the school ready** checklist, **Reaching the school** (the office phone, email and website the school keeps in its **Settings > School profile**, with its address: tap to call, write or open the site), status changes (**Take live**, **Suspend**, **Archive**, each asks for a reason) and the plan with **Change plan**.
 - **Details & brand**: the same details, the colour, App name, **Custom domain**, and the logo (upload, replace, remove).
 - **Admins**: **Add an admin** and **Reset password** for the school's admins; under _Someone else can't sign in_, find any member of staff by name, email or mobile number and **Reset password** for them.
 - **Support view**, **Visits**, **Export** (super admins): see part 3.
