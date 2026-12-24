@@ -154,15 +154,45 @@ model PlatformUser {
   createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  visits   PlatformAccessLog[]
-  sessions PlatformSession[]
-  exports  SchoolExport[]
+  visits      PlatformAccessLog[]
+  sessions    PlatformSession[]
+  exports     SchoolExport[]
+  appReleases AppRelease[]
 
   @@map("platform_users")
 }
 
 /// A console sign-in: one row per refresh token. Rotated on every refresh;
 /// showing an already-rotated token again ends the whole family (stolen token).
+enum AppPlatform {
+  android
+  ios
+  web
+
+  @@map("app_platform")
+}
+
+/// Keeping the apps up to date: for each app (the common app or a school's own,
+/// by its brand slug) and platform, the oldest version that still works and the
+/// newest one out. Set by the platform team in the console.
+model AppRelease {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  brand         String
+  platform      AppPlatform
+  minVersion    String?       @map("min_version")
+  latestVersion String?       @map("latest_version")
+  storeUrl      String?       @map("store_url")
+  note          String?
+  updatedById   String?       @map("updated_by_id") @db.Uuid
+  updatedByName String?       @map("updated_by_name")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedBy     PlatformUser? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([brand, platform])
+  @@map("app_releases")
+}
+
 model PlatformSession {
   id             String    @id @default(uuid(7)) @db.Uuid
   platformUserId String    @map("platform_user_id") @db.Uuid
@@ -458,20 +488,24 @@ model Membership {
 /// an already-rotated token shown again ends the whole family. Revoking the
 /// rows of a lost phone signs it out.
 model RefreshToken {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  schoolId      String    @map("school_id") @db.Uuid
-  userId        String    @map("user_id") @db.Uuid
-  membershipId  String    @map("membership_id") @db.Uuid
-  familyId      String    @map("family_id") @db.Uuid
-  secretHash    String    @map("secret_hash")
+  id            String       @id @default(uuid(7)) @db.Uuid
+  schoolId      String       @map("school_id") @db.Uuid
+  userId        String       @map("user_id") @db.Uuid
+  membershipId  String       @map("membership_id") @db.Uuid
+  familyId      String       @map("family_id") @db.Uuid
+  secretHash    String       @map("secret_hash")
   device        String?
   ip            String?
-  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
-  rotatedAt     DateTime? @map("rotated_at") @db.Timestamptz(3)
-  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
-  revokedReason String?   @map("revoked_reason")
-  lastUsedAt    DateTime? @map("last_used_at") @db.Timestamptz(3)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt     DateTime     @map("expires_at") @db.Timestamptz(3)
+  rotatedAt     DateTime?    @map("rotated_at") @db.Timestamptz(3)
+  revokedAt     DateTime?    @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?      @map("revoked_reason")
+  lastUsedAt    DateTime?    @map("last_used_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// the app this sign-in was last renewed from (x-app-brand, x-app-platform, x-app-version); null for the admin panel
+  appBrand      String?      @map("app_brand")
+  appPlatform   AppPlatform? @map("app_platform")
+  appVersion    String?      @map("app_version")
 
   school     School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, SectionLabel, TextButton } from "../../src/components/kit";
 import { NoticeRow } from "../../src/components/notice-row";
 import { OutboxCard } from "../../src/components/offline";
+import { UpdateBanner } from "../../src/components/app-update";
 import { OfflineBar } from "../../src/components/offline-bar";
 import { SwitchSchool } from "../../src/components/switch-school";
 import { ComingUp, FamilyToday, RequestsCard, StaffToday, TeacherToday } from "../../src/components/today";
@@ -87,6 +88,7 @@ function HomeFor({ me }: { me: Me }) {
         </View>
 
         <OfflineBar />
+        <UpdateBanner />
         <View style={{ gap: 6 }}>
           <Text style={[font.body, { color: c.mutedForeground }]}>{t(greetingKey())},</Text>
           <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>

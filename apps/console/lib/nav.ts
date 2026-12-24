@@ -1,4 +1,4 @@
-import { Building2, Layers, LayoutDashboard, ShieldCheck, UserRound } from "lucide-react";
+import { Building2, Layers, LayoutDashboard, ShieldCheck, Smartphone, UserRound } from "lucide-react";
 import type { NavGroup } from "@erp/ui/shell";
 
 /**
@@ -18,6 +18,7 @@ export const CONSOLE_NAV: NavGroup[] = [
   {
     label: "Platform",
     items: [
+      { label: "App versions", href: "/apps", icon: Smartphone, hint: "Please update, new version banner" },
       { label: "Platform team", href: "/team", icon: ShieldCheck, permission: "role:super_admin" },
       { label: "Your account", href: "/account", icon: UserRound },
     ],

@@ -1,3 +1,4 @@
+import { appUpdate } from "./app-update";
 import { createStore, useStore } from "./store";
 
 /**
@@ -18,6 +19,8 @@ export const watchedFetch: typeof fetch = (input, init) =>
   globalThis.fetch(input, init).then(
     (res) => {
       setOnline(true);
+      // 426: this version of the app no longer works; the update screen takes over
+      if (res.status === 426) appUpdate.refused();
       return res;
     },
     (e: unknown) => {

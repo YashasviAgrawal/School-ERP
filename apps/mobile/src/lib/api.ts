@@ -1,20 +1,20 @@
 import { ApiError } from "@erp/api-client";
-import { Platform } from "react-native";
 import type { Me } from "@erp/contracts";
-import { apiUrl, brand } from "./brand";
+import { APP_PLATFORM, appHeaders } from "./app-info";
+import { apiUrl } from "./brand";
 import { watchedFetch } from "./connection";
 import { deviceKv } from "./device-kv";
 import { opensOffline } from "./offline-core";
 import { createSession } from "./session-core";
 import { refreshStore } from "./storage";
 
-const DEVICE = Platform.OS === "ios" ? "iPhone app" : Platform.OS === "android" ? "Android app" : "Web browser";
+const DEVICE = APP_PLATFORM === "ios" ? "iPhone app" : APP_PLATFORM === "android" ? "Android app" : "Web browser";
 
 /** The app's one session and API client. */
 export const session = createSession({
   baseUrl: apiUrl,
-  headers: { "x-client": "mobile", "x-app-brand": brand.slug },
-  transport: Platform.OS === "web" ? "cookie" : "body",
+  headers: appHeaders,
+  transport: APP_PLATFORM === "web" ? "cookie" : "body",
   store: refreshStore,
   device: DEVICE,
   fetch: watchedFetch,

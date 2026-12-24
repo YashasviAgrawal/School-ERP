@@ -2,6 +2,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@erp/api-client";
 import { api, errorMessage } from "./api";
+import { useAppUpdate } from "./app-update";
 import { useConnection } from "./connection";
 import { copies } from "./offline";
 import { isFamily, opensOffline } from "./offline-core";
@@ -92,6 +93,14 @@ export function useFetch<T>(path: string | null, query?: Query, options?: Option
   useEffect(() => {
     if (online && fromCopy) void load();
   }, [online, fromCopy, load]);
+
+  // "Please update" covered the screen, and its calls were refused: load again once it is lifted
+  const required = useAppUpdate().update === "required";
+  const wasRequired = useRef(required);
+  useEffect(() => {
+    if (wasRequired.current && !required) void load();
+    wasRequired.current = required;
+  }, [required, load]);
 
   // stable, so a screen can keep them in an effect's dependencies
   const refresh = useCallback(() => load(true), [load]);

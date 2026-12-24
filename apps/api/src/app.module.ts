@@ -15,6 +15,7 @@ import { ConsoleModule } from "./console/console.controller";
 import { DbModule } from "./db/db.module";
 import { FilesModule } from "./files/files.module";
 import { HealthModule } from "./health/health.module";
+import { AppReleasesModule } from "./app-releases/app-releases.controller";
 import { JobsModule } from "./jobs/jobs.module";
 import { SmsModule } from "./notify/sms";
 import { RolesModule } from "./roles/roles.controller";
@@ -91,6 +92,7 @@ import { DashboardModule } from "./school/dashboard.controller";
     JobsModule,
     FilesModule,
     HealthModule,
+    AppReleasesModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },

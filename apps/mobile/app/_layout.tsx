@@ -3,11 +3,13 @@ import { type ErrorBoundaryProps, Stack, router, usePathname } from "expo-router
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { UpdateRequired } from "../src/components/app-update";
 import { LockScreen } from "../src/components/lock";
 import { ScreenCrashed, Splash } from "../src/components/session-states";
 import { useLocaleStart } from "../src/i18n";
 import { setErrorReportsWho, startErrorReports } from "../src/lib/error-reports";
 import { whoFromMe } from "../src/lib/error-reports-core";
+import { useAppUpdate, useAppUpdateStart } from "../src/lib/app-update";
 import { useAppLock, useAppLockStart } from "../src/lib/lock";
 import { useOfflineSync } from "../src/lib/offline";
 import { useSession, useSessionStart } from "../src/lib/session";
@@ -32,6 +34,9 @@ export default function RootLayout() {
   useOfflineSync();
   useAppLockStart();
   useLocaleStart();
+  // a version the school's server no longer serves shows "Please update" in front of everything
+  useAppUpdateStart();
+  const mustUpdate = useAppUpdate().update === "required";
   // reports carry the school and role of whoever is signed in, never their name
   const { me, state } = useSession();
   const lock = useAppLock();
@@ -67,10 +72,19 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-      <View style={{ flex: 1 }} aria-hidden={cover ? true : undefined} importantForAccessibility={cover ? "no-hide-descendants" : "auto"}>
+      <View
+        style={{ flex: 1 }}
+        aria-hidden={cover || mustUpdate ? true : undefined}
+        importantForAccessibility={cover || mustUpdate ? "no-hide-descendants" : "auto"}
+      >
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.background }, animation: "slide_from_right" }} />
       </View>
-      {cover ? <View style={StyleSheet.absoluteFill}>{cover === "splash" ? <Splash /> : <LockScreen />}</View> : null}
+      {cover && !mustUpdate ? <View style={StyleSheet.absoluteFill}>{cover === "splash" ? <Splash /> : <LockScreen />}</View> : null}
+      {mustUpdate ? (
+        <View style={StyleSheet.absoluteFill}>
+          <UpdateRequired />
+        </View>
+      ) : null}
     </SafeAreaProvider>
   );
 }

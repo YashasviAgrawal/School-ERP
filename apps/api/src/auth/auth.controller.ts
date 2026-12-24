@@ -29,6 +29,7 @@ import { AuthService, type Meta } from "./auth.service";
 import { Member, PlatformOnly, PlatformUser, Public, SignedIn, TemporaryPasswordOk } from "./decorators";
 import type { Issued } from "./sessions";
 import { TRUST_COOKIE } from "./sign-in-code";
+import { appStamp } from "../app-releases/app-releases.service";
 
 /** The web keeps its refresh token here: httpOnly, first-party (same origin through the proxy). */
 export const SCHOOL_COOKIE = "erp_rt";
@@ -47,6 +48,7 @@ function meta(req: Request, device?: string): Meta {
     device: device ?? deviceName(req.headers["user-agent"]),
     requestId: typeof (req as { id?: unknown }).id === "string" ? (req as { id: string }).id : null,
     trust: (req.cookies as Record<string, string> | undefined)?.[TRUST_COOKIE],
+    app: appStamp(req.headers),
   };
 }
 

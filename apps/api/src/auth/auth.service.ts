@@ -25,9 +25,10 @@ import { verifyTotp } from "./totp";
 import { phoneEnding, readStep, stepToken, trustToken, trusted } from "./sign-in-code";
 import { logoUrl, readBrand } from "../platform/brand";
 import { mustAcceptPrivacy } from "../privacy/consent";
+import type { AppStamp } from "../app-releases/app-releases.service";
 
 /** `trust`: the browser's trusted-computer token (cookie), which skips the admin panel's sign-in code. */
-export type Meta = { ip: string | null; device: string | null; requestId?: string | null; trust?: string };
+export type Meta = { ip: string | null; device: string | null; requestId?: string | null; trust?: string; app?: AppStamp | null };
 /** What a successful sign-in hands the controller: the body, the refresh token for the cookie or the app, and a new trusted-computer token. */
 export type SignedIn = { body: SignInResult; issued?: Issued; trust?: { token: string; expires: Date } };
 

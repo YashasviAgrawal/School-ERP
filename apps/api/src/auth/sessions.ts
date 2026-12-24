@@ -5,6 +5,7 @@ import { env } from "../config/env";
 import { AppError, Errors } from "../common/errors";
 import { DB, type Db, type Tx } from "../db/db.module";
 import { signJwt } from "./jwt";
+import type { AppStamp } from "../app-releases/app-releases.service";
 
 /**
  * Refresh tokens: "<school id>.<row id>.<secret>" for school members and
@@ -60,12 +61,12 @@ export class SessionService {
   }
 
   /** A new sign-in on a device: a new token family. Runs inside the school's transaction. */
-  async start(tx: Tx, ids: SchoolSessionIds, client: ClientKind, meta: { device?: string | null; ip?: string | null }): Promise<Issued> {
+  async start(tx: Tx, ids: SchoolSessionIds, client: ClientKind, meta: { device?: string | null; ip?: string | null; app?: AppStamp | null }): Promise<Issued> {
     const familyId = randomUUID();
     return this.create(tx, ids, familyId, new Date(Date.now() + this.days(client) * 86_400_000), meta);
   }
 
-  private async create(tx: Tx, ids: SchoolSessionIds, familyId: string, expiresAt: Date, meta: { device?: string | null; ip?: string | null }): Promise<Issued> {
+  private async create(tx: Tx, ids: SchoolSessionIds, familyId: string, expiresAt: Date, meta: { device?: string | null; ip?: string | null; app?: AppStamp | null }): Promise<Issued> {
     const secret = randomBytes(32).toString("base64url");
     const row = await tx.refreshToken.create({
       data: {
@@ -77,6 +78,10 @@ export class SessionService {
         device: meta.device?.slice(0, 120) ?? null,
         ip: meta.ip ?? null,
         expiresAt,
+        // which app and version renewed it last, for the console's app versions
+        appBrand: meta.app?.brand ?? null,
+        appPlatform: meta.app?.platform ?? null,
+        appVersion: meta.app?.version ?? null,
       },
       select: { id: true },
     });
@@ -91,7 +96,7 @@ export class SessionService {
   async rotate<T>(
     token: string | undefined | null,
     client: ClientKind,
-    meta: { ip?: string | null },
+    meta: { ip?: string | null; app?: AppStamp | null },
     check: (tx: Tx, ids: SchoolSessionIds & { familyId: string }) => Promise<T | null>,
   ): Promise<{ issued: Issued; extra: T; ids: SchoolSessionIds }> {
     const parsed = parseSchoolRefresh(token);
@@ -118,7 +123,9 @@ export class SessionService {
       const claimed = await tx.refreshToken.updateMany({ where: { id: row.id, schoolId: row.schoolId, rotatedAt: null }, data: { rotatedAt: new Date(), lastUsedAt: new Date() } });
       if (claimed.count !== 1) return { error: "race" as const };
       const expiresAt = new Date(Date.now() + this.days(client) * 86_400_000);
-      const issued = await this.create(tx, ids, row.familyId, expiresAt, { device: row.device, ip: meta.ip });
+      // a renewal without app headers (an older app) keeps the app it was last renewed from
+      const app = meta.app ?? (row.appBrand && row.appPlatform && row.appVersion ? { brand: row.appBrand, platform: row.appPlatform, version: row.appVersion } : null);
+      const issued = await this.create(tx, ids, row.familyId, expiresAt, { device: row.device, ip: meta.ip, app });
       return { issued, extra, ids };
     });
     if ("error" in out) {

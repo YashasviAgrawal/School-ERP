@@ -40,6 +40,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/internal/custom-domains": { kind: "public", why: "The edge server's list of schools' own domains, for their certificates: needs EDGE_TOKEN, answers 404 without it, and the edge never forwards /api/v2/internal." },
   "GET /api/v2/public/schools/by-host": { kind: "public", why: "The school an admin panel address belongs to: name, code, colour and logo, which its sign-in screen shows anyway." },
   "GET /api/v2/public/schools/:schoolId/logo": { kind: "brand", why: "The school's logo, shown on its sign-in screens before anyone signs in." },
+  "GET /api/v2/public/app-config": { kind: "public", why: "Which version of the calling app still works and which is the newest (a platform table, the same for every school); no school data." },
   "PUT /api/v2/files/local/:token": { kind: "signed-link", why: "Local stand-in for an S3 presigned upload: one key, one size, one type, 10 minutes." },
   "GET /api/v2/files/local/:token": { kind: "signed-link", why: "Local stand-in for an S3 presigned download: one key, 5 minutes." },
 
@@ -94,6 +95,8 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/platform/plans": { kind: "platform", why: "Plans (a platform table)." },
   "POST /api/v2/platform/plans": { kind: "platform", why: "Plans (a platform table); super admins." },
   "PATCH /api/v2/platform/plans/:id": { kind: "platform", why: "Plans (a platform table); super admins." },
+  "GET /api/v2/platform/app-releases": { kind: "platform", why: "App versions (a platform table) and how many sign-ins use each version, counted across schools by the reports role." },
+  "PUT /api/v2/platform/app-releases/:brand/:platform": { kind: "platform", why: "App versions (a platform table); super admins." },
   "GET /api/v2/platform/team": { kind: "platform", why: "The console team (a platform table); super admins." },
   "POST /api/v2/platform/team": { kind: "platform", why: "The console team; super admins." },
   "PATCH /api/v2/platform/team/:id": { kind: "platform", why: "The console team; super admins." },
