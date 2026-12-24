@@ -143,7 +143,7 @@ function AddStaffForm({ roles, onAdded, onClose }: { roles: StaffRoleOption[]; o
         <legend className="mb-2 text-sm font-medium">
           Role <span className="text-danger">*</span>
         </legend>
-        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Role">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Role">
           {roles.map((r) => {
             const picked = v.roleId === r.id;
             const card = (

@@ -222,7 +222,7 @@ function Exam({ id }: { id: string }) {
             <EmptyState
               icon={CalendarPlus}
               title="No classes to show"
-              description={e.canManage ? "Set up classes and their subjects first, under Classes & sections." : "Your sections show here."}
+              description={e.canManage ? "Set up classes and their subjects first, under Teachers > Classes and class teachers." : "Your sections show here."}
             />
           </Card>
         ) : (

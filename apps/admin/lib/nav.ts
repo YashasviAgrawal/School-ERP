@@ -135,7 +135,6 @@ export const ADMIN_AREAS: NavArea[] = [
     items: [
       item("Diary", "/homework/diary", NotebookPen, "homework.monitor", "homework"),
       item("Daily log", "/homework", ClipboardList, "homework.monitor", "homework"),
-      item("Set by teachers", "/homework/assigned", ClipboardPen, "homework.monitor", "homework"),
       item("Syllabus and pacing", "/syllabus", BookOpenCheck, "syllabus.view", "syllabus"),
     ],
   },

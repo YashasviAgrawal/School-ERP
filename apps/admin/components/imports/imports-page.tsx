@@ -42,7 +42,7 @@ const KINDS: { kind: ImportKind; icon: typeof GraduationCap; title: string; blur
     tips: [
       "One row per person, each with a 10-digit mobile number: they sign in by SMS code.",
       "Role as named in Roles & permissions (Teacher, Accountant…). Blank means Teacher.",
-      "Class and subject teachers are chosen afterwards in Classes & sections.",
+      "Class and subject teachers are chosen afterwards in Teachers > Classes and class teachers.",
     ],
   },
 ];

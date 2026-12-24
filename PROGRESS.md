@@ -39,6 +39,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
 | X | Excel on the certificate register, notices, the diary and the academic calendar | ✅ | Every list in the admin panel now downloads as Excel with its filters, and each download is in the audit log |
+| U6 | Every page checked at desktop and phone | ✅ | All 45 menu pages at 1440 px and on a phone, every dialog on a phone, the main areas in dark mode. Fixed: the Add staff dialog ran past a phone's edge (and the cause in every dialog and fieldset), Bell timings and Holidays were both titled "Timetable", a duplicate **Set by teachers** menu entry, a sideways scroll on Syllabus, old **Classes & sections** wording |
 | U5 | Students: the top strip and class chips | ✅ | **On the roll**, **New this month** (a tap lists just them) and **Do it now** above the list, and a chip per class with its count. `GET /students?admittedFrom=` |
 | U4 | Teachers, from the teacher's side | ✅ | **Assign** on each row of the staff list and **Assign a class** on a teacher's page: pick the section, then class teacher and/or subjects, each saying who has it now. The teacher's page takes them off a subject (with **Undo**) and shows **Their week**. Staff detail now carries each subject's id |
 | U3 | Exams, class first | ✅ | **Exams** opens on the classes (a card each: students, the exam it is busy with, mark sheets checked, results out); a class opens one page with the exam chips and six tiles: **Results** (and publishing), **Exam timetable**, **Marks**, **Question papers**, **Class timetable**, **Class teacher**. The exam list is **All exams**. `GET /exams/classes` |
@@ -53,6 +54,23 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-24 · Every page checked at desktop and phone (U6)
+
+- **Why:** the last step of the simpler panel: check every page the menu opens, the way a principal or the office would meet it, at desktop and on a phone.
+- **Checked:**
+  - All 45 menu pages at 1440 px and on a phone (Pixel 7): a heading, no console errors, no failed API call, nothing past the right edge, no sideways scroll. Now 90 of 90 clean.
+  - Every dialog the pages' Add, New, Record, Issue, Assign, Change or Settings buttons open, on a phone: 25 of 25 fit (with the database snapshotted first and restored after).
+  - A teacher's page, the Assign a class dialog, a student's page and a class's exams page with all six tiles, on a phone.
+  - The main areas in dark mode.
+  - Each page's heading against its menu name.
+- **Fixed:**
+  - **Add staff on a phone:** the role list ran past the dialog's edge. Three causes: dialog children couldn't shrink (`packages/ui` dialog: `[&>*]:min-w-0`), a `fieldset`'s default min-content width (a base rule in `styles.css` for every fieldset), and the role grid's implicit column (`grid-cols-1`).
+  - **Bell timings** and **Holidays** were both titled "Timetable" (left from before they moved under Settings); now they carry their menu names.
+  - **Homework > Set by teachers** pointed at an old address that opens the Diary, so it repeated **Diary**; it's out of the menu (the old address still redirects).
+  - **Syllabus and pacing** scrolled 14 px sideways on desktop: a screen-reader line inside a cut-off row sat past the edge (its wrapper is now `relative`).
+  - **Classes & sections**, the old name, in the Subjects page's back link and five screens' help text, and two places in the onboarding guide; now **Teachers > Classes and class teachers**. Two guide paths gained their area (**Settings > Audit log > Platform visits**, **Settings > Team access**).
+- **Dev note:** every full page load refreshes the sign-in, and `/auth/refresh` has a per-minute limit, so a script loading 45 pages back to back gets signed out; the sweep clears the limit between pages. People moving around inside the panel don't reload, so they don't meet it.
 
 ### 2026-12-24 · Students: the top strip and class chips (U5)
 

@@ -47,7 +47,7 @@ In dark mode the lime stays (it reads well on dark grey) and the green for text 
 | **Attendance**    | Today · Month by class · School report                                                                                                                               |
 | **Exams**         | Exams by class · All exams · Class tests · Report cards · Question papers · Grading scale                                                                            |
 | **Fees**          | Collect fees · Receipts · Who owes · Fee overview · Fee types · Fees by class · Fee settings                                                                         |
-| **Homework**      | Diary · Daily log · Set by teachers · Syllabus and pacing                                                                                                            |
+| **Homework**      | Diary · Daily log · Syllabus and pacing                                                                                                                              |
 | **Announcements** | Announcements · Send an announcement · Parent requests · School calendar · How families are told                                                                     |
 | **Reports**       | (none: one page of every report)                                                                                                                                     |
 | **Settings**      | School profile · Bell timings · Holidays · Roles and permissions · Team access · Privacy · Audit log                                                                 |
@@ -106,4 +106,4 @@ Everything comes from one call (`GET /dashboard`). Each block is there only for 
 - [x] **U3** Exams class first: the classes page, the class page with results, publishing, exam timetable, question papers, class timetable and class teacher; the exam list moves to **All exams**.
 - [x] **U4** Teachers: Add a teacher straight from the menu, assigning classes from the teacher list, a teacher's week on their page.
 - [x] **U5** Students: the student list's top strip (on the roll, new this month, by class) and actions in reach.
-- [ ] **U6** Every area checked in the browser at desktop and phone width; the onboarding guide's menu paths updated.
+- [x] **U6** Every area checked in the browser at desktop and phone width; the onboarding guide's menu paths updated.

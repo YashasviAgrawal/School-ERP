@@ -246,7 +246,7 @@ function Profile() {
             )}
             <div className="mt-3 flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm">
-                <Link href="/classes">Classes &amp; sections</Link>
+                <Link href="/classes">Classes and class teachers</Link>
               </Button>
               <Button asChild variant="outline" size="sm">
                 <Link href="/rollover">Year-end promotion</Link>

@@ -166,7 +166,7 @@ function SetUp({ plan, next, onDone }: { plan: RolloverPlan; next: string; onDon
           <h2 className="text-lg font-semibold">Set up {next} from this year</h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
             We copy this year&apos;s {pluralize(plan.from.classes, "class", "classes")} with their sections, rooms and capacity, and the subjects each class
-            studies. Anything already set up for {next} is kept. You can change it all afterwards in Classes &amp; sections.
+            studies. Anything already set up for {next} is kept. You can change it all afterwards in Classes and class teachers.
           </p>
           <label className="mt-5 flex max-w-xl cursor-pointer items-start gap-3 rounded-xl border p-4 transition hover:bg-muted/40">
             <Checkbox checked={copyTeachers} onCheckedChange={(v) => setCopyTeachers(v === true)} className="mt-0.5" aria-label="Keep the same teachers" />
@@ -623,11 +623,11 @@ function Closed({ r }: { r: RolloverResult }) {
         </dl>
       </Card>
       <Note tone="info" className="mt-6" title="Next">
-        Check the class teachers and subject teachers for {r.current.name} in Classes &amp; sections, and admit new students into it.
+        Check the class teachers and subject teachers for {r.current.name} in Classes and class teachers, and admit new students into it.
       </Note>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Button variant="outline" asChild>
-          <Link href="/classes">Classes &amp; sections</Link>
+          <Link href="/classes">Classes and class teachers</Link>
         </Button>
         <Button asChild>
           <Link href="/students">See the students</Link>

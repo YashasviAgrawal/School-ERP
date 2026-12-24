@@ -99,7 +99,7 @@ function Board() {
             description={
               teacherView
                 ? "Your sections show here once you are a class or subject teacher in one."
-                : "Set up classes and their subjects under Classes & sections, then plan each subject's syllabus here."
+                : "Set up classes and their subjects under Teachers > Classes and class teachers, then plan each subject's syllabus here."
             }
           />
         </Card>
@@ -312,7 +312,7 @@ function SectionLine({ p, href, today }: { p: SectionPace; href: string; today: 
         <span>
           <PaceBadge status={p.pace.status} />
         </span>
-        <span className="min-w-0 truncate text-xs text-muted-foreground">
+        <span className="relative min-w-0 truncate text-xs text-muted-foreground">
           <span className={cn("font-medium", PACE[p.pace.status].text)}>{paceLine(p.pace)}</span>
           {p.pace.current && p.pace.status !== "done" && p.pace.status !== "not_started" ? ` · on ${p.pace.current.title}` : ""}
           <span className="sr-only">. {lastTaught(p.lastTaught, today)}</span>

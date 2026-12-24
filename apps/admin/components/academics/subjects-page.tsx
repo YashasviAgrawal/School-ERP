@@ -67,12 +67,12 @@ function Subjects() {
   return (
     <div>
       <Link href="/classes" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Classes &amp; sections
+        <ArrowLeft className="size-4" /> Classes and class teachers
       </Link>
       <PageHeader
         eyebrow="Teachers"
         title="Subjects and who teaches them"
-        description="The school's subjects. Each class picks the ones it's taught, and who teaches them, from Classes & sections."
+        description="The school's subjects. Each class picks the ones it's taught, and who teaches them, from Classes and class teachers."
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus /> Add a subject

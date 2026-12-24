@@ -76,7 +76,7 @@ function Holidays() {
     <div>
       <PageHeader
         eyebrow="Settings"
-        title="Timetable"
+        title="Holidays"
         description="Holidays for the whole school or some classes. No register is marked on a holiday, and the app tells families the school is closed."
         actions={
           manage && (

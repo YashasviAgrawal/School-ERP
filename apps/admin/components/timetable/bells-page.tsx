@@ -78,7 +78,7 @@ function Bells() {
     <div>
       <PageHeader
         eyebrow="Settings"
-        title="Timetable"
+        title="Bell timings"
         description="Bell timings for each wing of the school. Every class follows one wing: its school days and when each period and break starts."
         actions={
           manage &&
