@@ -44,7 +44,28 @@ export type ClientOptions = {
    * other answer the next write, even an identical one, is a new one.
    */
   idempotentWrites?: boolean;
+  /**
+   * Called after each answer from an API version being retired (it carries
+   * Deprecation, and Sunset once its last day is set): the admin panel shows
+   * its banner.
+   */
+  onRetiring?: (r: Retiring) => void;
 };
+
+/** A version being retired, from its answer's headers (RFC 9745 Deprecation, RFC 8594 Sunset): ISO times, null when not given. */
+export type Retiring = { deprecatedAt: string | null; sunset: string | null };
+
+const isoOf = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
+
+/** Read an answer's Deprecation and Sunset; null when the version is current. */
+export function retiringFrom(headers: { get(name: string): string | null }): Retiring | null {
+  const deprecation = headers.get("deprecation");
+  if (!deprecation) return null;
+  const sunset = headers.get("sunset");
+  // "@1806537600" (RFC 9745); an HTTP date or "true" from older drafts
+  const at = /^@\d+$/.test(deprecation.trim()) ? isoOf(Number(deprecation.trim().slice(1)) * 1000) : isoOf(Date.parse(deprecation));
+  return { deprecatedAt: at, sunset: sunset ? isoOf(Date.parse(sunset)) : null };
+}
 
 export type RequestOptions<T> = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -160,6 +181,8 @@ export function createApiClient(opts: ClientOptions) {
       if (await refreshOnce()) res = await send(path, o);
       else opts.onSignedOut?.();
     }
+    const retiring = opts.onRetiring ? retiringFrom(res.headers) : null;
+    if (retiring) opts.onRetiring!(retiring);
     const text = await res.text();
     const json: unknown = text ? safeJson(text) : undefined;
     const answer = res.ok ? null : ApiErrorBody.safeParse(json);

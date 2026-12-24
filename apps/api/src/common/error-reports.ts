@@ -10,6 +10,8 @@ export type ErrorContext = {
   route?: string | null;
   /** "pdf/report-card" for a worker job */
   job?: string | null;
+  /** the caller's X-Client-Id ("app.common.android", "admin-web"), when it is one */
+  client?: string | null;
 };
 
 /** The school and role of a signed-in request, as the logs carry them (see app.module's customProps). */
@@ -68,6 +70,7 @@ export function reportError(err: unknown, ctx: ErrorContext = {}) {
     if (ctx.requestId) scope.setTag("request_id", ctx.requestId);
     if (ctx.route) scope.setTag("route", ctx.route);
     if (ctx.job) scope.setTag("job", ctx.job);
+    if (ctx.client) scope.setTag("client", ctx.client);
     Sentry.captureException(err);
   });
 }

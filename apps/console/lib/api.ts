@@ -1,5 +1,5 @@
 import { ApiError, createApiClient } from "@erp/api-client";
-import { VISIT_REASON_HEADER, type PlatformMe, type PlatformSignInResult } from "@erp/contracts";
+import { APP_HEADERS, VISIT_REASON_HEADER, type PlatformMe, type PlatformSignInResult } from "@erp/contracts";
 
 /**
  * The console's API client. Same origin: /api/v2 is proxied to the API (Next
@@ -20,7 +20,8 @@ function emit(me: PlatformMe | null) {
   for (const fn of listeners) fn(me);
 }
 
-const HEADERS = { "x-erp-client": "web" };
+/** Sent on every call: a web client (cookies), and which one (the design's X-Client-Id). */
+const HEADERS = { "x-erp-client": "web", [APP_HEADERS.client]: "console-web" };
 
 /** A client without the refresh hook, for the refresh call itself. */
 const bare = createApiClient({ baseUrl: "", headers: HEADERS });

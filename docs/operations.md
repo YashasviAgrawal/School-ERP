@@ -279,6 +279,16 @@ move to the 50+ setup (section 6) for rolling deploys.
 before it still works: add a column or table and ship, then remove the old one in a
 later release.
 
+**Retiring an API version.** v2 is the only version today, and within it every change is
+additive (`apps/api/openapi/CHANGELOG.md`). When a breaking change ships v3 beside it, set
+`API_V2_DEPRECATED_AT` (the day v3 shipped) and `API_V2_SUNSET` (the day v2 stops) in
+`production.app.env` and restart. The design keeps an old version live for at least one
+academic session, so the API won't start with a sunset less than a year after the first
+date. Every v2 answer then carries `Deprecation` and `Sunset`; the admin panel shows a
+banner on pages still on v2 ("Reload the page to move to the new one"). Every client sends
+`X-Client-Id` (`app.<brand>.<platform>`, `admin-web`, `console-web`), and error reports
+are tagged with it (`client`), so you can see which apps still call v2 before the day.
+
 **By hand**, as the deploy user on the server:
 
 ```bash

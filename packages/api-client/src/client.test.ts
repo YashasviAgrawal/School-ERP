@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient } from "./client";
+import { ApiError, createApiClient, retiringFrom } from "./client";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -163,5 +163,34 @@ describe("writes saved once (Idempotency-Key)", () => {
     await api.post("/uploads/u1", new FormData());
     await createApiClient({ baseUrl: "", fetch }).post("/homework", { title: "Maths" });
     for (let i = 0; i < 5; i++) expect(keyOf(fetch, i)).toBeUndefined();
+  });
+});
+
+describe("a version being retired (Deprecation and Sunset)", () => {
+  const retiring = (status: number, body: unknown, headers: Record<string, string>) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+
+  it("tells the app after each answer that carries them, errors included", async () => {
+    const seen: unknown[] = [];
+    const headers = { Deprecation: "@1806537600", Sunset: "Fri, 31 Mar 2028 00:00:00 GMT" };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(retiring(200, { ok: true }, headers))
+      .mockResolvedValueOnce(retiring(404, { error: { code: "NOT_FOUND", message: "No such student." } }, headers))
+      .mockResolvedValueOnce(json(200, { ok: true }));
+    const api = createApiClient({ baseUrl: "", fetch, onRetiring: (r) => seen.push(r) });
+    await api.get("/health");
+    await api.get("/students/x").catch(() => undefined);
+    await api.get("/health");
+    const expected = { deprecatedAt: "2027-04-01T00:00:00.000Z", sunset: "2028-03-31T00:00:00.000Z" };
+    expect(seen).toEqual([expected, expected]);
+  });
+
+  it("reads the headers' forms, and nothing from a current version", () => {
+    const h = (o: Record<string, string>) => new Headers(o);
+    expect(retiringFrom(h({}))).toBeNull();
+    expect(retiringFrom(h({ Sunset: "Fri, 31 Mar 2028 00:00:00 GMT" }))).toBeNull();
+    expect(retiringFrom(h({ Deprecation: "@1806537600" }))).toEqual({ deprecatedAt: "2027-04-01T00:00:00.000Z", sunset: null });
+    expect(retiringFrom(h({ Deprecation: "true", Sunset: "not a date" }))).toEqual({ deprecatedAt: null, sunset: null });
   });
 });

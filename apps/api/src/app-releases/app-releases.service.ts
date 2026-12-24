@@ -6,6 +6,7 @@ import {
   AppPlatform,
   AppVersion,
   compareVersions,
+  parseClientId,
   updateFor,
   type AppConfig,
   type AppReleaseApp,
@@ -25,10 +26,15 @@ type Headers = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
 export function appStamp(headers: Headers): AppStamp | null {
+  const version = AppVersion.safeParse(one(headers[APP_HEADERS.version]));
+  if (!version.success) return null;
+  // X-Client-Id names the app; builds from before it sent the brand and platform on their own, and still do
+  const client = parseClientId(one(headers[APP_HEADERS.client]));
+  if (client?.kind === "app") return { brand: client.brand, platform: client.platform, version: version.data };
+  if (client) return null;
   const brand = AppBrandSlug.safeParse(one(headers[APP_HEADERS.brand]));
   const platform = AppPlatform.safeParse(one(headers[APP_HEADERS.platform]));
-  const version = AppVersion.safeParse(one(headers[APP_HEADERS.version]));
-  return brand.success && platform.success && version.success ? { brand: brand.data, platform: platform.data, version: version.data } : null;
+  return brand.success && platform.success ? { brand: brand.data, platform: platform.data, version: version.data } : null;
 }
 
 type Rule = { minVersion: string | null; latestVersion: string | null; storeUrl: string | null; note: string | null };

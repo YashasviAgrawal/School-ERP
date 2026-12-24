@@ -13,6 +13,16 @@ change, run `pnpm --filter @erp/api openapi` (it writes the spec only when
 nothing breaks) and add an entry here, newest first, saying which side it is
 for: **Admin panel**, **Console**, **Apps**, or **All**.
 
+## 2026-12-24 · Client ids and retiring a version
+
+- **All:** every client sends `X-Client-Id`: `app.<brand>.<platform>` for an
+  app (`app.common.android`), `admin-web`, `console-web`. Apps send it with
+  `X-App-Version` and `Accept-Language`, as the design asks; builds from
+  before it send `x-app-brand` and `x-app-platform`, which are still read.
+- **All:** while v2 is being retired, every answer carries `Deprecation`
+  (RFC 9745) and `Sunset` (RFC 8594), readable from other origins; the admin
+  panel shows a banner. v2 is current: nothing is sent yet.
+
 ## 2026-12-24 · First published spec
 
 - **All:** 367 routes: who may call each (`security` and `x-access`: public,

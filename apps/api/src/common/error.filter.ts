@@ -1,6 +1,6 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
 import type { Request, Response } from "express";
-import type { ApiErrorBody } from "@erp/contracts";
+import { APP_HEADERS, parseClientId, type ApiErrorBody } from "@erp/contracts";
 import { reportError, whoFrom } from "./error-reports";
 import { AppError } from "./errors";
 import { hindiError, langOf } from "./speak";
@@ -44,7 +44,9 @@ export class ErrorFilter implements ExceptionFilter {
     } else {
       this.log.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
       const route = (req.route as { path?: string } | undefined)?.path;
-      reportError(err, { ...whoFrom(req.auth), requestId, route: route ? `${req.method} ${route}` : req.method });
+      const client = req.headers?.[APP_HEADERS.client];
+      const named = typeof client === "string" && parseClientId(client) ? client : null;
+      reportError(err, { ...whoFrom(req.auth), requestId, route: route ? `${req.method} ${route}` : req.method, client: named });
     }
     if (langOf(req.headers?.["accept-language"]) === "hi") body = hindiError(body);
     res.status(status).json({ error: body } satisfies ApiErrorBody);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppReleaseBody, belowVersion, compareVersions, updateFor } from "./app-releases";
+import { AppReleaseBody, appClientId, belowVersion, compareVersions, parseClientId, updateFor } from "./app-releases";
 
 describe("app versions", () => {
   it("compares versions as numbers, not text", () => {
@@ -42,5 +42,20 @@ describe("app versions", () => {
     expect(belowVersion(inUse, "1.4.0")).toBe(15);
     expect(belowVersion(inUse, "1.2.0")).toBe(3);
     expect(belowVersion(inUse, null)).toBe(0);
+  });
+});
+
+describe("X-Client-Id", () => {
+  it("names an app by brand and platform, and the two web panels by name", () => {
+    expect(appClientId("stanthony", "android")).toBe("app.stanthony.android");
+    expect(parseClientId("app.stanthony.android")).toEqual({ kind: "app", brand: "stanthony", platform: "android" });
+    expect(parseClientId(appClientId("common", "web"))).toEqual({ kind: "app", brand: "common", platform: "web" });
+    expect(parseClientId("admin-web")).toEqual({ kind: "admin-web" });
+    expect(parseClientId("console-web")).toEqual({ kind: "console-web" });
+  });
+
+  it("reads nothing else as a client", () => {
+    for (const v of [undefined, null, "", "mobile", "app.stanthony", "app.stanthony.windows", "app.St Anthony.ios", "app.a.b.android", "admin"])
+      expect(parseClientId(v)).toBeNull();
   });
 });

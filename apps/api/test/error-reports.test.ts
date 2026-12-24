@@ -79,6 +79,15 @@ describe("error reports", () => {
     ]);
   });
 
+  it("tag the calling client by its X-Client-Id, and nothing else as one", async () => {
+    sent.length = 0;
+    new ErrorFilter().catch(new Error("a"), hostFor({ method: "GET", headers: { "x-client-id": "app.common.android" } }).host);
+    new ErrorFilter().catch(new Error("b"), hostFor({ method: "GET", headers: { "x-client-id": "admin-web" } }).host);
+    new ErrorFilter().catch(new Error("c"), hostFor({ method: "GET", headers: { "x-client-id": "<script>" } }).host);
+    await settle();
+    expect(sent.map((e) => e.tags?.client ?? null)).toEqual(["app.common.android", "admin-web", null]);
+  });
+
   it("leave out the answers the API meant to give (4xx)", async () => {
     sent.length = 0;
     const { host, res } = hostFor({ method: "GET" });

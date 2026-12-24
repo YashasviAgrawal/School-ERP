@@ -97,6 +97,9 @@ const Env = z.object({
   SENTRY_DSN: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()),
   /** the edge server's token for the list of schools' own domains (it issues their certificates); unset: the list is off */
   EDGE_TOKEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(32).optional()),
+  /** retiring v2 once its successor ships (common/versions.ts): the day it was deprecated, and the day it stops; unset: v2 is current */
+  API_V2_DEPRECATED_AT: z.preprocess((v) => (v === "" ? undefined : v), z.iso.date().optional()),
+  API_V2_SUNSET: z.preprocess((v) => (v === "" ? undefined : v), z.iso.date().optional()),
 });
 
 export type Env = z.infer<typeof Env>;
@@ -147,6 +150,13 @@ export function env(): Env {
   }
   if (parsed.data.STORAGE_DRIVER === "s3" && !parsed.data.S3_BUCKET) {
     throw new Error("Invalid environment:\n  S3_BUCKET: required when STORAGE_DRIVER is s3");
+  }
+  if (parsed.data.API_V2_SUNSET && !parsed.data.API_V2_DEPRECATED_AT) {
+    throw new Error("Invalid environment:\n  API_V2_SUNSET: set API_V2_DEPRECATED_AT too (the day v2's successor shipped)");
+  }
+  // the design: an old version stays live for at least one full academic session after its successor ships
+  if (parsed.data.API_V2_SUNSET && parsed.data.API_V2_DEPRECATED_AT && Date.parse(parsed.data.API_V2_SUNSET) - Date.parse(parsed.data.API_V2_DEPRECATED_AT) < 365 * 86_400_000) {
+    throw new Error("Invalid environment:\n  API_V2_SUNSET: an old version stays live for at least a year (one academic session) after API_V2_DEPRECATED_AT");
   }
   cached = parsed.data;
   return cached;

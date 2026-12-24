@@ -13,8 +13,20 @@ export type AppPlatform = z.infer<typeof AppPlatform>;
 
 export const APP_PLATFORM_LABEL: Record<AppPlatform, string> = { android: "Android", ios: "iPhone", web: "Web app" };
 
-/** The headers every app call carries, so the API knows which app and version is asking. */
-export const APP_HEADERS = { brand: "x-app-brand", platform: "x-app-platform", version: "x-app-version" } as const;
+/**
+ * The headers every app call carries, so the API knows which app and version
+ * is asking (the design: "Apps send X-Client-Id, X-App-Version and
+ * Accept-Language on every call"). `brand` and `platform` are what builds
+ * before X-Client-Id sent; the API still reads them from those builds.
+ */
+export const APP_HEADERS = { client: "x-client-id", brand: "x-app-brand", platform: "x-app-platform", version: "x-app-version" } as const;
+
+/** The admin panel's and the console's X-Client-Id. */
+export const WEB_CLIENTS = ["admin-web", "console-web"] as const;
+export type WebClient = (typeof WEB_CLIENTS)[number];
+
+/** Who is calling, from an X-Client-Id: "app.<brand>.<platform>" for an app, "admin-web" or "console-web". */
+export type ClientId = { kind: "app"; brand: string; platform: AppPlatform } | { kind: WebClient };
 
 /** Answered to an app below the oldest version that still works. */
 export const APP_UPDATE_REQUIRED = "APP_UPDATE_REQUIRED";
@@ -25,6 +37,22 @@ export const AppBrandSlug = z
   .string()
   .trim()
   .regex(/^[a-z0-9-]{1,40}$/, "Not an app name");
+
+/** An app's X-Client-Id: "app.common.android", "app.stanthony.ios". */
+export function appClientId(brand: string, platform: AppPlatform): string {
+  return `app.${brand}.${platform}`;
+}
+
+/** What an X-Client-Id names, or null for anything else (brand names have no dots, so the parts can't be mistaken). */
+export function parseClientId(value: string | null | undefined): ClientId | null {
+  if (!value) return null;
+  if ((WEB_CLIENTS as readonly string[]).includes(value)) return { kind: value as WebClient };
+  const m = /^app\.([^.]+)\.([^.]+)$/.exec(value);
+  if (!m) return null;
+  const brand = AppBrandSlug.safeParse(m[1]);
+  const platform = AppPlatform.safeParse(m[2]);
+  return brand.success && platform.success ? { kind: "app", brand: brand.data, platform: platform.data } : null;
+}
 
 /** -1, 0 or 1, comparing "1.10.0" after "1.9.3". Anything that isn't three numbers counts as 0.0.0. */
 export function compareVersions(a: string, b: string): number {

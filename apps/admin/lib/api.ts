@@ -1,5 +1,6 @@
 import { ApiError, createApiClient } from "@erp/api-client";
-import type { Me, RefreshResult } from "@erp/contracts";
+import { APP_HEADERS, type Me, type RefreshResult } from "@erp/contracts";
+import { noteRetiring, noteRetiringFrom } from "./retiring";
 
 /**
  * The browser's API client. Same origin: /api/v2 is proxied to the API (Next
@@ -19,10 +20,11 @@ function emit(me: Me | null) {
   for (const fn of listeners) fn(me);
 }
 
-const HEADERS = { "x-erp-client": "web" };
+/** Sent on every call: a web client (cookies), and which one (the design's X-Client-Id). */
+const HEADERS = { "x-erp-client": "web", [APP_HEADERS.client]: "admin-web" };
 
 /** A client without the refresh hook, for the refresh call itself. */
-const bare = createApiClient({ baseUrl: "", headers: HEADERS });
+const bare = createApiClient({ baseUrl: "", headers: HEADERS, onRetiring: noteRetiring });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -67,6 +69,7 @@ export function setAccessToken(token: string | null) {
 export const api = createApiClient({
   baseUrl: "",
   headers: HEADERS,
+  onRetiring: noteRetiring,
   getAccessToken: () => accessToken,
   refresh: async () => Boolean(await renew().catch(() => null)),
   onSignedOut: () => {
@@ -89,6 +92,7 @@ export async function fetchFile(path: string): Promise<{ blob: Blob; fileName: s
     );
   let res = await go();
   if (res.status === 401 && (await renew().catch(() => null))) res = await go();
+  noteRetiringFrom(res.headers);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: { code: string; message: string } } | null;
     throw new ApiError(res.status, body?.error?.code ?? `HTTP_${res.status}`, body?.error?.message ?? "Something went wrong. Please try again.");

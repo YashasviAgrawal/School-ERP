@@ -11,6 +11,7 @@ import { ADMIN_AREAS } from "@/lib/nav";
 import { recordSearch } from "@/lib/search";
 import { RoleBadge } from "./bits";
 import { ChooseOwnPassword } from "./account/choose-password";
+import { RetiringBanner } from "./retiring-banner";
 
 /**
  * The admin panel's frame. The school (name, logo, brand colour), the person
@@ -50,6 +51,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         modules={me.modules}
         user={{ name: me.user.name, email: me.user.email ?? me.user.phone, roleLabel: me.role.name }}
         actions={me.otherMemberships > 0 ? <SchoolSwitcher /> : undefined}
+        banner={<RetiringBanner />}
         profileHref="/account"
         onSignOut={async () => {
           await s.signOut();

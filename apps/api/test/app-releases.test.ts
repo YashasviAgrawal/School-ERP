@@ -118,6 +118,17 @@ describe("keeping the apps up to date", () => {
     expect((await at("1.0.0", "ios")).update).toBe("none");
   });
 
+  it("knows the app by its X-Client-Id, as by the headers builds from before it send", async () => {
+    const byId = (version: string, id: string) => api.get("/api/v2/public/app-config").set({ "x-client-id": id, "x-app-version": version });
+    expect((await byId("1.1.9", `app.${brand}.android`)).body).toMatchObject({ update: "required", storeUrl: STORE });
+    expect((await byId("1.3.0", `app.${brand}.web`)).body).toMatchObject({ update: "available", storeUrl: null });
+    // the X-Client-Id wins when both come; the admin panel and console are never an app
+    expect((await byId("1.1.9", `app.${brand}.ios`).set({ "x-app-brand": brand, "x-app-platform": "android" })).body.update).toBe("none");
+    expect((await byId("1.1.9", "admin-web").set({ "x-app-brand": brand, "x-app-platform": "android" })).body.update).toBe("none");
+    // something that isn't a client id leaves the old headers to say
+    expect((await byId("1.1.9", "mobile").set({ "x-app-brand": brand, "x-app-platform": "android" })).body.update).toBe("required");
+  });
+
   it("answers 426 to an app below the oldest working version, but still serves its version check, the health check, renewal and sign-out", async () => {
     const tooOld = await appSignIn("1.1.0");
     expect(tooOld.status).toBe(426);

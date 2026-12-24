@@ -386,7 +386,7 @@ export function buildSpec(): Spec {
       title: "School ERP API",
       version: "2",
       description:
-        "One API for the admin panel, the console and the apps. Within v2, changes are additive only; a breaking change makes a new version. Apps send X-App-Version, Accept-Language and, on submits, an Idempotency-Key.",
+        "One API for the admin panel, the console and the apps. Every client sends X-Client-Id (app.<brand>.<platform>, admin-web or console-web); apps also send X-App-Version and Accept-Language, and an Idempotency-Key on submits. Within v2, changes are additive only; a breaking change makes a new version, and while v2 is being retired every answer carries Deprecation and Sunset headers.",
     },
     servers: [{ url: PREFIX }],
     paths: sorted(Object.fromEntries(Object.entries(paths).map(([p, ops]) => [p, sorted(ops)]))),
