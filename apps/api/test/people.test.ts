@@ -465,6 +465,17 @@ describe("staff", () => {
     const res = await api.patch(`/api/v2/staff/${t.membershipId}`).set(auth(admin)).send({ designation: "PRT", qualification: "B.Ed." });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ designation: "PRT", qualification: "B.Ed.", classes: [{ label: "6 A", kind: "class_teacher" }] });
+
+    // a subject given from the teacher's page shows with its id, so it can be taken off there too
+    const english = (await api.get("/api/v2/academics/structure").set(auth(admin))).body.subjects.find((x: { name: string }) => x.name === "English").id;
+    const subjectPath = `/api/v2/academics/sections/${sections["6 B"]}/subjects/${english}/teacher`;
+    expect((await api.put(subjectPath).set(auth(admin)).send({ membershipId: t.membershipId })).status).toBe(200);
+    expect((await api.get(`/api/v2/staff/${t.membershipId}`).set(auth(admin))).body.classes).toEqual([
+      { sectionId: sections["6 A"], label: "6 A", kind: "class_teacher", subjectId: null, subject: null },
+      { sectionId: sections["6 B"], label: "6 B", kind: "subject_teacher", subjectId: english, subject: "English" },
+    ]);
+    expect((await api.put(subjectPath).set(auth(admin)).send({ membershipId: null })).status).toBe(200);
+    expect((await api.get(`/api/v2/staff/${t.membershipId}`).set(auth(admin))).body.classes).toHaveLength(1);
     const log = await api.get("/api/v2/audit?action=staff.update").set(auth(admin));
     expect(log.body.items[0]).toMatchObject({ subject: "Teacher A", before: { designation: null }, after: { designation: "PRT", qualification: "B.Ed." } });
 

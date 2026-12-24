@@ -1,9 +1,9 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Camera, ExternalLink, Pencil, School, ShieldCheck, UserRoundCheck } from "lucide-react";
-import { formatPhone, StaffProfileInput, type StaffDetail } from "@erp/contracts";
-import { Avatar, Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Skeleton, toast } from "@erp/ui";
+import { ArrowLeft, BookOpen, Camera, Pencil, Plus, School, ShieldCheck, UserRoundCheck, X } from "lucide-react";
+import { formatPhone, StaffProfileInput, type StaffDetail, type TeacherWeek } from "@erp/contracts";
+import { Avatar, Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Skeleton, cn, toast } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
 import { uploadFile } from "@/lib/files";
 import { formatDate, timeAgo } from "@/lib/format";
@@ -12,6 +12,8 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ErrorState, RequirePermission } from "../page-state";
+import { Week } from "../timetable/teachers-page";
+import { AssignClassDialog } from "./assign-class";
 import { PersonalFields, profileBody, profileFrom, RoleTag, STAFF_GENDER, WorkFields, type ProfileDraft } from "./staff-form";
 
 export function StaffProfile({ id }: { id: string }) {
@@ -22,7 +24,7 @@ export function StaffProfile({ id }: { id: string }) {
   );
 }
 
-type Teaching = { sectionId: string; label: string; classTeacher: boolean; subjects: string[] };
+type Teaching = { sectionId: string; label: string; classTeacher: boolean; subjects: { id: string; name: string }[] };
 
 /** What they teach, one entry per section: class teacher or not, and the subjects. */
 function bySection(classes: StaffDetail["classes"]): Teaching[] {
@@ -30,7 +32,7 @@ function bySection(classes: StaffDetail["classes"]): Teaching[] {
   for (const c of classes) {
     const t = out.get(c.sectionId) ?? { sectionId: c.sectionId, label: c.label, classTeacher: false, subjects: [] };
     if (c.kind === "class_teacher") t.classTeacher = true;
-    else if (c.subject) t.subjects.push(c.subject);
+    else if (c.subject && c.subjectId) t.subjects.push({ id: c.subjectId, name: c.subject });
     out.set(c.sectionId, t);
   }
   return [...out.values()];
@@ -39,8 +41,12 @@ function bySection(classes: StaffDetail["classes"]): Teaching[] {
 function Profile({ id }: { id: string }) {
   const { can, me } = useSession();
   const canManage = can("staff.manage");
+  const canAssign = can("assignments.manage");
+  const canWeek = can("timetable.view") || can("timetable.manage");
   const staff = useApi<StaffDetail>(`/staff/${id}`);
+  const week = useApi<TeacherWeek>(canWeek ? `/timetable/teachers/${id}` : null);
   const [editing, setEditing] = React.useState(false);
+  const [assigning, setAssigning] = React.useState(false);
   const [photoBusy, setPhotoBusy] = React.useState(false);
   const photoInput = React.useRef<HTMLInputElement>(null);
 
@@ -70,6 +76,32 @@ function Profile({ id }: { id: string }) {
   };
 
   const teaching = bySection(s.classes);
+
+  /** Takes them off a section's subject (or its class teacher job), with a way back. */
+  const takeOff = async (t: Teaching, subject: { id: string; name: string } | null) => {
+    const path = subject ? `/academics/sections/${t.sectionId}/subjects/${subject.id}/teacher` : `/academics/sections/${t.sectionId}/class-teacher`;
+    const what = subject ? `${subject.name} in ${t.label}` : `class teacher of ${t.label}`;
+    try {
+      await api.put(path, { membershipId: null });
+      staff.reload();
+      week.reload();
+      toast.success(`${s.name.split(" ")[0]} is no longer ${subject ? "teaching " : ""}${what}`, {
+        action: {
+          label: "Undo",
+          onClick: () =>
+            void api
+              .put(path, { membershipId: s.membershipId })
+              .then(() => {
+                staff.reload();
+                week.reload();
+              })
+              .catch((e) => toast.error(errorMessage(e))),
+        },
+      });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
   const isMe = me?.user.id === s.userId;
   const facts = [
     { label: "Employee no.", value: s.employeeNo },
@@ -81,7 +113,7 @@ function Profile({ id }: { id: string }) {
   return (
     <div>
       <Link href="/staff" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Staff
+        <ArrowLeft className="size-4" /> Teachers and staff
       </Link>
 
       <Card className="mb-6 overflow-hidden">
@@ -160,45 +192,63 @@ function Profile({ id }: { id: string }) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <Card className="p-6">
-          <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-semibold">Teaches this year</h2>
-            {can("academics.manage") && (
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/classes">
-                  Change in Classes <ExternalLink />
-                </Link>
+            {canAssign && (
+              <Button size="sm" onClick={() => setAssigning(true)}>
+                <Plus /> Assign a class
               </Button>
             )}
           </div>
           {teaching.length === 0 ? (
-            <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-10 text-center">
+            <div className="flex flex-col items-center rounded-2xl border border-dashed px-6 py-10 text-center">
               <div className="mb-3 flex size-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
                 <BookOpen className="size-5" />
               </div>
               <p className="font-medium">No classes this year</p>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                Class teachers and subject teachers are chosen on the Classes &amp; sections page, section by section.
+                {canAssign
+                  ? `Assign a class to make ${s.name.split(" ")[0]} its class teacher or a subject teacher there.`
+                  : "The office assigns class teachers and subject teachers."}
               </p>
+              {canAssign && (
+                <Button className="mt-4" onClick={() => setAssigning(true)}>
+                  <Plus /> Assign a class
+                </Button>
+              )}
             </div>
           ) : (
             <ul className="grid gap-3 sm:grid-cols-2">
               {teaching.map((t) => (
-                <li key={t.sectionId}>
+                <li key={t.sectionId} className="flex h-full items-start gap-3 rounded-2xl border p-4">
                   <Link
                     href={`/students?sectionId=${t.sectionId}`}
-                    className="group flex h-full items-start gap-3 rounded-xl border p-4 transition hover:border-primary-ink/30 hover:bg-muted/40"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/25 text-sm font-semibold text-primary-ink transition hover:bg-primary/40"
+                    aria-label={`Students of ${t.label}`}
                   >
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary-ink">
-                      {t.label.replace(/\s+/g, "")}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-medium">{t.label}</span>
-                        {t.classTeacher && <Badge tone="primary">Class teacher</Badge>}
-                      </div>
-                      <div className="mt-0.5 text-sm text-muted-foreground">{t.subjects.length ? t.subjects.join(", ") : "No subject here"}</div>
-                    </div>
+                    {t.label.replace(/\s+/g, "")}
                   </Link>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium">{t.label}</span>
+                      {t.classTeacher && (
+                        <Chip tone="primary" onRemove={canAssign ? () => takeOff(t, null) : undefined} what={`class teacher of ${t.label}`}>
+                          Class teacher
+                        </Chip>
+                      )}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {t.subjects.length ? (
+                        t.subjects.map((x) => (
+                          <Chip key={x.id} onRemove={canAssign ? () => takeOff(t, x) : undefined} what={`${x.name} in ${t.label}`}>
+                            {x.name}
+                          </Chip>
+                        ))
+                      ) : (
+                        <span className="text-sm text-muted-foreground">No subject here</span>
+                      )}
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -227,7 +277,30 @@ function Profile({ id }: { id: string }) {
         </Card>
       </div>
 
+      {canWeek && (teaching.length > 0 || week.data?.entries.length) ? (
+        <div className="mt-6">
+          {week.error && !week.data ? <ErrorState error={week.error} onRetry={week.reload} /> : <Week data={week.data ?? null} title="Their week" />}
+          <p className="mt-2 text-xs text-muted-foreground">
+            Periods come from each section&apos;s timetable.{" "}
+            <Link href={`/timetable/teachers?teacher=${s.membershipId}`} className="font-medium text-primary-ink hover:underline">
+              Compare with other teachers
+            </Link>
+          </p>
+        </div>
+      ) : null}
+
       {canManage && <EditStaffDialog s={s} open={editing} onOpenChange={setEditing} onSaved={(next) => staff.setData(next)} />}
+      {canAssign && (
+        <AssignClassDialog
+          open={assigning}
+          onOpenChange={setAssigning}
+          teacher={{ membershipId: s.membershipId, name: s.name }}
+          onSaved={() => {
+            staff.reload();
+            week.reload();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -311,5 +384,30 @@ function EditStaffForm({ s, onSaved, onClose }: { s: StaffDetail; onSaved: (s: S
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** A subject or the class-teacher job, with a × to take the teacher off it. */
+function Chip({ children, tone, onRemove, what }: { children: React.ReactNode; tone?: "primary"; onRemove?: () => void; what: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full py-0.5 text-xs font-medium",
+        onRemove ? "pl-2.5 pr-1" : "px-2.5",
+        tone === "primary" ? "bg-primary/25 text-primary-ink" : "bg-muted text-foreground/80",
+      )}
+    >
+      {children}
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="grid size-4 place-items-center rounded-full transition hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`Take off ${what}`}
+        >
+          <X className="size-3" />
+        </button>
+      )}
+    </span>
   );
 }

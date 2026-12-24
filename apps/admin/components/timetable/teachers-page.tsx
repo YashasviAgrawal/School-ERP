@@ -103,14 +103,14 @@ function Teachers() {
   );
 }
 
-function Week({ data }: { data: TeacherWeek | null }) {
+export function Week({ data, title }: { data: TeacherWeek | null; title?: string }) {
   const today = dayOfWeek(indiaDay(new Date()));
   if (!data) return <Skeleton className="h-96" />;
   const byDay = new Map(data.days.map((d) => [d, data.entries.filter((e) => e.day === d)]));
   return (
     <Card className="p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">{data.teacher.name}</h2>
+        <h2 className="text-lg font-semibold tracking-tight">{title ?? data.teacher.name}</h2>
         <span className="text-sm text-muted-foreground">{pluralize(data.periods, "period")} a week</span>
       </div>
       {data.entries.length === 0 ? (

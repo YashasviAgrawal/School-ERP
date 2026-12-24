@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, Download, FileSpreadsheet, Presentation, Search, UserPlus, UserRound, UserRoundX, UsersRound } from "lucide-react";
+import { ChevronRight, Download, FileSpreadsheet, Plus, Presentation, Search, UserPlus, UserRound, UserRoundX, UsersRound } from "lucide-react";
 import { formatPhone, type StaffListItem, type StaffRoleOption } from "@erp/contracts";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, StatCard, TBody, TD, TH, THead, TR, Table, cn, pluralize, toast } from "@erp/ui";
 import { errorMessage } from "@/lib/api";
@@ -12,6 +12,7 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { ErrorState, ListSkeleton, RequirePermission } from "../page-state";
 import { AddStaffDialog } from "./add-staff";
+import { AssignClassDialog } from "./assign-class";
 import { RoleTag, StaffName } from "./staff-form";
 
 const STATUSES = [
@@ -57,6 +58,8 @@ function Staff({ addFirst }: { addFirst?: boolean }) {
   const status = (STATUSES.some((s) => s.v === params.get("status")) ? params.get("status") : "active") as StatusFilter;
   const [q, setQ] = React.useState(params.get("q") ?? "");
   const [adding, setAdding] = React.useState(Boolean(addFirst) && canManage);
+  const canAssign = can("assignments.manage");
+  const [assigning, setAssigning] = React.useState<StaffListItem | null>(null);
   const [exporting, setExporting] = React.useState(false);
 
   const setParam = React.useCallback(
@@ -231,7 +234,7 @@ function Staff({ addFirst }: { addFirst?: boolean }) {
               </THead>
               <TBody>
                 {rows.map((s) => (
-                  <StaffRow key={s.membershipId} s={s} />
+                  <StaffRow key={s.membershipId} s={s} onAssign={canAssign && s.status === "active" ? () => setAssigning(s) : undefined} />
                 ))}
               </TBody>
             </Table>
@@ -241,6 +244,15 @@ function Staff({ addFirst }: { addFirst?: boolean }) {
           </>
         )}
       </Card>
+
+      {assigning && (
+        <AssignClassDialog
+          open
+          onOpenChange={(v) => !v && setAssigning(null)}
+          teacher={{ membershipId: assigning.membershipId, name: assigning.name }}
+          onSaved={all.reload}
+        />
+      )}
 
       {roles.data && (
         <AddStaffDialog
@@ -263,7 +275,7 @@ function Staff({ addFirst }: { addFirst?: boolean }) {
   );
 }
 
-function StaffRow({ s }: { s: StaffListItem }) {
+function StaffRow({ s, onAssign }: { s: StaffListItem; onAssign?: () => void }) {
   const router = useRouter();
   const href = `/staff/${s.membershipId}`;
   return (
@@ -289,7 +301,21 @@ function StaffRow({ s }: { s: StaffListItem }) {
               {s.teaches.length > 2 ? ` +${s.teaches.length - 2}` : ""} · {pluralize(s.subjects, "class", "classes")}
             </span>
           )}
-          {!s.classTeacherOf.length && !s.subjects && <span className="text-muted-foreground">-</span>}
+          {!s.classTeacherOf.length && !s.subjects && !onAssign && <span className="text-muted-foreground">-</span>}
+          {onAssign && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs text-primary-ink"
+              onClick={(e) => {
+                e.stopPropagation();
+                onAssign();
+              }}
+              aria-label={`Assign a class to ${s.name}`}
+            >
+              <Plus className="size-3.5" /> Assign
+            </Button>
+          )}
         </div>
       </TD>
       <TD className="hidden lg:table-cell">

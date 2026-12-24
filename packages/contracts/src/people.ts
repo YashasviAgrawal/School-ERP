@@ -341,7 +341,15 @@ export const StaffDetail = StaffListItem.extend({
   qualification: z.string().nullable(),
   address: z.string().nullable(),
   /** what they teach this year */
-  classes: z.array(z.object({ sectionId: z.uuid(), label: z.string(), kind: z.enum(["class_teacher", "subject_teacher"]), subject: z.string().nullable() })),
+  classes: z.array(
+    z.object({
+      sectionId: z.uuid(),
+      label: z.string(),
+      kind: z.enum(["class_teacher", "subject_teacher"]),
+      subjectId: z.uuid().nullable(),
+      subject: z.string().nullable(),
+    }),
+  ),
 });
 export type StaffDetail = z.infer<typeof StaffDetail>;
 

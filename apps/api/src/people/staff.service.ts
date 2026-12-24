@@ -68,7 +68,13 @@ export class StaffService {
       .sort(
         (a, b) => a.section.class.position - b.section.class.position || a.section.name.localeCompare(b.section.name) || (a.kind === "class_teacher" ? -1 : 1),
       )
-      .map((a) => ({ sectionId: a.sectionId, label: sectionLabel(a.section.class.name, a.section.name), kind: a.kind, subject: a.subject?.name ?? null }));
+      .map((a) => ({
+        sectionId: a.sectionId,
+        label: sectionLabel(a.section.class.name, a.section.name),
+        kind: a.kind,
+        subjectId: a.subjectId,
+        subject: a.subject?.name ?? null,
+      }));
     return {
       membershipId: m.id,
       userId: m.userId,

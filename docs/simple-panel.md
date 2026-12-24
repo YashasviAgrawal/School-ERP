@@ -88,7 +88,8 @@ Everything comes from one call (`GET /dashboard`). Each block is there only for 
 
 ## Teachers
 
-- **All teachers and staff** with what each teaches; **Add a teacher** opens the form at once.
+- **All teachers and staff** with what each teaches; **Add a teacher** opens the form at once. Each row has **Assign**: pick a section, then class teacher and/or subjects, each choice saying who has it now.
+- A **teacher's page**: what they teach this year, section by section, with a **×** to take them off a subject or the class teacher job (and **Undo**), **Assign a class**, and **their week** period by period.
 - **Classes and class teachers**, **Subjects and who teaches them**: assigning a class to a teacher.
 - **Timetable** and **Teachers' timetables**: the week grid per section and per teacher.
 - **Cover for an absent teacher**: today's periods and registers given to free colleagues.
@@ -98,6 +99,6 @@ Everything comes from one call (`GET /dashboard`). Each block is there only for 
 - [x] **U1** Colour system from the reference; the two-level menu (main menu, an area's own menu sliding over it, back arrow); the ten areas; breadcrumbs and search from the same menu.
 - [x] **U2** The dashboard: `GET /dashboard` with the day in numbers, what needs attention, the week's attendance, coming up and latest announcements, each by permission; the new dashboard page.
 - [x] **U3** Exams class first: the classes page, the class page with results, publishing, exam timetable, question papers, class timetable and class teacher; the exam list moves to **All exams**.
-- [ ] **U4** Teachers: Add a teacher straight from the menu, assigning classes from the teacher list, a teacher's week on their page.
+- [x] **U4** Teachers: Add a teacher straight from the menu, assigning classes from the teacher list, a teacher's week on their page.
 - [ ] **U5** Students: the student list's top strip (on the roll, new this month, by class) and actions in reach.
 - [ ] **U6** Every area checked in the browser at desktop and phone width; the onboarding guide's menu paths updated.
