@@ -190,6 +190,15 @@ describe("the student list", () => {
     expect(byPhone.body.total).toBe(2);
     const byNo = await api.get("/api/v2/students?q=6b-1").set(auth(admin));
     expect(byNo.body.items.map((s: { name: string }) => s.name)).toEqual(["First In"]);
+
+    // "new this month": admitted on or after a day
+    const diya = await w.db.school(w.A.id, (tx) => tx.student.findFirstOrThrow({ where: { schoolId: w.A.id, name: "Diya Sharma" } }));
+    await w.db.school(w.A.id, (tx) => tx.student.update({ where: { id: diya.id }, data: { admissionDate: new Date("2020-06-01") } }));
+    const fresh = await api.get("/api/v2/students?admittedFrom=2021-01-01").set(auth(admin));
+    expect(fresh.body.items.map((s: { name: string }) => s.name)).toEqual(["Aarav Sharma", "First In"]);
+    expect((await api.get("/api/v2/students?admittedFrom=2000-01-01").set(auth(admin))).body.total).toBe(3);
+    expect((await api.get(`/api/v2/students?admittedFrom=2021-01-01&sectionId=${sections["7 A"]}`).set(auth(admin))).body.total).toBe(0);
+    await w.db.school(w.A.id, (tx) => tx.student.update({ where: { id: diya.id }, data: { admissionDate: diya.admissionDate } }));
   });
 });
 

@@ -2,7 +2,20 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRightLeft, ChevronRight, Download, FileSpreadsheet, GraduationCap, Search, UserPlus, X } from "lucide-react";
+import {
+  ArrowRightLeft,
+  ChevronRight,
+  Download,
+  FileBadge,
+  FileSpreadsheet,
+  GraduationCap,
+  Search,
+  TrendingUp,
+  UserPlus,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { RELATION_LABEL, formatPhone, type SessionView, type StudentListItem, type StudentPage, type Structure } from "@erp/contracts";
 import {
   Avatar,
@@ -37,6 +50,7 @@ import {
 } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
 import { downloadFile } from "@/lib/files";
+import { indiaDay } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
@@ -71,6 +85,8 @@ function Students() {
   const yearId = params.get("year") ?? "";
   const classId = params.get("classId") ?? "";
   const sectionId = params.get("sectionId") ?? "";
+  // ?since= lists those admitted on or after a day ("New this month")
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(params.get("since") ?? "") ? params.get("since")! : "";
   const status = (STATUSES.some((s) => s.v === params.get("status")) ? params.get("status") : "active") as StatusFilter;
   const [typed, setTyped] = React.useState(params.get("q") ?? "");
   const [q, setQ] = React.useState(typed.trim());
@@ -102,7 +118,7 @@ function Students() {
   }, [q, params, setParam]);
 
   // a new filter starts from the first page with nothing picked
-  const filterKey = `${yearId}|${classId}|${sectionId}|${status}|${q}`;
+  const filterKey = `${yearId}|${classId}|${sectionId}|${status}|${q}|${since}`;
   const [lastKey, setLastKey] = React.useState(filterKey);
   if (lastKey !== filterKey) {
     setLastKey(filterKey);
@@ -117,11 +133,20 @@ function Students() {
   const ahead = structure.data?.session.status === "upcoming";
   const sections = sectionOptions(structure.data);
   const classSections = sections.filter((s) => !classId || s.classId === classId);
-  const filters = { sessionId: yearId || undefined, classId: classId || undefined, sectionId: sectionId || undefined, status, q: q || undefined };
+  const filters = {
+    sessionId: yearId || undefined,
+    classId: classId || undefined,
+    sectionId: sectionId || undefined,
+    status,
+    q: q || undefined,
+    admittedFrom: since || undefined,
+  };
   const list = useApi<StudentPage>("/students", { ...filters, limit });
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
-  const filtered = Boolean(classId || sectionId || q || status !== "active");
+  const filtered = Boolean(classId || sectionId || q || since || status !== "active");
+  const monthStart = `${indiaDay(new Date()).slice(0, 8)}01`;
+  const fresh = useApi<StudentPage>(structure.data && !ahead ? "/students" : null, { sessionId: yearId || undefined, admittedFrom: monthStart, limit: 1 });
 
   const allPicked = rows.length > 0 && rows.every((r) => picked.has(r.id));
   const toggleAll = () => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)));
@@ -207,7 +232,30 @@ function Students() {
         </Note>
       )}
 
+      {structure.data && !ahead && (
+        <Strip
+          structure={structure.data}
+          fresh={fresh.data?.total ?? null}
+          showingNew={Boolean(since)}
+          onNew={() => setParam({ since: since ? "" : monthStart, classId: "", sectionId: "", status: "" })}
+          monthStart={monthStart}
+        />
+      )}
+      {structure.data && structure.data.classes.length > 0 && (
+        <ClassChips structure={structure.data} classId={classId} onPick={(id) => setParam({ classId: id, sectionId: "" })} />
+      )}
+
       <Card className="overflow-hidden">
+        {since && (
+          <div className="flex items-center justify-between gap-3 border-b bg-primary/15 px-4 py-2.5 text-sm">
+            <span>
+              Admitted since <span className="font-medium">{shortDay(since)}</span>
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => setParam({ since: "" })}>
+              <X /> Show everyone
+            </Button>
+          </div>
+        )}
         <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -534,5 +582,122 @@ function MoveDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const shortDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+/** The top of the list: how many are on the roll, who is new this month, and the everyday jobs. */
+function Strip({
+  structure,
+  fresh,
+  showingNew,
+  onNew,
+  monthStart,
+}: {
+  structure: Structure;
+  fresh: number | null;
+  showingNew: boolean;
+  onNew: () => void;
+  monthStart: string;
+}) {
+  const { can } = useSession();
+  const sections = structure.classes.flatMap((k) => k.sections);
+  const onRoll = sections.reduce((n, x) => n + x.students, 0);
+  const classes = structure.classes.filter((k) => k.sections.some((x) => x.students > 0)).length;
+  const jobs: { label: string; href: string; icon: LucideIcon; show: boolean }[] = [
+    { label: "Issue a certificate", href: "/certificates", icon: FileBadge, show: can("certificates.issue") },
+    { label: "Parents", href: "/parents", icon: Users, show: can("guardians.view") },
+    { label: "Promote to next year", href: "/rollover", icon: TrendingUp, show: can("session.rollover") },
+  ];
+  const shown = jobs.filter((j) => j.show);
+  return (
+    <div className={cn("mb-4 grid gap-4 sm:grid-cols-2", shown.length > 0 && "xl:grid-cols-[1fr_1fr_1.5fr]")}>
+      <div className="flex min-w-0 flex-col rounded-3xl bg-primary p-5 text-primary-foreground shadow-soft">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold">On the roll</span>
+          <span className="grid size-9 place-items-center rounded-full bg-white/55">
+            <GraduationCap className="size-[18px]" />
+          </span>
+        </div>
+        <div className="mt-3 text-4xl font-semibold tracking-tight tabular-nums">{onRoll.toLocaleString("en-IN")}</div>
+        <div className="mt-1 text-sm text-primary-foreground/80">
+          studying in {pluralize(classes, "class", "classes")}, {pluralize(sections.filter((x) => x.students > 0).length, "section")}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onNew}
+        aria-pressed={showingNew}
+        disabled={!showingNew && !fresh}
+        className={cn(
+          "flex min-w-0 flex-col rounded-3xl border p-5 text-left shadow-soft transition hover:shadow-lifted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          showingNew ? "border-primary-ink/40 bg-primary/15" : "border-border/70 bg-card",
+          "disabled:cursor-default disabled:hover:shadow-soft",
+        )}
+      >
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-muted-foreground">New this month</span>
+          <span className="grid size-9 place-items-center rounded-full bg-muted">
+            <UserPlus className="size-[18px]" />
+          </span>
+        </span>
+        <span className="mt-3 text-4xl font-semibold tracking-tight tabular-nums">{fresh ?? "–"}</span>
+        <span className="mt-1 text-sm text-muted-foreground">
+          {showingNew ? "Shown below · tap to show everyone" : `admitted since ${shortDay(monthStart)}${fresh ? " · tap to see them" : ""}`}
+        </span>
+      </button>
+      {shown.length > 0 && (
+        <div className="min-w-0 rounded-3xl border border-border/70 bg-card p-5 shadow-soft sm:col-span-2 xl:col-span-1">
+          <div className="text-sm font-semibold text-muted-foreground">Do it now</div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-1">
+            {shown.map((j) => (
+              <Link
+                key={j.href}
+                href={j.href}
+                className="flex min-w-0 items-center gap-2.5 rounded-2xl bg-muted/60 px-3 py-2 text-sm font-medium transition hover:bg-primary/20"
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-card shadow-soft">
+                  <j.icon className="size-4" />
+                </span>
+                <span className="truncate">{j.label}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One chip per class with how many study in it: the quickest way to a class's list. */
+function ClassChips({ structure, classId, onPick }: { structure: Structure; classId: string; onPick: (id: string) => void }) {
+  const count = (k: Structure["classes"][number]) => k.sections.reduce((n, x) => n + x.students, 0);
+  const all = structure.classes.reduce((n, k) => n + count(k), 0);
+  const chip = (on: boolean) =>
+    cn(
+      "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      on ? "border-primary bg-primary text-primary-foreground" : "border-border/70 bg-card hover:bg-muted",
+    );
+  return (
+    <div className="mb-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Classes">
+      <button type="button" aria-pressed={!classId} onClick={() => onPick("")} className={chip(!classId)}>
+        All classes <span className="tabular-nums opacity-70">{all}</span>
+      </button>
+      {structure.classes.map((k) => {
+        const n = count(k);
+        return (
+          <button
+            key={k.id}
+            type="button"
+            aria-pressed={classId === k.id}
+            onClick={() => onPick(k.id)}
+            className={cn(chip(classId === k.id), n === 0 && classId !== k.id && "text-muted-foreground")}
+          >
+            {k.name} <span className="tabular-nums opacity-70">{n}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

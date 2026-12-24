@@ -233,6 +233,7 @@ export class StudentsService {
       studentId: ids ? { in: ids } : undefined,
       student: {
         status: q.status === "all" ? undefined : q.status,
+        admissionDate: q.admittedFrom ? { gte: dayDate(q.admittedFrom)! } : undefined,
         OR: text
           ? [
               { name: { contains: text, mode: "insensitive" } },

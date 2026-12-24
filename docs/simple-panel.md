@@ -86,6 +86,11 @@ Everything comes from one call (`GET /dashboard`). Each block is there only for 
 - The exam list with every class's progress stays under **All exams**; an exam's own page is still where its date sheet is sent to families.
 - A teacher with marks to enter or check sees **Marks to enter** and **Marks to check** at the top of Exams, and only the sections they teach below.
 
+## Students
+
+- **All students** opens with a strip on top: **On the roll** (in lime: how many study this year, in how many classes and sections), **New this month** (admitted since the 1st; tap it to list just them, tap again for everyone) and **Do it now** (issue a certificate, parents, promote to next year, by permission).
+- Under it, a chip per class with how many study in it (**All classes** first): one tap lists that class. The search, section and status filters stay on the list.
+
 ## Teachers
 
 - **All teachers and staff** with what each teaches; **Add a teacher** opens the form at once. Each row has **Assign**: pick a section, then class teacher and/or subjects, each choice saying who has it now.
@@ -100,5 +105,5 @@ Everything comes from one call (`GET /dashboard`). Each block is there only for 
 - [x] **U2** The dashboard: `GET /dashboard` with the day in numbers, what needs attention, the week's attendance, coming up and latest announcements, each by permission; the new dashboard page.
 - [x] **U3** Exams class first: the classes page, the class page with results, publishing, exam timetable, question papers, class timetable and class teacher; the exam list moves to **All exams**.
 - [x] **U4** Teachers: Add a teacher straight from the menu, assigning classes from the teacher list, a teacher's week on their page.
-- [ ] **U5** Students: the student list's top strip (on the roll, new this month, by class) and actions in reach.
+- [x] **U5** Students: the student list's top strip (on the roll, new this month, by class) and actions in reach.
 - [ ] **U6** Every area checked in the browser at desktop and phone width; the onboarding guide's menu paths updated.

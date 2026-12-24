@@ -142,6 +142,8 @@ export const StudentQuery = z.object({
   sectionId: z.uuid().optional(),
   status: z.enum(["active", "left", "tc_issued", "all"]).default("active"),
   sessionId: z.uuid().optional(),
+  /** admitted on or after this day ("new this month") */
+  admittedFrom: IsoDate.optional(),
   cursor: z.string().regex(/^\d+$/).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(50),
 });

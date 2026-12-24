@@ -39,6 +39,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
 | X | Excel on the certificate register, notices, the diary and the academic calendar | ✅ | Every list in the admin panel now downloads as Excel with its filters, and each download is in the audit log |
+| U5 | Students: the top strip and class chips | ✅ | **On the roll**, **New this month** (a tap lists just them) and **Do it now** above the list, and a chip per class with its count. `GET /students?admittedFrom=` |
 | U4 | Teachers, from the teacher's side | ✅ | **Assign** on each row of the staff list and **Assign a class** on a teacher's page: pick the section, then class teacher and/or subjects, each saying who has it now. The teacher's page takes them off a subject (with **Undo**) and shows **Their week**. Staff detail now carries each subject's id |
 | U3 | Exams, class first | ✅ | **Exams** opens on the classes (a card each: students, the exam it is busy with, mark sheets checked, results out); a class opens one page with the exam chips and six tiles: **Results** (and publishing), **Exam timetable**, **Marks**, **Question papers**, **Class timetable**, **Class teacher**. The exam list is **All exams**. `GET /exams/classes` |
 | U2 | The principal's dashboard | ✅ | The school's day without a click: **Attendance today**, **Fees today**, **Students**, **Teachers** as four big tiles; **Needs your attention** (registers not marked, teachers away without cover, parent requests, unsent announcements); the week's attendance; **Do it now**; **Coming up**; the latest announcements. One call, `GET /dashboard`, each part by role and plan |
@@ -52,6 +53,14 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-24 · Students: the top strip and class chips (U5)
+
+- **Why:** the principal opens Students to answer "how many children do we have, how many joined this month, and who is in Class 6?". Before, that meant reading the small line under the heading and two drop-downs.
+- **Admin** (`components/students/students-page.tsx`): above the list, **On the roll** (lime: this year's students, in how many classes and sections), **New this month** (admitted since the 1st; a tap lists just them under a banner with **Show everyone**, and it can't be tapped when there are none) and **Do it now** (**Issue a certificate**, **Parents**, **Promote to next year**, each by permission; **Add a student** stays the main button on top). Under it, **All classes** and a chip per class with how many study in it; a chip lists that class (empty classes are greyed). Search, section and status stay on the list; the Excel download follows the same filters. Next year's list (admitted ahead) shows the chips without the strip.
+- **API:** `GET /students` (and its Excel) take `admittedFrom` (a day): students admitted on or after it.
+- **Dev note:** the API's watcher restarts only after a type check, and that check didn't see the rebuilt contracts, so it kept serving the old code until restarted.
+- **Checked:** the people test (admitted after a day, the whole list from long ago, with a section filter); browser check at 1440 px and on a phone (13 checks, with two students admitted this month for the run, then the data restored): **On the roll** equals the list's count, the chips, **Do it now**, a class chip listing only that class, **New this month** listing exactly those and **Show everyone** clearing it, no label cut off at 1440 or 1100 px, nothing past a phone's edge, no console errors.
 
 ### 2026-12-24 · Teachers, from the teacher's side (U4)
 
