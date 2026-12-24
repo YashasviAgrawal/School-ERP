@@ -101,9 +101,15 @@ export function createApiClient(opts: ClientOptions) {
   }
 
   async function request<T = unknown>(path: string, o: RequestOptions<T> = {}): Promise<T> {
+    const sentWith = await opts.getAccessToken?.();
     let res = await send(path, o);
     const method = o.method ?? (o.body === undefined ? "GET" : "POST");
     const signInStep = method === "POST" && SIGN_IN_STEP.test(path);
+    if (res.status === 401 && opts.refresh && !o.skipRefresh && !signInStep) {
+      // a renewal landed while this call was on its way: try the new token before renewing again (each renewal rotates the refresh token)
+      const now = await opts.getAccessToken?.();
+      if (now && now !== sentWith) res = await send(path, o);
+    }
     if (res.status === 401 && opts.refresh && !o.skipRefresh && !signInStep) {
       if (await refreshOnce()) res = await send(path, o);
       else opts.onSignedOut?.();

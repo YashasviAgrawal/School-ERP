@@ -156,6 +156,16 @@ describe("app session", () => {
     expect(calls.map((c) => (c.body as { refreshToken: string }).refreshToken)).toEqual(["school.row.refresh-0", "school.row.refresh-1"]);
   });
 
+  it("asks to sign in again when the renewed token never arrives, rather than waiting for ever", async () => {
+    const store = memoryStore("school.row.refresh-0");
+    const { fetch, calls } = fakeApi({ "/auth/refresh": () => err(409, "REFRESH_RACE") });
+    const s = make(store, fetch);
+    await s.start();
+    expect(s.getState()).toEqual({ status: "signed_out" });
+    expect(store.value()).toBeNull();
+    expect(calls).toHaveLength(6);
+  });
+
   it("signs out with the saved token and forgets it even when offline", async () => {
     const store = memoryStore();
     const { fetch, calls } = fakeApi({ "/auth/sign-out": () => json(204) });

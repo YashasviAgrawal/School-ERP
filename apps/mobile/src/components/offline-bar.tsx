@@ -3,13 +3,14 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useT } from "../i18n";
 import { useConnection } from "../lib/connection";
 import { useOutbox } from "../lib/offline";
-import { worksOffline } from "../lib/offline-core";
+import { isFamily, worksOffline } from "../lib/offline-core";
 import { useSession } from "../lib/session";
 import { font, useTheme } from "../theme";
 
 /**
  * A slim bar at the top of a screen: no internet (and, for teachers, that
- * their saves are kept), or saves still waiting to go. Nothing when online
+ * their saves are kept; for families, that they see what was saved), or saves
+ * still waiting to go. Nothing when online
  * with nothing waiting.
  */
 export function OfflineBar() {
@@ -38,7 +39,9 @@ export function OfflineBar() {
           {off && waiting.length > 0 ? ` · ${count}` : ""}
         </Text>
         {off ? (
-          <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{me && worksOffline(me) ? t("off.barStaff") : t("off.barOther")}</Text>
+          <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>
+            {me && worksOffline(me) ? t("off.barStaff") : me && isFamily(me) ? t("off.barFamily") : t("off.barOther")}
+          </Text>
         ) : null}
       </View>
     </View>

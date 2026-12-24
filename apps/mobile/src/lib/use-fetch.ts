@@ -1,9 +1,10 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@erp/api-client";
 import { api, errorMessage } from "./api";
+import { useConnection } from "./connection";
 import { copies } from "./offline";
-import { worksOffline } from "./offline-core";
+import { isFamily, opensOffline } from "./offline-core";
 import { useSession } from "./session";
 
 type Query = Record<string, string | number | boolean | undefined | null>;
@@ -13,7 +14,7 @@ type Options = {
    * Keep a copy on the phone, and show it when the network can't carry the
    * request (registers, mark sheets: the design's offline entry). A string
    * names the copy, so one copy can serve several paths (a section's register
-   * on any day).
+   * on any day). A family's screens are always kept.
    */
   keep?: boolean | string;
 };
@@ -32,11 +33,12 @@ export function useFetch<T>(path: string | null, query?: Query, options?: Option
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const key = path ? `${path}?${JSON.stringify(query ?? {})}` : null;
-  const keep = options?.keep ? (typeof options.keep === "string" ? options.keep : key) : null;
-  // whose copy: only for those who work offline (teachers); nothing of a family's is kept on the phone this way.
   // A dependency, so a screen that opened before the session was read loads again once it is (from the copy, offline).
   const { me } = useSession();
-  const owner = keep && me && worksOffline(me) ? me.membershipId : null;
+  // staff keep what a screen asks for (registers, mark sheets); a family keeps every screen, all of it their own child's
+  const keep = options?.keep ? (typeof options.keep === "string" ? options.keep : key) : me && isFamily(me) ? key : null;
+  // whose copy: one membership never sees another's
+  const owner = keep && me && opensOffline(me) ? me.membershipId : null;
   // whether something is on screen, for a failed reload (read in the callback, not a dependency)
   const shown = useRef(false);
   shown.current = data !== null;
@@ -83,6 +85,13 @@ export function useFetch<T>(path: string | null, query?: Query, options?: Option
       void load();
     }, [load]),
   );
+
+  // showing a copy from the phone: the school's own answer as soon as the phone is back online
+  const { online } = useConnection();
+  const fromCopy = savedAt !== null;
+  useEffect(() => {
+    if (online && fromCopy) void load();
+  }, [online, fromCopy, load]);
 
   // stable, so a screen can keep them in an effect's dependencies
   const refresh = useCallback(() => load(true), [load]);

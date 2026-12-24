@@ -6,9 +6,11 @@ import {
   copyAge,
   createCopies,
   createOutbox,
+  isFamily,
   type Kv,
   offlineRegister,
   offlineToday,
+  opensOffline,
   registerWithSave,
   rollWithSave,
   sheetWithSave,
@@ -36,11 +38,15 @@ function memoryKv() {
   return kv;
 }
 
-const person = (permissions: Record<string, "assigned" | "all">, modules = ["attendance", "exams"], audience: "staff" | "parent" = "staff"): Me => ({
+const person = (
+  permissions: Record<string, "assigned" | "all">,
+  modules = ["attendance", "exams"],
+  audience: "staff" | "parent" | "student" = "staff",
+): Me => ({
   user: { id: "00000000-0000-4000-8000-000000000001", name: "Sunita Verma", email: null, phone: "+919810000005", hasPassword: true, mustChangePassword: false },
   school: { id: "00000000-0000-4000-8000-0000000000a1", name: "St. Anthony's", code: "STANTHONY", slug: "stanthony", color: null, logoUrl: null },
   membershipId: A,
-  role: { id: "00000000-0000-4000-8000-0000000000c1", key: audience === "parent" ? "parent" : "teacher", name: "Teacher", audience, color: "#0ea5e9" },
+  role: { id: "00000000-0000-4000-8000-0000000000c1", key: audience === "staff" ? "teacher" : audience, name: "Teacher", audience, color: "#0ea5e9" },
   permissions,
   modules,
   otherMemberships: 0,
@@ -50,6 +56,8 @@ const person = (permissions: Record<string, "assigned" | "all">, modules = ["att
 });
 const teacher = person({ "attendance.mark": "assigned", "marks.enter": "assigned" });
 const parent = person({ "children.view": "assigned" }, ["attendance"], "parent");
+const pupil = person({}, ["attendance"], "student");
+const frontOffice = person({ "students.view": "all" });
 
 describe("who works offline", () => {
   it("is staff who mark registers or enter marks, where the school's plan has them", () => {
@@ -57,6 +65,16 @@ describe("who works offline", () => {
     expect(worksOffline(person({ "marks.enter": "assigned" }))).toBe(true);
     expect(worksOffline(person({ "attendance.mark": "assigned" }, ["exams"]))).toBe(false);
     expect(worksOffline(parent)).toBe(false);
+  });
+
+  it("opens with no signal for them and for families (from what was saved); other staff see the offline screen", () => {
+    expect(opensOffline(teacher)).toBe(true);
+    expect(opensOffline(parent)).toBe(true);
+    expect(opensOffline(pupil)).toBe(true);
+    expect([isFamily(parent), isFamily(pupil), isFamily(teacher)]).toEqual([true, true, false]);
+    // families look again at what was saved; they don't save registers or marks offline
+    expect(worksOffline(pupil)).toBe(false);
+    expect(opensOffline(frontOffice)).toBe(false);
   });
 
   it("waits for the network on no connection, a server down or a session to renew; not on a refusal", () => {
@@ -356,7 +374,7 @@ describe("opening the app with no signal", () => {
       transport: "body",
       store: tokenStore("school.row.refresh-0"),
       saved,
-      keepsOffline: worksOffline,
+      keepsOffline: opensOffline,
       fetch,
       sleep: async () => {},
     });
@@ -382,15 +400,29 @@ describe("opening the app with no signal", () => {
     await vi.waitFor(() => expect(saved.value()?.user.name).toBe("Sunita V."));
   });
 
-  it("keeps no copy for a parent, who sees the offline screen", async () => {
+  it("opens a parent's app from the copy as well", async () => {
     const saved = meStore();
     const online = make(saved, (async () => json(200, { tokens: tokens(1), me: parent })) as unknown as typeof globalThis.fetch);
     await online.start();
     expect(online.getState().status).toBe("signed_in");
+    await vi.waitFor(() => expect(saved.value()?.role.audience).toBe("parent"));
+
+    const off = make(saved, (async () => {
+      throw new TypeError("Network request failed");
+    }) as unknown as typeof globalThis.fetch);
+    await off.start();
+    expect(off.getState()).toEqual({ status: "signed_in", me: parent, offline: true });
+  });
+
+  it("keeps no copy for staff who neither mark registers nor enter marks: they see the offline screen", async () => {
+    const saved = meStore();
+    const online = make(saved, (async () => json(200, { tokens: tokens(1), me: frontOffice })) as unknown as typeof globalThis.fetch);
+    await online.start();
+    expect(online.getState().status).toBe("signed_in");
     await vi.waitFor(() => expect(saved.value()).toBeNull());
 
-    // even a copy left from before isn't used for someone who doesn't work offline
-    const off = make(meStore(parent), (async () => {
+    // even a copy left from before isn't used for someone who doesn't open offline
+    const off = make(meStore(frontOffice), (async () => {
       throw new TypeError("Network request failed");
     }) as unknown as typeof globalThis.fetch);
     await off.start();

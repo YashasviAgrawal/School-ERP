@@ -41,6 +41,21 @@ describe("api client", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("uses a token renewed while the call was on its way, without renewing again", async () => {
+    let token: string | null = null;
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      const auth = (init?.headers as Record<string, string>).Authorization;
+      // the renewal lands while the first call is on its way (an app opened offline, coming back online)
+      if (!auth) token = "new";
+      return auth === "Bearer new" ? json(200, { ok: 1 }) : json(401, { error: { code: "UNAUTHENTICATED", message: "Sign in" } });
+    });
+    const refresh = vi.fn(async () => true);
+    const api = createApiClient({ baseUrl: "", getAccessToken: () => token, refresh, fetch });
+    expect(await api.get("/a")).toEqual({ ok: 1 });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("signs out when the refresh fails", async () => {
     const onSignedOut = vi.fn();
     const api = createApiClient({

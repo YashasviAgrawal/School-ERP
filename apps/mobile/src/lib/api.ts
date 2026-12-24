@@ -4,7 +4,7 @@ import type { Me } from "@erp/contracts";
 import { apiUrl, brand } from "./brand";
 import { watchedFetch } from "./connection";
 import { deviceKv } from "./device-kv";
-import { worksOffline } from "./offline-core";
+import { opensOffline } from "./offline-core";
 import { createSession } from "./session-core";
 import { refreshStore } from "./storage";
 
@@ -30,7 +30,7 @@ export const session = createSession({
     },
     set: (me) => deviceKv.set("me", me ? JSON.stringify(me) : null),
   },
-  keepsOffline: worksOffline,
+  keepsOffline: opensOffline,
 });
 
 export const api = session.api;

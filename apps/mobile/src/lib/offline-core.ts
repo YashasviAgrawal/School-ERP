@@ -11,11 +11,23 @@ import type { AttendanceToday, MarkSheetView, Me, PeriodRoll, Register, SavePeri
 /** Text kept on the device (AsyncStorage on a phone, localStorage in a browser). */
 export type Kv = { get(key: string): Promise<string | null>; set(key: string, value: string | null): Promise<void> };
 
-/** Who may open the app with no internet: staff who mark registers or enter marks. Parents see the offline screen. */
+/** Who saves with no internet (registers, marks): staff who mark registers or enter marks. */
 export function worksOffline(me: Me) {
   const registers = me.modules.includes("attendance") && Boolean(me.permissions["attendance.mark"]);
   const marks = me.modules.includes("exams") && Boolean(me.permissions["marks.enter"]);
   return registers || marks;
+}
+
+/** A parent or a student: everything they see is their own child's, so the screens they load are kept on the phone. */
+export const isFamily = (me: Me) => me.role.audience === "parent" || me.role.audience === "student";
+
+/**
+ * Who may open the app with no internet, from what was saved on the phone:
+ * staff who save offline, and families (to look again at the diary, attendance,
+ * results or fees on a weak signal). Other staff see the offline screen.
+ */
+export function opensOffline(me: Me) {
+  return worksOffline(me) || isFamily(me);
 }
 
 /** A save that failed because the phone is offline (or the server is down for a moment): try again later. */

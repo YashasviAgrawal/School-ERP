@@ -37,6 +37,9 @@ export type SessionOptions = {
 /** Errors that mean the saved session is gone for good, not "try again later". */
 const isFinal = (e: unknown) => e instanceof ApiError && (e.status === 400 || e.status === 401 || e.status === 403);
 
+/** How often to wait for another renewal with the same token to land (about 6 seconds in all). */
+const RACE_TRIES = 6;
+
 /**
  * The app's session, without React: the 15-minute access token in memory, the
  * refresh token in the store, one shared renewal at a time (the refresh token
@@ -81,7 +84,7 @@ export function createSession(o: SessionOptions) {
   const bare = createApiClient({ baseUrl: o.baseUrl, headers, fetch: o.fetch });
 
   async function renewOnce(): Promise<boolean> {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < RACE_TRIES; attempt++) {
       const saved = o.transport === "body" ? await o.store.get() : null;
       if (o.transport === "body" && !saved) {
         await forget(state.status === "signed_in" ? "expired" : undefined);
@@ -106,6 +109,8 @@ export function createSession(o: SessionOptions) {
         throw e;
       }
     }
+    // still racing: the renewed token never reached this device (the app was closed while it was on its way), so sign in again
+    await forget(state.status === "signed_in" ? "expired" : undefined);
     return false;
   }
 

@@ -7,6 +7,7 @@ import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, Scrol
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, Chip, Empty, SectionLabel, TextButton } from "../src/components/kit";
 import { BackButton, Button, Note } from "../src/components/ui";
+import { OfflineBar } from "../src/components/offline-bar";
 import { LeftNote, PastYearNote, YearPicker } from "../src/components/year-picker";
 import { type Key, useLocale, useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
@@ -81,6 +82,7 @@ export default function FeesScreen() {
         <View style={{ flexDirection: "row" }}>
           <BackButton />
         </View>
+        <OfflineBar />
         <View style={{ gap: 4 }}>
           <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
             {t("fees.title")}
@@ -109,7 +111,8 @@ export default function FeesScreen() {
             {orderError ? <Note tone="danger">{orderError}</Note> : null}
             {!order && d.pending ? <PendingNote fees={d} onCheck={() => void q.reload()} /> : null}
             <Summary fees={d} />
-            {d.dues.totals.due > 0 && order?.status !== "created" && !fy.year ? (
+            {/* paying needs the internet, and a copy saved on the phone may be behind: no pay list from it */}
+            {d.dues.totals.due > 0 && order?.status !== "created" && !fy.year && !q.savedAt ? (
               <PayCard
                 fees={d}
                 parent={parent}
