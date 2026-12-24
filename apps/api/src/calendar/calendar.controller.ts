@@ -70,5 +70,5 @@ export class MyCalendarController {
   }
 }
 
-@Module({ imports: [NoticesModule], controllers: [CalendarController, MyCalendarController], providers: [CalendarService] })
+@Module({ imports: [NoticesModule], controllers: [CalendarController, MyCalendarController], providers: [CalendarService], exports: [CalendarService] })
 export class CalendarModule {}

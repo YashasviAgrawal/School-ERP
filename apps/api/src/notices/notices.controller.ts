@@ -215,6 +215,6 @@ export class NotificationsController {
   imports: [FilesModule, ChannelsModule],
   controllers: [NoticesController, MyNoticesController, NotificationsController],
   providers: [NoticesService, NotifyService],
-  exports: [NotifyService],
+  exports: [NotifyService, NoticesService],
 })
 export class NoticesModule {}

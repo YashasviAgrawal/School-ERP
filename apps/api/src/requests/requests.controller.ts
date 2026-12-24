@@ -112,5 +112,6 @@ export class MyRequestsController {
   imports: [NoticesModule, AttendanceModule],
   controllers: [RequestsController, MyRequestsController],
   providers: [RequestsService],
+  exports: [RequestsService],
 })
 export class RequestsModule {}

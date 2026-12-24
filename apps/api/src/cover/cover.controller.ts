@@ -44,5 +44,5 @@ export class CoverController {
   }
 }
 
-@Module({ imports: [NoticesModule], controllers: [CoverController], providers: [CoverService] })
+@Module({ imports: [NoticesModule], controllers: [CoverController], providers: [CoverService], exports: [CoverService] })
 export class CoverModule {}

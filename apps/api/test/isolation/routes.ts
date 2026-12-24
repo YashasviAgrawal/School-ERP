@@ -116,6 +116,7 @@ export const ROUTES: Record<string, RouteRule> = {
   "GET /api/v2/school/profile": { kind: "self", why: "The token's school's own profile; the route takes no id." },
   "PUT /api/v2/school/profile": { kind: "self", why: "Changes the token's school's own profile; the route takes no id, so it can only act on that school." },
   "GET /api/v2/school/setup": { kind: "self", why: "The token's school's own set-up checklist; the route takes no id." },
+  "GET /api/v2/dashboard": { kind: "self", why: "The token's school's own day at a glance; the route takes no id." },
   "POST /api/v2/school/logo/upload": { kind: "self", why: "An upload link under the token's school's own folder; the route takes no id." },
   "PUT /api/v2/school/logo": { kind: "self", why: "Sets the token's school's logo; a key outside that school's folder is refused." },
   "DELETE /api/v2/school/logo": { kind: "self", why: "Removes the token's school's logo; the route takes no id." },

@@ -68,9 +68,10 @@ From top to bottom:
 4. **Attendance this week**: a bar for each school day, the lime bar for today.
 5. **Coming up**: the next holidays, events, parent-teacher meetings and exams.
 6. **Latest announcements**: with how many families have read each.
-7. **Quick actions**: Add a student, Collect a fee, Send an announcement, Issue a certificate, Mark cover.
+7. **Do it now** (quick actions): Add a student, Collect a fee, Mark attendance, Send an announcement, Issue a certificate, Cover for a teacher, Add a teacher.
+8. **Getting the school ready** (admins, while set-up is unfinished): open while a required step is left; after that one line with the next step and **Show the steps**.
 
-Everything comes from one call (`GET /dashboard`). Each block is there only for someone whose role opens the page behind it.
+Everything comes from one call (`GET /dashboard`). Each block is there only for someone whose role opens the page behind it (a teacher sees their own classes' attendance and requests, and no fees, staff or school-wide figures), and only if the school's plan has it. The figures come from the same code as the pages behind them, so the dashboard and those pages always agree.
 
 ## Exams, class first
 
@@ -93,7 +94,7 @@ Everything comes from one call (`GET /dashboard`). Each block is there only for 
 ## Checklist
 
 - [x] **U1** Colour system from the reference; the two-level menu (main menu, an area's own menu sliding over it, back arrow); the ten areas; breadcrumbs and search from the same menu.
-- [ ] **U2** The dashboard: `GET /dashboard` with the day in numbers, what needs attention, the week's attendance, coming up and latest announcements, each by permission; the new dashboard page.
+- [x] **U2** The dashboard: `GET /dashboard` with the day in numbers, what needs attention, the week's attendance, coming up and latest announcements, each by permission; the new dashboard page.
 - [ ] **U3** Exams class first: the classes page, the class page with results, publishing, exam timetable, question papers, class timetable and class teacher; the exam list moves to **All exams**.
 - [ ] **U4** Teachers: Add a teacher straight from the menu, assigning classes from the teacher list, a teacher's week on their page.
 - [ ] **U5** Students: the student list's top strip (on the roll, new this month, by class) and actions in reach.
