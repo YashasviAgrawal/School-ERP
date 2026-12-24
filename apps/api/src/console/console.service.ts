@@ -17,6 +17,7 @@ import {
   type SchoolAddress,
   type SchoolAdmin,
   type SchoolCounts,
+  type SchoolFees,
   type SchoolPerson,
   type SchoolStatus,
   type SupportView,
@@ -175,9 +176,10 @@ export class ConsoleService {
   }
 
   async overview(): Promise<PlatformOverview> {
-    const schools = await this.list();
+    const [schools, fees] = await Promise.all([this.list(), this.fees()]);
     const byStatus = { trial: 0, active: 0, suspended: 0, archived: 0 } as Record<SchoolStatus, number>;
-    const totals = { schools: schools.length, byStatus, staff: 0, students: 0, parents: 0, activeLast7Days: 0 };
+    const feeTotals = { thisMonth: 0, lastMonth: 0, receiptsThisMonth: 0, onlineThisMonth: 0, thisYear: 0, schoolsTakingFees: 0 };
+    const totals = { schools: schools.length, byStatus, staff: 0, students: 0, parents: 0, activeLast7Days: 0, fees: feeTotals };
     for (const s of schools) {
       byStatus[s.status] += 1;
       if (s.status === "archived") continue;
@@ -186,7 +188,62 @@ export class ConsoleService {
       totals.parents += s.counts.parents;
       totals.activeLast7Days += s.counts.activeLast7Days;
     }
-    return { totals, schools };
+    for (const f of fees) {
+      feeTotals.thisMonth += f.thisMonth;
+      feeTotals.lastMonth += f.lastMonth;
+      feeTotals.receiptsThisMonth += f.receiptsThisMonth;
+      feeTotals.onlineThisMonth += f.onlineThisMonth;
+      feeTotals.thisYear += f.thisYear;
+      if (f.thisYear > 0) feeTotals.schoolsTakingFees += 1;
+    }
+    return { totals, schools, fees: fees.filter((f) => f.thisYear > 0) };
+  }
+
+  /**
+   * Fees each school (not archived) has taken, from the report role: paid
+   * receipts only. Months run in the school's own time zone; the year is the
+   * school's current one. Most this year first.
+   */
+  async fees(): Promise<SchoolFees[]> {
+    const rows = await this.report.query<{
+      school_id: string;
+      this_month: string;
+      last_month: string;
+      receipts_this_month: number;
+      online_this_month: string;
+      this_year: string;
+      year_name: string | null;
+    }>(
+      `with t as (
+         select s.id as school_id, date_trunc('month', now() at time zone s.timezone)::date as m
+           from schools s
+          where s.status <> 'archived'
+       )
+       select r.school_id,
+              coalesce(sum(r.amount) filter (where r.paid_on >= t.m), 0)::bigint as this_month,
+              coalesce(sum(r.amount) filter (where r.paid_on >= (t.m - interval '1 month')::date and r.paid_on < t.m), 0)::bigint as last_month,
+              (count(*) filter (where r.paid_on >= t.m))::int as receipts_this_month,
+              coalesce(sum(r.amount) filter (where r.paid_on >= t.m and r.source = 'online'), 0)::bigint as online_this_month,
+              coalesce(sum(r.amount) filter (where se.status = 'current'), 0)::bigint as this_year,
+              max(se.name) filter (where se.status = 'current') as year_name
+         from fee_receipts r
+         join t on t.school_id = r.school_id
+         join academic_sessions se on se.school_id = r.school_id and se.id = r.session_id
+        where r.status = 'paid'
+        group by r.school_id`,
+      [],
+    );
+    return rows
+      .map((r) => ({
+        schoolId: r.school_id,
+        thisMonth: Number(r.this_month),
+        lastMonth: Number(r.last_month),
+        receiptsThisMonth: r.receipts_this_month,
+        onlineThisMonth: Number(r.online_this_month),
+        thisYear: Number(r.this_year),
+        yearName: r.year_name,
+      }))
+      .sort((a, b) => b.thisYear - a.thisYear || b.thisMonth - a.thisMonth);
   }
 
   async find(id: string): Promise<SchoolRow> {

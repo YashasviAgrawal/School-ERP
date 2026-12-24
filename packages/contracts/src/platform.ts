@@ -336,6 +336,35 @@ export const SupportView = z.object({
 });
 export type SupportView = z.infer<typeof SupportView>;
 
+/**
+ * Fees a school has taken (whole rupees; cancelled receipts left out): at the
+ * counter and paid in the app. A month is a calendar month in the school's own
+ * time zone; the year is the school's current year.
+ */
+export const SchoolFees = z.object({
+  schoolId: z.uuid(),
+  thisMonth: z.number().int(),
+  lastMonth: z.number().int(),
+  receiptsThisMonth: z.number().int(),
+  /** paid by parents in the app this month */
+  onlineThisMonth: z.number().int(),
+  thisYear: z.number().int(),
+  /** "2026-27", the school's current year */
+  yearName: z.string().nullable(),
+});
+export type SchoolFees = z.infer<typeof SchoolFees>;
+
+export const FeeTotals = z.object({
+  thisMonth: z.number().int(),
+  lastMonth: z.number().int(),
+  receiptsThisMonth: z.number().int(),
+  onlineThisMonth: z.number().int(),
+  thisYear: z.number().int(),
+  /** schools (not archived) that took fees this year */
+  schoolsTakingFees: z.number().int(),
+});
+export type FeeTotals = z.infer<typeof FeeTotals>;
+
 export const PlatformOverview = z.object({
   totals: z.object({
     schools: z.number().int(),
@@ -344,8 +373,11 @@ export const PlatformOverview = z.object({
     students: z.number().int(),
     parents: z.number().int(),
     activeLast7Days: z.number().int(),
+    fees: FeeTotals,
   }),
   schools: z.array(PlatformSchool),
+  /** schools that took fees this year (not archived), most this year first */
+  fees: z.array(SchoolFees),
 });
 export type PlatformOverview = z.infer<typeof PlatformOverview>;
 

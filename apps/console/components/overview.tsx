@@ -1,9 +1,9 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Activity, ArrowRight, Building2, GraduationCap, Plus, Sparkles, UsersRound } from "lucide-react";
-import { SCHOOL_STATUS_LABEL, type PlatformOverview, type PlatformSchool, type SchoolStatus } from "@erp/contracts";
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, PageHeader, Skeleton, StatCard, brandStyle, cn } from "@erp/ui";
+import { Activity, ArrowRight, Building2, GraduationCap, IndianRupee, Plus, Sparkles, UsersRound } from "lucide-react";
+import { SCHOOL_STATUS_LABEL, rupees, type FeeTotals, type PlatformOverview, type PlatformSchool, type SchoolFees, type SchoolStatus } from "@erp/contracts";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, PageHeader, Skeleton, StatCard, brandStyle, cn } from "@erp/ui";
 import { SchoolMark } from "@erp/ui/shell";
 import { greeting, timeAgo } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -84,6 +84,8 @@ export function Overview() {
             />
           </div>
 
+          <FeesCard totals={data.totals.fees} fees={data.fees} schools={data.schools} />
+
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <Card>
               <CardHeader className="flex-row items-center justify-between space-y-0">
@@ -129,6 +131,94 @@ export function Overview() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** What the schools have taken in fees: at the counter and in the app, cancelled receipts left out. */
+function FeesCard({ totals, fees, schools }: { totals: FeeTotals; fees: SchoolFees[]; schools: PlatformSchool[] }) {
+  const byId = new Map(schools.map((s) => [s.id, s]));
+  const online = totals.thisMonth ? Math.round((totals.onlineThisMonth / totals.thisMonth) * 100) : 0;
+  const change = totals.lastMonth ? Math.round(((totals.thisMonth - totals.lastMonth) / totals.lastMonth) * 100) : null;
+  return (
+    <Card>
+      <CardHeader className="block">
+        <CardTitle className="flex items-center gap-2">
+          <IndianRupee className="size-4 text-primary-ink" /> Fees collected
+        </CardTitle>
+        <CardDescription className="mt-1">
+          At the counter and in the app, cancelled receipts left out. A month is each school&apos;s own calendar month; the year is its current year.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="pt-0">
+        {totals.schoolsTakingFees === 0 ? (
+          <p className="rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground">No school has taken fees on the platform this year yet.</p>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Figure label="This month" value={rupees(totals.thisMonth)}>
+                {totals.receiptsThisMonth} {totals.receiptsThisMonth === 1 ? "receipt" : "receipts"} · last month {rupees(totals.lastMonth)}
+                {change !== null && change !== 0 && (
+                  <span className={cn("ml-1 font-medium", change > 0 ? "text-success" : "text-destructive")}>
+                    ({change > 0 ? "+" : ""}
+                    {change}%)
+                  </span>
+                )}
+              </Figure>
+              <Figure label="Paid in the app this month" value={rupees(totals.onlineThisMonth)}>
+                {totals.thisMonth ? `${online}% of this month` : "Nothing yet this month"}
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${online}%` }} />
+                </div>
+              </Figure>
+              <Figure label="This school year" value={rupees(totals.thisYear)}>
+                {totals.schoolsTakingFees} {totals.schoolsTakingFees === 1 ? "school" : "schools"} taking fees
+              </Figure>
+            </div>
+            <ul className="mt-4 divide-y">
+              {fees.slice(0, 8).map((f) => {
+                const s = byId.get(f.schoolId);
+                if (!s) return null;
+                const share = f.thisMonth ? Math.round((f.onlineThisMonth / f.thisMonth) * 100) : 0;
+                return (
+                  <li key={f.schoolId}>
+                    <Link
+                      href={`/schools/${s.id}`}
+                      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-1.5 py-2.5 transition hover:bg-muted"
+                    >
+                      <span style={brandStyle(s.brand.color)}>
+                        <SchoolMark name={s.name} logoUrl={s.brand.logoUrl} className="size-9" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">{s.name}</div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {rupees(f.thisMonth)} this month
+                          {f.thisMonth > 0 && ` · ${f.receiptsThisMonth} ${f.receiptsThisMonth === 1 ? "receipt" : "receipts"} · ${share}% in the app`}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-semibold tabular-nums">{rupees(f.thisYear)}</div>
+                        <div className="text-xs text-muted-foreground">{f.yearName ?? "this year"}</div>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            {fees.length > 8 && <p className="mt-2 text-xs text-muted-foreground">And {fees.length - 8} more schools.</p>}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Figure({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-muted/50 p-4">
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      <div className="mt-1 text-xs text-muted-foreground">{children}</div>
     </div>
   );
 }

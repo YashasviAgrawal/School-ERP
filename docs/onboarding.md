@@ -217,6 +217,8 @@ Start every call with: which school, who (name and role), and what they see on t
 
 ### Looking at a school from the console
 
+The console's **Overview** shows every school at a glance: schools by status, students, staff and parents, who used the panel or the app in the last 7 days, and **Fees collected** (this month and last, the share paid in the app, this school year, and each school that took fees, most first). A school that has taken no fees this year isn't on that list: if it should be, its fee plans may not be published (its checklist says).
+
 Use **Support view** to see what the school sees: how many people it has by audience, its roles, recent changes and sign-ins. It is read-only. Opening it asks for a reason; the school sees every visit, with the reason, in **Settings > Audit log > Platform visits**, and the console lists them under **Visits**. Never ask a user for their password or a code.
 
 ### When it's a bug

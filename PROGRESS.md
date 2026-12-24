@@ -39,6 +39,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 | X | Excel on the Parents and Parent requests lists | ✅ | `GET /parents/export` and `GET /requests/export` with the lists' own filters; **Excel** on both pages; pages' headings show the new menu groups |
 | X | Attendance and marks entry work offline (app) | ✅ | Registers, period rolls and mark sheets open from a copy on the phone and save to an outbox with no signal; sent in order when back online; teachers can open the app offline; refused saves kept with the school's reason |
 | X | Excel on the certificate register, notices, the diary and the academic calendar | ✅ | Every list in the admin panel now downloads as Excel with its filters, and each download is in the audit log |
+| C2 | Console: fees collected across schools | ✅ | The console's **Overview** shows **Fees collected**: this month (with last month and the change), paid in the app, this school year, and each school that took fees, most first. Months run in each school's time zone; cancelled receipts and archived schools are left out. `GET /platform/overview` carries `fees` and `totals.fees` |
 | C1 | Console: how to reach the school | ✅ | The school's console page shows **Reaching the school**: the office phone, email and website the school keeps in its profile, with its address (tap to call, write or open the site). The console's school views carry `contact` |
 | U6 | Every page checked at desktop and phone | ✅ | All 45 menu pages at 1440 px and on a phone, every dialog on a phone, the main areas in dark mode. Fixed: the Add staff dialog ran past a phone's edge (and the cause in every dialog and fieldset), Bell timings and Holidays were both titled "Timetable", a duplicate **Set by teachers** menu entry, a sideways scroll on Syllabus, old **Classes & sections** wording |
 | U5 | Students: the top strip and class chips | ✅ | **On the roll**, **New this month** (a tap lists just them) and **Do it now** above the list, and a chip per class with its count. `GET /students?admittedFrom=` |
@@ -55,6 +56,13 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 ## Change log
 
 _Newest first. Each entry: date · module · what changed._
+
+### 2026-12-24 · Console: fees collected across schools (C2)
+
+- **Why:** the platform team had people counts for every school but no sight of the fees going through the platform: which schools are taking fees, how much this month, how much in the app.
+- **API:** `GET /platform/overview` carries `fees`, one row per school (not archived) that took fees this year, most first: this month, last month, receipts this month, paid in the app this month, this year and the year's name; and `totals.fees` with the same added up and how many schools are taking fees. From the read-only report role; paid receipts only. A month is a calendar month in the school's own time zone (`date_trunc` on `now() at time zone` the school's); the year is the school's current year.
+- **Console:** **Fees collected** on the **Overview**, between the counts and **Schools by size**: **This month** (receipts, last month and the change), **Paid in the app this month** (its share, with a bar), **This school year** (schools taking fees), then each school's line (this month, receipts, the share in the app, this year) opening its page. With no fees anywhere: "No school has taken fees on the platform this year yet."
+- **Checked:** API test (this month, last month, online, a cancelled receipt and a closed year's receipt left out, the year's name, a school with no fees not listed, an archived school leaving the totals); browser check at 1440 px, on a phone and in dark mode, 25 checks against sums worked out separately in SQL (₹1,11,700 this month from 10 receipts, ₹31,400 in the app, ₹15,22,020 this year), the line opening the school, nothing past the edge, no console errors.
 
 ### 2026-12-24 · Console: how to reach the school (C1)
 
@@ -826,7 +834,6 @@ _Newest first. Each entry: date · module · what changed._
 - Parents of a student who has left lose access at once; a grace period (as the first build had) can be added if schools ask.
 - A parent who also uses another school can't have their number changed by one school (it is the same account at both); support changes it today. A platform-wide change, confirmed by the parent, could come later.
 - The console's time zone stays Asia/Kolkata in the wizard; the API takes another when a school outside India comes. The current year is worked out in the school's own time zone.
-- The console's all-schools overview doesn't show fee totals yet; a school's onboarding checklist shows whether its fees are published.
 - The sign-in code goes by SMS only: staff with no mobile number sign in with the password alone (the Team access card lists them), and a school turning the code on doesn't sign out anyone already signed in; they get it at their next sign-in.
 - Signing out when idle is timed in the browser: the server sees the panel renew its sign-in, not whether someone is at the keyboard. Closing every tab and coming back later is caught on the next load; a browser with its storage blocked keeps a clock per tab.
 - The app lock's fingerprint and face unlock use the phone's own sensor (expo-local-authentication) and have been exercised in tests with a stand-in, not on a real phone: the web build has no sensor, so it offers the PIN only.

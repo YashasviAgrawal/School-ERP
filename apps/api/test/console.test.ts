@@ -324,6 +324,68 @@ describe("console: plans, reports and support", () => {
     expect(o.body.totals.schools).toBeGreaterThanOrEqual(2);
   });
 
+  it("adds up the fees each school has taken: this month, last month, online and this year", async () => {
+    // the school's own calendar: months run in its time zone (India here)
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const monthStart = `${today.slice(0, 8)}01`;
+    const d = new Date(`${monthStart}T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - 1);
+    const lastMonth = d.toISOString().slice(0, 10);
+    const day = (s: string) => new Date(`${s}T00:00:00Z`);
+    await w.db.school(w.A.id, async (tx) => {
+      const current = await tx.academicSession.create({
+        data: { schoolId: w.A.id, name: `F-${w.tag}`, startsOn: day("2026-04-01"), endsOn: day("2027-03-31"), status: "current" },
+      });
+      const closed = await tx.academicSession.create({
+        data: { schoolId: w.A.id, name: `F0-${w.tag}`, startsOn: day("2025-04-01"), endsOn: day("2026-03-31"), status: "closed" },
+      });
+      const student = await tx.student.create({ data: { schoolId: w.A.id, admissionNo: `F-${w.tag}`, name: "Fee Payer" } });
+      const receipt = (n: number, amount: number, paidOn: string, extra: object = {}) => ({
+        schoolId: w.A.id,
+        sessionId: current.id,
+        studentId: student.id,
+        number: `F/${w.tag}/${n}`,
+        amount,
+        mode: "cash" as const,
+        paidOn: day(paidOn),
+        collectedByName: "Office",
+        ...extra,
+      });
+      await tx.feeReceipt.createMany({
+        data: [
+          receipt(1, 12000, today),
+          receipt(2, 5000, monthStart, { source: "online", mode: "upi" }),
+          receipt(3, 9999, today, { status: "cancelled", cancelledAt: new Date(), cancelledByName: "Office", cancelReason: "Wrong amount" }), // never counted
+          receipt(4, 7000, lastMonth),
+          receipt(5, 3000, "2026-03-15", { sessionId: closed.id }), // last year's: not this year
+        ],
+      });
+    });
+    const o = await api.get("/api/v2/platform/overview").set(bearer(support));
+    expect(o.status).toBe(200);
+    const a = o.body.fees.find((f: { schoolId: string }) => f.schoolId === w.A.id);
+    expect(a).toEqual({
+      schoolId: w.A.id,
+      thisMonth: 17000,
+      lastMonth: 7000,
+      receiptsThisMonth: 2,
+      onlineThisMonth: 5000,
+      thisYear: 24000,
+      yearName: `F-${w.tag}`,
+    });
+    // a school that took nothing isn't listed; the totals include school A's
+    expect(o.body.fees.find((f: { schoolId: string }) => f.schoolId === w.B.id)).toBeUndefined();
+    expect(o.body.totals.fees.thisMonth).toBeGreaterThanOrEqual(17000);
+    expect(o.body.totals.fees.schoolsTakingFees).toBeGreaterThanOrEqual(1);
+
+    // an archived school's fees leave the overview
+    await w.db.platform((tx) => tx.school.update({ where: { id: w.A.id }, data: { status: "archived" } }));
+    const after = await api.get("/api/v2/platform/overview").set(bearer(support));
+    expect(after.body.fees.find((f: { schoolId: string }) => f.schoolId === w.A.id)).toBeUndefined();
+    expect(after.body.totals.fees.thisMonth).toBe(o.body.totals.fees.thisMonth - 17000);
+    await w.db.platform((tx) => tx.school.update({ where: { id: w.A.id }, data: { status: "active" } }));
+  });
+
   it("shows support a read-only view of a school, with the visit logged", async () => {
     const res = await api.get(`/api/v2/platform/schools/${w.A.id}/support`).set(bearer(support)).set(reason("Checking a problem the school reported"));
     expect(res.status).toBe(200);
