@@ -677,3 +677,35 @@ describe("removing an exam", () => {
       expect((await api.get(path).set(auth(adminB))).body.error?.code, path).toBe("MODULE_DISABLED");
   });
 });
+
+describe("exams by class", () => {
+  it("shows every class to the exam office, with each exam's papers, sheets and results", async () => {
+    const r = await api.get("/api/v2/exams/classes").set(auth(admin));
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.canManage).toBe(true);
+    expect(r.body.classes.map((k: { name: string }) => k.name)).toEqual(["Class 6", "Class 7"]);
+    expect(r.body.exams.map((e: { id: string }) => e.id).sort()).toEqual([exams.ut, exams.hy].sort());
+    const six = r.body.classes[0];
+    expect(six.students).toBe(3);
+    expect(six.sections.map((s: { label: string }) => s.label)).toEqual(["6 A", "6 B"]);
+    expect(six.sections[0].classTeacher).toMatchObject({ name: "Teacher B" });
+    expect(six.sections[1].classTeacher).toBeNull();
+    const hy = six.exams.find((e: { id: string }) => e.id === exams.hy);
+    expect(hy.released).toBe(true);
+    expect(hy.papers).toBeGreaterThan(0);
+    expect(hy.from <= hy.to).toBe(true);
+    expect(hy.counts.total).toBeGreaterThan(0);
+  });
+
+  it("shows a teacher only the sections they teach; families and other schools get none of it", async () => {
+    const r = await api.get("/api/v2/exams/classes").set(auth(teacherB));
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.canManage).toBe(false);
+    expect(r.body.classes.map((k: { name: string }) => k.name)).toEqual(["Class 6"]);
+    expect(r.body.classes[0].sections.map((s: { label: string }) => s.label)).toEqual(["6 A", "6 B"]);
+    expect((await api.get("/api/v2/exams/classes").set(auth(parent))).status).toBe(403);
+    expect((await api.get("/api/v2/exams/classes").set(auth(student))).status).toBe(403);
+    expect((await api.get("/api/v2/exams/classes").set(auth(adminB))).body.error?.code).toBe("MODULE_DISABLED");
+    expect((await api.get("/api/v2/exams/classes")).status).toBe(401);
+  });
+});

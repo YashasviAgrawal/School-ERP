@@ -29,6 +29,8 @@ describe("shell navigation", () => {
       { label: "Edit Profile", href: "/students/0b4c5e1a-6c1d-4a0e-9a35-0f6a1c2b3d4e/edit-profile" },
     ]);
     expect(breadcrumbs(nav, "/schools")).toEqual([{ label: "Schools", href: "/schools" }]);
+    // a grouping segment before an id has no page of its own: left out, as is the id
+    expect(breadcrumbs(nav, "/students/classes/0b4c5e1a-6c1d-4a0e-9a35-0f6a1c2b3d4e")).toEqual([{ label: "People" }, { label: "Students", href: "/students" }]);
   });
 
   it("hides items the person can't use and groups left empty", () => {

@@ -8,6 +8,7 @@ import {
   ClipboardPen,
   FileBadge,
   FileBarChart2,
+  LayoutGrid,
   FileChartColumn,
   FileQuestion,
   FileSpreadsheet,
@@ -103,7 +104,8 @@ export const ADMIN_AREAS: NavArea[] = [
     icon: FileBarChart2,
     description: "Exams, marks, results, report cards and question papers.",
     items: [
-      item("All exams", "/exams", FileBarChart2, EXAMS, "exams"),
+      item("Exams by class", "/exams", LayoutGrid, EXAMS, "exams"),
+      item("All exams", "/exams/all", FileBarChart2, EXAMS, "exams"),
       item("Class tests", "/exams/tests", ClipboardPen, ["tests.manage", ...EXAMS], "exams"),
       item("Report cards", "/report-cards", ClipboardList, ["reportcards.view", "reportcards.publish"], "report_cards"),
       item("Question papers", "/papers", FileQuestion, "papers.manage", "papers"),

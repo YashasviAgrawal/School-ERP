@@ -226,7 +226,7 @@ function ExamRow({ e, today }: { e: ExamSummary; today: string }) {
 
 /* ------------------------------------------------------------ my sheets */
 
-function MyWork({ mine, error, reload }: { mine: MySheets | undefined; error: unknown; reload: () => void }) {
+export function MyWork({ mine, error, reload }: { mine: MySheets | undefined; error: unknown; reload: () => void }) {
   if (error && !mine) return <ErrorState error={error} onRetry={reload} />;
   if (!mine)
     return (

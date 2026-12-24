@@ -229,7 +229,7 @@ function Timetables() {
 
 /* ------------------------------------------------------------------ grid */
 
-function Grid({ data, manage, onEdit }: { data: SectionTimetable; manage: boolean; onEdit: (day: number, row: BellRow) => void }) {
+export function Grid({ data, manage, onEdit }: { data: SectionTimetable; manage: boolean; onEdit: (day: number, row: BellRow) => void }) {
   const today = dayOfWeek(indiaDay(new Date()));
   const slots = React.useMemo(() => new Map(data.slots.map((s) => [key(s.day, s.periodNo), s])), [data.slots]);
   const cols = data.days;
@@ -288,7 +288,7 @@ function Grid({ data, manage, onEdit }: { data: SectionTimetable; manage: boolea
 }
 
 /** On a phone: one day at a time, today first, every period full width. */
-function DayView({ data, manage, onEdit }: { data: SectionTimetable; manage: boolean; onEdit: (day: number, row: BellRow) => void }) {
+export function DayView({ data, manage, onEdit }: { data: SectionTimetable; manage: boolean; onEdit: (day: number, row: BellRow) => void }) {
   const today = dayOfWeek(indiaDay(new Date()));
   const [picked, setPicked] = React.useState(today);
   const day = data.days.includes(picked) ? picked : data.days[0]!;

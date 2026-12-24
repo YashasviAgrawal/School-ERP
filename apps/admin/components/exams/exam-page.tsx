@@ -88,8 +88,8 @@ function Exam({ id }: { id: string }) {
   };
 
   const back = (
-    <Link href="/exams" className="inline-flex items-center gap-1 hover:underline">
-      <ChevronLeft className="size-3.5" /> Exams &amp; marks
+    <Link href="/exams/all" className="inline-flex items-center gap-1 hover:underline">
+      <ChevronLeft className="size-3.5" /> All exams
     </Link>
   );
 
@@ -377,7 +377,7 @@ function ClassPicker({ classes, chosen, onChoose }: { classes: ExamClass[]; chos
 
 /* ----------------------------------------------------------- date sheet */
 
-function DateSheet({ k, canManage, onEdit }: { k: ExamClass; canManage: boolean; onEdit: () => void }) {
+export function DateSheet({ k, canManage, onEdit }: { k: ExamClass; canManage: boolean; onEdit: () => void }) {
   if (!k.papers.length)
     return (
       <Card>
@@ -475,7 +475,7 @@ function PaperLine({ p }: { p: PaperView }) {
 
 /* ---------------------------------------------------------- mark sheets */
 
-function SheetsGrid({ k, today, onEdit }: { k: ExamClass; today: string; onEdit?: () => void }) {
+export function SheetsGrid({ k, today, onEdit }: { k: ExamClass; today: string; onEdit?: () => void }) {
   if (!k.papers.length)
     return (
       <Card>

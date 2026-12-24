@@ -304,6 +304,38 @@ export type ExamSummary = z.infer<typeof ExamSummary>;
 export const ExamDetail = ExamSummary.extend({ classes: z.array(ExamClass), canManage: z.boolean(), canPublish: z.boolean() });
 export type ExamDetail = z.infer<typeof ExamDetail>;
 
+/** One exam as one class sees it: its papers' dates, how far the marks are, whether results are out. */
+export const ClassExam = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  from: IsoDate.nullable(),
+  to: IsoDate.nullable(),
+  papers: z.number().int(),
+  counts: SheetCounts,
+  released: z.boolean(),
+});
+export type ClassExam = z.infer<typeof ClassExam>;
+
+/** Exams, class first (docs/simple-panel.md): each class with its sections, students and every exam of the year. */
+export const ExamClassesView = z.object({
+  today: IsoDate,
+  session: z.object({ id: z.uuid(), name: z.string() }),
+  /** the year's exams in date order (exams with no papers yet last) */
+  exams: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  classes: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      students: z.number().int(),
+      sections: z.array(z.object({ id: z.uuid(), label: z.string(), classTeacher: z.object({ membershipId: z.uuid(), name: z.string() }).nullable() })),
+      exams: z.array(ClassExam),
+    }),
+  ),
+  canManage: z.boolean(),
+  canPublish: z.boolean(),
+});
+export type ExamClassesView = z.infer<typeof ExamClassesView>;
+
 // ---------------------------------------------------------------------------
 // Mark sheets
 // ---------------------------------------------------------------------------

@@ -48,13 +48,16 @@ export function breadcrumbs(nav: NavGroup[], pathname: string): { label: string;
   if (hit.group.label && hit.group.label !== hit.item.label) crumbs.push({ label: hit.group.label });
   crumbs.push({ label: hit.item.label, href: hit.item.href });
   const rest = pathname.slice(hit.item.href.length).split("/").filter(Boolean);
+  const isId = (seg?: string) => !!seg && /^[0-9a-f-]{20,}$/i.test(seg);
   let href = hit.item.href;
-  for (const seg of rest) {
+  rest.forEach((seg, i) => {
     href += `/${seg}`;
-    // ids are not worth showing; the page names the record itself
-    if (/^[0-9a-f-]{20,}$/i.test(seg)) continue;
+    // ids are not worth showing; the page names the record itself. A segment
+    // just before an id (exams/classes/<id>) only groups records and has no
+    // page of its own, so it is left out too.
+    if (isId(seg) || isId(rest[i + 1])) return;
     crumbs.push({ label: titleCase(decodeURIComponent(seg)), href });
-  }
+  });
   return crumbs;
 }
 

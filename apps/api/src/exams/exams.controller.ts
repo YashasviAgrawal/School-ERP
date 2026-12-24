@@ -58,6 +58,13 @@ export class ExamsController {
     return this.exams.create(schoolCtx(who, req), body);
   }
 
+  /** Exams, class first: every class with its exams (before ":id", which would take "classes" for an id). */
+  @Permission("exams.manage", "marks.publish", "marks.verify")
+  @Get("classes")
+  classes(@Member() who: SchoolAccess, @Req() req: Request) {
+    return this.exams.classes(schoolCtx(who, req));
+  }
+
   @Permission("exams.manage", "marks.publish", "marks.verify")
   @Get(":id")
   detail(@Member() who: SchoolAccess, @Req() req: Request, @Param("id") id: string) {

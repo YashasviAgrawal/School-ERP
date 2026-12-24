@@ -4,6 +4,7 @@ import {
   type DateSheetBody,
   type ExamBody,
   type ExamClass,
+  type ExamClassesView,
   type ExamDetail,
   type ExamSummary,
   type GradingScaleBody,
@@ -382,6 +383,93 @@ export class ExamsService {
       await tx.exam.delete({ where: { id: e.id } });
       await auditBy(tx, c, { action: "exam.delete", entity: "exam", entityId: e.id, subject: e.name });
       return { ok: true as const };
+    });
+  }
+
+  /**
+   * Exams, class first (docs/simple-panel.md): each class with its sections,
+   * class teachers and students, and every exam of the year as that class
+   * sees it (its papers' dates, the marks so far, results out or not). A
+   * teacher sees the sections they teach, as on an exam's own page.
+   */
+  classes(c: SchoolCtx): Promise<ExamClassesView> {
+    return this.run(c, async (tx) => {
+      const schoolId = c.who.schoolId;
+      const { session, today } = await this.clock(tx, schoolId);
+      await this.ensureSheets(tx, schoolId, { sessionId: session.id });
+      const all = this.seesAll(c);
+      const mine = all ? null : new Set((await this.teaching(tx, c, session.id)).map((t) => t.sectionId));
+      const [classes, exams, papers, sheets, releases] = await Promise.all([
+        tx.schoolClass.findMany({
+          where: { schoolId, sessionId: session.id },
+          orderBy: { position: "asc" },
+          select: { id: true, name: true, sections: { orderBy: { name: "asc" }, select: { id: true, name: true } } },
+        }),
+        tx.exam.findMany({
+          where: { schoolId, sessionId: session.id },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, name: true },
+        }),
+        tx.examPaper.findMany({ where: { schoolId, exam: { sessionId: session.id } }, select: { examId: true, classId: true, date: true } }),
+        tx.markSheet.findMany({
+          where: { schoolId, paper: { exam: { sessionId: session.id } } },
+          select: { status: true, sectionId: true, paper: { select: { examId: true, classId: true } } },
+        }),
+        tx.examRelease.findMany({ where: { schoolId, exam: { sessionId: session.id } }, select: { examId: true, classId: true } }),
+      ]);
+      const sectionIds = classes.flatMap((k) => k.sections.map((x) => x.id));
+      const [strength, leads] = await Promise.all([
+        this.strengths(tx, schoolId, session.id, sectionIds),
+        tx.teacherAssignment.findMany({
+          where: { schoolId, sectionId: { in: sectionIds }, kind: "class_teacher" },
+          select: { sectionId: true, membershipId: true, membership: { select: { user: { select: { name: true } } } } },
+        }),
+      ]);
+      const classTeacher = new Map(leads.map((r) => [r.sectionId, { membershipId: r.membershipId, name: r.membership.user.name }]));
+      const firstDay = (examId: string) =>
+        papers
+          .filter((p) => p.examId === examId)
+          .map((p) => isoDay(p.date)!)
+          .sort()[0] ?? "9999";
+      const ordered = [...exams].sort((a, b) => firstDay(a.id).localeCompare(firstDay(b.id)));
+
+      const out: ExamClassesView["classes"] = [];
+      for (const k of classes) {
+        const sections = k.sections.filter((x) => !mine || mine.has(x.id));
+        if (!sections.length) continue;
+        const shown = new Set(sections.map((x) => x.id));
+        out.push({
+          id: k.id,
+          name: k.name,
+          students: sections.reduce((n, x) => n + (strength.get(x.id) ?? 0), 0),
+          sections: sections.map((x) => ({ id: x.id, label: sectionLabel(k.name, x.name), classTeacher: classTeacher.get(x.id) ?? null })),
+          exams: ordered.map((e) => {
+            const dates = papers
+              .filter((p) => p.examId === e.id && p.classId === k.id)
+              .map((p) => isoDay(p.date)!)
+              .sort();
+            const counts = emptyCounts();
+            for (const sh of sheets) if (sh.paper?.examId === e.id && sh.paper.classId === k.id && shown.has(sh.sectionId)) count(counts, sh.status);
+            return {
+              id: e.id,
+              name: e.name,
+              from: dates[0] ?? null,
+              to: dates[dates.length - 1] ?? null,
+              papers: dates.length,
+              counts,
+              released: releases.some((r) => r.examId === e.id && r.classId === k.id),
+            };
+          }),
+        });
+      }
+      return {
+        today,
+        session: { id: session.id, name: session.name },
+        exams: ordered.map((e) => ({ id: e.id, name: e.name })),
+        classes: out,
+        canManage: can(c.who, "exams.manage"),
+        canPublish: can(c.who, "marks.publish"),
+      };
     });
   }
 

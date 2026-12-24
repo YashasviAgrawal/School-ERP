@@ -1,12 +1,12 @@
 import { Suspense } from "react";
-import { ExamsPage } from "@/components/exams/exams-page";
+import { ExamClassesPage } from "@/components/exams/classes-page";
 
-export const metadata = { title: "All exams" };
+export const metadata = { title: "Exams" };
 
 export default function Exams() {
   return (
     <Suspense>
-      <ExamsPage />
+      <ExamClassesPage />
     </Suspense>
   );
 }
