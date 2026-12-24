@@ -10,6 +10,8 @@ import { BackButton, Button, Note, Screen } from "../../src/components/ui";
 import { useT } from "../../src/i18n";
 import { useWhen } from "../../src/i18n/time";
 import { api, errorMessage } from "../../src/lib/api";
+import { brand } from "../../src/lib/brand";
+import { useSession } from "../../src/lib/session";
 import { refreshUnread } from "../../src/lib/unread";
 import { font, useTheme } from "../../src/theme";
 
@@ -69,6 +71,9 @@ function Body({ n, onChange }: { n: MyNoticeDetail; onChange: (n: MyNoticeDetail
   const { c, radius } = useTheme();
   const t = useT();
   const when = useWhen();
+  // the common app carries every school's notices: each says which school it is from
+  const { me } = useSession();
+  const school = brand.schoolCode ? null : (me?.school.name ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [thanked, setThanked] = useState(false);
@@ -100,7 +105,7 @@ function Body({ n, onChange }: { n: MyNoticeDetail; onChange: (n: MyNoticeDetail
         </Text>
         <View style={{ gap: 4 }}>
           <Text style={[font.small, { color: c.mutedForeground }]}>
-            {[n.from ? t("notices.from", { who: n.from }) : null, when(n.sentAt)].filter(Boolean).join(" · ")}
+            {[school, n.from ? t("notices.from", { who: n.from }) : null, when(n.sentAt)].filter(Boolean).join(" · ")}
           </Text>
           {n.about ? <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("notices.for", { who: n.about })}</Text> : null}
         </View>

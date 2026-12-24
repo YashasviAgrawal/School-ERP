@@ -13,6 +13,13 @@ change, run `pnpm --filter @erp/api openapi` (it writes the spec only when
 nothing breaks) and add an entry here, newest first, saying which side it is
 for: **Admin panel**, **Console**, **Apps**, or **All**.
 
+## 2026-12-24 · Which school a push is from
+
+- **Apps:** every push's `data` carries `schoolId`, so a tap can open it in
+  that school (the app switches there first). On the common app (a phone
+  registered with no `brand`), a push's body starts with the school's name:
+  "St. Anthony's Public School · Please send…". No route changed.
+
 ## 2026-12-24 · Notices to chosen students
 
 - **Admin panel:** `GET /notices/students?q=` finds up to 20 students

@@ -4,11 +4,13 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
+import type { Me, MembershipOption } from "@erp/contracts";
 import { getLocale, useLocale } from "../i18n";
-import { api } from "./api";
+import { api, session } from "./api";
 import { brand } from "./brand";
 import { linkFor } from "./calendar";
 import { prefs } from "./prefs";
+import { placeFor, schoolOf } from "./push-target";
 import { refreshUnread } from "./unread";
 
 /**
@@ -59,6 +61,52 @@ export async function forgetPushDevice() {
   await prefs.set("pushToken", null);
 }
 
+/** The signed-in person once the session is back (a tap can open the app before it is), or null after a while. */
+function signedIn(waitMs = 15_000): Promise<Me | null> {
+  const now = session.getState();
+  if (now.status === "signed_in") return Promise.resolve(now.me);
+  if (now.status === "signed_out") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const done = (me: Me | null) => {
+      clearTimeout(timer);
+      stop();
+      resolve(me);
+    };
+    const stop = session.subscribe(() => {
+      const s = session.getState();
+      if (s.status === "signed_in") done(s.me);
+      else if (s.status === "signed_out") done(null);
+    });
+    const timer = setTimeout(() => done(null), waitMs);
+  });
+}
+
+/**
+ * Open what a tapped push points to. One from another school (the common app
+ * carries every school's) switches to the person's place there first; with
+ * no place there any more, the app stays where it is.
+ */
+export async function openPush(data: Record<string, unknown> | undefined): Promise<void> {
+  void refreshUnread();
+  const to = linkFor(data);
+  const school = schoolOf(data);
+  if (school) {
+    const me = await signedIn();
+    if (!me) return;
+    if (me.school.id !== school) {
+      try {
+        const places = await api.get<MembershipOption[]>("/auth/memberships", { query: { surface: "app" } });
+        const there = placeFor(places, school, me);
+        if (!there) return;
+        await session.switchTo(there);
+      } catch {
+        return;
+      }
+    }
+  }
+  if (to) router.push(to);
+}
+
 /**
  * Register this phone for the signed-in membership, and open what a tapped
  * push points to. Registering again when the person switches language tells
@@ -73,11 +121,7 @@ export function usePush(membershipId: string | null) {
 
   useEffect(() => {
     if (!supported) return;
-    const open = (data: Record<string, unknown> | undefined) => {
-      void refreshUnread();
-      const to = linkFor(data);
-      if (to) router.push(to);
-    };
+    const open = (data: Record<string, unknown> | undefined) => void openPush(data);
     // a tap that opened the app from closed
     void Notifications.getLastNotificationResponseAsync().then((r) => r && open(r.notification.request.content.data));
     const tapped = Notifications.addNotificationResponseReceivedListener((r) => open(r.notification.request.content.data));

@@ -255,7 +255,9 @@ describe("sending and reading", () => {
     expect(bad.status).toBe(422);
 
     await deliverAll();
-    expect(push.lastTo(token)).toMatchObject({ title: "Annual Day on 20 December", data: { noticeId } });
+    // on the common app (no school's own build), the push says which school it is from, and carries the school for the tap
+    expect(push.lastTo(token)).toMatchObject({ title: "Annual Day on 20 December", data: { noticeId, schoolId: w.A.id } });
+    expect(push.lastTo(token)!.body).toMatch(/^Test School A · Dear parents, Annual Day/);
     // the default rule: everyday notices go by app only, so no SMS for the mother
     expect(sms.lastTo(`+91${motherPhone}`)?.text ?? "").not.toContain("Notice from");
 
@@ -536,6 +538,17 @@ describe("phones", () => {
     expect(moved.body.devices).toBe(1);
     const row = await w.db.platform((tx) => tx.pushDevice.findUniqueOrThrow({ where: { token } }));
     expect(row).toMatchObject({ locale: "hi", brandSchoolId: w.A.id });
+
+    // a school's own app is that school: its pushes carry no tag
+    const own = await api
+      .post("/api/v2/notices")
+      .set(auth(admin))
+      .send({ title: "Sports day", body: "On Friday.", audience: { to: ["parents"], studentIds: [aaravId] } });
+    await api.post(`/api/v2/notices/${own.body.id}/send`).set(auth(admin)).send({}).expect(200);
+    await deliverAll();
+    const mine = push.outbox.filter((m) => m.to === token && m.data?.noticeId === own.body.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ title: "Sports day", body: "On Friday.", data: { schoolId: w.A.id } });
 
     // only the owner can forget it
     await api.post("/api/v2/notifications/devices/forget").set(auth(parent)).send({ token }).expect(204);

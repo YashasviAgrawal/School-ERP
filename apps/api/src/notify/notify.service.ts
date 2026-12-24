@@ -123,18 +123,18 @@ export class NotifyService implements OnModuleInit {
       if (!rows.length) return null;
       const userIds = [...new Set(rows.map((r) => r.userId))];
       const [school, devices, prefs, users, smsUsed] = await Promise.all([
-        tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { notify: true, plan: { select: { limits: true } } } }),
+        tx.school.findUniqueOrThrow({ where: { id: schoolId }, select: { name: true, notify: true, plan: { select: { limits: true } } } }),
         tx.pushDevice.findMany({ where: { userId: { in: userIds }, disabledAt: null, OR: [{ brandSchoolId: null }, { brandSchoolId: schoolId }] } }),
         tx.notificationPref.findMany({ where: { schoolId, userId: { in: userIds } } }),
         tx.user.findMany({ where: { id: { in: userIds } }, select: { id: true, phone: true } }),
         tx.notificationDelivery.count({ where: { schoolId, channel: "sms", status: "sent", createdAt: { gte: monthStart() } } }),
       ]);
       const limit = (school.plan?.limits as { smsPerMonth?: number } | null)?.smsPerMonth ?? null;
-      return { rows, devices, prefs, users, smsUsed, limit, rules: notifySettings(school.notify)[job.kind] };
+      return { rows, devices, prefs, users, smsUsed, limit, schoolName: school.name, rules: notifySettings(school.notify)[job.kind] };
     });
     if (!plan) return { delivered: 0 };
 
-    const devicesOf = new Map<string, { token: string; locale: string }[]>();
+    const devicesOf = new Map<string, { token: string; locale: string; brandSchoolId: string | null }[]>();
     for (const d of plan.devices) devicesOf.set(d.userId, [...(devicesOf.get(d.userId) ?? []), d]);
     const muted = new Map(plan.prefs.map((p) => [p.userId, new Set(p.muted)]));
     const phoneOf = new Map(plan.users.map((u) => [u.id, u.phone]));
@@ -149,7 +149,7 @@ export class NotifyService implements OnModuleInit {
       else if (!n.urgent && muted.get(n.userId)?.has(n.category))
         out.push({ notificationId: n.id, channel: "push", status: "skipped", error: "Muted by them" });
       else
-        for (const { token: to, locale } of tokens) {
+        for (const { token: to, locale, brandSchoolId } of tokens) {
           // in the language that phone's app is in
           const said = sayItem(n, langOf(locale));
           pushes.push({
@@ -157,8 +157,10 @@ export class NotifyService implements OnModuleInit {
             msg: {
               to,
               title: said.title,
-              body: said.body,
-              data: { ...(n.data as Record<string, string>), notificationId: n.id },
+              // the common app carries every school's alerts, so each says which school it is from
+              body: brandSchoolId ? said.body : tagSchool(plan.schoolName, said.body),
+              // which school, so a tap opens it there (switching to it first if the app is in another school)
+              data: { ...(n.data as Record<string, string>), notificationId: n.id, schoolId },
               priority: n.urgent ? "high" : "default",
             },
           });
@@ -258,4 +260,9 @@ export class NotifyService implements OnModuleInit {
     this.log.log(`school ${schoolId}: ${plan.rows.length} messages, ${sent} deliveries sent, ${out.filter((d) => d.status === "failed").length} failed`);
     return { delivered: sent };
   }
+}
+
+/** "St. Anthony's Public School · Aarav was marked absent…": a common-app push, tagged with its school. */
+export function tagSchool(school: string, body: string): string {
+  return body ? `${school} · ${body}` : school;
 }
