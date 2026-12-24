@@ -71,7 +71,7 @@ function Board() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
+        eyebrow="Homework"
         title="Syllabus & pacing"
         description={
           teacherView
@@ -205,7 +205,7 @@ function Board() {
             <p className="text-sm text-muted-foreground">
               No syllabus yet in {bare.map((k) => k.name).join(", ")}.{" "}
               {data.canEdit && (
-                <button type="button" className="font-medium text-primary hover:underline" onClick={() => go({ show: "all" })}>
+                <button type="button" className="font-medium text-primary-ink hover:underline" onClick={() => go({ show: "all" })}>
                   Show every subject
                 </button>
               )}
@@ -243,7 +243,7 @@ function ClassCard({ k, today, canEdit, showUnplanned }: { k: Klass & { unplanne
                 <Link
                   key={s.subject.id}
                   href={`/syllabus/${k.id}/${s.subject.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2 py-0.5 font-medium text-foreground transition hover:border-primary/40 hover:text-primary"
+                  className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2 py-0.5 font-medium text-foreground transition hover:border-primary-ink/40 hover:text-primary-ink"
                 >
                   <SubjectDot name={s.subject.name} className="size-2" />
                   {s.subject.name}
@@ -273,7 +273,7 @@ function SubjectRow({ classId, s, today, canEdit }: { classId: string; s: Subjec
           <Badge tone="neutral">No syllabus yet</Badge>
         </div>
         {canEdit && (
-          <Link href={href} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+          <Link href={href} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline">
             <FilePlus2 className="size-4" /> Plan it
           </Link>
         )}
@@ -284,7 +284,7 @@ function SubjectRow({ classId, s, today, canEdit }: { classId: string; s: Subjec
       <Link href={href} className="group min-w-0">
         <div className="flex items-center gap-2.5">
           <SubjectDot name={s.subject.name} />
-          <span className="font-medium group-hover:text-primary">{s.subject.name}</span>
+          <span className="font-medium group-hover:text-primary-ink">{s.subject.name}</span>
           <ArrowRight className="size-3.5 -translate-x-1 text-muted-foreground opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
         </div>
         <p className="mt-1 line-clamp-2 pl-5 text-xs text-muted-foreground">

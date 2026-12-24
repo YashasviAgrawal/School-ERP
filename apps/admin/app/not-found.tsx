@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <main className="bg-canvas flex min-h-dvh items-center justify-center p-6">
       <div className="max-w-sm text-center">
-        <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
           <Compass className="size-6" />
         </div>
         <h1 className="text-xl font-semibold tracking-tight">This page doesn&apos;t exist</h1>

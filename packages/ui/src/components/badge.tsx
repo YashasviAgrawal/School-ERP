@@ -8,7 +8,7 @@ export const badgeVariants = cva(
     variants: {
       tone: {
         neutral: "bg-muted text-muted-foreground",
-        primary: "bg-primary/10 text-primary",
+        primary: "bg-primary/25 text-primary-ink",
         success: "bg-success-soft text-success",
         danger: "bg-danger-soft text-danger",
         warning: "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_75%,black)] dark:text-warning",

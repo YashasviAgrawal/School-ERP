@@ -3,11 +3,11 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, Check, CloudOff, RotateCw } from "lucide-react";
 import type { MembershipOption, SignInResult } from "@erp/contracts";
-import { Button, Popover, PopoverContent, PopoverTrigger, Skeleton, brandRootCss, toast } from "@erp/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger, Skeleton, toast } from "@erp/ui";
 import { AppShell, IdleSignOut, LogoMark, SchoolMark } from "@erp/ui/shell";
 import { api, errorMessage } from "@/lib/api";
 import { useRequireSession, useSession } from "@/lib/session";
-import { ADMIN_NAV } from "@/lib/nav";
+import { ADMIN_AREAS } from "@/lib/nav";
 import { recordSearch } from "@/lib/search";
 import { RoleBadge } from "./bits";
 import { ChooseOwnPassword } from "./account/choose-password";
@@ -27,25 +27,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   if (s.state.status === "offline") return <Offline />;
   if (s.state.status !== "signed_in") return <ShellSkeleton />;
   const me = s.state.me;
-  const css = brandRootCss(me.school.color);
-  if (me.user.mustChangePassword)
-    return (
-      <>
-        {css && <style>{css}</style>}
-        <ChooseOwnPassword />
-      </>
-    );
+  if (me.user.mustChangePassword) return <ChooseOwnPassword />;
 
   return (
     <>
-      {/* dialogs and menus render outside the shell, so the school colour goes on :root as well */}
-      {css && <style>{css}</style>}
       {/* the school chooses how long (Team access); the sign-in page then says why */}
       <IdleSignOut app="admin" minutes={me.idleMinutes} onIdle={() => s.signOut({ why: "idle" })} />
       <AppShell
         brand={
           <div className="flex items-center gap-3">
-            <SchoolMark name={me.school.name} logoUrl={me.school.logoUrl} />
+            <SchoolMark name={me.school.name} logoUrl={me.school.logoUrl} color={me.school.color} />
             <div className="min-w-0 leading-tight">
               <div className="truncate text-sm font-semibold" title={me.school.name}>
                 {me.school.name}
@@ -54,8 +45,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         }
-        brandColor={me.school.color}
-        nav={ADMIN_NAV}
+        areas={ADMIN_AREAS}
         grants={Object.keys(me.permissions)}
         modules={me.modules}
         user={{ name: me.user.name, email: me.user.email ?? me.user.phone, roleLabel: me.role.name }}
@@ -141,7 +131,7 @@ function SchoolSwitcher() {
                     <div className="truncate text-sm font-medium">{o.school.name}</div>
                     <RoleBadge name={o.role.name} color={o.role.color} className="mt-0.5" />
                   </div>
-                  {o.current ? <Check className="size-4 text-primary" /> : busy === o.membershipId ? <RotateCw className="size-4 animate-spin text-muted-foreground" /> : null}
+                  {o.current ? <Check className="size-4 text-primary-ink" /> : busy === o.membershipId ? <RotateCw className="size-4 animate-spin text-muted-foreground" /> : null}
                 </button>
               </li>
             ))}
@@ -155,7 +145,7 @@ function SchoolSwitcher() {
 function ShellSkeleton() {
   return (
     <div className="min-h-dvh bg-background" aria-busy="true" aria-label="Loading">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r bg-sidebar p-5 lg:block">
+      <aside className="fixed inset-y-3 left-3 hidden w-[17.5rem] rounded-3xl border border-border/70 bg-sidebar p-5 shadow-soft lg:block">
         <div className="flex items-center gap-3">
           <Skeleton className="size-9 rounded-xl" />
           <div className="flex-1 space-y-1.5">
@@ -163,14 +153,17 @@ function ShellSkeleton() {
             <Skeleton className="h-3 w-20" />
           </div>
         </div>
-        <div className="mt-8 space-y-2.5">
-          {Array.from({ length: 9 }, (_, i) => (
-            <Skeleton key={i} className="h-8" style={{ width: `${70 + ((i * 37) % 30)}%` }} />
+        <div className="mt-7 space-y-2">
+          {Array.from({ length: 10 }, (_, i) => (
+            <div key={i} className="flex h-[52px] items-center gap-3 px-0.5">
+              <Skeleton className="size-9 rounded-xl" />
+              <Skeleton className="h-3.5" style={{ width: `${40 + ((i * 37) % 35)}%` }} />
+            </div>
           ))}
         </div>
       </aside>
-      <div className="lg:pl-64">
-        <div className="flex h-16 items-center justify-between border-b px-6">
+      <div className="lg:pl-[19.25rem]">
+        <div className="flex h-16 items-center justify-between px-6 lg:px-8">
           <Skeleton className="h-4 w-40" />
           <Skeleton className="size-8 rounded-full" />
         </div>

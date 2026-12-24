@@ -30,8 +30,8 @@ export function RoadmapGrid({ items, renderLink }: { items: RoadmapItem[]; rende
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {items.map((item) => {
         const body = (
-          <div className="group flex h-full items-start gap-3 rounded-xl border bg-card p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lifted">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <div className="group flex h-full items-start gap-3 rounded-xl border bg-card p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/30 hover:shadow-lifted">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
               <item.icon className="size-[18px]" />
             </div>
             <div className="min-w-0 flex-1">

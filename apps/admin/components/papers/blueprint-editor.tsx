@@ -230,7 +230,7 @@ export function BlueprintEditor({
                   key={p.label}
                   type="button"
                   onClick={() => set({ sections: p.sections.map((s) => ({ ...s })), minutes: String(p.minutes), name: f.name || p.name })}
-                  className="rounded-full border bg-card px-3 py-1 text-xs font-medium shadow-soft transition hover:border-primary/40 hover:text-primary"
+                  className="rounded-full border bg-card px-3 py-1 text-xs font-medium shadow-soft transition hover:border-primary-ink/40 hover:text-primary-ink"
                 >
                   {p.label}
                 </button>
@@ -405,7 +405,7 @@ export function BlueprintEditor({
                         onClick={() => set({ chapterIds: on ? f.chapterIds.filter((x) => x !== ch.id) : [...f.chapterIds, ch.id] })}
                         className={cn(
                           "rounded-full border px-2.5 py-1 text-xs font-medium transition",
-                          on ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+                          on ? "border-primary-ink bg-primary/10 text-primary-ink" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
                         )}
                       >
                         {i + 1}. {ch.name}
@@ -416,7 +416,7 @@ export function BlueprintEditor({
               )}
               {!f.every && chapters.length > 0 && (
                 <div className="mt-1.5 flex gap-3 text-xs">
-                  <button type="button" className="text-primary hover:underline" onClick={() => set({ chapterIds: chapters.map((c) => c.id) })}>
+                  <button type="button" className="text-primary-ink hover:underline" onClick={() => set({ chapterIds: chapters.map((c) => c.id) })}>
                     Pick all
                   </button>
                   <button type="button" className="text-muted-foreground hover:underline" onClick={() => set({ chapterIds: [] })}>
@@ -442,7 +442,7 @@ export function BlueprintEditor({
                       className={cn(
                         "rounded-md px-2 py-0.5 text-xs font-medium transition",
                         DIFFICULTIES.every((d) => f.mix[d] === m.mix[d])
-                          ? "bg-primary/10 text-primary"
+                          ? "bg-primary/10 text-primary-ink"
                           : "text-muted-foreground hover:bg-muted hover:text-foreground",
                       )}
                     >

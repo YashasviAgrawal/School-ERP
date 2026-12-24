@@ -549,7 +549,7 @@ function Timeline({ fees }: { fees: StudentFees }) {
           <span
             className={cn(
               "z-10 flex size-7 shrink-0 items-center justify-center rounded-full",
-              it.kind === "note" ? "bg-primary/10 text-primary" : "bg-warning-soft text-warning",
+              it.kind === "note" ? "bg-primary/10 text-primary-ink" : "bg-warning-soft text-warning",
             )}
           >
             {it.kind === "note" ? <MessageSquareText className="size-3.5" /> : <BellRing className="size-3.5" />}
@@ -562,7 +562,7 @@ function Timeline({ fees }: { fees: StudentFees }) {
                 <p className="text-xs text-muted-foreground">
                   {it.f.byName}, {ago(it.f.createdAt)}
                   {it.f.promisedOn && (
-                    <span className={cn("ml-1 font-medium", it.f.promisedOn < fees.today ? "text-danger" : "text-primary")}>
+                    <span className={cn("ml-1 font-medium", it.f.promisedOn < fees.today ? "text-danger" : "text-primary-ink")}>
                       · promised to pay by {shortDay(it.f.promisedOn)}
                     </span>
                   )}
@@ -717,7 +717,7 @@ function HeadsDialog({
             const p = picks[h.id];
             if (!p) return null;
             return (
-              <div key={h.id} className={cn("rounded-xl border p-3", p.on && "border-primary/40 bg-primary/5")}>
+              <div key={h.id} className={cn("rounded-xl border p-3", p.on && "border-primary-ink/40 bg-primary/5")}>
                 <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
                   <Checkbox checked={p.on} onCheckedChange={(v) => set(h.id, { on: v === true })} /> {h.name}
                 </label>

@@ -94,7 +94,7 @@ function ReasonDialog({ open, initial, onDone }: { open: boolean; initial: strin
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit} className="space-y-5">
           <DialogHeader>
-            <div className="mb-1 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="mb-1 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
               <Eye className="size-5" />
             </div>
             <DialogTitle>Why are you opening this school?</DialogTitle>
@@ -109,7 +109,7 @@ function ReasonDialog({ open, initial, onDone }: { open: boolean; initial: strin
                   setText(r);
                   setError(null);
                 }}
-                className={cn("rounded-full border px-3 py-1.5 text-xs transition hover:bg-muted", text === r && "border-primary bg-primary/10 text-primary")}
+                className={cn("rounded-full border px-3 py-1.5 text-xs transition hover:bg-muted", text === r && "border-primary-ink bg-primary/10 text-primary-ink")}
               >
                 {r}
               </button>
@@ -144,7 +144,7 @@ export function ReasonBar({ reason, onChange }: { reason: string; onChange: () =
       <Eye className="size-4 text-muted-foreground" />
       <span className="text-muted-foreground">Opened for:</span>
       <span className="min-w-0 flex-1 truncate font-medium">{reason}</span>
-      <button type="button" onClick={onChange} className="text-xs font-medium text-primary hover:underline">
+      <button type="button" onClick={onChange} className="text-xs font-medium text-primary-ink hover:underline">
         Change reason
       </button>
     </div>

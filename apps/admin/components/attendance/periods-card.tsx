@@ -90,7 +90,7 @@ export function PeriodsCard({ sectionId, date, version }: { sectionId: string; d
                       {p.taken ? (
                         <span className="text-[11px] font-medium text-success">Taken</span>
                       ) : p.canTake ? (
-                        <span className="text-[11px] font-medium text-primary group-hover:underline">Take roll</span>
+                        <span className="text-[11px] font-medium text-primary-ink group-hover:underline">Take roll</span>
                       ) : (
                         <span className="text-[11px] text-muted-foreground">Not taken</span>
                       )}

@@ -46,7 +46,7 @@ import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ConfirmDialog } from "../confirm";
 import { ErrorState, RequirePermission } from "../page-state";
-import { FeesTabs, parseRupees } from "./shared";
+import { parseRupees } from "./shared";
 
 export function HeadsPage() {
   return (
@@ -103,8 +103,7 @@ function Heads() {
 
   return (
     <div className="pb-10">
-      <PageHeader title="Fees" description="The school's fee heads, the order they appear in on plans and receipts, and the concessions the office can give." />
-      <FeesTabs />
+      <PageHeader title="Fee types and concessions" description="The school's fee heads, the order they appear in on plans and receipts, and the concessions the office can give." />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section aria-labelledby="heads-title" className="space-y-3">
@@ -145,7 +144,7 @@ function Heads() {
             <Card className="divide-y overflow-hidden p-0">
               {active.map((h, i) => (
                 <div key={h.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold tabular-nums text-primary">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold tabular-nums text-primary-ink">
                     {i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -425,7 +424,7 @@ function HeadDialog({
                 key={a}
                 className={cn(
                   "flex cursor-pointer gap-3 rounded-xl border px-3.5 py-3 transition hover:bg-muted/40",
-                  applies === a && "border-primary bg-primary/5 ring-2 ring-primary/15",
+                  applies === a && "border-primary-ink bg-primary/5 ring-2 ring-primary-ink/15",
                 )}
               >
                 <input type="radio" name="applies" className="mt-1 accent-[var(--primary)]" checked={applies === a} onChange={() => setApplies(a)} />
@@ -571,7 +570,7 @@ function ConcessionDialog({
                     onClick={() => toggle(h.id)}
                     className={cn(
                       "rounded-full border px-3 py-1.5 text-sm transition",
-                      on ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted",
+                      on ? "border-primary-ink bg-primary/10 font-medium text-primary-ink" : "text-muted-foreground hover:bg-muted",
                     )}
                   >
                     {h.name}

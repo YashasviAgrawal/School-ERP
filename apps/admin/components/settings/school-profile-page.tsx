@@ -217,7 +217,7 @@ function Profile() {
                 <span className="font-mono">{data.code}</span>
               </Row>
               <Row label="Admin panel">
-                <a href={data.adminUrl} className="inline-flex items-center gap-1 text-primary hover:underline" target="_blank" rel="noreferrer">
+                <a href={data.adminUrl} className="inline-flex items-center gap-1 text-primary-ink hover:underline" target="_blank" rel="noreferrer">
                   {data.adminUrl.replace(/^https?:\/\//, "")} <ExternalLink className="size-3" />
                 </a>
               </Row>

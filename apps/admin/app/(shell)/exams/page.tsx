@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { ExamsPage } from "@/components/exams/exams-page";
 
-export const metadata = { title: "Exams & marks" };
+export const metadata = { title: "All exams" };
 
 export default function Exams() {
   return (

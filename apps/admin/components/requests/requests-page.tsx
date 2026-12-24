@@ -96,7 +96,7 @@ function Requests() {
   return (
     <div className="pb-10">
       <PageHeader
-        eyebrow="Communication"
+        eyebrow="Announcements"
         title="Parent requests"
         description={
           everyone

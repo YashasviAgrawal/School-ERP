@@ -84,7 +84,7 @@ function ClassTests() {
   return (
     <div className="pb-10">
       <PageHeader
-        eyebrow="Academics"
+        eyebrow="Exams"
         title="Class tests"
         description={
           everyone
@@ -219,7 +219,7 @@ function ClassTests() {
               type="button"
               onClick={() => setLimit((l) => Math.min(200, l + 50))}
               disabled={limit >= 200}
-              className="w-full border-t px-4 py-2.5 text-sm font-medium text-primary hover:bg-muted/40 disabled:text-muted-foreground"
+              className="w-full border-t px-4 py-2.5 text-sm font-medium text-primary-ink hover:bg-muted/40 disabled:text-muted-foreground"
             >
               {limit >= 200 ? "Showing the first 200. Search or pick a section to find others." : "Show more"}
             </button>
@@ -372,7 +372,7 @@ function DateTile({ date, today }: { date: string; today: string }) {
     <div
       className={cn(
         "grid w-12 shrink-0 place-items-center rounded-xl border py-1.5 text-center leading-tight",
-        isToday ? "border-primary bg-primary/10 text-primary" : "bg-muted/40",
+        isToday ? "border-primary-ink bg-primary/10 text-primary-ink" : "bg-muted/40",
       )}
       aria-hidden
     >
@@ -491,7 +491,7 @@ function TestDialog({
                   key={s}
                   type="button"
                   onClick={() => setName(s)}
-                  className="rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+                  className="rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-primary-ink/40 hover:text-primary-ink"
                 >
                   {s}
                 </button>
@@ -585,14 +585,14 @@ function SettingsDialog({ results, onClose, onSaved }: { results: TestResults; o
               aria-checked={value === r}
               onClick={() => setValue(r)}
               className={cn(
-                "flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition hover:border-primary/40",
-                value === r && "border-primary bg-primary/5 ring-1 ring-primary",
+                "flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left transition hover:border-primary-ink/40",
+                value === r && "border-primary-ink bg-primary/5 ring-1 ring-primary-ink",
               )}
             >
               <span
                 className={cn(
                   "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border",
-                  value === r ? "border-primary" : "border-muted-foreground/40",
+                  value === r ? "border-primary-ink" : "border-muted-foreground/40",
                 )}
                 aria-hidden
               >

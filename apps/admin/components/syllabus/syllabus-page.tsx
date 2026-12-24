@@ -270,8 +270,8 @@ function ChoiceCard({
       type="button"
       onClick={onClick}
       className={cn(
-        "group flex items-start gap-4 rounded-2xl border bg-card p-5 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md",
-        primary && "border-primary/30 bg-primary/[0.03]",
+        "group flex items-start gap-4 rounded-2xl border bg-card p-5 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/40 hover:shadow-md",
+        primary && "border-primary-ink/30 bg-primary/[0.03]",
       )}
     >
       <span
@@ -283,7 +283,7 @@ function ChoiceCard({
         <Icon className="size-5" />
       </span>
       <span>
-        <span className="block font-semibold group-hover:text-primary">{title}</span>
+        <span className="block font-semibold group-hover:text-primary-ink">{title}</span>
         <span className="mt-1 block text-sm text-muted-foreground">{description}</span>
       </span>
     </button>
@@ -344,7 +344,7 @@ function ChapterRow({ ch, n, prev, sections, now }: { ch: SyllabusChapter; n: nu
   return (
     <li>
       {ch.unit && ch.unit !== prev?.unit && <div className="mb-1.5 mt-4 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{ch.unit}</div>}
-      <Card className={cn("overflow-hidden", now && "ring-1 ring-primary/30")}>
+      <Card className={cn("overflow-hidden", now && "ring-1 ring-primary-ink/30")}>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -354,7 +354,7 @@ function ChapterRow({ ch, n, prev, sections, now }: { ch: SyllabusChapter; n: nu
           <span
             className={cn(
               "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
-              all ? "bg-success text-white" : started ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+              all ? "bg-success text-white" : started ? "bg-primary/10 text-primary-ink" : "bg-muted text-muted-foreground",
             )}
           >
             {all ? <Check className="size-4" /> : n}
@@ -379,7 +379,7 @@ function ChapterRow({ ch, n, prev, sections, now }: { ch: SyllabusChapter; n: nu
                       done === ch.topics.length && done > 0
                         ? "bg-success-soft text-success"
                         : done
-                          ? "bg-primary/10 text-primary"
+                          ? "bg-primary/10 text-primary-ink"
                           : "bg-muted text-muted-foreground",
                     )}
                   >
@@ -416,7 +416,7 @@ function ChapterRow({ ch, n, prev, sections, now }: { ch: SyllabusChapter; n: nu
                     ),
                   )}
                   {t.taught && !t.finishedIn.length && (
-                    <span className="inline-flex items-center gap-0.5 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
+                    <span className="inline-flex items-center gap-0.5 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary-ink">
                       <CircleDot className="size-3" /> Started
                     </span>
                   )}

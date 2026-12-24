@@ -46,7 +46,7 @@ export function ChooseOwnPassword() {
     <div className="flex min-h-dvh items-center justify-center bg-background p-5">
       <div className="w-full max-w-lg animate-fade-in">
         <div className="mb-6 flex items-center gap-3">
-          <SchoolMark name={me.school.name} logoUrl={me.school.logoUrl} className="size-10" />
+          <SchoolMark name={me.school.name} logoUrl={me.school.logoUrl} color={me.school.color} className="size-10" />
           <div className="min-w-0 leading-tight">
             <div className="truncate text-[15px] font-semibold">{me.school.name}</div>
             <div className="text-xs text-muted-foreground">Admin panel</div>
@@ -54,7 +54,7 @@ export function ChooseOwnPassword() {
         </div>
         <Card>
           <CardHeader className="block">
-            <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
               <KeyRound className="size-5" />
             </div>
             <CardTitle className="text-xl">Choose your own password</CardTitle>

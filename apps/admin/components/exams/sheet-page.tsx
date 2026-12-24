@@ -339,7 +339,7 @@ function Sheet({ id }: { id: string }) {
                             aria-label={`${r.student.name}'s marks`}
                             aria-invalid={Boolean(err) || undefined}
                             className={cn(
-                              "h-9 w-20 rounded-lg border border-input bg-card px-2 text-center text-sm font-medium tabular-nums shadow-[0_1px_1px_rgb(0_0_0/0.04)] outline-none transition focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/20",
+                              "h-9 w-20 rounded-lg border border-input bg-card px-2 text-center text-sm font-medium tabular-nums shadow-[0_1px_1px_rgb(0_0_0/0.04)] outline-none transition focus-visible:border-primary-ink focus-visible:ring-4 focus-visible:ring-primary-ink/20",
                               err && "border-danger focus-visible:border-danger focus-visible:ring-danger/20",
                               p !== "bad" && p.flag && "text-muted-foreground",
                               fails && !err && "text-danger",
@@ -540,7 +540,7 @@ function Steps({ v }: { v: MarkSheetView }) {
               <span
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold",
-                  done ? "border-success bg-success text-white" : here ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground",
+                  done ? "border-success bg-success text-white" : here ? "border-primary-ink bg-primary/10 text-primary-ink" : "border-border text-muted-foreground",
                 )}
               >
                 {done ? <Check className="size-4" /> : i + 1}

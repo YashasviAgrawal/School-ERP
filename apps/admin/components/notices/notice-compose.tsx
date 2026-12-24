@@ -240,8 +240,8 @@ function ComposeForm({
     <div>
       {back}
       <PageHeader
-        eyebrow="Notices"
-        title={existing ? "Edit the notice" : "Write a notice"}
+        eyebrow="Announcements"
+        title={existing ? "Edit the announcement" : "Send an announcement"}
         description={
           editingScheduled && existing?.sendAt
             ? `Scheduled for ${formatDateTime(existing.sendAt)}. Changes apply to what goes out.`
@@ -409,7 +409,7 @@ function ComposeForm({
                     <span>
                       {urgent ? "Urgent notices" : "Notices"} also go by SMS: {CHANNEL_RULE_LABEL[rules.sms].toLowerCase()}
                       {settings?.available.whatsapp ? `; by WhatsApp: ${CHANNEL_RULE_LABEL[rules.whatsapp].toLowerCase()}` : ""}.{" "}
-                      <Link href="/notices/settings" className="font-medium text-primary hover:underline">
+                      <Link href="/notices/settings" className="font-medium text-primary-ink hover:underline">
                         Channels
                       </Link>
                     </span>
@@ -510,7 +510,7 @@ function ComposeForm({
 function SectionTitle({ n, title }: { n: number; title: string }) {
   return (
     <div className="mb-4 flex items-center gap-2.5">
-      <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{n}</span>
+      <span className="flex size-6 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary-ink">{n}</span>
       <h2 className="font-semibold">{title}</h2>
     </div>
   );
@@ -532,7 +532,7 @@ function ToggleRow({
   const id = React.useId();
   return (
     <div className="flex items-start gap-3 p-3.5">
-      <Icon className={cn("mt-0.5 size-4 shrink-0", checked ? "text-primary" : "text-muted-foreground")} />
+      <Icon className={cn("mt-0.5 size-4 shrink-0", checked ? "text-primary-ink" : "text-muted-foreground")} />
       <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
         <span className="block text-sm font-medium">{title}</span>
         <span className="block text-xs text-muted-foreground">{hint}</span>

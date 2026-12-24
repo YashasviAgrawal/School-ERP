@@ -45,7 +45,7 @@ function Today() {
   return (
     <div>
       <PageHeader
-        eyebrow="Students"
+        eyebrow="Attendance"
         title="Attendance"
         description={
           day
@@ -69,7 +69,7 @@ function Today() {
           <EmptyState
             icon={CalendarCheck2}
             title="No sections to show"
-            description="Registers appear here for the sections you teach, or every section if you see the whole school. Classes and sections are set up under Classes & sections."
+            description="Registers appear here for the sections you teach, or every section if you see the whole school. Classes and sections are set up under Teachers > Classes and class teachers."
           />
         </Card>
       ) : (
@@ -200,13 +200,13 @@ function SectionCard({ s, date, isToday }: { s: SectionDay; date: string; isToda
     <Link
       href={href}
       className={cn(
-        "group flex flex-col rounded-xl border bg-card p-4 shadow-soft transition hover:border-primary/40 hover:shadow-md",
+        "group flex flex-col rounded-xl border bg-card p-4 shadow-soft transition hover:border-primary-ink/40 hover:shadow-md",
         closed && "bg-muted/30 shadow-none",
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-base font-semibold tracking-tight group-hover:text-primary">{s.section.label}</div>
+          <div className="text-base font-semibold tracking-tight group-hover:text-primary-ink">{s.section.label}</div>
           <div className="truncate text-xs text-muted-foreground">{s.classTeacher ? `Class teacher ${s.classTeacher}` : "No class teacher yet"}</div>
         </div>
         {empty && s.state === "open" ? (

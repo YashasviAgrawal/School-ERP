@@ -35,7 +35,6 @@ import { Note } from "../bits";
 import { ConfirmDialog } from "../confirm";
 import { ErrorState, RequirePermission } from "../page-state";
 import { classOrder } from "./bells-page";
-import { TimetableTabs } from "./tabs";
 
 export function HolidaysPage() {
   return (
@@ -76,7 +75,7 @@ function Holidays() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
+        eyebrow="Settings"
         title="Timetable"
         description="Holidays for the whole school or some classes. No register is marked on a holiday, and the app tells families the school is closed."
         actions={
@@ -87,7 +86,6 @@ function Holidays() {
           )
         }
       />
-      <TimetableTabs />
 
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />
@@ -123,7 +121,7 @@ function Holidays() {
                     const past = h.endsOn < today;
                     return (
                       <li key={h.id} className={cn("flex items-center gap-4 px-5 py-3.5", past && "opacity-60")}>
-                        <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
                           <span className="text-lg font-semibold leading-none tabular-nums">{Number(h.startsOn.slice(8))}</span>
                           <span className="mt-0.5 text-[10px] font-medium uppercase">{fmt({ month: "short" }).format(at(h.startsOn))}</span>
                         </div>

@@ -21,10 +21,11 @@ const STATUSES = [
 ] as const;
 type StatusFilter = (typeof STATUSES)[number]["v"];
 
-export function StaffPage() {
+/** `adding`: opened from "Add a teacher", so the form comes up at once; closing it shows the list. */
+export function StaffPage({ adding }: { adding?: boolean } = {}) {
   return (
     <RequirePermission permission="staff.view">
-      <Staff />
+      <Staff addFirst={adding} />
     </RequirePermission>
   );
 }
@@ -45,7 +46,7 @@ function matches(s: StaffListItem, q: string) {
   );
 }
 
-function Staff() {
+function Staff({ addFirst }: { addFirst?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -55,7 +56,7 @@ function Staff() {
   const roleId = params.get("roleId") ?? "";
   const status = (STATUSES.some((s) => s.v === params.get("status")) ? params.get("status") : "active") as StatusFilter;
   const [q, setQ] = React.useState(params.get("q") ?? "");
-  const [adding, setAdding] = React.useState(false);
+  const [adding, setAdding] = React.useState(Boolean(addFirst) && canManage);
   const [exporting, setExporting] = React.useState(false);
 
   const setParam = React.useCallback(
@@ -106,8 +107,8 @@ function Staff() {
   return (
     <div>
       <PageHeader
-        eyebrow="Staff"
-        title="Staff"
+        eyebrow="Teachers"
+        title="Teachers and staff"
         description="Teachers and office staff, their roles, and the classes and subjects each one teaches this year."
         actions={
           <>
@@ -244,7 +245,10 @@ function Staff() {
       {roles.data && (
         <AddStaffDialog
           open={adding}
-          onOpenChange={setAdding}
+          onOpenChange={(v) => {
+            setAdding(v);
+            if (!v && addFirst) router.replace("/staff");
+          }}
           roles={roles.data}
           onAdded={(r) => {
             all.setData((list) => {

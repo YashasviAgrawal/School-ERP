@@ -93,7 +93,7 @@ export function QuickSetupCard({
                   onClick={() => setClasses([...p.classes])}
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-medium transition",
-                    on ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                    on ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:border-primary-ink/40 hover:text-foreground",
                   )}
                 >
                   {p.label}
@@ -200,7 +200,7 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint?: s
   return (
     <section>
       <div className="mb-3 flex items-baseline gap-3">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{n}</span>
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary-ink">{n}</span>
         <h3 className="font-semibold">{title}</h3>
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
       </div>
@@ -218,7 +218,7 @@ function Chip({ on, disabled, onClick, children }: { on: boolean; disabled?: boo
       onClick={onClick}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition disabled:cursor-default",
-        on ? "border-primary/40 bg-primary/10 font-medium text-primary" : "bg-card text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+        on ? "border-primary-ink/40 bg-primary/10 font-medium text-primary-ink" : "bg-card text-muted-foreground hover:border-foreground/20 hover:text-foreground",
       )}
     >
       {on ? <Check className="size-3.5" /> : <Plus className="size-3.5 opacity-60" />}

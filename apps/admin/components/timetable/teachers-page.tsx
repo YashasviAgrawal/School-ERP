@@ -8,7 +8,6 @@ import { Avatar, Card, EmptyState, Input, PageHeader, Skeleton, cn, pluralize } 
 import { indiaDay } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { ErrorState, ListSkeleton, RequirePermission } from "../page-state";
-import { TimetableTabs } from "./tabs";
 
 export function TeachersPage() {
   return (
@@ -32,11 +31,10 @@ function Teachers() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
-        title="Timetable"
+        eyebrow="Teachers"
+        title="Teachers' timetables"
         description="Each teacher's periods across every section, to balance the load and see who is free when."
       />
-      <TimetableTabs />
       {list.error && !list.data ? (
         <ErrorState error={list.error} onRetry={list.reload} />
       ) : !list.data ? (
@@ -78,7 +76,7 @@ function Teachers() {
                     <Avatar name={t.name} size={34} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className={cn("truncate text-sm font-medium", t.membershipId === chosen && "text-primary")}>{t.name}</span>
+                        <span className={cn("truncate text-sm font-medium", t.membershipId === chosen && "text-primary-ink")}>{t.name}</span>
                         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t.periods}</span>
                       </div>
                       <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
@@ -122,8 +120,8 @@ function Week({ data }: { data: TeacherWeek | null }) {
           {data.days.map((d) => {
             const items = byDay.get(d) ?? [];
             return (
-              <section key={d} aria-label={DAY_NAMES[d - 1]} className={cn("rounded-xl border p-2.5", d === today && "border-primary/40 bg-primary/[0.03]")}>
-                <h3 className={cn("mb-2 flex items-center justify-between px-1 text-xs font-medium", d === today ? "text-primary" : "text-muted-foreground")}>
+              <section key={d} aria-label={DAY_NAMES[d - 1]} className={cn("rounded-xl border p-2.5", d === today && "border-primary-ink/40 bg-primary/[0.03]")}>
+                <h3 className={cn("mb-2 flex items-center justify-between px-1 text-xs font-medium", d === today ? "text-primary-ink" : "text-muted-foreground")}>
                   <span>{DAY_NAMES[d - 1]}</span>
                   <span className="tabular-nums">{items.length || "Free"}</span>
                 </h3>

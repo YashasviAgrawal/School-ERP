@@ -16,21 +16,31 @@ export function initials(name: string | null | undefined) {
 }
 
 /**
- * CSS variables that re-theme a subtree with a school's brand colour. The
- * colours made from --brand on :root (primary, ring) are set again here: a
- * custom property is worked out where it is declared, so they would otherwise
- * keep the default colour.
+ * CSS variables that re-theme a subtree with a school's brand colour: its
+ * sign-in page, and previews of its colour. The colours made from --brand on
+ * :root (primary, ring) are set again here: a custom property is worked out
+ * where it is declared, so they would otherwise keep the default colour.
+ * Green text ("ink") follows too: the colour itself when it is dark enough to
+ * read on white, a darker shade of it when it is not.
  */
 export function brandStyle(hex?: string | null): React.CSSProperties | undefined {
   if (!hex || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return undefined;
   const fg = readableOn(hex);
+  const ink = fg === "#ffffff" ? hex : `color-mix(in oklch, ${hex} 55%, black)`;
   return {
     ["--brand" as string]: hex,
     ["--brand-foreground" as string]: fg,
     ["--primary" as string]: hex,
     ["--primary-foreground" as string]: fg,
-    ["--ring" as string]: hex,
+    ["--primary-ink" as string]: ink,
+    ["--ring" as string]: ink,
   } as React.CSSProperties;
+}
+
+/** Only the school's own colour (--brand), for its mark, without re-theming the panel around it. */
+export function schoolColorStyle(hex?: string | null): React.CSSProperties | undefined {
+  if (!hex || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return undefined;
+  return { ["--brand" as string]: hex, ["--brand-foreground" as string]: readableOn(hex) } as React.CSSProperties;
 }
 
 /**

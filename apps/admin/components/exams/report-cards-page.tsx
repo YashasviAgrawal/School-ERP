@@ -46,7 +46,7 @@ function Cards() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
+        eyebrow="Exams"
         title="Report cards"
         description="A report card for every student, made on the school's letterhead when a class's results go out. Families download them in the app."
       />
@@ -69,7 +69,7 @@ function Cards() {
             title="No results out yet"
             description="Report cards are made for a class when its results are published."
             action={
-              <Link href="/exams" className="text-sm font-medium text-primary hover:underline">
+              <Link href="/exams" className="text-sm font-medium text-primary-ink hover:underline">
                 Go to Exams &amp; marks
               </Link>
             }

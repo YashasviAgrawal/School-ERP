@@ -59,8 +59,8 @@ function Rollover() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
-        title="Year-end promotion"
+        eyebrow="Students"
+        title="Promote to next year"
         description={
           <>
             Move every student on from <span className="font-medium text-foreground">{p.from.name}</span> to{" "}
@@ -78,7 +78,7 @@ function Rollover() {
             sub: p.to ? (
               <>
                 {pluralize(p.to.classes, "class", "classes")} ready ·{" "}
-                <Link href={`/classes?year=${p.to.id}`} className="font-medium text-primary hover:underline">
+                <Link href={`/classes?year=${p.to.id}`} className="font-medium text-primary-ink hover:underline">
                   Change them
                 </Link>
               </>
@@ -96,7 +96,7 @@ function Rollover() {
               key={s.n}
               className={cn(
                 "flex items-center gap-3 rounded-2xl border bg-card p-4 transition",
-                active && "border-primary ring-4 ring-primary/10",
+                active && "border-primary-ink ring-4 ring-primary-ink/10",
                 !active && !done && "opacity-70",
               )}
               aria-current={active ? "step" : undefined}
@@ -160,7 +160,7 @@ function SetUp({ plan, next, onDone }: { plan: RolloverPlan; next: string; onDon
     <Card className="overflow-hidden">
       <div className="grid gap-8 p-6 md:grid-cols-[1fr_18rem] md:p-8">
         <div>
-          <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
             <Sparkles className="size-6" />
           </div>
           <h2 className="text-lg font-semibold">Set up {next} from this year</h2>
@@ -366,7 +366,7 @@ function SectionRow({
       <div className="flex flex-col gap-3 px-6 py-4 md:flex-row md:items-center">
         <button type="button" onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-expanded={open}>
           <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition", !open && "-rotate-90")} />
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary-ink">
             {s.label.replace(/\s+/g, "")}
           </span>
           <span className="min-w-0">
@@ -553,9 +553,9 @@ function CloseYear({ plan, onClosed }: { plan: RolloverPlan; onClosed: (r: Rollo
   const c = plan.counts;
   const ready = c.pending === 0;
   return (
-    <Card className={cn("p-6", ready && "border-primary/40")}>
+    <Card className={cn("p-6", ready && "border-primary-ink/40")}>
       <div className="flex flex-col gap-5 md:flex-row md:items-center">
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
           <GraduationCap className="size-6" />
         </div>
         <div className="min-w-0 flex-1">
@@ -600,7 +600,7 @@ function CloseYear({ plan, onClosed }: { plan: RolloverPlan; onClosed: (r: Rollo
 function Closed({ r }: { r: RolloverResult }) {
   return (
     <div>
-      <PageHeader eyebrow="Academics" title="Year-end promotion" />
+      <PageHeader eyebrow="Students" title="Promote to next year" />
       <Card className="overflow-hidden">
         <div className="flex flex-col items-center bg-gradient-to-b from-success-soft/70 to-transparent px-6 pb-8 pt-10 text-center">
           <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-success text-white shadow-soft">

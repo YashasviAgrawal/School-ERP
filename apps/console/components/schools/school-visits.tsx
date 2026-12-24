@@ -51,7 +51,7 @@ export function SchoolVisits({ school }: { school: PlatformSchoolDetail }) {
               {groupVisits(items).map((v) => (
                 <li key={v.id} className="relative pb-5 last:pb-0">
                   <span className="absolute -left-[33px] top-0.5 flex size-5 items-center justify-center rounded-full border bg-card">
-                    {v.access === "write" ? <PencilLine className="size-3 text-primary" /> : <Eye className="size-3 text-muted-foreground" />}
+                    {v.access === "write" ? <PencilLine className="size-3 text-primary-ink" /> : <Eye className="size-3 text-muted-foreground" />}
                   </span>
                   <div className="text-sm">
                     <span className="font-medium">{v.who.name}</span>

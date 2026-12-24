@@ -18,12 +18,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Badge, Card, PageHeader, Progress, cn, firstName, pluralize } from "@erp/ui";
-import { RoadmapGrid, openShellSearch } from "@erp/ui/shell";
+import { openShellSearch } from "@erp/ui/shell";
 import type { AttendanceToday, Permission, RequestList, SetupChecklist } from "@erp/contracts";
 import { attended } from "@/components/attendance/shared";
 import { Status } from "@/components/status";
 import { greeting } from "@/lib/format";
-import { upcomingFor } from "@/lib/nav";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { RoleBadge } from "./bits";
@@ -39,7 +38,6 @@ export function Dashboard() {
   const { me, can } = useSession();
   if (!me) return null;
   const shortcuts = SHORTCUTS.filter((s) => !s.permission || can(s.permission));
-  const upcoming = upcomingFor(can, me.modules);
   const manager = can("roles.manage");
 
   return (
@@ -90,9 +88,9 @@ export function Dashboard() {
           <Link
             key={s.href}
             href={s.href}
-            className="group flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lifted"
+            className="group flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/30 hover:shadow-lifted"
           >
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
               <s.icon className="size-[18px]" />
             </div>
             <div>
@@ -107,15 +105,6 @@ export function Dashboard() {
 
       {can("settings.manage") && <Status />}
 
-      {upcoming.length > 0 && (
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">Coming to this panel</h2>
-            <p className="text-sm text-muted-foreground">Each card opens the page it will fill, with what it will do.</p>
-          </div>
-          <RoadmapGrid items={upcoming} renderLink={(item, body) => <Link href={item.href!}>{body}</Link>} />
-        </section>
-      )}
     </div>
   );
 }
@@ -131,9 +120,9 @@ function FindSomeone() {
     <button
       type="button"
       onClick={openShellSearch}
-      className="flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3.5 text-left shadow-soft transition hover:border-primary/40 hover:shadow-lifted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3.5 text-left shadow-soft transition hover:border-primary-ink/40 hover:shadow-lifted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary-ink">
         <Search className="size-4.5" />
       </span>
       <span className="min-w-0 flex-1">
@@ -159,7 +148,7 @@ function TodayAttendance() {
     return (
       <Link
         href="/attendance"
-        className="group flex items-center gap-4 rounded-xl border bg-card p-4 shadow-soft transition hover:border-primary/30 hover:shadow-lifted"
+        className="group flex items-center gap-4 rounded-xl border bg-card p-4 shadow-soft transition hover:border-primary-ink/30 hover:shadow-lifted"
       >
         <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
           <CalendarOff className="size-5" />
@@ -175,10 +164,10 @@ function TodayAttendance() {
   return (
     <Link
       href="/attendance"
-      className="group grid gap-4 rounded-xl border bg-card p-4 shadow-soft transition hover:border-primary/30 hover:shadow-lifted sm:grid-cols-[auto_1fr_auto] sm:items-center"
+      className="group grid gap-4 rounded-xl border bg-card p-4 shadow-soft transition hover:border-primary-ink/30 hover:shadow-lifted sm:grid-cols-[auto_1fr_auto] sm:items-center"
     >
       <div className="flex items-center gap-4">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
           <CalendarCheck2 className="size-5" />
         </div>
         <div>
@@ -195,7 +184,7 @@ function TodayAttendance() {
         <Figure label="Absent" value={String(t.absent)} tone={t.absent ? "danger" : undefined} />
         <Figure label="Late or on leave" value={String(t.late + t.leave)} />
       </div>
-      <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+      <span className="inline-flex items-center gap-1 text-sm font-medium text-primary-ink">
         {toMark ? `${pluralize(toMark, "register")} to mark` : "Open attendance"} <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
       </span>
     </Link>
@@ -229,7 +218,7 @@ function SetupChecklistCard() {
     <Card className="p-5 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
             <ListChecks className="size-5" />
           </div>
           <div>
@@ -269,7 +258,7 @@ function SetupChecklistCard() {
               <p className="mt-0.5 text-[13px] text-muted-foreground">{s.detail}</p>
             </div>
             {!s.done && s.href && (!s.permission || can(s.permission as Permission)) && (
-              <Link href={s.href} className="inline-flex shrink-0 items-center gap-1 self-center text-sm font-medium text-primary hover:underline">
+              <Link href={s.href} className="inline-flex shrink-0 items-center gap-1 self-center text-sm font-medium text-primary-ink hover:underline">
                 Open <ArrowRight className="size-3.5" />
               </Link>
             )}
@@ -287,7 +276,7 @@ function PendingRequests() {
   return (
     <Link
       href="/requests"
-      className="group flex items-center gap-4 rounded-xl border bg-card p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lifted"
+      className="group flex items-center gap-4 rounded-xl border bg-card p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/30 hover:shadow-lifted"
     >
       <div
         className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", open ? "bg-warning-soft text-warning" : "bg-success-soft text-success")}

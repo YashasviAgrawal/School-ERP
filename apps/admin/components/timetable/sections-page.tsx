@@ -47,7 +47,6 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ErrorState, RequirePermission } from "../page-state";
-import { TimetableTabs } from "./tabs";
 
 export function TimetablePage() {
   return (
@@ -104,7 +103,7 @@ function Timetables() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
+        eyebrow="Teachers"
         title="Timetable"
         description="Who teaches what, period by period. A teacher can't be put in two places at once, even across wings with different bells."
         actions={
@@ -117,7 +116,6 @@ function Timetables() {
           )
         }
       />
-      <TimetableTabs />
 
       {manage && clashes.data && clashes.data.length > 0 && (
         <Note tone="warning" title={`${pluralize(clashes.data.length, "clash", "clashes")} in the timetable`} className="mb-5">
@@ -247,7 +245,7 @@ function Grid({ data, manage, onEdit }: { data: SectionTimetable; manage: boolea
                 Period
               </th>
               {cols.map((d) => (
-                <th key={d} scope="col" className={cn("px-1.5 py-2.5 text-center text-xs font-medium", d === today ? "text-primary" : "text-muted-foreground")}>
+                <th key={d} scope="col" className={cn("px-1.5 py-2.5 text-center text-xs font-medium", d === today ? "text-primary-ink" : "text-muted-foreground")}>
                   <span className="hidden 2xl:inline">{DAY_NAMES[d - 1]}</span>
                   <span className="2xl:hidden">{DAY_SHORT[d - 1]}</span>
                   {d === today && <span className="ml-1.5 inline-block size-1.5 rounded-full bg-primary align-middle" aria-label="today" />}
@@ -409,7 +407,7 @@ function SubjectsPanel({ subjects }: { subjects: SubjectLoad[] }) {
       {subjects.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">
           This class has no subjects yet. Add them under{" "}
-          <Link href="/academics/subjects" className="font-medium text-primary hover:underline">
+          <Link href="/academics/subjects" className="font-medium text-primary-ink hover:underline">
             Subjects
           </Link>
           .

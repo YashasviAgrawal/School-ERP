@@ -122,8 +122,8 @@ function Paper({ id }: { id: string }) {
       />
 
       {queued && (
-        <div role="status" className="mb-6 flex items-center gap-2.5 rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-3 text-sm">
-          <Loader2 className="size-4 animate-spin text-primary" />
+        <div role="status" className="mb-6 flex items-center gap-2.5 rounded-xl border border-primary-ink/20 bg-primary/5 px-3.5 py-3 text-sm">
+          <Loader2 className="size-4 animate-spin text-primary-ink" />
           Making the paper and its answer key as PDFs. This takes a few seconds.
         </div>
       )}

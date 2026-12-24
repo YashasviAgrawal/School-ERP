@@ -156,7 +156,7 @@ function AddStaffForm({ roles, onAdded, onClose }: { roles: StaffRoleOption[]; o
                 onClick={() => r.mayGive && setField("roleId", r.id)}
                 className={cn(
                   "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition",
-                  picked ? "border-primary bg-primary/5 ring-4 ring-primary/10" : "hover:border-primary/30 hover:bg-muted/50",
+                  picked ? "border-primary-ink bg-primary/5 ring-4 ring-primary-ink/10" : "hover:border-primary-ink/30 hover:bg-muted/50",
                   !r.mayGive && "cursor-not-allowed opacity-55 hover:border-border hover:bg-transparent",
                 )}
               >
@@ -168,7 +168,7 @@ function AddStaffForm({ roles, onAdded, onClose }: { roles: StaffRoleOption[]; o
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">{r.description || pluralize(r.count, "person", "people")}</span>
                 </span>
-                {picked && <Check className="size-4 shrink-0 text-primary" />}
+                {picked && <Check className="size-4 shrink-0 text-primary-ink" />}
               </button>
             );
             return r.mayGive ? (
@@ -190,7 +190,7 @@ function AddStaffForm({ roles, onAdded, onClose }: { roles: StaffRoleOption[]; o
       <button
         type="button"
         onClick={() => setMore((m) => !m)}
-        className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+        className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline"
         aria-expanded={more}
       >
         <ChevronDown className={cn("size-4 transition", more && "rotate-180")} />

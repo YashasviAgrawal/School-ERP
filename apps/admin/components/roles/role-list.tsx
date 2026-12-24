@@ -60,7 +60,7 @@ function Roles() {
                 <button
                   type="button"
                   onClick={() => setCreating(true)}
-                  className="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-5 text-sm text-muted-foreground transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                  className="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-5 text-sm text-muted-foreground transition hover:border-primary-ink/40 hover:bg-primary/5 hover:text-primary-ink"
                 >
                   <span className="flex size-10 items-center justify-center rounded-xl border bg-card shadow-soft">
                     <Plus className="size-4" />
@@ -121,7 +121,7 @@ function RoleCard({ role: r }: { role: RoleSummary }) {
   return (
     <Link
       href={`/roles/${r.id}`}
-      className="group relative flex h-full min-h-44 flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lifted"
+      className="group relative flex h-full min-h-44 flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/30 hover:shadow-lifted"
     >
       <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: r.color }} />
       <div className="flex items-start gap-3">
@@ -140,7 +140,7 @@ function RoleCard({ role: r }: { role: RoleSummary }) {
           </div>
           <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{r.description || "No description yet."}</p>
         </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary-ink" />
       </div>
       <div className="mt-auto flex items-center justify-between gap-3 pt-5">
         <span className="text-sm">

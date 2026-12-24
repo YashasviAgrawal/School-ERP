@@ -11,7 +11,7 @@ export const PACE: Record<PaceStatus, { tone: "neutral" | "danger" | "success" |
   behind: { tone: "danger", bar: "bg-danger", text: "text-danger" },
   on_track: { tone: "success", bar: "bg-success", text: "text-success" },
   ahead: { tone: "info", bar: "bg-info", text: "text-info" },
-  done: { tone: "primary", bar: "bg-primary", text: "text-primary" },
+  done: { tone: "primary", bar: "bg-primary", text: "text-primary-ink" },
 };
 
 export function PaceBadge({ status, className }: { status: PaceStatus; className?: string }) {

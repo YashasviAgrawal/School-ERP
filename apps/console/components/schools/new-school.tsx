@@ -249,7 +249,7 @@ function Wizard() {
               aria-current={i === step ? "step" : undefined}
               className={cn(
                 "flex w-full flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-xs font-medium transition sm:flex-row sm:justify-center sm:text-sm",
-                i === step ? "border-primary bg-primary/5 text-primary" : i < step ? "text-foreground hover:bg-muted" : "text-muted-foreground opacity-70",
+                i === step ? "border-primary-ink bg-primary/5 text-primary-ink" : i < step ? "text-foreground hover:bg-muted" : "text-muted-foreground opacity-70",
               )}
             >
               <span
@@ -364,8 +364,8 @@ function Wizard() {
                       aria-checked={f.planId === p.id}
                       onClick={() => set("planId", p.id)}
                       className={cn(
-                        "rounded-xl border p-5 text-left transition hover:border-primary/40",
-                        f.planId === p.id && "border-primary bg-primary/5 ring-1 ring-primary",
+                        "rounded-xl border p-5 text-left transition hover:border-primary-ink/40",
+                        f.planId === p.id && "border-primary-ink bg-primary/5 ring-1 ring-primary-ink",
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -411,8 +411,8 @@ function Wizard() {
                       type="button"
                       onClick={() => set("status", o.v)}
                       className={cn(
-                        "rounded-xl border p-4 text-left text-sm transition hover:border-primary/40",
-                        f.status === o.v && "border-primary bg-primary/5 ring-1 ring-primary",
+                        "rounded-xl border p-4 text-left text-sm transition hover:border-primary-ink/40",
+                        f.status === o.v && "border-primary-ink bg-primary/5 ring-1 ring-primary-ink",
                       )}
                     >
                       <div className="font-medium">{o.title}</div>
@@ -560,7 +560,7 @@ function ReviewLine({ label, children, onEdit }: { label: string; children: Reac
         <dt className="text-xs text-muted-foreground">{label}</dt>
         <dd className="mt-0.5 text-sm">{children}</dd>
       </div>
-      <button type="button" onClick={onEdit} className="text-xs font-medium text-primary hover:underline">
+      <button type="button" onClick={onEdit} className="text-xs font-medium text-primary-ink hover:underline">
         Edit
       </button>
     </div>

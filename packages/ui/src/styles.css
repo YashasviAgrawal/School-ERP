@@ -9,25 +9,30 @@
    green = present/approved, red = absent/rejected, amber = pending/late.
    ------------------------------------------------------------------ */
 :root {
-  --brand: oklch(0.52 0.22 277);
-  --brand-foreground: oklch(0.99 0 0);
+  /* The panels' palette: white cards on a light grey ground, one bright lime
+     for what matters (with dark text on it), and a deeper green ("ink") for
+     green text, icons, borders and focus rings on white. --brand is the
+     school's own colour, used on its mark; the panels keep this palette. */
+  --brand: #b4e05b;
+  --brand-foreground: #1a2309;
 
-  --background: oklch(0.984 0.003 265);
-  --foreground: oklch(0.2 0.02 265);
-  --card: oklch(1 0 0);
+  --background: #f3f4ef;
+  --foreground: #16181d;
+  --card: #ffffff;
   --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
+  --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  --muted: oklch(0.962 0.006 265);
-  --muted-foreground: oklch(0.5 0.02 265);
-  --accent: oklch(0.955 0.012 275);
-  --accent-foreground: oklch(0.25 0.03 270);
-  --border: oklch(0.915 0.008 265);
-  --input: oklch(0.89 0.01 265);
-  --ring: var(--brand);
+  --muted: #eef0ea;
+  --muted-foreground: #646972;
+  --accent: #ebeee5;
+  --accent-foreground: #16181d;
+  --border: #e4e7df;
+  --input: #d8dcd2;
+  --ring: var(--primary-ink);
 
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-foreground);
+  --primary: #b4e05b;
+  --primary-foreground: #1a2309;
+  --primary-ink: #43710f;
 
   --success: oklch(0.6 0.15 158);
   --success-soft: oklch(0.96 0.04 160);
@@ -38,35 +43,36 @@
   --info: oklch(0.6 0.16 245);
   --info-soft: oklch(0.96 0.03 240);
 
-  --sidebar: oklch(0.995 0.002 265);
-  --sidebar-foreground: oklch(0.35 0.02 265);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #3a3f47;
 
-  --radius: 0.8rem;
-  --shadow-soft: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
-  --shadow-lifted: 0 10px 30px -10px rgb(30 27 75 / 0.18), 0 4px 10px -6px rgb(30 27 75 / 0.12);
+  --radius: 0.875rem;
+  --shadow-soft: 0 1px 2px rgb(22 26 16 / 0.04), 0 2px 10px rgb(22 26 16 / 0.04);
+  --shadow-lifted: 0 14px 34px -12px rgb(22 26 16 / 0.2), 0 4px 10px -6px rgb(22 26 16 / 0.1);
 }
 
 .dark {
-  --background: oklch(0.16 0.015 270);
-  --foreground: oklch(0.95 0.005 265);
-  --card: oklch(0.205 0.018 270);
+  --background: #101211;
+  --foreground: #edefea;
+  --card: #191c1a;
   --card-foreground: var(--foreground);
-  --popover: oklch(0.22 0.018 270);
+  --popover: #1d201e;
   --popover-foreground: var(--foreground);
-  --muted: oklch(0.25 0.018 270);
-  --muted-foreground: oklch(0.7 0.02 265);
-  --accent: oklch(0.27 0.03 275);
-  --accent-foreground: oklch(0.95 0.005 265);
-  --border: oklch(0.3 0.02 270);
-  --input: oklch(0.34 0.02 270);
+  --muted: #222623;
+  --muted-foreground: #9ba19a;
+  --accent: #252a25;
+  --accent-foreground: #edefea;
+  --border: #2b2f2c;
+  --input: #363b37;
+  --primary-ink: #a9d96a;
 
   --success-soft: oklch(0.3 0.06 160);
   --danger-soft: oklch(0.3 0.07 20);
   --warning-soft: oklch(0.32 0.06 75);
   --info-soft: oklch(0.3 0.06 245);
 
-  --sidebar: oklch(0.18 0.016 270);
-  --sidebar-foreground: oklch(0.8 0.01 265);
+  --sidebar: #151816;
+  --sidebar-foreground: #c9cec7;
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-lifted: 0 10px 30px -10px rgb(0 0 0 / 0.6);
 }
@@ -87,6 +93,7 @@
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
@@ -216,7 +223,7 @@
     -webkit-font-smoothing: antialiased;
   }
   ::selection {
-    background: color-mix(in oklch, var(--brand) 22%, transparent);
+    background: color-mix(in oklch, var(--primary) 45%, transparent);
   }
   :focus-visible {
     outline: 2px solid color-mix(in oklch, var(--ring) 70%, transparent);
@@ -244,11 +251,7 @@
     background-size: 32px 32px;
   }
   .brand-gradient {
-    background: linear-gradient(
-      135deg,
-      var(--brand) 0%,
-      color-mix(in oklch, var(--brand) 70%, oklch(0.6 0.2 320)) 100%
-    );
+    background: linear-gradient(135deg, var(--brand) 0%, color-mix(in oklch, var(--brand) 86%, black) 100%);
     color: var(--brand-foreground);
   }
   .scrollbar-none {

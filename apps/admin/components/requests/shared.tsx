@@ -19,7 +19,7 @@ import { shortDay } from "../attendance/shared";
 
 export const KIND_LOOK: Record<RequestKind, { icon: LucideIcon; short: string; chip: string }> = {
   leave: { icon: CalendarOff, short: "Leave", chip: "bg-info-soft text-info" },
-  meeting: { icon: Handshake, short: "Meeting", chip: "bg-primary/10 text-primary" },
+  meeting: { icon: Handshake, short: "Meeting", chip: "bg-primary/10 text-primary-ink" },
   query: { icon: HelpCircle, short: "Question", chip: "bg-muted text-foreground/80" },
   certificate: { icon: FileBadge, short: "Certificate", chip: "bg-success-soft text-success" },
   profile: { icon: UserPen, short: "Correction", chip: "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_75%,black)] dark:text-warning" },

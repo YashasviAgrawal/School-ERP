@@ -85,8 +85,8 @@ function Notices() {
   return (
     <div>
       <PageHeader
-        eyebrow="Communication"
-        title="Notices"
+        eyebrow="Announcements"
+        title="Announcements"
         description={
           can("notices.send_school")
             ? "Tell parents, students and staff what's happening. Every notice lands in the app; SMS and WhatsApp follow the school's channel settings."

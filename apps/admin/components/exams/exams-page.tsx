@@ -56,8 +56,8 @@ function Exams() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
-        title="Exams & marks"
+        eyebrow="Exams"
+        title="All exams"
         description={
           seesExams
             ? "The year's exams and each class's date sheet, marks as teachers enter and check them, and results going out to families."
@@ -156,10 +156,10 @@ function ExamRow({ e, today }: { e: ExamSummary; today: string }) {
   const checked = e.counts.checked + e.counts.published;
   return (
     <Link href={`/exams/${e.id}`} className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <Card className="grid gap-x-8 gap-y-4 p-4 transition group-hover:border-primary/40 group-hover:shadow-soft sm:p-5 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_minmax(0,13rem)]">
+      <Card className="grid gap-x-8 gap-y-4 p-4 transition group-hover:border-primary-ink/40 group-hover:shadow-soft sm:p-5 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_minmax(0,13rem)]">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h3 className="truncate text-base font-semibold tracking-tight group-hover:text-primary">{e.name}</h3>
+            <h3 className="truncate text-base font-semibold tracking-tight group-hover:text-primary-ink">{e.name}</h3>
             <ArrowRight className="size-4 shrink-0 -translate-x-1 text-muted-foreground opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" />
           </div>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -298,7 +298,7 @@ function SheetList({
             <li key={s.id}>
               <Link href={`/exams/sheets/${s.id}`} className="group flex items-center gap-3 px-4 py-3 transition hover:bg-muted/40 sm:px-5">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium group-hover:text-primary">
+                  <p className="truncate text-sm font-medium group-hover:text-primary-ink">
                     {s.section.label} · {s.subject.name}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
@@ -316,14 +316,14 @@ function SheetList({
                 ) : (
                   <Badge tone={SHEET[s.status].tone}>{SHEET[s.status].short}</Badge>
                 )}
-                <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+                <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary-ink" />
               </Link>
             </li>
           ))}
         </ul>
       )}
       {items.length > 5 && (
-        <button type="button" onClick={() => setAll((v) => !v)} className="w-full border-t px-4 py-2.5 text-sm font-medium text-primary hover:bg-muted/40">
+        <button type="button" onClick={() => setAll((v) => !v)} className="w-full border-t px-4 py-2.5 text-sm font-medium text-primary-ink hover:bg-muted/40">
           {all ? "Show fewer" : `Show all ${items.length}`}
         </button>
       )}
@@ -406,7 +406,7 @@ export function NewExamDialog({
                     setName(s);
                     setWeight(defaultWeight(s));
                   }}
-                  className="rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+                  className="rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground transition hover:border-primary-ink/40 hover:text-primary-ink"
                 >
                   {s}
                 </button>

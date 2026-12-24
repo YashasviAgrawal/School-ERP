@@ -76,7 +76,7 @@ export function AudiencePicker({
                 onClick={() => set({ to: toggle(value.to, t) })}
                 className={cn(
                   "relative flex items-center gap-3 rounded-xl border p-3 text-left transition",
-                  on ? "border-primary bg-primary/5 ring-4 ring-primary/10" : "hover:border-foreground/20 hover:bg-muted/40",
+                  on ? "border-primary-ink bg-primary/5 ring-4 ring-primary-ink/10" : "hover:border-foreground/20 hover:bg-muted/40",
                 )}
               >
                 <span
@@ -91,7 +91,7 @@ export function AudiencePicker({
                   <span className="block text-sm font-medium">{NOTICE_TO_LABEL[t]}</span>
                   <span className="block truncate text-xs text-muted-foreground">{hint}</span>
                 </span>
-                {on && <Check className="absolute right-2.5 top-2.5 size-3.5 text-primary" />}
+                {on && <Check className="absolute right-2.5 top-2.5 size-3.5 text-primary-ink" />}
               </button>
             );
           })}
@@ -179,7 +179,7 @@ export function AudiencePicker({
                     {school && (
                       <button
                         type="button"
-                        className="font-medium text-primary hover:underline"
+                        className="font-medium text-primary-ink hover:underline"
                         onClick={() => set({ classIds: options.classes.map((k) => k.id), sectionIds: [] })}
                       >
                         All classes

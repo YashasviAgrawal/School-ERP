@@ -40,7 +40,7 @@ import { useApi } from "@/lib/use-api";
 import { ConfirmDialog } from "../confirm";
 import { ErrorState, RequirePermission } from "../page-state";
 import { LastWord } from "./recovery-page";
-import { DueBadge, Money, RecoveryTabs, shortRupees } from "./shared";
+import { DueBadge, Money, shortRupees } from "./shared";
 import { FollowUpDialog } from "./student-page";
 
 export function DuesPage() {
@@ -167,7 +167,7 @@ function Dues() {
     <div className={cn(picked.size > 0 && "pb-20")}>
       <PageHeader
         eyebrow="Fees"
-        title="Fee recovery"
+        title="Who owes"
         description={
           data
             ? `${data.session.name}. Who owes what, with the latest call note or reminder. Pick families to remind them together.`
@@ -179,7 +179,6 @@ function Dues() {
           </Button>
         }
       />
-      <RecoveryTabs />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-xl bg-muted p-1" role="radiogroup" aria-label="Show">

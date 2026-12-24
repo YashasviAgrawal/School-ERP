@@ -11,7 +11,7 @@ import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { RequirePermission } from "../page-state";
 import { ReceiptDialog } from "./receipt";
-import { DueBadge, FeesTabs, todayInIndia } from "./shared";
+import { DueBadge, todayInIndia } from "./shared";
 
 export function CollectPage() {
   return (
@@ -59,8 +59,7 @@ function Collect() {
 
   return (
     <div className="pb-10">
-      <PageHeader title="Fees" description="Take fees at the counter: find the student, tick what they are paying for, and print the receipt." />
-      <FeesTabs />
+      <PageHeader title="Collect fees" description="Take fees at the counter: find the student, tick what they are paying for, and print the receipt." />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <section aria-label="Student search" className="space-y-3">
@@ -119,7 +118,7 @@ function Collect() {
                             <span className={cn("mt-1 block text-sm font-semibold tabular-nums", r.overdue > 0 && "text-danger")}>{rupees(r.due)}</span>
                           )}
                         </span>
-                        <ArrowRight className={cn("size-4 text-muted-foreground transition", i === active && "translate-x-0.5 text-primary")} />
+                        <ArrowRight className={cn("size-4 text-muted-foreground transition", i === active && "translate-x-0.5 text-primary-ink")} />
                       </Link>
                     </li>
                   ))}
@@ -133,7 +132,7 @@ function Collect() {
             )
           ) : (
             <Card className="flex items-center gap-4 p-5 text-sm text-muted-foreground">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
                 <Coins className="size-5" />
               </span>
               <p>
@@ -190,7 +189,7 @@ function Collect() {
               )}
               <Link
                 href="/fees/receipts"
-                className="flex items-center justify-center gap-1.5 border-t px-5 py-3 text-sm font-medium text-primary hover:bg-muted/40"
+                className="flex items-center justify-center gap-1.5 border-t px-5 py-3 text-sm font-medium text-primary-ink hover:bg-muted/40"
               >
                 All receipts <ArrowRight className="size-4" />
               </Link>

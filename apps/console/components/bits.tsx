@@ -54,7 +54,7 @@ export function StatusBadge({ status, className }: { status: SchoolStatus; class
 
 export const ROLE_LABEL: Record<PlatformRoleKey, string> = { super_admin: "Super admin", onboarding: "Onboarding", support: "Support" };
 const ROLE_STYLE: Record<PlatformRoleKey, string> = {
-  super_admin: "bg-primary/10 text-primary",
+  super_admin: "bg-primary/10 text-primary-ink",
   onboarding: "bg-info-soft text-info",
   support: "bg-success-soft text-success",
 };

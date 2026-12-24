@@ -62,7 +62,7 @@ const PAGE = 50;
 type Filter = "all" | ParentApp;
 
 const FILTERS: { key: Filter; label: string; icon: typeof Users; tone: string }[] = [
-  { key: "all", label: "All parents", icon: Users, tone: "bg-primary/10 text-primary" },
+  { key: "all", label: "All parents", icon: Users, tone: "bg-primary/10 text-primary-ink" },
   { key: "using", label: "Use the app", icon: CircleCheck, tone: "bg-success-soft text-success" },
   { key: "never", label: "Not signed in yet", icon: Clock, tone: "bg-warning-soft text-warning" },
   { key: "closed", label: "Access closed", icon: UserRoundX, tone: "bg-muted text-muted-foreground" },
@@ -152,8 +152,8 @@ function Parents() {
               aria-selected={active}
               onClick={() => setFilter(f.key)}
               className={cn(
-                "group flex flex-col justify-start rounded-xl border bg-card p-4 text-left shadow-soft transition hover:border-primary/40",
-                active && "border-primary ring-2 ring-primary/15",
+                "group flex flex-col justify-start rounded-xl border bg-card p-4 text-left shadow-soft transition hover:border-primary-ink/40",
+                active && "border-primary-ink ring-2 ring-primary-ink/15",
               )}
             >
               <div className="flex items-center justify-between gap-2">
@@ -278,7 +278,7 @@ function LeaverCard({ onChanged }: { onChanged: () => void }) {
 
   return (
     <Card className="mt-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
         <History className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
@@ -446,7 +446,7 @@ function ParentPanel({ userId, onChanged }: { userId: string; onChanged: () => v
               <li key={c.studentId}>
                 <Link
                   href={`/students/${c.studentId}`}
-                  className="flex items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition hover:border-primary/40 hover:bg-muted/40"
+                  className="flex items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition hover:border-primary-ink/40 hover:bg-muted/40"
                 >
                   <Avatar name={c.name} size={32} />
                   <div className="min-w-0 flex-1">

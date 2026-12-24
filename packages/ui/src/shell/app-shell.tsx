@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import { useTheme } from "next-themes";
-import { ChevronRight, ChevronsUpDown, Loader2, LogOut, Menu, Monitor, Moon, Search, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronRight, ChevronsUpDown, Loader2, LogOut, Menu, Monitor, Moon, Search, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { Avatar } from "../components/misc";
 import { Button } from "../components/button";
 import { Dialog, DialogContent, DialogTitle, Sheet, SheetContent, SheetTitle } from "../components/dialog";
@@ -16,8 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/dropdown-menu";
-import { brandStyle, cn } from "../lib/utils";
-import { activeItem, breadcrumbs, visibleNav, type NavGroup } from "./nav";
+import { cn } from "../lib/utils";
+import { activeArea, activeItem, areaGroups, areaHome, breadcrumbs, visibleAreas, visibleNav, type NavArea, type NavGroup } from "./nav";
 
 export type ShellUser = { name: string; email?: string | null; roleLabel: string; photoUrl?: string | null };
 
@@ -33,9 +33,10 @@ export function openShellSearch() {
 export type AppShellProps = {
   /** the block at the top of the sidebar: a school's mark and name, or the product wordmark */
   brand: React.ReactNode;
-  /** a school's brand colour re-themes the whole shell */
-  brandColor?: string | null;
-  nav: NavGroup[];
+  /** a menu in headed groups (the platform console) */
+  nav?: NavGroup[];
+  /** a menu of areas, each opening its own menu in place of the main one (the admin panel) */
+  areas?: NavArea[];
   grants?: string[];
   modules?: string[];
   user?: ShellUser;
@@ -62,7 +63,7 @@ function SidebarNav({ nav, onNavigate }: { nav: NavGroup[]; onNavigate?: () => v
           {group.label && (
             <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">{group.label}</div>
           )}
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {group.items.map((item) => {
               const on = item.href === active;
               return (
@@ -72,15 +73,12 @@ function SidebarNav({ nav, onNavigate }: { nav: NavGroup[]; onNavigate?: () => v
                     onClick={onNavigate}
                     aria-current={on ? "page" : undefined}
                     className={cn(
-                      "group flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors",
-                      on ? "bg-primary/10 text-primary" : "text-sidebar-foreground hover:bg-muted hover:text-foreground",
+                      "group flex h-11 items-center gap-3 rounded-2xl px-3 text-[14px] font-medium transition-colors",
+                      on ? "bg-primary font-semibold text-primary-foreground" : "text-sidebar-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    <item.icon
-                      className={cn("size-[18px] shrink-0", on ? "text-primary" : "text-muted-foreground group-hover:text-foreground")}
-                    />
+                    <item.icon className={cn("size-[18px] shrink-0", on ? "text-primary-foreground" : "text-muted-foreground group-hover:text-foreground")} />
                     <span className="truncate">{item.label}</span>
-                    {on && <span className="ml-auto h-4 w-1 rounded-full bg-primary" />}
                   </Link>
                 </li>
               );
@@ -89,6 +87,134 @@ function SidebarNav({ nav, onNavigate }: { nav: NavGroup[]; onNavigate?: () => v
         </div>
       ))}
     </nav>
+  );
+}
+
+/**
+ * The admin panel's menu in two levels. The main menu holds a few plain
+ * areas; choosing one with pages of its own slides that area's menu over the
+ * main menu, and it stays while the person works there. The back arrow
+ * brings the main menu back without leaving the page. On a computer choosing
+ * an area also opens its first page; in the phone menu it only opens the
+ * area's menu, so the person picks the page.
+ */
+function AreaNav({ areas, openOnChoose, onNavigate }: { areas: NavArea[]; openOnChoose: boolean; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const hit = activeArea(areas, pathname);
+  const current = hit?.area.items ? hit.area : undefined;
+  // a choice made on this page (back to the main menu, or a peek at an area); moving to another page forgets it
+  const [choice, setChoice] = React.useState<{ at: string; area: string | null } | null>(null);
+  const chosen = choice && choice.at === pathname ? choice : null;
+  const shownKey = chosen ? chosen.area : (current?.key ?? null);
+  const shown = areas.find((a) => a.key === shownKey && a.items);
+  // the area menu keeps its content while it slides away
+  const [kept, setKept] = React.useState<NavArea | undefined>(shown);
+  if (shown && shown !== kept) setKept(shown);
+  const panel = shown ?? kept;
+
+  const choose = (e: React.MouseEvent, area: NavArea) => {
+    if (!area.items) return onNavigate?.();
+    // slide its menu in at once; inside that area already (or in the phone menu), stay on this page
+    setChoice({ at: pathname, area: area.key });
+    if (area.key === current?.key || !openOnChoose) e.preventDefault();
+  };
+
+  return (
+    <div className="relative min-h-0 flex-1 overflow-hidden">
+      <nav
+        aria-label="Main"
+        inert={Boolean(shown)}
+        className={cn(
+          "absolute inset-0 overflow-y-auto px-3 pb-6 scrollbar-none transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+          shown ? "pointer-events-none -translate-x-1/4 opacity-0" : "translate-x-0 opacity-100",
+        )}
+      >
+        <ul className="space-y-1">
+          {areas.map((area) => {
+            const on = hit?.area.key === area.key;
+            return (
+              <li key={area.key}>
+                <Link
+                  href={areaHome(area)}
+                  onClick={(e) => choose(e, area)}
+                  aria-current={on ? (area.items ? "true" : "page") : undefined}
+                  className={cn(
+                    "group flex h-[52px] items-center gap-3 rounded-2xl px-2.5 text-[15px] font-semibold transition-colors",
+                    on ? "bg-primary text-primary-foreground" : "text-sidebar-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors",
+                      on ? "bg-white/45 text-primary-foreground" : "bg-muted text-muted-foreground group-hover:bg-card group-hover:text-foreground",
+                    )}
+                  >
+                    <area.icon className="size-[19px]" />
+                  </span>
+                  <span className="truncate">{area.label}</span>
+                  {area.items && <ChevronRight className={cn("ml-auto size-4 shrink-0", on ? "opacity-70" : "opacity-40 group-hover:opacity-70")} />}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div
+        inert={!shown}
+        aria-hidden={!shown}
+        className={cn(
+          "absolute inset-0 flex flex-col transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+          shown ? "translate-x-0 opacity-100" : "pointer-events-none translate-x-full opacity-0",
+        )}
+      >
+        {panel && (
+          <>
+            <div className="px-3">
+              <button
+                type="button"
+                onClick={() => setChoice({ at: pathname, area: null })}
+                className="flex h-9 items-center gap-2 rounded-full pl-2.5 pr-3.5 text-[13px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              >
+                <ArrowLeft className="size-4" /> Main menu
+              </button>
+            </div>
+            <div className="px-5 pb-3 pt-3">
+              <div className="flex items-center gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+                  <panel.icon className="size-[22px]" />
+                </span>
+                <h2 className="truncate text-xl font-bold tracking-tight">{panel.label}</h2>
+              </div>
+              {panel.description && <p className="mt-2.5 text-[13px] leading-snug text-muted-foreground">{panel.description}</p>}
+            </div>
+            <nav aria-label={panel.label} className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 scrollbar-none">
+              <ul className="space-y-1">
+                {panel.items!.map((item) => {
+                  const on = hit?.item?.href === item.href;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={onNavigate}
+                        aria-current={on ? "page" : undefined}
+                        className={cn(
+                          "group flex min-h-11 items-center gap-3 rounded-2xl px-3 py-2 text-[14.5px] font-medium transition-colors",
+                          on ? "bg-primary font-semibold text-primary-foreground" : "text-sidebar-foreground hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        <item.icon className={cn("size-[18px] shrink-0", on ? "text-primary-foreground" : "text-muted-foreground group-hover:text-foreground")} />
+                        <span className="leading-snug">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -283,7 +409,7 @@ function ThemeItems() {
           aria-pressed={theme === o.key}
           className={cn(
             "flex flex-col items-center gap-1 rounded-md py-2 text-[11px] transition",
-            theme === o.key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            theme === o.key ? "bg-primary/10 text-primary-ink" : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
           <o.icon className="size-4" />
@@ -295,14 +421,14 @@ function ThemeItems() {
 }
 
 /**
- * The frame every admin and console page sits in: a sidebar with grouped
- * navigation, a sticky top bar with breadcrumbs, search (Ctrl/⌘ K) and the
- * user menu, and a slide-in menu on phones.
+ * The frame every admin and console page sits in: a sidebar (headed groups,
+ * or areas that open their own menus), a sticky top bar with breadcrumbs,
+ * search (Ctrl/⌘ K) and the user menu, and a slide-in menu on phones.
  */
 export function AppShell({
   brand,
-  brandColor,
-  nav: fullNav,
+  nav: groups,
+  areas: allAreas,
   grants,
   modules,
   user,
@@ -315,7 +441,8 @@ export function AppShell({
   searchRecords,
   children,
 }: AppShellProps) {
-  const nav = React.useMemo(() => visibleNav(fullNav, grants, modules), [fullNav, grants, modules]);
+  const areas = React.useMemo(() => (allAreas ? visibleAreas(allAreas, grants, modules) : undefined), [allAreas, grants, modules]);
+  const nav = React.useMemo(() => (areas ? areaGroups(areas) : visibleNav(groups ?? [], grants, modules)), [areas, groups, grants, modules]);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
 
@@ -335,28 +462,33 @@ export function AppShell({
     };
   }, []);
 
+  const menu = (phone: boolean) =>
+    areas ? (
+      <AreaNav areas={areas} openOnChoose={!phone} onNavigate={phone ? () => setMobileOpen(false) : undefined} />
+    ) : (
+      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-none">
+        <SidebarNav nav={nav} onNavigate={phone ? () => setMobileOpen(false) : undefined} />
+      </div>
+    );
+
   return (
-    <div style={brandStyle(brandColor)} className="min-h-dvh bg-background">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-sidebar lg:flex">
-        <div className="px-5 py-5">{brand}</div>
-        <div className="flex-1 overflow-y-auto scrollbar-none">
-          <SidebarNav nav={nav} />
-        </div>
-        {footer && <div className="border-t p-3 text-[11px] text-muted-foreground">{footer}</div>}
+    <div className="min-h-dvh bg-background">
+      <aside className="fixed inset-y-3 left-3 z-30 hidden w-[17.5rem] flex-col overflow-hidden rounded-3xl border border-border/70 bg-sidebar shadow-soft lg:flex">
+        <div className="px-5 pb-4 pt-5">{brand}</div>
+        {menu(false)}
+        {footer && <div className="border-t px-5 py-3 text-[11px] text-muted-foreground">{footer}</div>}
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 p-0">
+        <SheetContent side="left" className="flex w-80 flex-col p-0">
           <SheetTitle className="sr-only">Menu</SheetTitle>
-          <div className="px-5 py-5">{brand}</div>
-          <div className="overflow-y-auto">
-            <SidebarNav nav={nav} onNavigate={() => setMobileOpen(false)} />
-          </div>
+          <div className="px-5 pb-4 pt-5">{brand}</div>
+          {menu(true)}
         </SheetContent>
       </Sheet>
 
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur-xl sm:px-6">
+      <div className="lg:pl-[19.25rem]">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 bg-background/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             <Menu />
           </Button>
@@ -365,7 +497,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex h-9 w-9 items-center justify-center gap-2 rounded-lg border bg-card text-sm text-muted-foreground shadow-soft transition hover:border-primary/40 sm:w-64 sm:justify-start sm:px-3"
+              className="flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-border/70 bg-card text-sm text-muted-foreground shadow-soft transition hover:border-primary-ink/40 sm:w-72 sm:justify-start sm:px-4"
               aria-label="Search"
             >
               <Search className="size-4 shrink-0" />
@@ -376,7 +508,7 @@ export function AppShell({
             {user && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className="flex items-center gap-2 rounded-lg p-1 pr-2 transition hover:bg-muted">
+                  <button type="button" className="flex items-center gap-2 rounded-full p-1 pr-3 transition hover:bg-card">
                     <Avatar name={user.name} src={user.photoUrl} size={32} />
                     <div className="hidden text-left leading-tight md:block">
                       <div className="text-[13px] font-semibold">{user.name}</div>
@@ -414,7 +546,7 @@ export function AppShell({
           </div>
         </header>
         {banner}
-        <main className="mx-auto w-full max-w-[1400px] animate-fade-in px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1400px] animate-fade-in px-4 pb-10 pt-4 sm:px-6 lg:px-8 lg:pt-6">{children}</main>
       </div>
       <CommandPalette nav={nav} open={paletteOpen} onOpenChange={setPaletteOpen} placeholder={searchPlaceholder} searchRecords={searchRecords} />
     </div>

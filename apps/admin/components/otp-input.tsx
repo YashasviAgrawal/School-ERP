@@ -69,7 +69,7 @@ export function OtpInput({
           }}
           className={cn(
             "h-13 w-full min-w-0 rounded-xl border border-input bg-card text-center text-xl font-semibold tabular-nums shadow-[0_1px_2px_rgb(16_24_40/0.04)] outline-none transition",
-            "focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:opacity-60",
+            "focus:border-primary-ink focus:ring-4 focus:ring-primary-ink/15 disabled:opacity-60",
             invalid && "border-danger ring-4 ring-danger/10",
           )}
         />

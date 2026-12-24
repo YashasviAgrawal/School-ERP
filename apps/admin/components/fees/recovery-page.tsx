@@ -8,7 +8,7 @@ import { formatDate, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { ErrorState, RequirePermission } from "../page-state";
-import { Money, RecoveryTabs, shortRupees } from "./shared";
+import { Money, shortRupees } from "./shared";
 
 export function RecoveryPage() {
   return (
@@ -34,7 +34,7 @@ function Recovery() {
     <div className={VIZ}>
       <PageHeader
         eyebrow="Fees"
-        title="Fee recovery"
+        title="Fee overview"
         description={
           data
             ? `${data.session.name}. What has fallen due up to ${formatDate(data.today)}, and how much of it has come in.`
@@ -59,7 +59,6 @@ function Recovery() {
           </>
         }
       />
-      <RecoveryTabs />
       {!data ? (
         <Loading />
       ) : data.totals.yearPayable === 0 ? (
@@ -201,7 +200,7 @@ function Tile({ icon: Icon, label, value, note, href, link }: { icon: typeof Use
       </div>
       <p className="mt-2 text-3xl font-semibold tracking-tight">{value}</p>
       <p className="mt-1 text-sm text-muted-foreground">{note}</p>
-      <Link href={href} className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-primary hover:underline">
+      <Link href={href} className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-primary-ink hover:underline">
         {link}
         <ArrowRight className="size-3.5" />
       </Link>
@@ -324,7 +323,7 @@ function Trend({ data }: { data: RecoveryView }) {
                   className={cn(
                     "relative flex h-full flex-1 items-end justify-center gap-[2px] rounded-t-md outline-none transition-colors",
                     hover === i && "bg-muted/60",
-                    "focus-visible:ring-2 focus-visible:ring-primary/40",
+                    "focus-visible:ring-2 focus-visible:ring-primary-ink/40",
                   )}
                   onPointerEnter={() => setHover(i)}
                   onFocus={() => setHover(i)}
@@ -404,7 +403,7 @@ function Ageing({ data }: { data: RecoveryView }) {
       </ul>
       {owed > 0 && (
         <div className="border-t px-5 py-3">
-          <Link href="/fee-recovery/dues?status=overdue&minDays=60" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          <Link href="/fee-recovery/dues?status=overdue&minDays=60" className="inline-flex items-center gap-1 text-sm font-medium text-primary-ink hover:underline">
             Late by over 60 days
             <ArrowRight className="size-3.5" />
           </Link>

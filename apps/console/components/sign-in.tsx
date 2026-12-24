@@ -120,7 +120,7 @@ export function SignIn() {
               </div>
               <button
                 type="button"
-                className="mt-2 rounded-md border bg-card px-2 py-1 transition hover:border-primary/40 hover:text-foreground"
+                className="mt-2 rounded-md border bg-card px-2 py-1 transition hover:border-primary-ink/40 hover:text-foreground"
                 onClick={() => {
                   setEmail(DEMO.email);
                   setPassword(DEMO.password);

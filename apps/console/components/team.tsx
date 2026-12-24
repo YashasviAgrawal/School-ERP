@@ -207,7 +207,7 @@ function AddMemberDialog({ open, onClose, onAdded }: { open: boolean; onClose: (
                   key={r}
                   className={cn(
                     "flex cursor-pointer gap-3 rounded-lg border p-3 text-sm transition hover:bg-muted",
-                    v.role === r && "border-primary bg-primary/5",
+                    v.role === r && "border-primary-ink bg-primary/5",
                   )}
                 >
                   <input type="radio" name="role" checked={v.role === r} onChange={() => setV({ ...v, role: r })} className="mt-0.5 accent-[var(--primary)]" />
@@ -295,10 +295,10 @@ function ConfirmDialog({
 function MemberCredentials({ creds, reset, onDone }: { creds: PlatformCredentials; reset: boolean; onDone: () => void }) {
   const key = creds.totpSecret.replace(/(.{4})/g, "$1 ").trim();
   return (
-    <Card className="border-primary/30">
+    <Card className="border-primary-ink/30">
       <CardContent className="space-y-5 p-6">
         <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
             <ShieldCheck className="size-5" />
           </div>
           <div>

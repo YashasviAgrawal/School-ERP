@@ -21,7 +21,7 @@ import { type FieldErrors, apiFieldErrors, check } from "@/lib/forms";
 import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ErrorState, RequirePermission } from "../page-state";
-import { FeesTabs, RupeeInput } from "./shared";
+import { RupeeInput } from "./shared";
 
 export function FeeSettingsPage() {
   return (
@@ -73,7 +73,7 @@ function Settings() {
   const header = (
     <>
       <PageHeader
-        title="Fees"
+        title="Fee settings"
         description="The late fine, when reminders go to families, how receipts are numbered, and how families pay in the app."
         actions={
           data?.updatedAt && (
@@ -84,7 +84,6 @@ function Settings() {
           )
         }
       />
-      <FeesTabs />
     </>
   );
   if (!data || !form)
@@ -262,7 +261,7 @@ function Settings() {
 function SectionTitle({ icon: Icon, title, text }: { icon: typeof Timer; title: string; text: string }) {
   return (
     <div className="flex gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
         <Icon className="size-4" />
       </span>
       <div>
@@ -274,7 +273,7 @@ function SectionTitle({ icon: Icon, title, text }: { icon: typeof Timer; title: 
 }
 
 function Preview({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-xl border border-primary/15 bg-primary/5 px-3.5 py-2.5 text-sm font-medium text-primary">{children}</div>;
+  return <div className="rounded-xl border border-primary-ink/15 bg-primary/5 px-3.5 py-2.5 text-sm font-medium text-primary-ink">{children}</div>;
 }
 
 function Gateway({ settings, onSaved }: { settings: FeeSettingsView; onSaved: (s: FeeSettingsView) => void }) {
@@ -344,7 +343,7 @@ function Gateway({ settings, onSaved }: { settings: FeeSettingsView; onSaved: (s
               key={p}
               className={cn(
                 "flex cursor-pointer gap-3 rounded-xl border px-3.5 py-3 transition hover:bg-muted/40",
-                provider === p && "border-primary bg-primary/5 ring-2 ring-primary/15",
+                provider === p && "border-primary-ink bg-primary/5 ring-2 ring-primary-ink/15",
               )}
             >
               <input type="radio" name="gateway" className="mt-1 accent-[var(--primary)]" checked={provider === p} onChange={() => setProvider(p)} />

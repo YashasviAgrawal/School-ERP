@@ -63,7 +63,7 @@ export function GuardianRow({
   const err = (k: string) => errors[`guardians.${index}.${k}`];
 
   return (
-    <div className={cn("rounded-xl border p-4 transition", g.primary && "border-primary/30 bg-primary/[0.03]")}>
+    <div className={cn("rounded-xl border p-4 transition", g.primary && "border-primary-ink/30 bg-primary/[0.03]")}>
       <div className="mb-3 flex items-center gap-2">
         <span className="text-sm font-semibold">{index === 0 ? "First contact" : `Contact ${index + 1}`}</span>
         <button
@@ -71,7 +71,7 @@ export function GuardianRow({
           onClick={onPrimary}
           className={cn(
             "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition",
-            g.primary ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            g.primary ? "bg-primary/10 text-primary-ink" : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
           aria-pressed={g.primary}
         >

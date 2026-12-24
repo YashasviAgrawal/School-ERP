@@ -158,10 +158,10 @@ function IssueForm({
               onClick={() => setKind(k)}
               className={cn(
                 "rounded-xl border p-3 text-left transition",
-                kind === k ? "border-primary bg-primary/5 ring-4 ring-primary/10" : "hover:border-foreground/20",
+                kind === k ? "border-primary-ink bg-primary/5 ring-4 ring-primary-ink/10" : "hover:border-foreground/20",
               )}
             >
-              <Icon className={cn("size-5", kind === k ? "text-primary" : "text-muted-foreground")} />
+              <Icon className={cn("size-5", kind === k ? "text-primary-ink" : "text-muted-foreground")} />
               <div className="mt-2 text-sm font-medium">{CERTIFICATE_LABEL[k].replace(" certificate", "")}</div>
               <div className="mt-0.5 text-xs leading-snug text-muted-foreground">{hint}</div>
             </button>
@@ -186,7 +186,7 @@ function IssueForm({
                     onClick={() => set("purpose", p)}
                     className={cn(
                       "rounded-full border px-2.5 py-0.5 text-xs transition",
-                      d.purpose === p ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground",
+                      d.purpose === p ? "border-primary-ink bg-primary/10 text-primary-ink" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {p}

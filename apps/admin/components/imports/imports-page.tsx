@@ -119,7 +119,7 @@ function Imports() {
               onClick={() => pickKind(k.kind)}
               className={cn(
                 "flex items-center gap-4 rounded-2xl border bg-card p-4 text-left transition",
-                kind === k.kind ? "border-primary ring-4 ring-primary/10" : "hover:border-primary/30",
+                kind === k.kind ? "border-primary-ink ring-4 ring-primary-ink/10" : "hover:border-primary-ink/30",
               )}
             >
               <span
@@ -196,13 +196,13 @@ function Imports() {
                 }}
                 className={cn(
                   "mt-4 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition",
-                  dragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/40 hover:bg-muted/40",
+                  dragging ? "border-primary-ink bg-primary/5" : "border-border hover:border-primary-ink/40 hover:bg-muted/40",
                   uploading && "cursor-wait",
                 )}
               >
                 {uploading ? (
                   <>
-                    <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                    <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
                       <FileSpreadsheet className="size-6 animate-pulse" />
                     </div>
                     <p className="font-medium">Checking {uploading.name}…</p>
@@ -283,7 +283,7 @@ function Imports() {
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-4">
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">{n}</div>
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary-ink">{n}</div>
       <div className="min-w-0 flex-1">
         <h2 className="mb-1 font-semibold">{title}</h2>
         {children}

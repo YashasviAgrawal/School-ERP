@@ -199,7 +199,7 @@ function Grading() {
                 <button
                   type="button"
                   onClick={() => setRows((rs) => [...rs, { min: "", grade: "", remark: "" }])}
-                  className="flex w-full items-center gap-2 border-t px-3 py-2.5 text-sm font-medium text-primary transition hover:bg-muted/40"
+                  className="flex w-full items-center gap-2 border-t px-3 py-2.5 text-sm font-medium text-primary-ink transition hover:bg-muted/40"
                 >
                   <Plus className="size-4" /> Add a grade
                 </button>

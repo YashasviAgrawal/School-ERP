@@ -186,9 +186,9 @@ function Profile({ id }: { id: string }) {
                 <li key={t.sectionId}>
                   <Link
                     href={`/students?sectionId=${t.sectionId}`}
-                    className="group flex h-full items-start gap-3 rounded-xl border p-4 transition hover:border-primary/30 hover:bg-muted/40"
+                    className="group flex h-full items-start gap-3 rounded-xl border p-4 transition hover:border-primary-ink/30 hover:bg-muted/40"
                   >
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary-ink">
                       {t.label.replace(/\s+/g, "")}
                     </div>
                     <div className="min-w-0 flex-1">

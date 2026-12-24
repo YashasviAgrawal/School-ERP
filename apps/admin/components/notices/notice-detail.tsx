@@ -535,7 +535,7 @@ function Receipts({ n }: { n: NoticeDetail }) {
                     </span>
                   ))}
                 <span className={cn("inline-flex w-36 items-center gap-1", r.readAt ? "text-foreground" : "text-muted-foreground")}>
-                  {r.readAt ? <Eye className="size-3.5 text-primary" /> : <MessageSquareText className="size-3.5" />}
+                  {r.readAt ? <Eye className="size-3.5 text-primary-ink" /> : <MessageSquareText className="size-3.5" />}
                   {r.readAt ? `Read ${timeAgo(r.readAt).toLowerCase()}` : "Not read yet"}
                 </span>
                 {n.needsAck && (

@@ -141,8 +141,8 @@ function Classes() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
-        title="Classes & sections"
+        eyebrow="Teachers"
+        title="Classes and class teachers"
         description={
           s ? (
             <>
@@ -188,7 +188,7 @@ function Classes() {
           Changes here don&apos;t touch {current?.name ?? "this year"}. Students move into these sections when the year is closed.{" "}
           {can("session.rollover") && (
             <Link href="/rollover" className="inline-flex items-center gap-1 font-medium underline underline-offset-2">
-              <TrendingUp className="size-3.5" /> Year-end promotion
+              <TrendingUp className="size-3.5" /> Promote to next year
             </Link>
           )}
         </Note>
@@ -352,7 +352,7 @@ function ClassCard({
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center gap-3 border-b bg-muted/30 px-5 py-3.5">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-sm font-semibold text-primary-ink">
           {cls.name.replace(/^Class\s+/i, "").slice(0, 3)}
         </div>
         <div className="min-w-0 flex-1">

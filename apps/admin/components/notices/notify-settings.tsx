@@ -89,8 +89,8 @@ function Settings() {
     <div className="pb-24">
       {back}
       <PageHeader
-        eyebrow="Notices"
-        title="Notification channels"
+        eyebrow="Announcements"
+        title="How families are told"
         description="Every message lands in the app first, with a push to the phone. Choose when the school also sends an SMS or a WhatsApp message."
       />
 
@@ -146,7 +146,7 @@ function Settings() {
                       <span
                         className={cn(
                           "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                          available ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+                          available ? "bg-primary/10 text-primary-ink" : "bg-muted text-muted-foreground",
                         )}
                       >
                         <ch.Icon className="size-4" />

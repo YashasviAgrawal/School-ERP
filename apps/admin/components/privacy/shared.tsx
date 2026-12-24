@@ -26,7 +26,7 @@ export function PrivacyTabs() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition",
-              active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+              active ? "border-primary-ink text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             <t.icon className="size-4" />

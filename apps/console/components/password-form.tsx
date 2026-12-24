@@ -82,7 +82,7 @@ export function ChooseOwnPassword() {
         </div>
         <Card>
           <CardHeader className="block">
-            <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
               <KeyRound className="size-5" />
             </div>
             <CardTitle className="text-xl">Choose your own password</CardTitle>

@@ -333,7 +333,7 @@ export function PaperRow({ p, onChanged }: { p: QuestionPaperSummary; onChanged:
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
       <div className="min-w-0 flex-1">
-        <Link href={`/papers/${p.id}`} className="font-medium hover:text-primary hover:underline">
+        <Link href={`/papers/${p.id}`} className="font-medium hover:text-primary-ink hover:underline">
           {p.title}
         </Link>
         <p className="text-xs text-muted-foreground">

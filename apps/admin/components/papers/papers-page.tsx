@@ -60,7 +60,7 @@ function Papers() {
 
   const header = (
     <PageHeader
-      eyebrow="Academics"
+      eyebrow="Exams"
       title="Question papers"
       description="A bank of questions for each subject, by chapter and how hard they are. A blueprint is the pattern of a paper; make a paper and its answer key from it in one click."
     />
@@ -155,7 +155,7 @@ function Papers() {
                   )}
                 >
                   {t.label}
-                  <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", tab === t.v ? "bg-primary/10 text-primary" : "bg-background/60")}>
+                  <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", tab === t.v ? "bg-primary/10 text-primary-ink" : "bg-background/60")}>
                     {t.count}
                   </span>
                 </button>
@@ -243,7 +243,7 @@ function SubjectPicker({
                         className={cn("w-full rounded-lg px-3 py-1.5 text-left transition", on ? "bg-primary/10" : "hover:bg-muted/60")}
                       >
                         <span className="flex items-center justify-between gap-2">
-                          <span className={cn("truncate text-sm font-medium", on && "text-primary", !s.questions && !on && "text-muted-foreground")}>
+                          <span className={cn("truncate text-sm font-medium", on && "text-primary-ink", !s.questions && !on && "text-muted-foreground")}>
                             {s.name}
                           </span>
                           {s.questions > 0 && <span className="text-xs tabular-nums text-muted-foreground">{s.questions}</span>}
@@ -328,10 +328,10 @@ function Blueprints({ pair, subject, onChanged, onAddQuestions }: { pair: Pair; 
           <li key={b.id}>
             <Link
               href={`/papers/blueprints/${b.id}`}
-              className="group block h-full rounded-2xl border bg-card p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lifted"
+              className="group block h-full rounded-2xl border bg-card p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/30 hover:shadow-lifted"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
                   <LayoutTemplate className="size-5" />
                 </div>
                 {b.ready ? (
@@ -344,7 +344,7 @@ function Blueprints({ pair, subject, onChanged, onAddQuestions }: { pair: Pair; 
                   </Badge>
                 )}
               </div>
-              <p className="mt-3 font-semibold group-hover:text-primary">{b.name}</p>
+              <p className="mt-3 font-semibold group-hover:text-primary-ink">{b.name}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {num(b.totalMarks)} marks · {pluralize(b.questions, "question")} · {minutesText(b.minutes)}
               </p>

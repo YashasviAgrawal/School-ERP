@@ -31,7 +31,7 @@ export function EmptyState({
       {Icon && (
         <div className="relative mb-4">
           <div className="absolute inset-0 rounded-2xl bg-primary/15 blur-xl" />
-          <div className="relative flex size-12 items-center justify-center rounded-2xl border bg-card text-primary shadow-soft">
+          <div className="relative flex size-12 items-center justify-center rounded-2xl border bg-card text-primary-ink shadow-soft">
             <Icon className="size-5" />
           </div>
         </div>
@@ -59,7 +59,7 @@ export function PageHeader({
   return (
     <div className={cn("mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
-        {eyebrow && <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-primary">{eyebrow}</div>}
+        {eyebrow && <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-primary-ink">{eyebrow}</div>}
         <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground text-pretty">{description}</p>}
       </div>
@@ -69,7 +69,7 @@ export function PageHeader({
 }
 
 const STAT_TONES = {
-  primary: "bg-primary/10 text-primary",
+  primary: "bg-primary/10 text-primary-ink",
   success: "bg-success-soft text-success",
   danger: "bg-danger-soft text-danger",
   warning: "bg-warning-soft text-warning",

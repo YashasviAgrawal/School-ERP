@@ -175,7 +175,7 @@ function Students() {
             {canManage && (
               <Button asChild>
                 <Link href={ahead ? `/students/new?year=${structure.data?.session.id}` : "/students/new"}>
-                  <UserPlus /> Admit a student
+                  <UserPlus /> Add a student
                 </Link>
               </Button>
             )}
@@ -293,7 +293,7 @@ function Students() {
                   )}
                   <Button asChild>
                     <Link href={ahead ? `/students/new?year=${structure.data?.session.id}` : "/students/new"}>
-                      <UserPlus /> Admit a student
+                      <UserPlus /> Add a student
                     </Link>
                   </Button>
                 </div>

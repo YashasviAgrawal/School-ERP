@@ -76,7 +76,7 @@ export function PlatformVisits() {
               <div
                 className={
                   v.access === "write"
-                    ? "flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
+                    ? "flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-ink"
                     : "flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
                 }
               >

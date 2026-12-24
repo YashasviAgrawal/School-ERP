@@ -125,11 +125,11 @@ function Notice() {
             <h2 className="font-semibold">How parents see it</h2>
             <ul className="mt-3 space-y-3 text-muted-foreground">
               <li className="flex gap-3">
-                <Smartphone className="mt-0.5 size-4 shrink-0 text-primary" />
+                <Smartphone className="mt-0.5 size-4 shrink-0 text-primary-ink" />
                 The first time a parent opens the app, they read this and tap Accept before anything else. The date and their phone are kept.
               </li>
               <li className="flex gap-3">
-                <Languages className="mt-0.5 size-4 shrink-0 text-primary" />
+                <Languages className="mt-0.5 size-4 shrink-0 text-primary-ink" />
                 In English or Hindi, as they choose in the app. They can read it again any time from Account, then Privacy.
               </li>
             </ul>

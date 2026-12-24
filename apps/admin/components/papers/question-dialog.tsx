@@ -189,7 +189,7 @@ export function QuestionDialog({
                   onClick={() => set({ type: t, ...(f.marksSet ? {} : { marks: num(DEFAULT_MARKS[t]) }) })}
                   className={cn(
                     "rounded-lg border px-3 py-1.5 text-[13px] font-medium transition",
-                    f.type === t ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+                    f.type === t ? "border-primary-ink bg-primary/10 text-primary-ink" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
                   {QUESTION_TYPE_LABEL[t]}

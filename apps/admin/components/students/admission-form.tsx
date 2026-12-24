@@ -167,7 +167,7 @@ function Admission() {
       </Link>
       <PageHeader
         eyebrow="Students"
-        title="Admit a student"
+        title="Add a student"
         description={
           ahead
             ? `Into ${structure.data?.session.name ?? "next year"}, ahead of its start. They join their class when ${current?.name ?? "this year"} closes; parents can sign in to the app with the mobile numbers given here from today.`
@@ -338,7 +338,7 @@ function Admission() {
               {sibling && !d.address && sibling.children.find((c) => c.address) && (
                 <button
                   type="button"
-                  className="-mt-2 text-left text-[13px] font-medium text-primary hover:underline sm:col-span-2"
+                  className="-mt-2 text-left text-[13px] font-medium text-primary-ink hover:underline sm:col-span-2"
                   onClick={() => set("address", sibling.children.find((c) => c.address)?.address ?? "")}
                 >
                   Use {sibling.children[0]?.name}&apos;s address
@@ -393,7 +393,7 @@ function Admission() {
                 "Upload the birth certificate and other papers from the child's profile.",
               ].map((t, i) => (
                 <li key={t} className="flex gap-2.5">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary-ink">
                     {i + 1}
                   </span>
                   {t}

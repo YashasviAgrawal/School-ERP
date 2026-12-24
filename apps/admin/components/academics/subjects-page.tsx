@@ -70,8 +70,8 @@ function Subjects() {
         <ArrowLeft className="size-4" /> Classes &amp; sections
       </Link>
       <PageHeader
-        eyebrow="Academics"
-        title="Subjects"
+        eyebrow="Teachers"
+        title="Subjects and who teaches them"
         description="The school's subjects. Each class picks the ones it's taught, and who teaches them, from Classes & sections."
         actions={
           <Button onClick={() => setEditing("new")}>
@@ -232,7 +232,7 @@ function SubjectForm({ subject, onSaved, onClose }: { subject?: SubjectView; onS
                 onClick={() => setKind(k.v)}
                 className={cn(
                   "rounded-xl border p-3 text-left transition",
-                  kind === k.v ? "border-primary bg-primary/5 ring-4 ring-primary/10" : "hover:border-foreground/20",
+                  kind === k.v ? "border-primary-ink bg-primary/5 ring-4 ring-primary-ink/10" : "hover:border-foreground/20",
                 )}
               >
                 <div className="text-sm font-medium">{SUBJECT_KIND_LABEL[k.v]}</div>

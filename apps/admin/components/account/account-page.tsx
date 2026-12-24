@@ -160,7 +160,7 @@ function PasswordCard({ hasPassword, phone, onChanged }: { hasPassword: boolean;
               className="sm:col-span-2"
               hint={
                 phone ? (
-                  <button type="button" className="font-medium text-primary hover:underline disabled:opacity-60" onClick={() => void sendCode()} disabled={sending}>
+                  <button type="button" className="font-medium text-primary-ink hover:underline disabled:opacity-60" onClick={() => void sendCode()} disabled={sending}>
                     {sending ? "Sending a code…" : `Forgot it? Get a code by SMS to ${formatPhone(phone)} instead`}
                   </button>
                 ) : (
@@ -178,7 +178,7 @@ function PasswordCard({ hasPassword, phone, onChanged }: { hasPassword: boolean;
                 <OtpInput value={code} onChange={setCode} />
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <button type="button" className="font-medium text-primary hover:underline disabled:text-muted-foreground disabled:no-underline" onClick={() => void sendCode()} disabled={wait > 0 || sending}>
+                <button type="button" className="font-medium text-primary-ink hover:underline disabled:text-muted-foreground disabled:no-underline" onClick={() => void sendCode()} disabled={wait > 0 || sending}>
                   {wait > 0 ? `Send again in ${wait} s` : "Send again"}
                 </button>
                 <button

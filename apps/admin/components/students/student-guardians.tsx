@@ -65,7 +65,7 @@ export function GuardiansPanel({ s, canManage, onChanged }: { s: StudentDetail; 
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
         {s.guardians.map((g) => (
-          <Card key={g.id} className={g.primary ? "border-primary/30" : undefined}>
+          <Card key={g.id} className={g.primary ? "border-primary-ink/30" : undefined}>
             <div className="flex items-start gap-3 p-5">
               <Avatar name={g.name} size={44} />
               <div className="min-w-0 flex-1">
@@ -107,7 +107,7 @@ export function GuardiansPanel({ s, canManage, onChanged }: { s: StudentDetail; 
                       <Link
                         key={c.studentId}
                         href={`/students/${c.studentId}`}
-                        className="rounded-full border bg-card px-2 py-0.5 font-medium transition hover:border-primary/40 hover:text-primary"
+                        className="rounded-full border bg-card px-2 py-0.5 font-medium transition hover:border-primary-ink/40 hover:text-primary-ink"
                       >
                         {c.name}
                         {c.classLabel ? ` · ${c.classLabel}` : ""}

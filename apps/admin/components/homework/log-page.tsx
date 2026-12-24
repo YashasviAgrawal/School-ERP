@@ -9,7 +9,6 @@ import { DateNav, longDay, shortDay } from "../attendance/shared";
 import { ErrorState, ListSkeleton, RequirePermission } from "../page-state";
 import { SubjectDot } from "../syllabus/shared";
 import { dueLabel } from "./shared";
-import { HomeworkTabs } from "./tabs";
 
 export function DailyLogPage() {
   return (
@@ -46,8 +45,8 @@ function DailyLog() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
-        title="Homework & daily log"
+        eyebrow="Homework"
+        title="Daily log"
         description={
           data
             ? `${longDay(data.date)}. Teachers log each period from the app: what it covered, the topics finished and any homework.`
@@ -55,7 +54,6 @@ function DailyLog() {
         }
         actions={data && <DateNav date={data.date} today={data.today} onChange={setDate} />}
       />
-      <HomeworkTabs />
 
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />

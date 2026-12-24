@@ -45,7 +45,6 @@ import { ErrorState, ListSkeleton, RequirePermission } from "../page-state";
 import { type SectionOption, SectionSelect, sectionOptions } from "../students/shared";
 import { SubjectDot } from "../syllabus/shared";
 import { dueLabel } from "./shared";
-import { HomeworkTabs } from "./tabs";
 
 export function HomeworkPage() {
   return (
@@ -98,9 +97,9 @@ function Diary() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
-        title="Homework & daily log"
-        description="The diary: homework, classwork and notes for each section, from teachers in the app or from here. Families see a post in the app at once."
+        eyebrow="Homework"
+        title="Diary"
+        description="Homework, classwork and notes for each section, from teachers in the app or from here. Families see a post in the app at once."
         actions={
           <>
             <ExcelButton
@@ -117,7 +116,6 @@ function Diary() {
           </>
         }
       />
-      <HomeworkTabs />
 
       {settings.data && <SettingsStrip settings={settings.data} onChanged={(s) => settings.setData(s)} />}
 
@@ -207,7 +205,7 @@ function SettingsStrip({ settings, onChanged }: { settings: DiarySettings; onCha
   return (
     <div className="mb-5 flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 shadow-soft sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
           <BellRing className="size-4" />
         </span>
         <div className="text-sm">
@@ -588,7 +586,7 @@ function Item({ h, today, digestAt, onRemoved }: { h: HomeworkView; today: strin
               href={f.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex max-w-48 items-center gap-1 truncate text-primary hover:underline"
+              className="inline-flex max-w-48 items-center gap-1 truncate text-primary-ink hover:underline"
             >
               <Paperclip className="size-3 shrink-0" />
               <span className="truncate">{f.name ?? "Attachment"}</span>

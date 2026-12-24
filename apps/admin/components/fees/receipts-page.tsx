@@ -10,7 +10,7 @@ import { useApi } from "@/lib/use-api";
 import { ErrorState, RequirePermission } from "../page-state";
 import { addDays, shortDay } from "../attendance/shared";
 import { ReceiptDialog } from "./receipt";
-import { FeesTabs, todayInIndia } from "./shared";
+import { todayInIndia } from "./shared";
 
 export function ReceiptsPage() {
   return (
@@ -98,7 +98,7 @@ function Receipts() {
   return (
     <div className="pb-10">
       <PageHeader
-        title="Fees"
+        title="Receipts"
         description="Every receipt, at the counter and in the app. Open one to print it again or cancel it."
         actions={
           <Button variant="outline" onClick={() => void exportXlsx()} loading={exporting} disabled={!totals?.count}>
@@ -106,7 +106,6 @@ function Receipts() {
           </Button>
         }
       />
-      <FeesTabs />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-xl bg-muted p-1" role="radiogroup" aria-label="Dates">

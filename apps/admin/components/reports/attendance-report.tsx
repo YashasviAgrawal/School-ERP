@@ -209,7 +209,7 @@ function Report() {
             </Table>
             {empty > 0 && (
               <div className="border-t px-5 py-2.5">
-                <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setShowEmpty((v) => !v)}>
+                <button type="button" className="text-xs font-medium text-primary-ink hover:underline" onClick={() => setShowEmpty((v) => !v)}>
                   {showEmpty ? "Hide the sections with no students" : `Show ${pluralize(empty, "section")} with no students`}
                 </button>
               </div>

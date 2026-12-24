@@ -355,7 +355,7 @@ function ClassPicker({ classes, chosen, onChoose }: { classes: ExamClass[]; chos
                     )}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <span className={cn("text-sm font-medium", on && "text-primary", !k.papers.length && !on && "text-muted-foreground")}>{k.name}</span>
+                      <span className={cn("text-sm font-medium", on && "text-primary-ink", !k.papers.length && !on && "text-muted-foreground")}>{k.name}</span>
                       {k.released ? (
                         <CircleCheck className="size-3.5 text-success" aria-hidden />
                       ) : !k.papers.length ? (

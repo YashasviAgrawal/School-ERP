@@ -352,7 +352,7 @@ function PlanCard({ school, onChanged }: { school: PlatformSchoolDetail; onChang
       <CardHeader className="flex-row items-start justify-between space-y-0">
         <div>
           <CardTitle className="flex items-center gap-2">
-            <Layers className="size-4 text-primary" /> {school.plan?.name ?? "No plan"}
+            <Layers className="size-4 text-primary-ink" /> {school.plan?.name ?? "No plan"}
           </CardTitle>
           <CardDescription className="mt-1">
             {school.limits.students ? `Up to ${number(school.limits.students)} students` : "No student limit"}
@@ -466,8 +466,8 @@ function PlanDialog({
                   aria-checked={(pick ?? current) === p.id}
                   onClick={() => setPick(p.id)}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition hover:border-primary/40",
-                    (pick ?? current) === p.id && "border-primary bg-primary/5 ring-1 ring-primary",
+                    "flex w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition hover:border-primary-ink/40",
+                    (pick ?? current) === p.id && "border-primary-ink bg-primary/5 ring-1 ring-primary-ink",
                   )}
                 >
                   <div>
@@ -476,7 +476,7 @@ function PlanDialog({
                     </div>
                     <div className="text-xs text-muted-foreground">{p.modules.length} modules</div>
                   </div>
-                  {(pick ?? current) === p.id && <Check className="size-4 text-primary" />}
+                  {(pick ?? current) === p.id && <Check className="size-4 text-primary-ink" />}
                 </button>
               ))}
           </div>

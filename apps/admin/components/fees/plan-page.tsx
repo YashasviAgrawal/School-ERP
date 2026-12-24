@@ -287,7 +287,7 @@ function Plan({ classId }: { classId: string }) {
         {rows.length === 0 && heads.length > 0 ? (
           <Card className="p-6 sm:p-8">
             <div className="mx-auto max-w-xl text-center">
-              <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
                 <CalendarRange className="size-5" />
               </span>
               <h2 className="text-lg font-semibold">How does {data.class.name} pay?</h2>
@@ -375,7 +375,7 @@ function Plan({ classId }: { classId: string }) {
                               onChange={(e) => setAmount(r.key, h.id, e.target.value)}
                               disabled={!editable}
                               placeholder="0"
-                              className="h-9 w-full rounded-lg border border-input bg-card pl-6 pr-2.5 text-right text-sm tabular-nums outline-none transition placeholder:text-muted-foreground/40 focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 disabled:opacity-70"
+                              className="h-9 w-full rounded-lg border border-input bg-card pl-6 pr-2.5 text-right text-sm tabular-nums outline-none transition placeholder:text-muted-foreground/40 focus-visible:border-primary-ink focus-visible:ring-4 focus-visible:ring-primary-ink/15 disabled:opacity-70"
                             />
                           </div>
                         </td>

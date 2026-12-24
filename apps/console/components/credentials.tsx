@@ -44,8 +44,8 @@ export function CredentialsCard({
         {c.phone && <Line icon={Smartphone} label="Mobile" value={formatPhone(c.phone)} />}
       </div>
       {c.temporaryPassword ? (
-        <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-primary">
+        <div className="rounded-xl border border-primary-ink/20 bg-primary/5 p-4">
+          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-primary-ink">
             <KeyRound className="size-3.5" /> Temporary password
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">

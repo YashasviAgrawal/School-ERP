@@ -265,7 +265,7 @@ export function RecordAccessPanel({ studentId }: { studentId: string }) {
         <h2 className="flex items-center gap-2 font-semibold">
           <History className="size-4 text-muted-foreground" /> Who opened this record
         </h2>
-        <Link href={`/privacy/access-log?studentId=${studentId}`} className="text-sm font-medium text-primary hover:underline">
+        <Link href={`/privacy/access-log?studentId=${studentId}`} className="text-sm font-medium text-primary-ink hover:underline">
           See all
         </Link>
       </div>

@@ -63,7 +63,7 @@ function Cover() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Cover for absent teachers"
+        title="Cover for an absent teacher"
         description="Mark a teacher away for the day and give each of their periods, and their class's register, to a colleague who is free then. Colleagues are told on their phone and see it on Today."
         actions={
           data?.canEdit && (
@@ -315,7 +315,7 @@ function SlotRow({ slot, value, canEdit, onChange }: { slot: CoverSlot; value: s
         <div
           className={cn(
             "flex size-10 shrink-0 flex-col items-center justify-center rounded-lg text-xs font-semibold",
-            register ? "bg-info-soft text-info" : "bg-primary/10 text-primary",
+            register ? "bg-info-soft text-info" : "bg-primary/10 text-primary-ink",
           )}
         >
           {register ? <ClipboardList className="size-4" /> : <span className="text-base leading-none">{slot.periodNo}</span>}
@@ -335,7 +335,7 @@ function SlotRow({ slot, value, canEdit, onChange }: { slot: CoverSlot; value: s
           </p>
         ) : chosen ? (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-            {chosen.why && <Sparkles className="size-3.5 text-primary" />}
+            {chosen.why && <Sparkles className="size-3.5 text-primary-ink" />}
             {chosen.name.split(" ")[0]} {chosen.why ? chosen.why.charAt(0).toLowerCase() + chosen.why.slice(1) : "is free then"} ·{" "}
             {pluralize(chosen.load, "period")} that day
           </p>
@@ -471,7 +471,7 @@ function MarkAwayDialog({
                   aria-pressed={reason === r}
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                    reason === r ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted",
+                    reason === r ? "border-primary-ink bg-primary/10 text-primary-ink" : "hover:bg-muted",
                   )}
                 >
                   {r}

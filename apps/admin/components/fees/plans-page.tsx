@@ -8,7 +8,7 @@ import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ErrorState, RequirePermission } from "../page-state";
 import { shortDay } from "../attendance/shared";
-import { FeesTabs, Money } from "./shared";
+import { Money } from "./shared";
 
 export function PlansPage() {
   return (
@@ -33,14 +33,13 @@ function Plans() {
   return (
     <div className="pb-10">
       <PageHeader
-        title="Fees"
+        title="Fees by class"
         description={
           data
             ? `Each class's fee plan for ${data.session.name}: its instalments, due dates and what every fee head costs in them.`
             : "Each class's fee plan for the year."
         }
       />
-      <FeesTabs />
 
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />
@@ -48,7 +47,7 @@ function Plans() {
         <Skeleton className="h-96" />
       ) : data.plans.length === 0 ? (
         <Card>
-          <EmptyState icon={BookCopy} title="No classes this year" description="Add classes under Classes & sections, then set each one's fee plan here." />
+          <EmptyState icon={BookCopy} title="No classes this year" description="Add classes under Teachers > Classes and class teachers, then set each one's fee plan here." />
         </Card>
       ) : (
         <div className="space-y-4">

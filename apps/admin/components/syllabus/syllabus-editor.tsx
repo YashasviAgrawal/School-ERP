@@ -180,7 +180,7 @@ export function SyllabusEditor({
             <li key={ch.key}>
               <Card className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-start gap-3">
-                  <span className="mt-2 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold tabular-nums text-primary">
+                  <span className="mt-2 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold tabular-nums text-primary-ink">
                     {i + 1}
                   </span>
                   <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]">
@@ -330,7 +330,7 @@ export function SyllabusEditor({
                     );
                   })}
                   <li>
-                    <Button variant="ghost" size="sm" className="text-primary" onClick={() => addTopic(i)}>
+                    <Button variant="ghost" size="sm" className="text-primary-ink" onClick={() => addTopic(i)}>
                       <Plus /> Add a topic
                     </Button>
                   </li>

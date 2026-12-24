@@ -85,7 +85,7 @@ const KIND: Record<CalendarKind, { label: string; plural: string; icon: LucideIc
     dot: "bg-warning",
     chip: "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_62%,black)] dark:text-warning",
   },
-  event: { label: "Event", plural: "Events", icon: Sparkles, dot: "bg-primary", chip: "bg-primary/10 text-primary" },
+  event: { label: "Event", plural: "Events", icon: Sparkles, dot: "bg-primary", chip: "bg-primary/10 text-primary-ink" },
   exam: { label: "Exam", plural: "Exams", icon: FileBarChart2, dot: "bg-info", chip: "bg-info-soft text-info" },
   test: {
     label: "Class test",
@@ -154,7 +154,7 @@ function SchoolCalendar() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Academic calendar"
+        title="School calendar"
         description={
           <>
             {data ? `${data.session.name}: ` : ""}holidays, events, parent-teacher meetings, exams and class tests in one place. Families see their own
@@ -377,7 +377,7 @@ function Chip({ item, onClick, compact }: { item: CalendarItem; onClick: () => v
       }}
       title={`${k.label}: ${item.title}`}
       className={cn(
-        "flex w-full min-w-0 items-center gap-1 rounded-md text-left font-medium transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-primary",
+        "flex w-full min-w-0 items-center gap-1 rounded-md text-left font-medium transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-primary-ink",
         compact ? "px-1.5 py-0.5 text-[11px]" : "px-2 py-1 text-xs",
         k.chip,
       )}
@@ -437,7 +437,7 @@ function MonthGrid({
                 other && "bg-muted/25",
                 holiday && !other && "bg-danger-soft/35",
                 i % 7 === 6 && !holiday && !other && "bg-muted/15",
-                selected === d && "ring-2 ring-inset ring-primary/60",
+                selected === d && "ring-2 ring-inset ring-primary-ink/60",
               )}
             >
               <div className="mb-1 flex items-center justify-between">
@@ -906,7 +906,7 @@ function EntryDialog({
                     }}
                     className={cn(
                       "flex flex-col items-center gap-1.5 rounded-xl border p-3 text-center text-[13px] font-medium transition",
-                      kind === k ? "border-primary bg-primary/5 text-foreground ring-2 ring-primary/20" : "text-muted-foreground hover:bg-muted/40",
+                      kind === k ? "border-primary-ink bg-primary/5 text-foreground ring-2 ring-primary-ink/20" : "text-muted-foreground hover:bg-muted/40",
                     )}
                   >
                     <span className={cn("grid size-8 place-items-center rounded-lg", KIND[k].chip)}>
@@ -939,7 +939,7 @@ function EntryDialog({
                   }}
                   className={cn(
                     "rounded-full border px-2.5 py-0.5 text-xs transition",
-                    title === n ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground",
+                    title === n ? "border-primary-ink bg-primary/10 text-primary-ink" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {n}

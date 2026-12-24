@@ -467,7 +467,7 @@ function IdleCard() {
 
   return (
     <Card className="mt-6 flex flex-col gap-4 p-5 md:flex-row md:items-center">
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
         <Clock3 className="size-5" />
       </div>
       <div className="min-w-0 flex-1">
@@ -519,7 +519,7 @@ function CodeCard() {
   return (
     <Card className="mt-4 p-5">
       <div className="flex flex-col gap-4 md:flex-row md:items-center">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
           <MessageSquareLock className="size-5" />
         </div>
         <div className="min-w-0 flex-1">
@@ -789,7 +789,7 @@ function ChangeRole({
               onClick={() => setPick(r.id)}
               className={cn(
                 "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition",
-                pick === r.id ? "border-primary bg-primary/5 ring-4 ring-primary/10" : "hover:border-primary/30 hover:bg-muted/50",
+                pick === r.id ? "border-primary-ink bg-primary/5 ring-4 ring-primary-ink/10" : "hover:border-primary-ink/30 hover:bg-muted/50",
               )}
             >
               <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: r.color }} />
@@ -797,7 +797,7 @@ function ChangeRole({
                 <div className="text-sm font-medium">{r.name}</div>
                 <div className="truncate text-xs text-muted-foreground">{r.description || `${r.permissionCount} permissions`}</div>
               </div>
-              {pick === r.id && <Check className="size-4 text-primary" />}
+              {pick === r.id && <Check className="size-4 text-primary-ink" />}
             </button>
           </li>
         ))}

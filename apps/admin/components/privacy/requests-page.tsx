@@ -224,7 +224,7 @@ function Summary({ data, error }: { data?: PrivacySummary; error?: unknown }) {
         hint={
           <>
             Named in the notice, version {data.version}.{" "}
-            <Link href="/privacy/notice" className="font-medium text-primary hover:underline">
+            <Link href="/privacy/notice" className="font-medium text-primary-ink hover:underline">
               Change
             </Link>
           </>
@@ -388,7 +388,7 @@ function AnswerDialog({
         </DialogHeader>
         {d.r.details && <blockquote className="rounded-xl bg-muted/50 px-4 py-3 text-sm italic">&ldquo;{d.r.details}&rdquo;</blockquote>}
         {!declining && !d.r.student.erased && (
-          <Link href={`/students/${d.r.student.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+          <Link href={`/students/${d.r.student.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline">
             <PenLine className="size-4" /> Open {d.r.student.name}&apos;s record
           </Link>
         )}
@@ -630,7 +630,7 @@ function RecordDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
                       onClick={() => setGuardian(g.userId)}
                       className={cn(
                         "flex items-center gap-3 rounded-xl border p-3 text-left transition hover:bg-muted/50",
-                        guardian === g.userId && "border-primary bg-primary/5 ring-1 ring-primary",
+                        guardian === g.userId && "border-primary-ink bg-primary/5 ring-1 ring-primary-ink",
                       )}
                     >
                       <Avatar name={g.name} size={32} />
@@ -641,7 +641,7 @@ function RecordDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
                           {g.phone && ` · ${g.phone}`}
                         </div>
                       </div>
-                      {guardian === g.userId && <Check className="size-4 text-primary" />}
+                      {guardian === g.userId && <Check className="size-4 text-primary-ink" />}
                     </button>
                   ))}
                 </div>
@@ -660,7 +660,7 @@ function RecordDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
                   onClick={() => setKind(k)}
                   className={cn(
                     "rounded-xl border p-3 text-left transition hover:bg-muted/50",
-                    kind === k && "border-primary bg-primary/5 ring-1 ring-primary",
+                    kind === k && "border-primary-ink bg-primary/5 ring-1 ring-primary-ink",
                   )}
                 >
                   <div className="text-sm font-medium">{DATA_REQUEST_KINDS[k].label}</div>

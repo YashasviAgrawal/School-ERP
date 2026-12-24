@@ -196,7 +196,7 @@ function PasswordForm({ onDone, onUseCode }: { onDone: (r: SignInResult) => void
       </Button>
       <p className="text-center text-sm text-muted-foreground">
         Forgot your password?{" "}
-        <button type="button" onClick={onUseCode} className="font-medium text-primary hover:underline">
+        <button type="button" onClick={onUseCode} className="font-medium text-primary-ink hover:underline">
           Sign in with an SMS code
         </button>
       </p>
@@ -212,7 +212,7 @@ function PasswordForm({ onDone, onUseCode }: { onDone: (r: SignInResult) => void
                   setIdentifier(d.id);
                   setPassword("School@123");
                 }}
-                className="rounded-md border bg-card px-2 py-1 transition hover:border-primary/40 hover:text-foreground"
+                className="rounded-md border bg-card px-2 py-1 transition hover:border-primary-ink/40 hover:text-foreground"
               >
                 {d.label}
               </button>
@@ -250,7 +250,7 @@ function PhoneForm({ onSent }: { onSent: (phone: string, resendIn: number) => vo
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Field label="Mobile number" htmlFor="phone" hint="We'll send a 6-digit code to the number the school has for you.">
-        <div className="flex h-11 overflow-hidden rounded-lg border border-input bg-card shadow-[0_1px_2px_rgb(16_24_40/0.04)] transition focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/15">
+        <div className="flex h-11 overflow-hidden rounded-lg border border-input bg-card shadow-[0_1px_2px_rgb(16_24_40/0.04)] transition focus-within:border-primary-ink focus-within:ring-4 focus-within:ring-primary-ink/15">
           <span className="flex items-center gap-1.5 border-r bg-muted/50 px-3 text-sm font-medium text-muted-foreground">
             <Smartphone className="size-4" /> +91
           </span>
@@ -352,7 +352,7 @@ function EnterCode({
             Didn&apos;t get it? You can ask again in <span className="tabular-nums font-medium text-foreground">0:{String(wait).padStart(2, "0")}</span>
           </>
         ) : (
-          <button type="button" onClick={() => void resend()} className="font-medium text-primary hover:underline">
+          <button type="button" onClick={() => void resend()} className="font-medium text-primary-ink hover:underline">
             Send a new code
           </button>
         )}
@@ -414,7 +414,7 @@ function SecondStep({
   return (
     <div>
       <BackLink onClick={onBack}>Back to sign in</BackLink>
-      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
         <Smartphone className="size-5" />
       </div>
       <h1 className="text-2xl font-semibold tracking-tight">Check your phone</h1>
@@ -451,7 +451,7 @@ function SecondStep({
             Didn&apos;t get it? You can ask again in <span className="tabular-nums font-medium text-foreground">0:{String(wait).padStart(2, "0")}</span>
           </>
         ) : (
-          <button type="button" onClick={() => void resend()} className="font-medium text-primary hover:underline">
+          <button type="button" onClick={() => void resend()} className="font-medium text-primary-ink hover:underline">
             Send a new code
           </button>
         )}
@@ -498,8 +498,8 @@ function Choose({ step, onDone, onBack }: { step: Extract<Step, { kind: "choose"
               style={brandStyle(c.school.color)}
               className={cn(
                 "group flex w-full items-center gap-3 rounded-xl border bg-card p-3.5 text-left shadow-soft transition",
-                "hover:-translate-y-px hover:border-primary/40 hover:shadow-lifted disabled:opacity-60",
-                busy === c.membershipId && "border-primary/50",
+                "hover:-translate-y-px hover:border-primary-ink/40 hover:shadow-lifted disabled:opacity-60",
+                busy === c.membershipId && "border-primary-ink/50",
               )}
             >
               <SchoolMark name={c.school.name} logoUrl={c.school.logoUrl} className="size-11" />
@@ -509,7 +509,7 @@ function Choose({ step, onDone, onBack }: { step: Extract<Step, { kind: "choose"
                   <RoleBadge name={c.role.name} color={c.role.color} />
                 </div>
               </div>
-              <ChevronRight className="size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+              <ChevronRight className="size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary-ink" />
             </button>
           </li>
         ))}

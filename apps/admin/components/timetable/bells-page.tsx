@@ -46,7 +46,6 @@ import { useApi } from "@/lib/use-api";
 import { Note } from "../bits";
 import { ConfirmDialog } from "../confirm";
 import { ErrorState, RequirePermission } from "../page-state";
-import { TimetableTabs } from "./tabs";
 
 export function BellsPage() {
   return (
@@ -78,7 +77,7 @@ function Bells() {
   return (
     <div>
       <PageHeader
-        eyebrow="Academics"
+        eyebrow="Settings"
         title="Timetable"
         description="Bell timings for each wing of the school. Every class follows one wing: its school days and when each period and break starts."
         actions={
@@ -91,7 +90,6 @@ function Bells() {
           )
         }
       />
-      <TimetableTabs />
 
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />
@@ -180,7 +178,7 @@ function WingCard({ s, manage, onEdit, onRemove }: { s: BellScheduleView; manage
                 key={d}
                 className={cn(
                   "rounded-md px-1.5 py-0.5 text-[11px] font-medium",
-                  s.days.includes(i + 1) ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground/60 line-through",
+                  s.days.includes(i + 1) ? "bg-primary/10 text-primary-ink" : "bg-muted text-muted-foreground/60 line-through",
                 )}
               >
                 {d}

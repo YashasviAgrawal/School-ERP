@@ -134,8 +134,8 @@ export function TemplatePicker({
                     aria-selected={chosen === t.id}
                     onClick={() => setPicked(t.id)}
                     className={cn(
-                      "w-full rounded-xl border bg-card px-3.5 py-3 text-left transition hover:border-primary/40",
-                      chosen === t.id && "border-primary bg-primary/5 ring-2 ring-primary/15",
+                      "w-full rounded-xl border bg-card px-3.5 py-3 text-left transition hover:border-primary-ink/40",
+                      chosen === t.id && "border-primary-ink bg-primary/5 ring-2 ring-primary-ink/15",
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
