@@ -9,7 +9,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src test",
-    "test": "vitest run"
+    "test": "vitest run",
+    "openapi": "OPENAPI_WRITE=1 vitest run test/openapi.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1189.0",

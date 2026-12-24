@@ -2,3 +2,4 @@ pnpm-lock.yaml
 **/dist
 **/.next
 **/generated
+apps/api/openapi/v2.json

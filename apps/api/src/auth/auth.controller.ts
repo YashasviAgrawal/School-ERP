@@ -85,7 +85,7 @@ function refreshToken(req: Request, cookie: string, bodyToken?: string): { token
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  private send(res: Response, out: { body: unknown; issued?: Issued; trust?: { token: string; expires: Date } }, client: ClientKind) {
+  private send<T>(res: Response, out: { body: T; issued?: Issued; trust?: { token: string; expires: Date } }, client: ClientKind): T {
     if (out.issued && client === "web") setCookie(res, SCHOOL_COOKIE, SCHOOL_COOKIE_PATH, out.issued);
     if (out.trust && client === "web") res.cookie(TRUST_COOKIE, out.trust.token, { httpOnly: true, sameSite: "lax", secure: secure(), path: SCHOOL_COOKIE_PATH, expires: out.trust.expires });
     return out.body;
