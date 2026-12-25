@@ -25,6 +25,7 @@ import {
   MODULES,
   SCHOOL_STATUS_LABEL,
   STATUS_MOVES,
+  customModules,
   type ModuleKey,
   type PlanChange,
   type PlanView,
@@ -32,6 +33,7 @@ import {
   type SchoolStatus,
 } from "@erp/contracts";
 import {
+  Badge,
   Button,
   Card,
   CardContent,
@@ -67,6 +69,7 @@ import { ErrorState } from "../page-state";
 import { useVisitReason } from "../reason";
 import { SchoolAdmins } from "./school-admins";
 import { SchoolBrand } from "./school-brand";
+import { FeaturePicker } from "./feature-picker";
 import { SchoolExports } from "./school-exports";
 import { SignOutCard } from "./school-sign-out";
 import { SchoolSupport } from "./school-support";
@@ -407,13 +410,16 @@ function StatusDialog({
 function PlanCard({ school, onChanged }: { school: PlatformSchoolDetail; onChanged: (s: PlatformSchoolDetail) => void }) {
   const { is } = useSession();
   const [open, setOpen] = React.useState(false);
+  // a new key each time the dialog opens, so it starts from the school as it is now
+  const [round, setRound] = React.useState(0);
   const [result, setResult] = React.useState<PlanChange | null>(null);
   return (
     <Card>
       <CardHeader className="flex-row items-start justify-between space-y-0">
         <div>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex flex-wrap items-center gap-2">
             <Layers className="size-4 text-primary-ink" /> {school.plan?.name ?? "No plan"}
+            {school.customModules && <Badge tone="info">Features chosen by hand</Badge>}
           </CardTitle>
           <CardDescription className="mt-1">
             {school.limits.students ? `Up to ${number(school.limits.students)} students` : "No student limit"}
@@ -421,8 +427,15 @@ function PlanCard({ school, onChanged }: { school: PlatformSchoolDetail; onChang
           </CardDescription>
         </div>
         {is("super_admin", "onboarding") && (
-          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-            Change plan
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setRound((r) => r + 1);
+              setOpen(true);
+            }}
+          >
+            Change plan or features
           </Button>
         )}
       </CardHeader>
@@ -437,6 +450,7 @@ function PlanCard({ school, onChanged }: { school: PlatformSchoolDetail; onChang
         {result && <PlanResult result={result} />}
       </CardContent>
       <PlanDialog
+        key={round}
         open={open}
         school={school}
         onClose={() => setOpen(false)}
@@ -457,7 +471,7 @@ function PlanResult({ result }: { result: PlanChange }) {
     <div className="mt-4 space-y-3">
       {off.length > 0 && (
         <Note tone="warning" title="Switched off for now">
-          {off.map((r) => `${r.role} (${r.permissions.length})`).join(", ")}. They come back if the school returns to a plan that includes them.
+          {off.map((r) => `${r.role} (${r.permissions.length})`).join(", ")}. They come back if the school gets those features again.
         </Note>
       )}
       {on.length > 0 && (
@@ -482,21 +496,36 @@ function PlanDialog({
 }) {
   const plans = useApi<PlanView[]>(open ? "/platform/plans" : null);
   const [pick, setPick] = React.useState<string | null>(null);
+  const [customize, setCustomize] = React.useState(school.customModules);
+  const [modules, setModules] = React.useState<string[]>(school.modules);
   const [busy, setBusy] = React.useState(false);
   const current = school.plan?.id ?? null;
   const chosen = plans.data?.find((p) => p.id === (pick ?? current));
-  const losing = chosen ? school.modules.filter((m) => !chosen.modules.includes(m)) : [];
-  const gaining = chosen ? chosen.modules.filter((m) => !school.modules.includes(m)) : [];
+  const planChanged = Boolean(pick && pick !== current);
+  const after = chosen ? (customize ? modules : chosen.modules) : school.modules;
+  const losing = school.modules.filter((m) => !after.includes(m));
+  const gaining = after.filter((m) => !school.modules.includes(m));
+  // what the server would keep as hand-picked, against what it keeps now
+  const customNow = school.customModules ? school.modules : [];
+  const customNext = chosen ? customModules(customize ? modules : null, chosen.modules) : customNow;
+  const changed = planChanged || customNext.join(",") !== customNow.join(",");
+  const empty = customize && modules.length === 0;
+
+  const pickPlan = (p: PlanView) => {
+    setPick(p.id);
+    // a new plan starts the hand-picked features from its own
+    setModules(p.id === current && school.customModules ? school.modules : p.modules);
+  };
 
   const save = async () => {
-    if (!pick || pick === current) return onClose();
+    if (!chosen || !changed) return onClose();
+    if (empty) return;
     setBusy(true);
     try {
-      const r = await api.put<PlanChange>(`/platform/schools/${school.id}/plan`, { planId: pick });
+      const r = await api.put<PlanChange>(`/platform/schools/${school.id}/plan`, { planId: chosen.id, modules: customize ? modules : null });
       onChanged(r);
-      toast.success(`Now on ${r.school.plan?.name}`);
+      toast.success(planChanged ? `Now on ${r.school.plan?.name}` : "Features saved");
       onClose();
-      setPick(null);
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -506,11 +535,11 @@ function PlanDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Change {school.name}&apos;s plan</DialogTitle>
+          <DialogTitle>Change {school.name}&apos;s plan or features</DialogTitle>
           <DialogDescription>
-            A smaller plan switches off what it doesn&apos;t include at once. Nothing is deleted: moving back switches it on again.
+            Fewer features switch off what is left out at once. Nothing is deleted: giving a feature back switches it on again.
           </DialogDescription>
         </DialogHeader>
         {!plans.data ? (
@@ -525,7 +554,7 @@ function PlanDialog({
                   type="button"
                   role="radio"
                   aria-checked={(pick ?? current) === p.id}
-                  onClick={() => setPick(p.id)}
+                  onClick={() => pickPlan(p)}
                   className={cn(
                     "flex w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition hover:border-primary-ink/40",
                     (pick ?? current) === p.id && "border-primary-ink bg-primary/5 ring-1 ring-primary-ink",
@@ -542,7 +571,23 @@ function PlanDialog({
               ))}
           </div>
         )}
-        {pick && pick !== current && (losing.length > 0 || gaining.length > 0) && (
+        {chosen && (
+          <FeaturePicker
+            planName={chosen.name}
+            planModules={chosen.modules}
+            customize={customize}
+            modules={modules}
+            error={empty ? "Pick at least one feature, or switch off choosing by hand." : undefined}
+            onCustomize={(on) => {
+              setCustomize(on);
+              // switching on starts from what the school has now (on this plan), or the new plan's
+              if (on) setModules(planChanged ? chosen.modules : school.modules);
+            }}
+            onToggle={(m, on) => setModules((prev) => (on ? [...prev, m] : prev.filter((x) => x !== m)))}
+            onReset={() => setModules(chosen.modules)}
+          />
+        )}
+        {changed && (losing.length > 0 || gaining.length > 0) && (
           <div className="space-y-2 text-sm">
             {losing.length > 0 && (
               <Note tone="warning" title="Switched off">
@@ -560,8 +605,8 @@ function PlanDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => void save()} loading={busy} disabled={!pick || pick === current}>
-            Change plan
+          <Button onClick={() => void save()} loading={busy} disabled={!changed || empty}>
+            Save
           </Button>
         </DialogFooter>
       </DialogContent>

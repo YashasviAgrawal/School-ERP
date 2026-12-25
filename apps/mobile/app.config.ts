@@ -45,6 +45,11 @@ export function loadBrand(slug = process.env.APP_BRAND || "common", dir = path.j
   return b;
 }
 
+/** The expo-splash-screen settings for a brand: its colour behind, its image (when it has one) 200 points wide. */
+export function splash(brand: Brand, image: string | undefined) {
+  return { backgroundColor: brand.colors.brand, imageWidth: 200, resizeMode: "contain" as const, ...(image ? { image } : {}) };
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const brand = loadBrand();
   const asset = (name: string) => {
@@ -59,7 +64,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     version: "0.1.0",
     orientation: "portrait",
     userInterfaceStyle: "automatic",
-    // icon and splash come from brands/<slug>/ (splash through the expo-splash-screen plugin, Module 6)
+    // the icon comes from brands/<slug>/icon.png (scripts/add-brand.mjs makes it from the school's logo)
     icon: asset("icon.png"),
     ios: { bundleIdentifier: brand.bundleId, supportsTablet: false },
     android: { package: brand.androidPackage, adaptiveIcon: { backgroundColor: brand.colors.brand } },
@@ -67,6 +72,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       "expo-router",
       "expo-secure-store",
+      // the splash: the school's colour, with brands/<slug>/splash.png (or its icon) in the middle when it has one
+      ["expo-splash-screen", splash(brand, asset("splash.png") ?? asset("icon.png"))],
       // the app lock: Face ID on an iPhone needs a reason shown the first time (fingerprints need none)
       ["expo-local-authentication", { faceIDPermission: `Open ${brand.appName} with Face ID instead of your app PIN.` }],
       "expo-localization",

@@ -24,3 +24,21 @@ export const MODULES = {
 export type ModuleKey = keyof typeof MODULES;
 export const ModuleKey = z.enum(Object.keys(MODULES) as [ModuleKey, ...ModuleKey[]]);
 export const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
+
+/** The modules a school can use: the ones chosen for it by hand, or else its plan's. */
+export function schoolModules(custom: readonly string[] | null | undefined, planModules: readonly string[]): string[] {
+  return custom?.length ? [...custom] : [...planModules];
+}
+
+/**
+ * What to keep as a school's hand-picked modules: none when the choice is
+ * exactly the plan's (the school then follows the plan, also when the plan
+ * changes later), otherwise the choice in the usual order.
+ */
+export function customModules(chosen: readonly string[] | null | undefined, planModules: readonly string[]): ModuleKey[] {
+  if (!chosen) return [];
+  const picked = new Set(chosen);
+  const ordered = MODULE_KEYS.filter((m) => picked.has(m));
+  const same = ordered.length === new Set(planModules).size && planModules.every((m) => picked.has(m));
+  return same ? [] : ordered;
+}

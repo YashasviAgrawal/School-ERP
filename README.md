@@ -63,3 +63,5 @@ pnpm turbo run typecheck lint test build
 ```
 
 Build the mobile app for a school's brand (for example VPS): `APP_BRAND=vps npx expo config` in `apps/mobile` shows the resolved config.
+
+A new school's own app: give it an **App name** in the console, then **Details & brand → Mobile app → Download app kit**. In `apps/mobile`, `node scripts/add-brand.mjs <path>/<slug>.app-kit.json` writes `brands/<slug>.json` and the icon from the school's logo, and prints the rest (its EAS project once, then `node scripts/build-brands.mjs --only <slug>`).

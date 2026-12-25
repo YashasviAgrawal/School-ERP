@@ -118,7 +118,10 @@ export function SchoolList() {
                   <TD>
                     <StatusBadge status={s.status} />
                   </TD>
-                  <TD className="hidden md:table-cell">{s.plan?.name ?? <span className="text-muted-foreground">No plan</span>}</TD>
+                  <TD className="hidden md:table-cell">
+                    {s.plan?.name ?? <span className="text-muted-foreground">No plan</span>}
+                    {s.customModules && <span className="ml-1.5 text-xs text-muted-foreground">(custom features)</span>}
+                  </TD>
                   <TD className="text-right tabular-nums">{number(s.counts.students)}</TD>
                   <TD className="hidden text-right tabular-nums lg:table-cell">{number(s.counts.staff)}</TD>
                   <TD className="hidden text-right tabular-nums lg:table-cell">{number(s.counts.activeLast7Days)}</TD>

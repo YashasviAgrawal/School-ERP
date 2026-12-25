@@ -13,6 +13,7 @@ import {
   ageingOf,
   daysBetween,
   rupees,
+  schoolModules,
 } from "@erp/contracts";
 import { currentSession } from "../academics/academics.service";
 import { Errors } from "../common/errors";
@@ -390,10 +391,11 @@ export class RecoveryService implements OnModuleInit {
     const on = await this.db.platform((tx) =>
       tx.school.findUnique({
         where: { id: schoolId },
-        select: { plan: { select: { modules: { where: { module: "fee_recovery" }, select: { module: true } } } } },
+        select: { customModules: true, plan: { select: { modules: { where: { module: "fee_recovery" }, select: { module: true } } } } },
       }),
     );
-    if (!on?.plan?.modules.length) return 0;
+    // hand-picked features win over the plan's
+    if (!on || !schoolModules(on.customModules, on.plan?.modules.map((m) => m.module) ?? []).includes("fee_recovery")) return 0;
     const out = await this.db.school(schoolId, async (tx) => {
       const session = await currentSession(tx, schoolId);
       const today = await schoolToday(tx, schoolId);

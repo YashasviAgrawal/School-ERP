@@ -23,6 +23,10 @@ const flag = (name, fallback) => {
 };
 const dryRun = args.includes("--dry-run");
 const profile = flag("profile", "production");
+if (!/^[a-z0-9-]+$/i.test(profile)) {
+  console.error(`--profile must be a profile name from eas.json (got "${profile}")`);
+  process.exit(2);
+}
 const platform = flag("platform", "all");
 const only = flag("only", "")
   .split(",")
@@ -58,7 +62,8 @@ for (const slug of brands) {
   console.log(`\n${brand.appName} (${slug}): APP_BRAND=${slug} npx ${cmd.join(" ")}`);
   if (!brand.easProjectId) console.warn(`  note: brands/${slug}.json has no easProjectId yet: run "APP_BRAND=${slug} npx eas init" once and put the id there`);
   if (dryRun) continue;
-  const run = spawnSync("npx", cmd, { cwd: root, stdio: "inherit", env: { ...process.env, APP_BRAND: slug } });
+  // on Windows npx is npx.cmd, which only starts through a shell
+  const run = spawnSync("npx", cmd, { cwd: root, stdio: "inherit", shell: process.platform === "win32", env: { ...process.env, APP_BRAND: slug } });
   if (run.status !== 0) failed.push(slug);
 }
 

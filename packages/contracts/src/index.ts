@@ -6,6 +6,7 @@ export * from "./auth";
 export * from "./roles";
 export * from "./audit";
 export * from "./platform";
+export * from "./mobile-app";
 export * from "./academics";
 export * from "./people";
 export * from "./link-child";

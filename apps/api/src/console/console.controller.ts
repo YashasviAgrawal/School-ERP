@@ -124,7 +124,7 @@ export class ConsoleSchoolsController {
     @Param("schoolId") id: string,
     @Body(new ZodPipe(SetSchoolPlan)) body: z.infer<typeof SetSchoolPlan>,
   ) {
-    return this.console.setPlan(actor(who, req), id, body.planId);
+    return this.console.setPlan(actor(who, req), id, body.planId, body.modules);
   }
 
   @PlatformOnly()

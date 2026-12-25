@@ -1,12 +1,22 @@
 "use client";
 import * as React from "react";
-import { ImageUp, Trash2 } from "lucide-react";
-import { BOARDS, Hex, Hostname, LOGO_MAX_BYTES, LOGO_TYPES, type PlatformSchoolDetail, type UploadTicket } from "@erp/contracts";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, Select, brandStyle, toast } from "@erp/ui";
+import { Download, ImageUp, Smartphone, Trash2 } from "lucide-react";
+import {
+  BOARDS,
+  Hex,
+  Hostname,
+  LOGO_MAX_BYTES,
+  LOGO_TYPES,
+  MOBILE_APP_NAME_FITS,
+  mobileAppKit,
+  type PlatformSchoolDetail,
+  type UploadTicket,
+} from "@erp/contracts";
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, Select, brandStyle, toast } from "@erp/ui";
 import { SchoolMark } from "@erp/ui/shell";
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { ColorChoice, Note } from "../bits";
+import { ColorChoice, CopyButton, Detail, Note } from "../bits";
 
 type Form = { name: string; board: string; city: string; state: string; pincode: string; color: string; appName: string; customDomain: string };
 
@@ -28,6 +38,7 @@ export function SchoolBrand({ school, onChanged }: { school: PlatformSchoolDetai
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <DetailsForm key={school.id} school={school} canEdit={canEdit} onChanged={onChanged} />
       <LogoCard school={school} canEdit={canEdit} onChanged={onChanged} />
+      <MobileAppCard school={school} />
     </div>
   );
 }
@@ -106,7 +117,7 @@ function DetailsForm({ school, canEdit, onChanged }: { school: PlatformSchoolDet
             <Field label="School colour" error={errors.color} className="sm:col-span-2">
               <ColorChoice value={f.color} onChange={(c) => set("color", c)} />
             </Field>
-            <Field label="App name" hint="For the school's own branded app. Empty uses the common app.">
+            <Field label="App name" hint="For the school's own app in the stores (see Mobile app below). Empty: it uses the common app.">
               <Input value={f.appName} onChange={(e) => set("appName", e.target.value)} maxLength={40} />
             </Field>
             <Field label="Custom domain" hint="Optional. Point it at the platform, then the admin panel opens there too." error={errors.customDomain}>
@@ -128,6 +139,127 @@ function DetailsForm({ school, canEdit, onChanged }: { school: PlatformSchoolDet
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * The school's own app: what its brand file holds, the app kit to download,
+ * and the steps that turn it into store builds. Those run in the code with
+ * the EAS account (apps/mobile/scripts), so the console can't do them itself.
+ */
+function MobileAppCard({ school }: { school: PlatformSchoolDetail }) {
+  const kit = mobileAppKit(school);
+  const download = () => {
+    if (!kit) return;
+    const url = URL.createObjectURL(new Blob([`${JSON.stringify(kit, null, 2)}\n`], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${kit.brand.slug}.app-kit.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  return (
+    <Card className="xl:col-span-2">
+      <CardHeader className="flex-row items-start justify-between gap-4 space-y-0">
+        <div>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            <Smartphone className="size-4 text-primary" /> Mobile app
+            {kit ? <Badge tone="primary">Own app</Badge> : <Badge>Common app</Badge>}
+          </CardTitle>
+          <CardDescription className="mt-1">
+            {kit
+              ? `${kit.brand.appName} in the Play Store and App Store: the school's name, icon and colour, and no school code to type.`
+              : `Parents, students and staff use the common app and type the code ${school.code} when they sign in.`}
+          </CardDescription>
+        </div>
+        {kit && (
+          <Button variant="outline" size="sm" onClick={download}>
+            <Download /> Download app kit
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="pt-0">
+        {!kit ? (
+          <Note>
+            For the school&apos;s own app in the stores, give it an <span className="font-medium">App name</span> above and save. This card then gives you the
+            app kit and the steps to build it.
+          </Note>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <dl className="divide-y">
+              <Detail label="Name on the phone">
+                {kit.brand.appName}
+                {kit.brand.appName.length > MOBILE_APP_NAME_FITS && (
+                  <span className="block text-xs text-muted-foreground">Home screens may cut it after {MOBILE_APP_NAME_FITS} characters.</span>
+                )}
+              </Detail>
+              <Detail label="Store id">
+                <span className="font-mono">{kit.brand.bundleId}</span>
+              </Detail>
+              <Detail label="School code">
+                <span className="font-mono">{kit.brand.schoolCode}</span> <span className="text-muted-foreground">(built into the app)</span>
+              </Detail>
+              <Detail label="Update channel">
+                <span className="font-mono">{kit.brand.updateChannel}</span>
+              </Detail>
+              <Detail label="Icon and splash">
+                {kit.logoUrl ? (
+                  "The logo, with the school's colour behind the splash"
+                ) : (
+                  <>
+                    <Badge tone="warning">No logo yet</Badge> <span className="text-muted-foreground">Upload one above first: it becomes the app icon.</span>
+                  </>
+                )}
+              </Detail>
+            </dl>
+            <div className="space-y-4 text-sm">
+              <ol className="space-y-3">
+                <Step n={1} title="Download the app kit">
+                  The button above: <span className="font-mono">{kit.brand.slug}.app-kit.json</span>.
+                </Step>
+                <Step n={2} title="Put it into the code">
+                  In <span className="font-mono">apps/mobile</span>, with the kit&apos;s path. It writes the brand file and the icon from the logo.
+                  <Command text={`node scripts/add-brand.mjs ${kit.brand.slug}.app-kit.json`} />
+                </Step>
+                <Step n={3} title="Its EAS project, once">
+                  The script prints the command; the project id goes into <span className="font-mono">brands/{kit.brand.slug}.json</span>.
+                </Step>
+                <Step n={4} title="Build it">
+                  GitHub → Actions → Mobile release, brands <span className="font-mono">{kit.brand.slug}</span>. Or:
+                  <Command text={`node scripts/build-brands.mjs --only ${kit.brand.slug}`} />
+                </Step>
+                <Step n={5} title="Send it to the Play Store and App Store" />
+              </ol>
+              <Note>Changed the app name, colour or logo? Download the kit again and repeat steps 2 and 4. Phones show the change after the store update.</Note>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Step({ n, title, children }: { n: number; title: string; children?: React.ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{n}</span>
+      <div className="min-w-0 flex-1 pt-0.5">
+        <div className="font-medium">{title}</div>
+        {children && <div className="mt-0.5 text-muted-foreground">{children}</div>}
+      </div>
+    </li>
+  );
+}
+
+function Command({ text }: { text: string }) {
+  return (
+    <div className="mt-1.5 flex items-center gap-2 rounded-lg border bg-muted/50 py-1 pr-1 pl-3 text-foreground">
+      <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap">{text}</code>
+      <CopyButton text={text} variant="ghost" />
+    </div>
   );
 }
 

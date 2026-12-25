@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { HttpStatus } from "@nestjs/common";
-import { type Audience, type GrantScope, type Permission, inPlan } from "@erp/contracts";
+import { type Audience, type GrantScope, type Permission, inPlan, schoolModules } from "@erp/contracts";
 import { effectivePermissions } from "@erp/db";
 import { AppError } from "../common/errors";
 import { DB, type Db, type Tx } from "../db/db.module";
@@ -69,12 +69,16 @@ export class AccessService {
       where: { id: ids.membershipId, schoolId: ids.schoolId, userId: ids.userId, status: "active" },
       include: { role: { include: { permissions: { select: { permission: true, scope: true } } } }, user: { select: { active: true, mustChangePassword: true } } },
     });
-    const school = await tx.school.findUnique({ where: { id: ids.schoolId }, select: { status: true, signedOutAt: true, plan: { select: { modules: { select: { module: true } } } } } });
+    const school = await tx.school.findUnique({
+      where: { id: ids.schoolId },
+      select: { status: true, customModules: true, signedOutAt: true, plan: { select: { modules: { select: { module: true } } } } },
+    });
     if (!m || !m.user.active || !school) return null;
     // the platform signed everyone out (a suspected leak): a token from before then ends now, not when it expires
     if (ids.issuedAt !== undefined && school.signedOutAt && ids.issuedAt * 1000 < school.signedOutAt.getTime()) return null;
     if (school.status === "suspended" || school.status === "archived") throw schoolPaused();
-    const modules = school.plan?.modules.map((x) => x.module) ?? [];
+    // features picked by hand for this school win over its plan's
+    const modules = schoolModules(school.customModules, school.plan?.modules.map((x) => x.module) ?? []);
     return {
       kind: "school",
       userId: ids.userId,

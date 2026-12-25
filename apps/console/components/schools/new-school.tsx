@@ -10,6 +10,7 @@ import { useApi } from "@/lib/use-api";
 import { ColorChoice, Note, number } from "../bits";
 import { CredentialsCard } from "../credentials";
 import { RequireRole } from "../page-state";
+import { FeaturePicker } from "./feature-picker";
 
 const STEPS = [
   { key: "school", label: "School", icon: Building2 },
@@ -67,6 +68,10 @@ type Form = {
   state: string;
   pincode: string;
   planId: string;
+  /** pick the school's features by hand instead of taking all of the plan's */
+  customize: boolean;
+  /** the features ticked, when chosen by hand (starts as the plan's) */
+  modules: ModuleKey[];
   status: "trial" | "active";
   color: string;
   appName: string;
@@ -84,6 +89,8 @@ const EMPTY: Form = {
   state: "",
   pincode: "",
   planId: "",
+  customize: false,
+  modules: [],
   status: "trial",
   color: "#4338ca",
   appName: "",
@@ -141,6 +148,16 @@ function Wizard() {
   const activePlans = (plans.data ?? []).filter((p) => p.active);
   const plan = activePlans.find((p) => p.id === f.planId);
 
+  /** Picking a plan starts the hand-picked features from that plan's. */
+  const pickPlan = (p: PlanView) => {
+    setF((prev) => ({ ...prev, planId: p.id, modules: p.modules as ModuleKey[] }));
+    setErrors((e) => ({ ...e, planId: undefined, modules: undefined }));
+  };
+  const toggleModule = (m: ModuleKey, on: boolean) => {
+    setF((prev) => ({ ...prev, modules: on ? [...prev.modules, m] : prev.modules.filter((x) => x !== m) }));
+    setErrors((e) => ({ ...e, modules: undefined }));
+  };
+
   const validate = (i: number) => {
     const e: Partial<Record<keyof Form, string>> = {};
     if (i === 0) {
@@ -154,6 +171,7 @@ function Wizard() {
       if (f.pincode && !/^\d{6}$/.test(f.pincode.trim())) e.pincode = "Use the 6-digit PIN code.";
     }
     if (i === 1 && !f.planId) e.planId = "Pick a plan.";
+    if (i === 1 && f.planId && f.customize && f.modules.length === 0) e.modules = "Pick at least one feature, or switch off choosing by hand.";
     if (i === 2) {
       if (!Hex.safeParse(f.color).success) e.color = "Use a colour like #4338ca.";
       if (f.appName.length > 40) e.appName = "Use at most 40 characters.";
@@ -199,6 +217,7 @@ function Wizard() {
         board: f.board || undefined,
         address: { city: f.city || undefined, state: f.state || undefined, pincode: f.pincode || undefined },
         planId: f.planId,
+        modules: f.customize ? f.modules : undefined,
         status: f.status,
         brand: { color: f.color, appName: f.appName || undefined },
         admin: { name: f.adminName, email: f.adminEmail, phone: f.adminPhone },
@@ -362,7 +381,7 @@ function Wizard() {
                       type="button"
                       role="radio"
                       aria-checked={f.planId === p.id}
-                      onClick={() => set("planId", p.id)}
+                      onClick={() => pickPlan(p)}
                       className={cn(
                         "rounded-xl border p-5 text-left transition hover:border-primary-ink/40",
                         f.planId === p.id && "border-primary-ink bg-primary/5 ring-1 ring-primary-ink",
@@ -396,6 +415,22 @@ function Wizard() {
                     </button>
                   ))}
                 </div>
+              )}
+              {plan && (
+                <FeaturePicker
+                  planName={plan.name}
+                  planModules={plan.modules}
+                  customize={f.customize}
+                  modules={f.modules}
+                  error={errors.modules}
+                  onCustomize={(on) => {
+                    // switching on starts from the plan's features
+                    setF((prev) => ({ ...prev, customize: on, modules: on ? (plan.modules as ModuleKey[]) : prev.modules }));
+                    setErrors((e) => ({ ...e, modules: undefined }));
+                  }}
+                  onToggle={toggleModule}
+                  onReset={() => setF((prev) => ({ ...prev, modules: plan.modules as ModuleKey[] }))}
+                />
               )}
               <div>
                 <div className="mb-2 text-sm font-medium">Start the school as</div>
@@ -484,6 +519,15 @@ function Wizard() {
                 </ReviewLine>
                 <ReviewLine label="Plan" onEdit={() => setStep(1)}>
                   {plan?.name ?? "None"} · starts as {f.status === "trial" ? "a trial" : "live"}
+                </ReviewLine>
+                <ReviewLine label="Features" onEdit={() => setStep(1)}>
+                  {f.customize ? (
+                    <>
+                      <span className="font-medium">Chosen by hand:</span> {f.modules.map((m) => MODULES[m]).join(", ")}
+                    </>
+                  ) : (
+                    `All of ${plan?.name ?? "the plan"}'s ${plan?.modules.length ?? 0} features`
+                  )}
                 </ReviewLine>
                 <ReviewLine label="Brand" onEdit={() => setStep(2)}>
                   <span className="inline-flex items-center gap-2">

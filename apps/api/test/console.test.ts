@@ -289,6 +289,46 @@ describe("console: status and plan", () => {
     const back = await api.put(`/api/v2/platform/schools/${w.A.id}/plan`).set(bearer(onboarding)).send({ planId: big });
     expect(back.body.switchedOn.find((r: { role: string }) => r.role === "Accountant").permissions).toEqual(accountant.permissions);
   });
+
+  it("picks a school's features by hand: they win over the plan's until the plan's are chosen again", async () => {
+    const planId = await planOf(w.A.id);
+    const planModules = (await w.db.platform((tx) => tx.planModule.findMany({ where: { planId } }))).map((m) => m.module).sort();
+    const teacher = (await signIn(app, w.people.teacherA.phone!)).accessToken;
+    const url = `/api/v2/platform/schools/${w.A.id}/plan`;
+
+    const custom = await api.put(url).set(bearer(onboarding)).send({ planId, modules: ["attendance", "people"] });
+    expect(custom.status, JSON.stringify(custom.body)).toBe(200);
+    expect(custom.body.school).toMatchObject({ customModules: true, modules: ["people", "attendance"] });
+    expect(custom.body.switchedOff.find((r: { role: string }) => r.role === "Accountant").permissions.length).toBeGreaterThan(0);
+    // on the very next request, for everyone in the school
+    expect((await api.get("/api/v2/auth/me").set(bearer(teacher))).body.modules).toEqual(["people", "attendance"]);
+    const list = await api.get("/api/v2/platform/schools").set(bearer(support));
+    expect(list.body.find((s: { id: string }) => s.id === w.A.id).customModules).toBe(true);
+
+    // a school needs at least one feature
+    expect((await api.put(url).set(bearer(onboarding)).send({ planId, modules: [] })).status).toBe(422);
+
+    // choosing exactly the plan's (or none by hand) makes the school follow its plan again
+    const same = await api.put(url).set(bearer(onboarding)).send({ planId, modules: planModules });
+    expect(same.body.school.customModules).toBe(false);
+    expect([...same.body.school.modules].sort()).toEqual(planModules);
+    expect(same.body.switchedOn.find((r: { role: string }) => r.role === "Accountant").permissions.length).toBeGreaterThan(0);
+    const stored = await w.db.platform((tx) => tx.school.findUniqueOrThrow({ where: { id: w.A.id }, select: { customModules: true } }));
+    expect(stored.customModules).toEqual([]);
+  });
+
+  it("sets up a school with features chosen by hand", async () => {
+    const body = newSchool("f", { planId: await planOf(w.A.id), modules: ["people", "academics", "notices"] });
+    const res = await api.post("/api/v2/platform/schools").set(bearer(onboarding)).send(body);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    made.schools.push(res.body.school.id);
+    made.users.push((await w.db.platform((tx) => tx.user.findUniqueOrThrow({ where: { email: body.admin.email } }))).id);
+    expect(res.body.school).toMatchObject({ customModules: true, modules: ["people", "academics", "notices"] });
+    const items = Object.fromEntries(res.body.school.checklist.map((c: { key: string; detail: string }) => [c.key, c]));
+    expect(items.plan.detail).toContain("3 modules, chosen by hand");
+    // no fees among the features: no fee step in the checklist
+    expect(items.fees).toBeUndefined();
+  });
 });
 
 describe("console: plans, reports and support", () => {

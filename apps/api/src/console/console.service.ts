@@ -24,8 +24,10 @@ import {
   type SupportView,
   STATUS_MOVES,
   SCHOOL_STATUS_LABEL,
+  customModules,
   inPlan,
   permissionInfo,
+  schoolModules,
   readSchoolContact,
 } from "@erp/contracts";
 import { Prisma, audit, ensureCurrentSession, ensureDefaultRoles, hashPassword } from "@erp/db";
@@ -53,6 +55,9 @@ const EMPTY_COUNTS: SchoolCounts = { staff: 0, students: 0, parents: 0, activeLa
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const brandOf = (s: { brand: unknown }) => readBrand(s.brand);
+
+/** The modules the school uses: picked by hand for it, or else its plan's. */
+const modulesOf = (s: SchoolRow) => schoolModules(s.customModules, s.plan?.modules.map((m) => m.module) ?? []);
 
 const limitsOf = (v: unknown): PlanLimits => {
   const l = (v ?? {}) as Record<string, unknown>;
@@ -144,6 +149,7 @@ export class ConsoleService {
       timezone: s.timezone,
       status: s.status,
       plan: s.plan ? { id: s.plan.id, code: s.plan.code, name: s.plan.name } : null,
+      customModules: s.customModules.length > 0,
       brand: { color: brand.color ?? null, appName: brand.appName ?? null, logoUrl: logoUrl(s.id, brand) },
       address: (s.address as SchoolAddress | null) ?? null,
       contact: readSchoolContact(s.contact),
@@ -279,7 +285,7 @@ export class ConsoleService {
     );
     return {
       ...this.view(s, counts),
-      modules: s.plan?.modules.map((m) => m.module) ?? [],
+      modules: modulesOf(s),
       limits: limitsOf(s.plan?.limits),
       checklist: this.checklist(s, counts, a.n, a.first_login, year ?? null),
       signedOutAt: s.signedOutAt?.toISOString() ?? null,
@@ -314,7 +320,12 @@ export class ConsoleService {
               .join(", ")
           : "Pick the school's colour.",
       ),
-      item("plan", "Plan and modules", Boolean(s.plan), s.plan ? `${s.plan.name}: ${s.plan.modules.length} modules` : "Pick a plan."),
+      item(
+        "plan",
+        "Plan and modules",
+        Boolean(s.plan),
+        s.plan ? `${s.plan.name}: ${modulesOf(s).length} modules${s.customModules.length ? ", chosen by hand" : ""}` : "Pick a plan.",
+      ),
       item(
         "admin",
         "First admin",
@@ -349,7 +360,7 @@ export class ConsoleService {
           ? `${counts.students} ${counts.students === 1 ? "student" : "students"}, ${counts.parents} ${counts.parents === 1 ? "parent" : "parents"}`
           : "Added in Students, or imported from the Excel template.",
       ),
-      ...(s.plan?.modules.some((m) => m.module === "fees")
+      ...(modulesOf(s).includes("fees")
         ? [
             item(
               "fees",
@@ -494,13 +505,17 @@ export class ConsoleService {
       timezone: string;
       address?: SchoolAddress;
       planId: string;
+      /** features picked by hand; left out: the plan's */
+      modules?: string[];
       status: "trial" | "active";
       brand: { color: string; appName?: string };
       admin: { name: string; email?: string; phone?: string };
     },
   ): Promise<CreatedSchool> {
-    const plan = await this.db.platform((tx) => tx.plan.findUnique({ where: { id: input.planId } }));
+    const plan = await this.db.platform((tx) => tx.plan.findUnique({ where: { id: input.planId }, include: { modules: true } }));
     if (!plan || !plan.active) throw Errors.validation("Pick a plan that is on offer.");
+    // a choice that matches the plan is kept as "the plan's", so the school follows later changes to the plan
+    const custom = customModules(input.modules, plan.modules.map((m) => m.module));
     const id = uuidv7();
     let admin: IssuedCredentials;
     try {
@@ -517,6 +532,7 @@ export class ConsoleService {
               timezone: input.timezone,
               address: input.address ? (input.address as Prisma.InputJsonValue) : Prisma.DbNull,
               planId: plan.id,
+              customModules: custom,
               status: input.status,
               brand: { color: input.brand.color, ...(input.brand.appName ? { appName: input.brand.appName } : {}) },
               // the admin panel's second sign-in step, as the design asks; the school can change it in Team access
@@ -531,7 +547,7 @@ export class ConsoleService {
             entity: "school",
             entityId: id,
             subject: input.name,
-            after: { code: input.code, slug: input.slug, plan: plan.name, status: input.status },
+            after: { code: input.code, slug: input.slug, plan: plan.name, ...(custom.length ? { modules: custom } : {}), status: input.status },
           });
           const { membershipId: _m, ...issued } = await this.grantAdmin(tx, a, id, input.admin);
           return issued;
@@ -758,17 +774,22 @@ export class ConsoleService {
   }
 
   /**
-   * Move a school to another plan. Role grants outside the new plan are not
-   * deleted: they stop working at once (the guard checks the plan on every
-   * request) and come back if the plan does. The answer lists what changed.
+   * Move a school to another plan, and optionally pick its features by hand
+   * (null or left out: the plan's). Role grants outside the new set are not
+   * deleted: they stop working at once (the guard checks the modules on every
+   * request) and come back if the modules do. The answer lists what changed.
    */
-  async setPlan(a: Actor, id: string, planId: string): Promise<PlanChange> {
+  async setPlan(a: Actor, id: string, planId: string, modules?: string[] | null): Promise<PlanChange> {
     const s = await this.find(id);
     const plan = await this.db.platform((tx) => tx.plan.findUnique({ where: { id: planId }, include: { modules: true } }));
     if (!plan) throw Errors.notFound("Plan");
     if (!plan.active && s.planId !== plan.id) throw Errors.validation("That plan is no longer on offer.");
-    const before = s.plan?.modules.map((m) => m.module) ?? [];
-    const after = plan.modules.map((m) => m.module);
+    const planModules = plan.modules.map((m) => m.module);
+    const custom = customModules(modules, planModules);
+    const before = modulesOf(s);
+    const after = schoolModules(custom, planModules);
+    const planChanged = s.planId !== plan.id;
+    const customChanged = custom.join(",") !== s.customModules.join(",");
     const diff = await this.db.school(id, async (tx) => {
       const roles = await tx.role.findMany({ where: { schoolId: id }, include: { permissions: { select: { permission: true } } }, orderBy: { name: "asc" } });
       const label = (k: string) => permissionInfo(k)?.label ?? k;
@@ -781,16 +802,21 @@ export class ConsoleService {
         if (lost.length) off.push({ role: r.name, permissions: lost });
         if (won.length) on.push({ role: r.name, permissions: won });
       }
-      if (s.planId !== plan.id) {
-        await tx.school.update({ where: { id }, data: { planId: plan.id } });
-        await this.visitRow(tx, a, id, `Changed the plan to ${plan.name}`, "PUT", `/api/v2/platform/schools/${id}/plan`);
+      if (planChanged || customChanged) {
+        await tx.school.update({ where: { id }, data: { planId: plan.id, customModules: custom } });
+        const what = planChanged
+          ? `Changed the plan to ${plan.name}${custom.length ? ", with features chosen by hand" : ""}`
+          : custom.length
+            ? "Chose the school's features by hand"
+            : `Gave the school ${plan.name}'s features`;
+        await this.visitRow(tx, a, id, what, "PUT", `/api/v2/platform/schools/${id}/plan`);
         await this.auditAs(tx, a, id, {
           action: "school.plan",
           entity: "school",
           entityId: id,
           subject: s.name,
-          before: { plan: s.plan?.name ?? null, modules: before },
-          after: { plan: plan.name, modules: after },
+          before: { plan: s.plan?.name ?? null, modules: before, chosenByHand: s.customModules.length > 0 },
+          after: { plan: plan.name, modules: after, chosenByHand: custom.length > 0 },
         });
       }
       return { off, on };

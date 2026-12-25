@@ -113,6 +113,8 @@ export const CreateSchool = z.object({
   timezone: z.string().trim().max(60).default("Asia/Kolkata"),
   address: SchoolAddress.optional(),
   planId: z.uuid("Pick a plan."),
+  /** features chosen by hand instead of the plan's; left out: the plan's */
+  modules: z.array(ModuleKey).min(1, "Pick at least one feature.").optional(),
   status: z.enum(["trial", "active"]).default("trial"),
   brand: SchoolBrandInput,
   admin: FirstAdmin,
@@ -148,7 +150,12 @@ export const SignedOutEveryone = z.object({
 });
 export type SignedOutEveryone = z.infer<typeof SignedOutEveryone>;
 
-export const SetSchoolPlan = z.object({ planId: z.uuid() });
+export const SetSchoolPlan = z.object({
+  planId: z.uuid(),
+  /** features chosen by hand instead of the plan's; null or left out: the plan's */
+  modules: z.array(ModuleKey).min(1, "Pick at least one feature.").nullable().optional(),
+});
+export type SetSchoolPlan = z.input<typeof SetSchoolPlan>;
 
 export const PlanLimits = z.object({
   students: z.number().int().min(1).max(100_000).optional(),
@@ -194,6 +201,8 @@ export const PlatformSchool = z.object({
   timezone: z.string(),
   status: SchoolStatus,
   plan: PlanBrief.nullable(),
+  /** the school's features were chosen by hand rather than taken from its plan */
+  customModules: z.boolean(),
   brand: z.object({ color: z.string().nullable(), appName: z.string().nullable(), logoUrl: z.string().nullable() }),
   address: SchoolAddress.nullable(),
   /** the office phone, email and website the school keeps in its profile (Settings > School profile) */

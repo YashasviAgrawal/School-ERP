@@ -73,6 +73,8 @@ model School {
   timezone       String       @default("Asia/Kolkata")
   status         SchoolStatus @default(trial)
   planId         String?      @map("plan_id") @db.Uuid
+  /// the features chosen by hand for this school, used instead of its plan's; empty: the plan's modules
+  customModules  String[]     @default([]) @map("custom_modules")
   customDomain   String?      @unique @map("custom_domain")
   /// logo, colours and app name: { "color": "#4338ca", "logoKey": "...", "appName": "..." }
   brand          Json         @default("{}")

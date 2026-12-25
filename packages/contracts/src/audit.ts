@@ -104,6 +104,9 @@ const KEY_LABEL: Record<string, string> = {
   file: "File",
   rows: "Rows",
   filters: "Filters",
+  plan: "Plan",
+  modules: "Features",
+  chosenByHand: "Features chosen by hand",
 };
 /** Inside a value (a download's filters, say): the words a person chose them by. */
 const INNER_LABEL: Record<string, string> = {
