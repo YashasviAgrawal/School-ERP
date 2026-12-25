@@ -1,0 +1,172 @@
+# Deploys every merge to main, as the tech plan asks: build Docker images,
+# push them to Amazon ECR, run the migrations, restart containers, with the
+# Next.js apps and the API shipping separately. Only the parts a push changed
+# (infra/deploy/changed.sh) are built and shipped: first to staging, then to
+# production. On the server, infra/deploy/deploy.sh migrates, restarts, waits
+# for each part to be healthy and puts the previous build back if the new one
+# doesn't come up.
+#
+# Set up once (docs/operations.md, "Deploys"):
+#   variables     AWS_REGION, AWS_DEPLOY_ROLE_ARN (a role this repository's main
+#                 branch may assume through GitHub's OIDC, allowed to push to
+#                 the school-erp/* ECR repositories), DEPLOY_HOST, DEPLOY_USER,
+#                 and optionally WEB_SENTRY_DSN, BUILD_RUNNER, IMAGE_PLATFORM
+#   secrets       DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS
+#   environments  staging and production; give production required reviewers
+#                 to approve each release by hand
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: "What to ship: all, or some of: server admin console backup edge"
+        default: all
+      production:
+        description: "Go on to production after staging"
+        type: boolean
+        default: true
+
+# one deploy at a time; a newer push waits for the one running
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      stack_parts: ${{ steps.plan.outputs.stack_parts }}
+      images: ${{ steps.plan.outputs.images }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          INPUT_PARTS: ${{ inputs.parts }}
+        run: |
+          # only main is deployed (the AWS role trusts main only, too)
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::deploys run from main only"; exit 1; }
+          if [ "$EVENT" = workflow_dispatch ]; then
+            parts="$INPUT_PARTS"
+            [ "$parts" = all ] && parts="server admin console backup edge"
+          else
+            parts="$(infra/deploy/changed.sh "$BEFORE" "$GITHUB_SHA")"
+          fi
+          # shellcheck disable=SC2086 # a list of words, split on purpose
+          set -- $parts
+          parts="$*"
+          images=""
+          stack_parts=""
+          for p in $parts; do
+            case "$p" in
+              server) images="$images migrate api worker"; stack_parts="${stack_parts:+$stack_parts }server" ;;
+              admin | console | backup) images="$images $p"; stack_parts="${stack_parts:+$stack_parts }$p" ;;
+              edge) ;;
+              *) echo "::error::unknown part: $p"; exit 1 ;;
+            esac
+          done
+          # shellcheck disable=SC2086 # the images, one word each
+          {
+            echo "parts=$parts"
+            echo "stack_parts=$stack_parts"
+            echo "images=$(printf '%s\n' $images | jq -R . | jq -sc 'map(select(length > 0))')"
+            echo "tag=${GITHUB_SHA::12}"
+          } >>"$GITHUB_OUTPUT"
+          echo "Shipping ${GITHUB_SHA::12}: ${parts:-nothing (no deployed part changed)}" >>"$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build and push images
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
+    # the server is a Graviton (arm64) instance; without arm runners on your
+    # plan, set BUILD_RUNNER to ubuntu-latest and the build is emulated (slower)
+    runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build each image once and push it
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          IMAGES: ${{ join(fromJSON(needs.plan.outputs.images), ' ') }}
+          PLATFORM: ${{ vars.IMAGE_PLATFORM || 'linux/arm64' }}
+          WEB_SENTRY_DSN: ${{ vars.WEB_SENTRY_DSN }}
+        run: |
+          for t in $IMAGES; do
+            repo="school-erp/$t"
+            # tags are immutable: a re-run skips what's already pushed
+            if aws ecr describe-images --repository-name "$repo" --image-ids "imageTag=$TAG" >/dev/null 2>&1; then
+              echo "$repo:$TAG is already in ECR"
+              continue
+            fi
+            # one builder for all targets, so the shared build stage runs once
+            docker buildx build -f infra/docker/Dockerfile --target "$t" --platform "$PLATFORM" \
+              --build-arg NEXT_PUBLIC_SENTRY_DSN="$WEB_SENTRY_DSN" --build-arg NEXT_PUBLIC_APP_VERSION="$TAG" \
+              --provenance=false --push -t "$REGISTRY/$repo:$TAG" .
+          done
+
+  staging:
+    name: Ship to staging
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.outputs.parts != '' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the server's files and run deploy.sh there
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          PARTS: ${{ needs.plan.outputs.parts }}
+        # the edge serves both stacks, so it changes here, once
+        run: |
+          # shellcheck disable=SC2086 # the parts, one word each
+          infra/deploy/ship.sh staging "$TAG" $PARTS
+
+  production:
+    name: Ship to production
+    needs: [plan, staging]
+    if: ${{ !cancelled() && needs.staging.result == 'success' && needs.plan.outputs.stack_parts != '' && (github.event_name == 'push' || inputs.production) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the server's files and run deploy.sh there
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          PARTS: ${{ needs.plan.outputs.stack_parts }}
+        run: |
+          # shellcheck disable=SC2086 # the parts, one word each
+          infra/deploy/ship.sh production "$TAG" $PARTS

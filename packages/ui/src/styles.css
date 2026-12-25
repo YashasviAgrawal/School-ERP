@@ -1,0 +1,270 @@
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------
+   Design tokens shared by the admin web, the platform console and
+   (as plain values) the mobile app.
+   One accent colour (--brand) that each school can override with its
+   own brand colour; status colours are fixed across every surface:
+   green = present/approved, red = absent/rejected, amber = pending/late.
+   ------------------------------------------------------------------ */
+:root {
+  /* The panels' palette: white cards on a light grey ground, one bright lime
+     for what matters (with dark text on it), and a deeper green ("ink") for
+     green text, icons, borders and focus rings on white. --brand is the
+     school's own colour, used on its mark; the panels keep this palette. */
+  --brand: #b4e05b;
+  --brand-foreground: #1a2309;
+
+  --background: #f3f4ef;
+  --foreground: #16181d;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --muted: #eef0ea;
+  --muted-foreground: #646972;
+  --accent: #ebeee5;
+  --accent-foreground: #16181d;
+  --border: #e4e7df;
+  --input: #d8dcd2;
+  --ring: var(--primary-ink);
+
+  --primary: #b4e05b;
+  --primary-foreground: #1a2309;
+  --primary-ink: #43710f;
+
+  --success: oklch(0.6 0.15 158);
+  --success-soft: oklch(0.96 0.04 160);
+  --danger: oklch(0.6 0.21 25);
+  --danger-soft: oklch(0.96 0.03 20);
+  --warning: oklch(0.72 0.16 65);
+  --warning-soft: oklch(0.97 0.05 85);
+  --info: oklch(0.6 0.16 245);
+  --info-soft: oklch(0.96 0.03 240);
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #3a3f47;
+
+  --radius: 0.875rem;
+  --shadow-soft: 0 1px 2px rgb(22 26 16 / 0.04), 0 2px 10px rgb(22 26 16 / 0.04);
+  --shadow-lifted: 0 14px 34px -12px rgb(22 26 16 / 0.2), 0 4px 10px -6px rgb(22 26 16 / 0.1);
+}
+
+.dark {
+  --background: #101211;
+  --foreground: #edefea;
+  --card: #191c1a;
+  --card-foreground: var(--foreground);
+  --popover: #1d201e;
+  --popover-foreground: var(--foreground);
+  --muted: #222623;
+  --muted-foreground: #9ba19a;
+  --accent: #252a25;
+  --accent-foreground: #edefea;
+  --border: #2b2f2c;
+  --input: #363b37;
+  --primary-ink: #a9d96a;
+
+  --success-soft: oklch(0.3 0.06 160);
+  --danger-soft: oklch(0.3 0.07 20);
+  --warning-soft: oklch(0.32 0.06 75);
+  --info-soft: oklch(0.3 0.06 245);
+
+  --sidebar: #151816;
+  --sidebar-foreground: #c9cec7;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-lifted: 0 10px 30px -10px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+
+  --font-sans: "Inter Variable", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --shadow-soft: var(--shadow-soft);
+  --shadow-lifted: var(--shadow-lifted);
+
+  --animate-fade-in: fade-in 0.18s ease-out;
+  --animate-slide-up: slide-up 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-zoom-in: zoom-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-in-right: slide-in-right 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-in-left: slide-in-left 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-in-bottom: slide-in-bottom 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-shake: shake 0.32s ease-in-out;
+  /* first-launch tour and help clips */
+  --animate-tour-rise: tour-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-tour-in: tour-in 0.35s ease-out both;
+  --animate-tour-out: tour-out 0.35s ease-out both;
+  --animate-tour-finger: tour-finger 1.5s ease-out both;
+  --animate-tour-ring: tour-tap 0.9s ease-out forwards;
+  --animate-clip-fill: clip-fill linear both;
+  --animate-clip-pop: clip-pop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-clip-ring: clip-ring 1.8s ease-out infinite;
+  --animate-clip-press: clip-press 1.8s ease-in-out infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes zoom-in {
+    from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+  @keyframes slide-in-right {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes slide-in-left {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+  @keyframes slide-in-bottom {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  @keyframes tour-rise {
+    from { opacity: 0; transform: translateY(14px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes tour-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes tour-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes tour-finger {
+    0% { opacity: 0; transform: translate(10px, 12px) scale(1.1); }
+    25% { opacity: 1; transform: translate(0, 0) scale(1); }
+    40% { transform: scale(0.8); }
+    55% { transform: scale(1); }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1); }
+  }
+  @keyframes tour-tap {
+    0% { transform: scale(0.6); opacity: 0.85; }
+    100% { transform: scale(2.4); opacity: 0; }
+  }
+  @keyframes clip-fill {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes clip-pop {
+    from { opacity: 0; transform: scale(0.82); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes clip-ring {
+    0% { transform: scale(0.92); opacity: 0.7; }
+    100% { transform: scale(1.65); opacity: 0; }
+  }
+  @keyframes clip-press {
+    0%, 100% { transform: translate(10px, 12px); }
+    40% { transform: translate(0, 0) scale(1); }
+    52% { transform: translate(0, 0) scale(0.82); }
+    64% { transform: translate(0, 0) scale(1); }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Browsers give a fieldset min-width: min-content, so one long line inside widens a form past a phone's edge. */
+  fieldset {
+    min-width: 0;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 45%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in oklch, var(--ring) 70%, transparent);
+    outline-offset: 2px;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@layer components {
+  /* Soft brand-tinted canvas used on login screens and the landing page. */
+  .bg-canvas {
+    background:
+      radial-gradient(60rem 30rem at 10% -10%, color-mix(in oklch, var(--brand) 16%, transparent), transparent 60%),
+      radial-gradient(50rem 30rem at 110% 10%, color-mix(in oklch, var(--info) 12%, transparent), transparent 60%),
+      var(--background);
+  }
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .brand-gradient {
+    background: linear-gradient(135deg, var(--brand) 0%, color-mix(in oklch, var(--brand) 86%, black) 100%);
+    color: var(--brand-foreground);
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+  }
+}

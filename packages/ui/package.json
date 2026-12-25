@@ -1,0 +1,45 @@
+{
+  "name": "@erp/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Design system: tokens, styles.css, shared web components and the app shell (consumed as TypeScript source).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./shell": "./src/shell/index.ts",
+    "./tokens": "./src/tokens.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sentry/browser": "11.28.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.89.0",
+    "radix-ui": "^1.8.4",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "cmdk": "1.1.1",
+    "next-themes": "0.4.6"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "next": "^16.0.0"
+  },
+  "devDependencies": {
+    "@erp/config": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.17.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "next": "16.5.1",
+    "vitest": "5.1.2"
+  }
+}

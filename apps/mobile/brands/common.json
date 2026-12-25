@@ -1,0 +1,10 @@
+{
+  "slug": "common",
+  "appName": "School ERP",
+  "schoolCode": null,
+  "scheme": "schoolerp",
+  "bundleId": "in.yourerp.app",
+  "androidPackage": "in.yourerp.app",
+  "colors": { "brand": "#524ce3" },
+  "updateChannel": "common"
+}

@@ -1,0 +1,44 @@
+name: Mobile release
+
+# A native store build for every school's app (or the ones named). Started by
+# hand: JavaScript-only fixes go out as over-the-air updates instead.
+on:
+  workflow_dispatch:
+    inputs:
+      brands:
+        description: "Brands to build, comma-separated (empty for all)"
+        required: false
+        default: ""
+      platform:
+        description: "all, ios or android"
+        required: true
+        default: all
+      profile:
+        description: "EAS build profile"
+        required: true
+        default: production
+
+jobs:
+  build:
+    name: EAS builds per brand
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Start one build per brand
+        working-directory: apps/mobile
+        env:
+          BRANDS: ${{ inputs.brands }}
+          PLATFORM: ${{ inputs.platform }}
+          PROFILE: ${{ inputs.profile }}
+        run: node scripts/build-brands.mjs --platform "$PLATFORM" --profile "$PROFILE" ${BRANDS:+--only "$BRANDS"}

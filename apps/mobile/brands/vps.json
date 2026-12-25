@@ -1,0 +1,10 @@
+{
+  "slug": "vps",
+  "appName": "VPS School",
+  "schoolCode": "VPS",
+  "scheme": "vpsschool",
+  "bundleId": "in.yourerp.vps",
+  "androidPackage": "in.yourerp.vps",
+  "colors": { "brand": "#4338ca" },
+  "updateChannel": "vps"
+}

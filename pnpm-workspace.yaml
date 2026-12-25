@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+
+# React Native's bundler (Metro) and Next.js both expect one flat node_modules;
+# every app shares one React, so hoisting is safe.
+nodeLinker: hoisted
+
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - "@swc/core"
+  - esbuild
+  - prisma
+  - sharp
+  - unrs-resolver
