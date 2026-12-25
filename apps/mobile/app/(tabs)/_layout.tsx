@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 import type { ColorValue } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LockOffer } from "../../src/components/lock";
 import { PrivacyGate } from "../../src/components/privacy-notice";
 import { Offline, Splash } from "../../src/components/session-states";
@@ -19,6 +20,8 @@ type IconName = ComponentProps<typeof Ionicons>["name"];
 
 const ICONS: Record<string, [IconName, IconName]> = {
   home: ["home", "home-outline"],
+  attendance: ["calendar", "calendar-outline"],
+  fees: ["wallet", "wallet-outline"],
   diary: ["book", "book-outline"],
   results: ["ribbon", "ribbon-outline"],
   classes: ["people", "people-outline"],
@@ -37,6 +40,7 @@ export default function TabsLayout() {
   const { state, me } = useSession();
   const { c } = useTheme();
   const t = useT();
+  const insets = useSafeAreaInsets();
   const signedIn = state.status === "signed_in";
   const unread = useUnread(signedIn);
   const lock = useAppLock();
@@ -63,7 +67,7 @@ export default function TabsLayout() {
   const badge = (n: number) => (n > 0 ? (n > 99 ? "99+" : n) : undefined);
   const icon = (name: string) =>
     function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
-      return <Ionicons name={ICONS[name]![focused ? 0 : 1]} size={23} color={typeof color === "string" ? color : c.mutedForeground} />;
+      return <Ionicons name={ICONS[name]![focused ? 0 : 1]} size={21} color={typeof color === "string" ? color : c.mutedForeground} />;
     };
 
   // back from a page opened from More or Home returns there, not to Home
@@ -72,15 +76,31 @@ export default function TabsLayout() {
       backBehavior="history"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: c.brand,
+        // the picked tab sits on a soft pill of the school's colour
+        tabBarActiveTintColor: c.foreground,
         tabBarInactiveTintColor: c.mutedForeground,
-        tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border },
-        tabBarLabelStyle: { fontSize: 11.5, fontWeight: "600" },
+        tabBarActiveBackgroundColor: c.brandSoft,
+        tabBarStyle: {
+          backgroundColor: c.card,
+          borderTopWidth: 0,
+          elevation: 0,
+          height: 68 + insets.bottom,
+          paddingTop: 7,
+          paddingBottom: 7 + insets.bottom,
+          paddingHorizontal: 6,
+        },
+        tabBarItemStyle: { borderRadius: 14, marginHorizontal: 2, paddingHorizontal: 0, overflow: "hidden" },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600", letterSpacing: -0.1, marginBottom: 2 },
         tabBarBadgeStyle: { backgroundColor: c.danger, fontSize: 10.5, fontWeight: "700" },
         sceneStyle: { backgroundColor: c.background },
       }}
     >
       <Tabs.Screen name="home" options={{ title: t("tabs.home"), tabBarIcon: icon("home") }} />
+      <Tabs.Screen
+        name="attendance"
+        options={{ title: t("tabs.attendance"), tabBarIcon: icon("attendance"), href: shown.has("attendance") ? undefined : null }}
+      />
+      <Tabs.Screen name="fees" options={{ title: t("tabs.fees"), tabBarIcon: icon("fees"), href: shown.has("fees") ? undefined : null }} />
       <Tabs.Screen name="diary" options={{ title: t("tabs.diary"), tabBarIcon: icon("diary"), href: shown.has("diary") ? undefined : null }} />
       <Tabs.Screen name="results" options={{ title: t("tabs.results"), tabBarIcon: icon("results"), href: shown.has("results") ? undefined : null }} />
       <Tabs.Screen name="classes" options={{ title: t("tabs.classes"), tabBarIcon: icon("classes"), href: shown.has("classes") ? undefined : null }} />

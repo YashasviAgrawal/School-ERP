@@ -15,7 +15,7 @@ export function Splash() {
   const t = useT();
   return (
     <SafeAreaView style={[styles.center, { backgroundColor: c.background }]} accessibilityLabel={t("state.opening", { app: brand.appName })}>
-      <View style={[styles.mark, { backgroundColor: c.brand, borderRadius: radius["2xl"] }]}>
+      <View style={[styles.mark, { backgroundColor: c.brandFill, borderRadius: radius["2xl"] }]}>
         <Ionicons name="school" size={34} color={c.brandForeground} />
       </View>
       <ActivityIndicator color={c.brand} />

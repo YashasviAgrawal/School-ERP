@@ -6,15 +6,13 @@ import { OfflineBar } from "../components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FileRow } from "../components/file-row";
 import { Box, Chip, Empty, SectionLabel } from "../components/kit";
-import { ChildChips } from "../components/child-chips";
+import { FamilyHeader, NoChild, useShownChild } from "../components/family-header";
 import { HelpButton } from "../components/tour";
 import { BackButton, Button, Note } from "../components/ui";
 import { useLocale, useT } from "../i18n";
 import { api, errorMessage } from "../lib/api";
 import { dayTitle, shortDay } from "../lib/format";
 import { diaryByDay, dueWords, splitHomework } from "../lib/lessons";
-import { useChildren } from "../lib/children";
-import { useSession } from "../lib/session";
 import { useFetch } from "../lib/use-fetch";
 import { font, useTheme } from "../theme";
 
@@ -34,11 +32,9 @@ export function Diary({ studentId: linked, tab = false }: { studentId?: string; 
   const t = useT();
   const locale = useLocale();
   const { c } = useTheme();
-  const { me } = useSession();
-  const kids = useChildren(me?.membershipId ?? null);
-  // a tab shows the child picked on Home; a link names its child
-  const studentId = linked ?? (tab ? kids.picked?.id : undefined);
-  const q = useFetch<MyHomework>(tab && !studentId ? null : "/my/homework", { studentId });
+  // the child on screen: the one a link names, then the one picked in the switcher
+  const { kids, child, studentId, ready } = useShownChild(linked);
+  const q = useFetch<MyHomework>(ready ? "/my/homework" : null, { studentId });
   const d = q.data;
   const due = d ? splitHomework(d.items, d.today).due : [];
   const days = d ? diaryByDay(d.items) : [];
@@ -57,28 +53,32 @@ export function Diary({ studentId: linked, tab = false }: { studentId?: string; 
         refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={() => void q.refresh()} tintColor={c.brand} colors={[c.brand]} />}
       >
         <OfflineBar />
-        {tab ? null : (
+        {tab ? (
+          <FamilyHeader kids={kids} child={child} right={<HelpButton topic="diary" />} />
+        ) : (
           <View style={{ flexDirection: "row" }}>
             <BackButton />
           </View>
         )}
-        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-          <View style={{ gap: 4, flex: 1 }}>
-            <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-              {t("hw.title")}
-            </Text>
-            {d ? (
-              <Text style={[font.body, { color: c.mutedForeground }]}>
-                {d.student.name}
-                {d.student.section ? ` · ${d.student.section}` : ""}
+        {tab ? null : (
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+            <View style={{ gap: 4, flex: 1 }}>
+              <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+                {t("hw.title")}
               </Text>
-            ) : null}
+              {d ? (
+                <Text style={[font.body, { color: c.mutedForeground }]}>
+                  {d.student.name}
+                  {d.student.section ? ` · ${d.student.section}` : ""}
+                </Text>
+              ) : null}
+            </View>
+            <HelpButton topic="diary" />
           </View>
-          <HelpButton topic="diary" />
-        </View>
-        {tab ? <ChildChips kids={kids} /> : null}
+        )}
+        <NoChild kids={kids} />
 
-        {q.error && !d ? (
+        {!ready ? null : q.error && !d ? (
           <View style={{ gap: 12 }}>
             <Note tone="danger">{q.error}</Note>
             <Button label={t("common.tryAgain")} variant="secondary" onPress={() => void q.reload()} />
@@ -273,7 +273,7 @@ function Post({ h, today, onSeen }: { h: HomeworkView; today: string; onSeen: (h
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, padding: 20, gap: 22, maxWidth: 560, width: "100%", alignSelf: "center", paddingBottom: 32 },
+  page: { flexGrow: 1, padding: 16, paddingTop: 12, gap: 16, maxWidth: 520, width: "100%", alignSelf: "center", paddingBottom: 32 },
   todo: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   bar: { width: 4, alignSelf: "stretch", borderRadius: 2 },
   group: { paddingVertical: 12, paddingHorizontal: 14, gap: 4 },

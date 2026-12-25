@@ -180,7 +180,7 @@ export default function RequestScreen() {
                       aria-checked={on}
                       accessibilityLabel={rangeWords(t, locale, d, d)}
                       onPress={() => setDay(d)}
-                      style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card }]}
+                      style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brandFill : c.border, backgroundColor: on ? c.brandFill : c.card }]}
                     >
                       <Text style={{ fontSize: 12, fontWeight: "600", color: on ? c.brandForeground : c.foreground }}>{`${p.weekday} ${p.day}`}</Text>
                     </Pressable>
@@ -197,7 +197,7 @@ export default function RequestScreen() {
                       accessibilityState={{ checked: on }}
                       aria-checked={on}
                       onPress={() => setTime(h)}
-                      style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card }]}
+                      style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brandFill : c.border, backgroundColor: on ? c.brandFill : c.card }]}
                     >
                       <Text style={{ fontSize: 12, fontWeight: "600", color: on ? c.brandForeground : c.foreground }}>{clockLabel(h, locale)}</Text>
                     </Pressable>

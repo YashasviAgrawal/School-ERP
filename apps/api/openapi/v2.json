@@ -7957,6 +7957,28 @@
                     }
                   },
                   "planId": { "type": "string", "format": "uuid" },
+                  "modules": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "people",
+                        "academics",
+                        "attendance",
+                        "timetable",
+                        "syllabus",
+                        "homework",
+                        "notices",
+                        "requests",
+                        "exams",
+                        "report_cards",
+                        "papers",
+                        "fees",
+                        "fee_recovery"
+                      ]
+                    }
+                  },
                   "status": { "default": "trial", "type": "string", "enum": ["trial", "active"] },
                   "brand": {
                     "type": "object",
@@ -8371,7 +8393,36 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": { "planId": { "type": "string", "format": "uuid" } },
+                "properties": {
+                  "planId": { "type": "string", "format": "uuid" },
+                  "modules": {
+                    "anyOf": [
+                      {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "people",
+                            "academics",
+                            "attendance",
+                            "timetable",
+                            "syllabus",
+                            "homework",
+                            "notices",
+                            "requests",
+                            "exams",
+                            "report_cards",
+                            "papers",
+                            "fees",
+                            "fee_recovery"
+                          ]
+                        }
+                      },
+                      { "type": "null" }
+                    ]
+                  }
+                },
                 "required": ["planId"]
               }
             }
@@ -13199,6 +13250,7 @@
                 "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
                 "required": ["id", "code", "name"]
               },
+              "customModules": { "type": "boolean" },
               "brand": {
                 "type": "object",
                 "properties": {
@@ -13268,6 +13320,7 @@
               "timezone",
               "status",
               "plan",
+              "customModules",
               "brand",
               "address",
               "contact",
@@ -17220,6 +17273,7 @@
                 "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
                 "required": ["id", "code", "name"]
               },
+              "customModules": { "type": "boolean" },
               "brand": {
                 "type": "object",
                 "properties": {
@@ -17289,6 +17343,7 @@
               "timezone",
               "status",
               "plan",
+              "customModules",
               "brand",
               "address",
               "contact",
@@ -17449,6 +17504,7 @@
                   "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
                   "required": ["id", "code", "name"]
                 },
+                "customModules": { "type": "boolean" },
                 "brand": {
                   "type": "object",
                   "properties": {
@@ -17498,6 +17554,7 @@
                 "timezone",
                 "status",
                 "plan",
+                "customModules",
                 "brand",
                 "address",
                 "contact",
@@ -17551,6 +17608,7 @@
             "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
             "required": ["id", "code", "name"]
           },
+          "customModules": { "type": "boolean" },
           "brand": {
             "type": "object",
             "properties": {
@@ -17596,6 +17654,7 @@
           "timezone",
           "status",
           "plan",
+          "customModules",
           "brand",
           "address",
           "contact",
@@ -17620,6 +17679,7 @@
             "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
             "required": ["id", "code", "name"]
           },
+          "customModules": { "type": "boolean" },
           "brand": {
             "type": "object",
             "properties": {
@@ -17685,6 +17745,7 @@
           "timezone",
           "status",
           "plan",
+          "customModules",
           "brand",
           "address",
           "contact",

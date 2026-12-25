@@ -150,7 +150,7 @@ function SheetLine({ s, kind, first, onPress }: { s: SheetItem; kind: Kind; firs
         ) : null}
       </View>
       {kind === "enter" || kind === "check" ? (
-        <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
+        <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
           <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t(kind === "enter" ? "marks.enter" : "marks.check")}</Text>
         </View>
       ) : kind === "done" ? (

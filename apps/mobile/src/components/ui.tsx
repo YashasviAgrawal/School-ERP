@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { readableOn } from "@erp/ui/tokens";
 import { useT } from "../i18n";
 import { font, useTheme } from "../theme";
 import { OfflineBar } from "./offline-bar";
@@ -48,7 +49,7 @@ export function BackButton({ onPress }: { onPress?: () => void }) {
       accessibilityLabel={t("common.back")}
       hitSlop={8}
       onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace("/")))}
-      style={({ pressed }) => [styles.back, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.back, { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 }]}
     >
       <Ionicons name="chevron-back" size={20} color={c.foreground} />
     </Pressable>
@@ -61,7 +62,7 @@ type FieldProps = TextInputProps & { label: string; hint?: string; error?: strin
 export const Field = forwardRef<TextInputHandle, FieldProps>(function Field({ label, hint, error, prefix, trailing, style, ...input }, ref) {
   const { c, radius } = useTheme();
   const [focused, setFocused] = useState(false);
-  const border = error ? c.danger : focused ? c.brand : c.input;
+  const border = error ? c.danger : focused ? c.brandFill : c.input;
   return (
     <View style={{ gap: 6 }}>
       <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{label}</Text>
@@ -135,7 +136,7 @@ type ButtonProps = {
 export function Button({ label, onPress, busy, disabled, variant = "primary", icon }: ButtonProps) {
   const { c, radius } = useTheme();
   const off = disabled || busy;
-  const bg = variant === "primary" ? c.brand : variant === "secondary" ? c.card : variant === "danger" ? c.dangerSoft : "transparent";
+  const bg = variant === "primary" ? c.brandFill : variant === "secondary" ? c.card : variant === "danger" ? c.dangerSoft : "transparent";
   const fg = variant === "primary" ? c.brandForeground : variant === "danger" ? c.danger : variant === "ghost" ? c.brand : c.foreground;
   return (
     <Pressable
@@ -146,12 +147,12 @@ export function Button({ label, onPress, busy, disabled, variant = "primary", ic
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg, borderRadius: radius.lg, opacity: off && !busy ? 0.5 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] },
-        variant === "secondary" ? { borderWidth: 1, borderColor: c.border } : null,
+        { backgroundColor: bg, borderRadius: radius.full, opacity: off && !busy ? 0.45 : pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
+        variant === "secondary" ? { borderWidth: 1, borderColor: c.input } : null,
       ]}
     >
       {busy ? <ActivityIndicator color={fg} /> : icon ? <Ionicons name={icon} size={18} color={fg} /> : null}
-      <Text style={[font.heading, { color: fg, fontSize: 16 }]}>{label}</Text>
+      <Text style={[font.heading, { color: fg, fontSize: 16, fontWeight: "600" }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -183,7 +184,7 @@ export function Note({ tone = "info", children }: { tone?: keyof typeof TONES; c
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   const { c, radius } = useTheme();
   return (
-    <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: c.muted, borderRadius: radius.lg }]}>
+    <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: c.muted, borderRadius: radius.full }]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -191,10 +192,13 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
             key={o.value}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            aria-selected={on}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, { borderRadius: radius.md, backgroundColor: on ? c.card : "transparent" }, on ? styles.raised : null]}
+            style={[styles.segment, { borderRadius: radius.full, backgroundColor: on ? c.brandFill : "transparent" }]}
           >
-            <Text style={[font.small, { fontWeight: "600", color: on ? c.foreground : c.mutedForeground }]}>{o.label}</Text>
+            <Text numberOfLines={1} style={[font.small, { fontWeight: "600", color: on ? c.brandForeground : c.mutedForeground }]}>
+              {o.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -218,7 +222,7 @@ export function Avatar({ name, color, size = 44, src }: { name: string; color: s
     .join("");
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ color: "#fff", fontWeight: "700", fontSize: size * 0.38 }}>{initials}</Text>
+      <Text style={{ color: color.startsWith("#") ? readableOn(color) : "#fff", fontWeight: "700", fontSize: size * 0.36 }}>{initials}</Text>
     </View>
   );
 }
@@ -234,15 +238,14 @@ export function RolePill({ name, color }: { name: string; color: string }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, padding: 20, gap: 22, maxWidth: 520, width: "100%", alignSelf: "center" },
-  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  page: { flexGrow: 1, padding: 16, paddingTop: 12, gap: 16, maxWidth: 520, width: "100%", alignSelf: "center", paddingBottom: 32 },
+  back: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   box: { flexDirection: "row", alignItems: "center", minHeight: 52 },
   input: { flex: 1, fontSize: 16, paddingVertical: 12 },
   button: { minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 18 },
-  note: { flexDirection: "row", gap: 10, padding: 14, alignItems: "flex-start" },
+  note: { flexDirection: "row", gap: 10, paddingHorizontal: 14, paddingVertical: 12, alignItems: "flex-start" },
   segmented: { flexDirection: "row", padding: 4, gap: 4 },
-  segment: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center" },
+  segment: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
   pill: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   pillDot: { width: 6, height: 6, borderRadius: 3 },
-  raised: { shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
 });

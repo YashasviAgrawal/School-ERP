@@ -150,7 +150,7 @@ function TestLine({ x, group, today, first }: { x: ClassTestView; group: Group; 
         )}
       </View>
       {group === "marks" ? (
-        <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
+        <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
           <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("tests.enterMarks")}</Text>
         </View>
       ) : onPress ? (

@@ -18,12 +18,12 @@ const teacher = person("staff", "teacher", ["attendance.mark", "homework.post", 
 const accounts = person("staff", "accountant", ["fees.collect", "requests.handle"]);
 
 describe("the bottom bar, as the design lays it out", () => {
-  it("parents: Home, Diary, Results, Requests, More", () => {
-    expect([...shownTabs(parent)]).toEqual(["home", "diary", "results", "requests", "account"]);
+  it("parents: Home, Attendance, Fees, Results, More", () => {
+    expect([...shownTabs(parent)]).toEqual(["home", "attendance", "fees", "results", "account"]);
   });
 
-  it("students: the same app, read-only (no requests)", () => {
-    expect([...shownTabs(student)]).toEqual(["home", "diary", "results", "account"]);
+  it("students: Home, Attendance, Diary, Results, More (no fees to pay, no requests)", () => {
+    expect([...shownTabs(student)]).toEqual(["home", "attendance", "diary", "results", "account"]);
   });
 
   it("teachers: Home, My classes, Timetable, Requests, More", () => {
@@ -35,7 +35,8 @@ describe("the bottom bar, as the design lays it out", () => {
   });
 
   it("drops a tab the school's plan leaves out", () => {
-    expect([...shownTabs(person("parent", "parent", [], ["people", "notices", "homework"]))]).toEqual(["home", "diary", "account"]);
+    expect([...shownTabs(person("parent", "parent", [], ["people", "notices", "homework"]))]).toEqual(["home", "account"]);
+    expect([...shownTabs(person("student", "student", [], ["people", "notices", "homework"]))]).toEqual(["home", "diary", "account"]);
     expect([...shownTabs(person("staff", "teacher", ["requests.handle"], ["people", "requests"]))]).toEqual(["home", "classes", "requests", "account"]);
   });
 });
@@ -43,9 +44,13 @@ describe("the bottom bar, as the design lays it out", () => {
 describe("More", () => {
   it("lists for a parent the pages off the bar, notices and alerts first with their counts", () => {
     const links = moreLinks(parent);
-    expect(links.map((l) => l.key)).toEqual(["notices", "inbox", "attendance", "timetable", "calendar", "fees"]);
+    expect(links.map((l) => l.key)).toEqual(["notices", "inbox", "diary", "timetable", "calendar", "requests"]);
     expect(links.filter((l) => l.badge).map((l) => l.badge)).toEqual(["notices", "inbox"]);
-    expect(links.find((l) => l.key === "fees")?.family).toBe(true);
+    expect(links.find((l) => l.key === "diary")?.family).toBe(true);
+  });
+
+  it("lists fees for a student, whose bar has the diary instead", () => {
+    expect(moreLinks(student).map((l) => l.key)).toEqual(["notices", "inbox", "timetable", "calendar", "fees"]);
   });
 
   it("lists for a teacher the daily log, marks, class tests and the calendar (the timetable is on the bar)", () => {

@@ -5,13 +5,13 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { OfflineBar } from "../components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Box, Chip, Empty, SectionLabel, TextButton } from "../components/kit";
-import { ChildChips } from "../components/child-chips";
+import { FamilyHeader, NoChild, useShownChild } from "../components/family-header";
 import { HelpButton } from "../components/tour";
 import { BackButton, Button, Note } from "../components/ui";
 import { LeftNote, PastYearNote, YearPicker } from "../components/year-picker";
 import { useLocale, useT } from "../i18n";
 import { api, errorMessage } from "../lib/api";
-import { useChildren, useFamilyYear } from "../lib/children";
+import { useFamilyYear } from "../lib/children";
 import { clockLabel, dayParts, firstName, indiaDate, shortDay } from "../lib/format";
 import { type Upcoming, byExam, countdown, resultsFirst, splitExams, splitTests, testMark } from "../lib/marks";
 import { openFetched } from "../lib/open-file";
@@ -37,11 +37,11 @@ export function Results({ studentId: linked, tab = false }: { studentId?: string
   const t = useT();
   const { c } = useTheme();
   const { me } = useSession();
-  const kids = useChildren(me?.membershipId ?? null);
-  const studentId = linked ?? (tab ? kids.picked?.id : undefined);
+  // the child on screen: the one a link names, then the one picked in the switcher
+  const { kids, child, studentId, ready } = useShownChild(linked);
   // the year on screen: this one, or a past one from the picker
-  const fy = useFamilyYear(me?.membershipId ?? null, studentId);
-  const q = useFetch<MyExams>(tab && !studentId ? null : "/my/exams", { studentId, year: fy.year ?? undefined });
+  const fy = useFamilyYear(me?.membershipId ?? null, child?.id);
+  const q = useFetch<MyExams>(ready ? "/my/exams" : null, { studentId, year: fy.year ?? undefined });
   const d = q.data && fy.isShown(q.data.session) ? q.data : null;
   const split = d ? splitExams(d.exams, d.today) : null;
   const tests = d ? splitTests(d.tests, d.today) : null;
@@ -94,16 +94,9 @@ export function Results({ studentId: linked, tab = false }: { studentId?: string
           </View>
         ))}
         {split.waiting.map((e) => (
-          <Box key={e.id}>
-            <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-              <View style={[styles.icon, { backgroundColor: c.infoSoft }]}>
-                <Ionicons name="hourglass-outline" size={18} color={c.info} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{t("exams.waiting", { exam: e.name })}</Text>
-                <Text style={[font.small, { color: c.mutedForeground }]}>{t("exams.waitingBody")}</Text>
-              </View>
-            </View>
+          <Box key={e.id} style={{ gap: 3 }}>
+            <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("exams.waiting", { exam: e.name })}</Text>
+            <Text style={[font.small, { color: c.mutedForeground }]}>{t("exams.waitingBody")}</Text>
           </Box>
         ))}
         {testsFirst ? null : testsSoon}
@@ -140,25 +133,12 @@ export function Results({ studentId: linked, tab = false }: { studentId?: string
             <BackButton />
           </View>
         )}
-        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-          <View style={{ gap: 4, flex: 1 }}>
-            <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-              {t("exams.title")}
-            </Text>
-            {d ? (
-              <Text style={[font.body, { color: c.mutedForeground }]}>
-                {d.student.name}
-                {d.student.section ? ` · ${d.student.section}` : ""}
-              </Text>
-            ) : null}
-          </View>
-          <HelpButton topic="results" />
-        </View>
-        {tab ? <ChildChips kids={kids} /> : null}
+        <FamilyHeader kids={kids} child={child} right={<HelpButton topic="results" />} />
         <YearPicker years={fy.years} value={fy.year} onChange={fy.setYear} />
         {fy.year ? <PastYearNote name={fy.child ? firstName(fy.child.name) : ""} /> : <LeftNote child={fy.child} />}
 
-        {q.error && !d ? (
+        <NoChild kids={kids} />
+        {!ready ? null : q.error && !d ? (
           <View style={{ gap: 12 }}>
             <Note tone="danger">{q.error}</Note>
             <Button label={t("common.tryAgain")} variant="secondary" onPress={() => void q.reload()} />
@@ -216,7 +196,7 @@ function PaperRow({ p, today, first, common }: { p: Upcoming; today: string; fir
       accessibilityLabel={[p.subject, shortDay(p.date, locale), line, near ? t(when.key, { n: when.n }) : null].filter(Boolean).join(". ")}
       style={[styles.paper, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, near && { backgroundColor: c.accent }]}
     >
-      <View style={[styles.tile, { borderColor: c.border, backgroundColor: c.card, borderRadius: radius.md }]}>
+      <View style={[styles.tile, { backgroundColor: c.muted, borderRadius: radius.md }]}>
         <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "800", lineHeight: 21 }}>{tile.day}</Text>
         <Text style={{ color: c.mutedForeground, fontSize: 11, fontWeight: "700", textTransform: "uppercase" }}>{tile.month}</Text>
       </View>
@@ -250,7 +230,7 @@ function TestRow({ x, today, first }: { x: MyTest; today: string; first: boolean
       accessibilityLabel={[`${x.subject} ${t("cal.test")}`, shortDay(x.date, locale), line, x.syllabus, t(when.key, { n: when.n })].filter(Boolean).join(". ")}
       style={[styles.paper, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, near && { backgroundColor: c.accent }]}
     >
-      <View style={[styles.tile, { borderColor: c.border, backgroundColor: c.card, borderRadius: radius.md }]}>
+      <View style={[styles.tile, { backgroundColor: c.muted, borderRadius: radius.md }]}>
         <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "800", lineHeight: 21 }}>{tile.day}</Text>
         <Text style={{ color: c.mutedForeground, fontSize: 11, fontWeight: "700", textTransform: "uppercase" }}>{tile.month}</Text>
       </View>
@@ -345,9 +325,9 @@ function YearCard({ year }: { year: NonNullable<MyExams["year"]> }) {
   return (
     <Box>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <View style={[styles.big, { backgroundColor: c.accent, borderRadius: radius.xl }]}>
-          <Text style={{ color: c.brand, fontSize: 20, fontWeight: "800" }}>{pct(year.percent)}</Text>
-          {year.grade ? <Text style={{ color: c.brand, fontSize: 12, fontWeight: "700" }}>{year.grade}</Text> : null}
+        <View style={[styles.big, { backgroundColor: c.brandSoft, borderRadius: radius.lg }]}>
+          <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "700", letterSpacing: -0.4 }}>{pct(year.percent)}</Text>
+          {year.grade ? <Text style={{ color: c.foreground, fontSize: 12, fontWeight: "600" }}>{year.grade}</Text> : null}
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={[font.heading, { color: c.foreground }]}>{t("exams.year")}</Text>
@@ -363,7 +343,7 @@ function YearCard({ year }: { year: NonNullable<MyExams["year"]> }) {
 function ResultCard({ e, r, open, onToggle }: { e: MyExam; r: Result; open: boolean; onToggle: () => void }) {
   const t = useT();
   const locale = useLocale();
-  const { c, radius } = useTheme();
+  const { c } = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const card = e.reportCard;
@@ -386,38 +366,41 @@ function ResultCard({ e, r, open, onToggle }: { e: MyExam; r: Result; open: bool
       <Pressable
         accessibilityRole="button"
         aria-expanded={open}
-        accessibilityLabel={[e.name, r.percent != null ? pct(r.percent) : null, r.grade, r.remark, open ? t("exams.hideSubjects") : t("exams.showSubjects")]
+        accessibilityLabel={[
+          e.name,
+          t("exams.ofMax", { n: fmtMarks(r.total), of: fmtMarks(r.max) }),
+          r.percent != null ? pct(r.percent) : null,
+          r.grade,
+          r.remark,
+          open ? t("exams.hideSubjects") : t("exams.showSubjects"),
+        ]
           .filter(Boolean)
           .join(". ")}
         onPress={onToggle}
-        style={({ pressed }) => [styles.head, pressed && { backgroundColor: c.muted }]}
+        style={({ pressed }) => [styles.head, { opacity: pressed ? 0.75 : 1 }]}
       >
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={[font.heading, { color: c.foreground }]}>{e.name}</Text>
-          <Text style={[font.small, { color: c.mutedForeground }]}>
-            {[
-              `${fmtMarks(r.total)} / ${fmtMarks(r.max)}`,
-              r.percent != null ? pct(r.percent) : null,
-              t("exams.outOn", { date: shortDay(indiaDate(new Date(r.publishedAt)), locale) }),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+        <View style={styles.headTop}>
+          <Text style={[font.section, { color: c.foreground, flex: 1 }]}>{e.name}</Text>
+          <Text style={[font.small, { color: c.mutedForeground, fontVariant: ["tabular-nums"] }]}>
+            {t("exams.ofMax", { n: fmtMarks(r.total), of: fmtMarks(r.max) })}
           </Text>
-          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
-            {r.remark ? <Chip label={r.remark} color={c.success} icon="sparkles" /> : null}
+          <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={c.mutedForeground} />
+        </View>
+        <Text style={[font.small, { color: c.mutedForeground }]}>
+          {[r.percent != null ? pct(r.percent) : null, r.grade, t("exams.outOn", { date: shortDay(indiaDate(new Date(r.publishedAt)), locale) })]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+        {r.remark || !r.passed ? (
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+            {r.remark ? <Chip label={r.remark} color={c.success} /> : null}
             {!r.passed ? <Chip label={t("exams.belowPass")} color={c.warning} icon="alert-circle" /> : null}
           </View>
-        </View>
-        {r.grade ? (
-          <View style={[styles.grade, { backgroundColor: r.passed ? c.successSoft : c.warningSoft, borderRadius: radius.lg }]}>
-            <Text style={{ color: r.passed ? c.success : c.warning, fontSize: 20, fontWeight: "800" }}>{r.grade}</Text>
-          </View>
         ) : null}
-        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={c.mutedForeground} />
       </Pressable>
 
       {open ? (
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }}>
+        <View>
           <View style={styles.legend} importantForAccessibility="no-hide-descendants" aria-hidden>
             <View style={[styles.legendTick, { backgroundColor: c.foreground }]} />
             <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{t("exams.avgLegend")}</Text>
@@ -437,7 +420,7 @@ function ResultCard({ e, r, open, onToggle }: { e: MyExam; r: Result; open: bool
           ) : null}
         </View>
       ) : (
-        <View style={[styles.more, { borderTopColor: c.border }]}>
+        <View style={styles.more}>
           <TextButton label={t("exams.showSubjects")} icon="chevron-down" onPress={onToggle} />
         </View>
       )}
@@ -447,8 +430,9 @@ function ResultCard({ e, r, open, onToggle }: { e: MyExam; r: Result; open: bool
 
 function SubjectLine({ s, first }: { s: Result["subjects"][number]; first: boolean }) {
   const t = useT();
-  const { c, radius } = useTheme();
-  const color = subjectColor(s.subject.name);
+  const { c } = useTheme();
+  const below = !s.passed && !s.flag;
+  const color = below ? c.warning : c.brandFill;
   const shown = s.flag === "absent" ? "AB" : s.flag === "exempt" ? "EX" : s.value == null ? "–" : fmtMarks(s.value);
   const fill = s.percent == null ? 0 : Math.max(0, Math.min(100, s.percent));
   const avg = s.classAverage == null ? null : Math.max(0, Math.min(100, (s.classAverage / s.max) * 100));
@@ -468,16 +452,9 @@ function SubjectLine({ s, first }: { s: Result["subjects"][number]; first: boole
       style={[styles.subject, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600", flex: 1 }]}>{s.subject.name}</Text>
-        <Text style={[font.body, { color: !s.passed && !s.flag ? c.warning : c.foreground, fontWeight: "700" }]}>
-          {shown}
-          <Text style={{ color: c.mutedForeground, fontWeight: "500" }}>{` / ${fmtMarks(s.max)}`}</Text>
-        </Text>
-        {s.grade ? (
-          <View style={[styles.subGrade, { backgroundColor: c.muted, borderRadius: radius.sm }]}>
-            <Text style={{ color: c.foreground, fontWeight: "700", fontSize: 12 }}>{s.grade}</Text>
-          </View>
-        ) : null}
+        <Text style={[font.body, { color: c.foreground, flex: 1 }]}>{s.subject.name}</Text>
+        {s.grade ? <Text style={[font.small, { color: c.mutedForeground, fontWeight: "600" }]}>{s.grade}</Text> : null}
+        <Text style={[font.mono, { color: below ? c.warning : c.foreground, fontSize: 13.5, fontWeight: "600" }]}>{`${shown} / ${fmtMarks(s.max)}`}</Text>
       </View>
       <View style={[styles.track, { backgroundColor: c.muted }]}>
         <View style={[styles.fill, { width: `${fill}%`, backgroundColor: color }]} />
@@ -489,23 +466,23 @@ function SubjectLine({ s, first }: { s: Result["subjects"][number]; first: boole
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, padding: 20, gap: 22, maxWidth: 560, width: "100%", alignSelf: "center", paddingBottom: 32 },
+  page: { flexGrow: 1, padding: 16, paddingTop: 12, gap: 16, maxWidth: 520, width: "100%", alignSelf: "center", paddingBottom: 32 },
   icon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   paper: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 11 },
-  tile: { width: 46, height: 48, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  tile: { width: 46, height: 48, alignItems: "center", justifyContent: "center" },
   bar: { width: 4, alignSelf: "stretch", borderRadius: 2 },
-  big: { width: 76, height: 76, alignItems: "center", justifyContent: "center" },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
-  grade: { width: 52, height: 52, alignItems: "center", justifyContent: "center" },
-  subject: { paddingHorizontal: 14, paddingVertical: 11, gap: 7 },
+  big: { width: 64, height: 64, alignItems: "center", justifyContent: "center" },
+  head: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6, gap: 2 },
+  headTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  subject: { paddingHorizontal: 16, paddingVertical: 11, gap: 8 },
   subGrade: { paddingHorizontal: 7, paddingVertical: 2, minWidth: 30, alignItems: "center" },
-  track: { height: 6, borderRadius: 3, overflow: "visible" },
-  fill: { height: 6, borderRadius: 3 },
-  avg: { position: "absolute", top: -3, width: 2, height: 12, borderRadius: 1, marginLeft: -1 },
-  legend: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingTop: 10 },
+  track: { height: 8, borderRadius: 4, overflow: "visible" },
+  fill: { height: 8, borderRadius: 4 },
+  avg: { position: "absolute", top: -3, width: 2, height: 14, borderRadius: 1, marginLeft: -1 },
+  legend: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 2 },
   legendTick: { width: 2, height: 12, borderRadius: 1 },
   cardRow: { padding: 14, gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  more: { paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  more: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14 },
   testHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   testTitle: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 8, rowGap: 4 },
 });

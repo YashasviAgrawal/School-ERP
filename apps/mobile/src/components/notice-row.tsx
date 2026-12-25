@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useT } from "../i18n";
 import { useAgo } from "../i18n/time";
 import { font, useTheme } from "../theme";
-import { Chip, Dot, TAG_COLOR, TagChip } from "./kit";
+import { Chip, Dot, TagChip } from "./kit";
 
 /** One notice in a list: bold until read, with who it's about and whether it waits for an acknowledgement. */
 export function NoticeRow({ n, first }: { n: MyNoticeItem; first?: boolean }) {
@@ -21,7 +21,6 @@ export function NoticeRow({ n, first }: { n: MyNoticeItem; first?: boolean }) {
       onPress={() => router.push({ pathname: "/notice/[id]", params: { id: n.id } })}
       style={({ pressed }) => [styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, { opacity: pressed ? 0.7 : 1 }]}
     >
-      <View style={[styles.bar, { backgroundColor: n.urgent ? c.danger : TAG_COLOR[n.tag] }]} />
       <View style={{ flex: 1, gap: 6 }}>
         <View style={styles.chips}>
           {n.urgent ? <Chip label={t("notices.urgent")} color={c.danger} icon="alert-circle" solid /> : null}
@@ -56,7 +55,6 @@ export function NoticeRow({ n, first }: { n: MyNoticeItem; first?: boolean }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
-  bar: { width: 4, borderRadius: 2 },
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   meta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 2 },
 });

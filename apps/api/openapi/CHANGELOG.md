@@ -13,6 +13,16 @@ change, run `pnpm --filter @erp/api openapi` (it writes the spec only when
 nothing breaks) and add an entry here, newest first, saying which side it is
 for: **Admin panel**, **Console**, **Apps**, or **All**.
 
+## 2026-12-25 · Features chosen by hand for a school (console)
+
+- **Added:** optional `modules` (feature keys, at least one) on
+  `POST /platform/schools`, and nullable `modules` on
+  `PUT /platform/schools/{schoolId}/plan`: features picked by hand in place
+  of the plan's. Left out, or `null` when changing the plan: the school
+  follows its plan's features.
+- **Added:** `customModules` (boolean) on the console's school views: true
+  when the school's features were picked by hand.
+
 ## 2026-12-24 · Sign everyone out of a school (console)
 
 - **Added:** `POST /platform/schools/{schoolId}/sign-out-everyone` (super
