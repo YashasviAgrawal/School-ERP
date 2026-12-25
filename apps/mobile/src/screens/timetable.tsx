@@ -64,10 +64,10 @@ export function Timetable({ studentId, tab = false }: { studentId?: string; tab?
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={weekday(n, locale)}
                   onPress={() => setPicked(n)}
-                  style={[styles.dayChip, { backgroundColor: on ? c.foreground : c.card, borderColor: on ? c.foreground : c.border, borderRadius: radius.lg }]}
+                  style={[styles.dayChip, { backgroundColor: on ? c.brandFill : c.card, borderColor: on ? c.brandFill : c.card, borderRadius: radius.lg }]}
                 >
-                  <Text style={{ fontSize: 14, fontWeight: "700", color: on ? c.background : c.foreground }}>{weekday(n, locale, true)}</Text>
-                  {n === d.todayDay ? <View style={[styles.todayDot, { backgroundColor: on ? c.background : c.brand }]} /> : null}
+                  <Text style={{ fontSize: 14, fontWeight: "700", color: on ? c.brandForeground : c.foreground }}>{weekday(n, locale, true)}</Text>
+                  {n === d.todayDay ? <View style={[styles.todayDot, { backgroundColor: on ? c.brandForeground : c.brand }]} /> : null}
                 </Pressable>
               );
             })}

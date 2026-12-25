@@ -10,7 +10,7 @@ const fallback: Brand = {
   scheme: "schoolerp",
   bundleId: "in.yourerp.app",
   androidPackage: "in.yourerp.app",
-  colors: { brand: "#524ce3" },
+  colors: { brand: "#9cd229" },
   updateChannel: "common",
 };
 

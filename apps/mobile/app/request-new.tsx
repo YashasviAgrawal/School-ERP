@@ -236,7 +236,7 @@ export default function NewRequestScreen() {
                       { borderRadius: radius.xl, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.accent : c.card, borderWidth: on ? 2 : 1 },
                     ]}
                   >
-                    <View style={[styles.kindIcon, { borderRadius: radius.md, backgroundColor: on ? c.brand : c.muted }]}>
+                    <View style={[styles.kindIcon, { borderRadius: radius.md, backgroundColor: on ? c.brandFill : c.muted }]}>
                       <Ionicons name={KIND_ICON[k]} size={18} color={on ? c.brandForeground : c.foreground} />
                     </View>
                     <View style={{ flex: 1, gap: 1 }}>
@@ -274,7 +274,7 @@ export default function NewRequestScreen() {
                         aria-checked={on}
                         accessibilityLabel={rangeWords(t, locale, day, day)}
                         onPress={() => setFrom(day)}
-                        style={[styles.day, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card }]}
+                        style={[styles.day, { borderRadius: radius.lg, borderColor: on ? c.brandFill : c.border, backgroundColor: on ? c.brandFill : c.card }]}
                       >
                         <Text style={{ fontSize: 11, fontWeight: "600", color: on ? c.brandForeground : c.mutedForeground }}>{p.weekday}</Text>
                         <Text style={{ fontSize: 18, fontWeight: "700", color: on ? c.brandForeground : c.foreground }}>{p.day}</Text>

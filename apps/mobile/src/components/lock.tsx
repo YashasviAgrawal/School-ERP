@@ -120,7 +120,7 @@ export function PinPad({
             style={[
               styles.dot,
               { borderColor: i < digits.length ? c.brand : error && !digits ? c.danger : c.border },
-              i < digits.length ? { backgroundColor: c.brand } : null,
+              i < digits.length ? { backgroundColor: c.brandFill } : null,
             ]}
           />
         ))}
@@ -182,7 +182,7 @@ export function LockScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={styles.lockPage} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: "center", gap: 10 }}>
-          <View style={[styles.mark, { backgroundColor: c.brand, borderRadius: radius["2xl"] }]}>
+          <View style={[styles.mark, { backgroundColor: c.brandFill, borderRadius: radius["2xl"] }]}>
             <Ionicons name="lock-closed" size={28} color={c.brandForeground} />
           </View>
           <Text style={[font.small, { color: c.mutedForeground, fontWeight: "600" }]}>{brand.appName}</Text>

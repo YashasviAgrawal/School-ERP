@@ -5,20 +5,21 @@ import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Box, Chip, Empty, SectionLabel, TextButton } from "../src/components/kit";
-import { HelpButton } from "../src/components/tour";
-import { BackButton, Button, Note } from "../src/components/ui";
-import { OfflineBar } from "../src/components/offline-bar";
-import { LeftNote, PastYearNote, YearPicker } from "../src/components/year-picker";
-import { type Key, useLocale, useT } from "../src/i18n";
-import { api, errorMessage } from "../src/lib/api";
-import { useFamilyYear } from "../src/lib/children";
-import { defaultPick, owedOn, paidWithFines, pickTotal, togglePick, unpaid } from "../src/lib/fees";
-import { firstName, shortDay, timeLabel } from "../src/lib/format";
-import { openFetched } from "../src/lib/open-file";
-import { useSession } from "../src/lib/session";
-import { useFetch } from "../src/lib/use-fetch";
-import { font, useTheme } from "../src/theme";
+import { Box, Chip, Empty, SectionLabel, TextButton } from "../../src/components/kit";
+import { HelpButton } from "../../src/components/tour";
+import { FamilyHeader, NoChild, useShownChild } from "../../src/components/family-header";
+import { Button, Note } from "../../src/components/ui";
+import { OfflineBar } from "../../src/components/offline-bar";
+import { LeftNote, PastYearNote, YearPicker } from "../../src/components/year-picker";
+import { type Key, useLocale, useT } from "../../src/i18n";
+import { api, errorMessage } from "../../src/lib/api";
+import { useFamilyYear } from "../../src/lib/children";
+import { defaultPick, owedOn, paidWithFines, pickTotal, togglePick, unpaid } from "../../src/lib/fees";
+import { firstName, shortDay, timeLabel } from "../../src/lib/format";
+import { openFetched } from "../../src/lib/open-file";
+import { useSession } from "../../src/lib/session";
+import { useFetch } from "../../src/lib/use-fetch";
+import { font, useTheme } from "../../src/theme";
 
 /** How often a started payment is checked while its page is open. */
 const POLL_MS = 3000;
@@ -34,9 +35,11 @@ export default function FeesScreen() {
   const { c } = useTheme();
   const { me } = useSession();
   const parent = me?.role.audience === "parent";
+  // the child on screen: the one a link names (back from the payment page, an alert), then the one picked
+  const { kids, child, studentId, ready } = useShownChild(params.studentId);
   // the year on screen: this one, or a past one from the picker
-  const fy = useFamilyYear(me?.membershipId ?? null, params.studentId);
-  const q = useFetch<MyFees>("/my/fees", { studentId: params.studentId, year: fy.year ?? undefined });
+  const fy = useFamilyYear(me?.membershipId ?? null, child?.id);
+  const q = useFetch<MyFees>(ready ? "/my/fees" : null, { studentId, year: fy.year ?? undefined });
   const d = q.data && fy.isShown(q.data.session) ? q.data : null;
 
   // the payment under way: started here, or come back to from the payment page
@@ -80,25 +83,13 @@ export default function FeesScreen() {
         contentContainerStyle={styles.page}
         refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={() => void q.refresh()} tintColor={c.brand} colors={[c.brand]} />}
       >
-        <View style={{ flexDirection: "row" }}>
-          <BackButton />
-        </View>
+        <FamilyHeader kids={kids} child={child} right={<HelpButton topic="fees" />} />
         <OfflineBar />
-        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-          <View style={{ gap: 4, flex: 1 }}>
-            <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-              {t("fees.title")}
-            </Text>
-            {d ? (
-              <Text style={[font.body, { color: c.mutedForeground }]}>{[d.student.name, d.student.section, d.session.name].filter(Boolean).join(" · ")}</Text>
-            ) : null}
-          </View>
-          <HelpButton topic="fees" />
-        </View>
         <YearPicker years={fy.years} value={fy.year} onChange={fy.setYear} />
         {fy.year ? <PastYearNote name={fy.child ? firstName(fy.child.name) : ""} /> : <LeftNote child={fy.child} />}
 
-        {q.error && !d ? (
+        <NoChild kids={kids} />
+        {!ready ? null : q.error && !d ? (
           <View style={{ gap: 12 }}>
             <Note tone="danger">{q.error}</Note>
             <Button label={t("common.tryAgain")} variant="secondary" onPress={() => void q.reload()} />
@@ -114,21 +105,19 @@ export default function FeesScreen() {
             {order ? <OrderCard order={order} studentId={d.student.id} onCheck={() => void check(order.id)} onDone={() => setOrder(null)} /> : null}
             {orderError ? <Note tone="danger">{orderError}</Note> : null}
             {!order && d.pending ? <PendingNote fees={d} onCheck={() => void q.reload()} /> : null}
-            <Summary fees={d} />
-            {/* paying needs the internet, and a copy saved on the phone may be behind: no pay list from it */}
-            {d.dues.totals.due > 0 && order?.status !== "created" && !fy.year && !q.savedAt ? (
-              <PayCard
-                fees={d}
-                parent={parent}
-                onStarted={(o) => {
-                  setOrderError(null);
-                  setOrder(o);
-                }}
-              />
-            ) : null}
+            <DueCard
+              fees={d}
+              parent={parent}
+              // paying needs the internet, and a copy saved on the phone may be behind: no paying from it
+              canPay={order?.status !== "created" && !fy.year && !q.savedAt}
+              onStarted={(o) => {
+                setOrderError(null);
+                setOrder(o);
+              }}
+            />
             <CreditNote fees={d} />
-            <Instalments fees={d} />
             <Receipts receipts={d.receipts} />
+            <Instalments fees={d} />
           </>
         )}
       </ScrollView>
@@ -149,60 +138,12 @@ async function openPayPage(url: string) {
   else await Linking.openURL(url);
 }
 
-function Summary({ fees }: { fees: MyFees }) {
-  const t = useT();
-  const locale = useLocale();
-  const { c, radius } = useTheme();
-  const tt = fees.dues.totals;
-  const next = fees.dues.next;
-  const share = tt.payable ? Math.min(100, (tt.paid / tt.payable) * 100) : 0;
-  const yearLine = t("fees.yearLine", { paid: rupees(tt.paid), payable: rupees(tt.payable) });
-
-  if (tt.due <= 0)
-    return (
-      <Box>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <View style={[styles.big, { backgroundColor: c.successSoft, borderRadius: radius.xl }]}>
-            <Ionicons name="checkmark-circle" size={34} color={c.success} />
-          </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[font.heading, { color: c.foreground }]}>{t("fees.allPaid")}</Text>
-            <Text style={[font.small, { color: c.mutedForeground }]}>{t("fees.allPaidBody", { paid: rupees(paidWithFines(fees.dues)) })}</Text>
-          </View>
-        </View>
-      </Box>
-    );
-
-  const late = tt.overdue > 0;
-  const amount = late ? tt.overdue : (next?.amount ?? tt.due);
-  // with dues overdue, the next one still to fall due (not the oldest overdue one)
-  const coming = late ? unpaid(fees.dues).find((d) => d.status !== "overdue") : undefined;
-  return (
-    <Box>
-      <View style={{ gap: 6 }} accessible accessibilityLabel={[late ? t("fees.overdue") : t("fees.toPay"), rupees(amount), yearLine].join(". ")}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <Text style={[font.small, { color: c.mutedForeground, fontWeight: "600" }]}>
-            {late ? t("fees.toPay") : next ? t("fees.dueBy", { date: shortDay(next.dueOn, locale) }) : t("fees.toPay")}
-          </Text>
-          {late ? <Chip label={t("fees.overdue")} color={c.danger} icon="alert-circle" /> : null}
-        </View>
-        <Text style={{ color: c.foreground, fontSize: 34, fontWeight: "800", letterSpacing: -0.5 }}>{rupees(amount)}</Text>
-        {tt.fineOwed > 0 ? <Text style={[font.small, { color: c.mutedForeground }]}>{t("fees.withFine", { fine: rupees(tt.fineOwed) })}</Text> : null}
-        {coming ? (
-          <Text style={[font.small, { color: c.mutedForeground }]}>
-            {t("fees.next", { name: coming.name, amount: rupees(owedOn(coming)), date: shortDay(coming.dueOn, locale) })}
-          </Text>
-        ) : null}
-      </View>
-      <View style={[styles.track, { backgroundColor: c.successSoft, marginTop: 14 }]}>
-        <View style={[styles.fill, { width: `${share}%`, backgroundColor: c.success }]} />
-      </View>
-      <Text style={[font.small, { color: c.mutedForeground, marginTop: 6 }]}>{yearLine}</Text>
-    </Box>
-  );
-}
-
-function PayCard({ fees, parent, onStarted }: { fees: MyFees; parent: boolean; onStarted: (o: OrderView) => void }) {
+/**
+ * What is owed now and paying it, in one card: what it is for, the amount
+ * (the ticked instalments' total while a parent can pay), what is already
+ * paid, the instalments to tick when more than one is open, and the button.
+ */
+function DueCard({ fees, parent, canPay, onStarted }: { fees: MyFees; parent: boolean; canPay: boolean; onStarted: (o: OrderView) => void }) {
   const t = useT();
   const locale = useLocale();
   const { c, radius } = useTheme();
@@ -217,10 +158,35 @@ function PayCard({ fees, parent, onStarted }: { fees: MyFees; parent: boolean; o
   }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const total = pickTotal(fees.dues, picked);
+  const tt = fees.dues.totals;
 
-  if (!parent) return <Note tone="info">{t("fees.studentNote")}</Note>;
-  if (!fees.online.enabled) return <Note tone="info">{fees.leftOn ? t("left.pay", { name: firstName(fees.student.name) }) : t("fees.payAtOffice")}</Note>;
+  if (tt.due <= 0)
+    return (
+      <Box style={styles.paidCard}>
+        <View style={[styles.big, { backgroundColor: c.brandSoft, borderRadius: radius.lg }]}>
+          <Ionicons name="checkmark" size={28} color={c.foreground} />
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={[font.heading, { color: c.foreground }]}>{t("fees.allPaid")}</Text>
+          <Text style={[font.small, { color: c.mutedForeground }]}>{t("fees.allPaidBody", { paid: rupees(paidWithFines(fees.dues)) })}</Text>
+        </View>
+      </Box>
+    );
+
+  const late = tt.overdue > 0;
+  const paying = parent && fees.online.enabled && canPay;
+  // what the amount is for: the ticked instalments while paying, else everything overdue or the next one due
+  const shown = paying ? open.filter((d) => picked.includes(d.id)) : late ? open.filter((d) => d.status === "overdue") : open.slice(0, 1);
+  const amount = paying ? pickTotal(fees.dues, picked) : shown.reduce((n, d) => n + owedOn(d), 0);
+  const one = shown.length === 1 ? shown[0]! : null;
+  const label = one ? t("fees.toPayFor", { name: one.name }) : t("fees.toPay");
+  const paidLine =
+    one && one.paid > 0
+      ? t("fees.partPaid", { paid: rupees(one.paid), of: rupees(one.payable) })
+      : t("fees.yearLine", { paid: rupees(tt.paid), payable: rupees(tt.payable) });
+  const fine = shown.reduce((n, d) => n + d.fine.owed, 0);
+  // with dues overdue, the next one still to fall due
+  const coming = !paying && late ? open.find((d) => d.status !== "overdue") : undefined;
 
   async function pay() {
     if (!picked.length) return setError(t("fees.pickOne"));
@@ -239,51 +205,84 @@ function PayCard({ fees, parent, onStarted }: { fees: MyFees; parent: boolean; o
   }
 
   return (
-    <View style={{ gap: 10 }}>
-      <SectionLabel>{t("fees.payTitle")}</SectionLabel>
-      <Box padded={false}>
-        {open.map((d, i) => {
-          const on = picked.includes(d.id);
-          return (
-            <Pressable
-              key={d.id}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-              aria-checked={on}
-              accessibilityLabel={[d.name, rupees(owedOn(d)), dueWords(t, d, locale)].join(". ")}
-              onPress={() => {
-                setError(null);
-                setPicked(togglePick(fees.dues, picked, d.id));
-              }}
-              style={({ pressed }) => [
-                styles.payRow,
-                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
-                pressed && { backgroundColor: c.muted },
-              ]}
-            >
-              <View style={[styles.tick, { borderRadius: radius.sm, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : "transparent" }]}>
-                {on ? <Ionicons name="checkmark" size={15} color={c.brandForeground} /> : null}
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{d.name}</Text>
-                <Text style={[font.small, { color: d.status === "overdue" ? c.danger : c.mutedForeground }]}>
-                  {[dueWords(t, d, locale), d.fine.owed > 0 ? t("fees.withFine", { fine: rupees(d.fine.owed) }) : null].filter(Boolean).join(" · ")}
-                </Text>
-              </View>
-              <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{rupees(owedOn(d))}</Text>
-            </Pressable>
-          );
-        })}
-        <View style={[styles.payFoot, { borderTopColor: c.border }]}>
-          {fees.online.provider === "test" ? <Note tone="warning">{t("fees.testGateway")}</Note> : null}
-          {error ? <Note tone="danger">{error}</Note> : null}
-          <Button label={t("fees.payButton", { amount: rupees(total) })} icon="lock-closed" busy={busy} disabled={!picked.length} onPress={() => void pay()} />
-          <Text style={[font.small, { color: c.mutedForeground, textAlign: "center" }]}>
-            {[t("fees.payHint"), t("fees.lateFine", { rule: fees.lateFine })].join(" ")}
-          </Text>
+    <Box style={{ gap: 0 }}>
+      <View accessible accessibilityLabel={[label, late ? t("fees.overdue") : null, rupees(amount), paidLine].filter(Boolean).join(". ")} style={{ gap: 2 }}>
+        <View style={styles.cardTop}>
+          <Text style={[font.small, { color: c.mutedForeground, flex: 1 }]}>{label}</Text>
+          {late ? (
+            <Chip label={t("fees.overdue")} color={c.danger} />
+          ) : one ? (
+            <Text style={[font.small, { color: c.mutedForeground }]}>{dueWords(t, one, locale)}</Text>
+          ) : null}
         </View>
-      </Box>
-    </View>
+        <Text style={[font.amount, { color: c.foreground }]}>{rupees(amount)}</Text>
+        <Text style={[font.small, { color: c.mutedForeground }]}>{paidLine}</Text>
+        {fine > 0 ? <Text style={[font.small, { color: c.danger }]}>{t("fees.withFine", { fine: rupees(fine) })}</Text> : null}
+        {coming ? (
+          <Text style={[font.small, { color: c.mutedForeground }]}>
+            {t("fees.next", { name: coming.name, amount: rupees(owedOn(coming)), date: shortDay(coming.dueOn, locale) })}
+          </Text>
+        ) : null}
+      </View>
+
+      {paying && open.length > 1 ? (
+        <View style={[styles.ticks, { borderColor: c.border }]}>
+          {open.map((d, i) => {
+            const on = picked.includes(d.id);
+            return (
+              <Pressable
+                key={d.id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                aria-checked={on}
+                accessibilityLabel={[d.name, rupees(owedOn(d)), dueWords(t, d, locale)].join(". ")}
+                onPress={() => {
+                  setError(null);
+                  setPicked(togglePick(fees.dues, picked, d.id));
+                }}
+                style={({ pressed }) => [
+                  styles.payRow,
+                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+                  { opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <View
+                  style={[styles.tick, { borderRadius: radius.sm, borderColor: on ? c.brandFill : c.input, backgroundColor: on ? c.brandFill : "transparent" }]}
+                >
+                  {on ? <Ionicons name="checkmark" size={15} color={c.brandForeground} /> : null}
+                </View>
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{d.name}</Text>
+                  <Text style={[font.small, { color: d.status === "overdue" ? c.danger : c.mutedForeground }]}>{dueWords(t, d, locale)}</Text>
+                </View>
+                <Text style={[font.mono, { color: c.foreground, fontSize: 13.5 }]}>{rupees(owedOn(d))}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      <View style={{ gap: 10, marginTop: 16 }}>
+        {!parent ? (
+          <Note tone="info">{t("fees.studentNote")}</Note>
+        ) : !fees.online.enabled ? (
+          <Note tone="info">{fees.leftOn ? t("left.pay", { name: firstName(fees.student.name) }) : t("fees.payAtOffice")}</Note>
+        ) : paying ? (
+          <>
+            {fees.online.provider === "test" ? <Note tone="warning">{t("fees.testGateway")}</Note> : null}
+            {error ? <Note tone="danger">{error}</Note> : null}
+            <Button label={t("fees.payButton", { amount: rupees(amount) })} busy={busy} disabled={!picked.length} onPress={() => void pay()} />
+            <View accessible accessibilityLabel={t("fees.ways")} style={styles.ways}>
+              <Ionicons name="lock-closed" size={12} color={c.mutedForeground} />
+              <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{t("fees.methods")}</Text>
+            </View>
+            <Text style={[font.small, { color: c.mutedForeground, fontSize: 12, textAlign: "center" }]}>
+              {[open.length > 1 ? t("fees.payHint") : null, t("fees.lateFine", { rule: fees.lateFine })].filter(Boolean).join(" ")}
+            </Text>
+          </>
+        ) : null}
+      </View>
+    </Box>
   );
 }
 
@@ -442,25 +441,23 @@ function Receipts({ receipts }: { receipts: MyReceipt[] }) {
   const t = useT();
   const { c } = useTheme();
   return (
-    <View style={{ gap: 10 }}>
-      <SectionLabel>{t("fees.receipts")}</SectionLabel>
+    <Box style={{ paddingBottom: receipts.length ? 4 : 16 }}>
+      <Text accessibilityRole="header" style={[font.section, { color: c.foreground, marginBottom: 4 }]}>
+        {t("fees.receipts")}
+      </Text>
       {receipts.length === 0 ? (
         <Text style={[font.small, { color: c.mutedForeground }]}>{t("fees.noReceipts")}</Text>
       ) : (
-        <Box padded={false}>
-          {receipts.map((r, i) => (
-            <ReceiptRow key={r.id} r={r} first={i === 0} />
-          ))}
-        </Box>
+        receipts.map((r, i) => <ReceiptRow key={r.id} r={r} first={i === 0} />)
       )}
-    </View>
+    </Box>
   );
 }
 
 function ReceiptRow({ r, first }: { r: MyReceipt; first: boolean }) {
   const t = useT();
   const locale = useLocale();
-  const { c, radius } = useTheme();
+  const { c } = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
@@ -491,31 +488,27 @@ function ReceiptRow({ r, first }: { r: MyReceipt; first: boolean }) {
           .join(". ")}
         disabled={!r.ready || busy}
         onPress={() => void open()}
-        style={({ pressed }) => [styles.receipt, pressed && { backgroundColor: c.muted }]}
+        style={({ pressed }) => [styles.receipt, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <View style={[styles.icon, { backgroundColor: cancelled ? c.muted : c.accent, borderRadius: radius.md }]}>
-          {busy ? (
-            <ActivityIndicator size="small" color={c.brand} />
-          ) : (
-            <Ionicons name="receipt-outline" size={18} color={cancelled ? c.mutedForeground : c.brand} />
-          )}
-        </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text
-            style={[
-              font.body,
-              { color: cancelled ? c.mutedForeground : c.foreground, fontWeight: "600", textDecorationLine: cancelled ? "line-through" : "none" },
-            ]}
-          >
-            {rupees(r.amount)}
+          <Text style={[font.body, { color: cancelled ? c.mutedForeground : c.foreground, fontWeight: "600" }]}>
+            {[shortDay(r.paidOn, locale), t(`mode.${r.mode}` as Key)].join(", ")}
           </Text>
-          <Text style={[font.small, { color: c.mutedForeground }]}>{[r.number, shortDay(r.paidOn, locale), t(`mode.${r.mode}` as Key)].join(" · ")}</Text>
+          <Text style={[font.mono, { color: c.mutedForeground, fontSize: 12 }]}>{r.number}</Text>
         </View>
         {cancelled ? <Chip label={t("fees.cancelled")} color={c.danger} /> : !r.ready ? <Chip label={t("fees.making")} color={c.mutedForeground} /> : null}
-        {r.ready ? <Ionicons name="open-outline" size={17} color={c.mutedForeground} /> : null}
+        {busy ? <ActivityIndicator size="small" color={c.brand} /> : null}
+        <Text
+          style={[
+            font.mono,
+            { color: cancelled ? c.mutedForeground : c.foreground, fontSize: 14, fontWeight: "600", textDecorationLine: cancelled ? "line-through" : "none" },
+          ]}
+        >
+          {rupees(r.amount)}
+        </Text>
       </Pressable>
       {error ? (
-        <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>
+        <View style={{ paddingBottom: 12 }}>
           <Note tone="danger">{error}</Note>
         </View>
       ) : null}
@@ -524,16 +517,17 @@ function ReceiptRow({ r, first }: { r: MyReceipt; first: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, padding: 20, gap: 22, maxWidth: 560, width: "100%", alignSelf: "center", paddingBottom: 32 },
-  big: { width: 64, height: 64, alignItems: "center", justifyContent: "center" },
-  track: { height: 8, borderRadius: 4, overflow: "hidden" },
-  fill: { height: 8, borderRadius: 4 },
-  payRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 13 },
+  page: { flexGrow: 1, padding: 16, paddingTop: 12, gap: 16, maxWidth: 520, width: "100%", alignSelf: "center", paddingBottom: 32 },
+  big: { width: 52, height: 52, alignItems: "center", justifyContent: "center" },
+  paidCard: { flexDirection: "row", alignItems: "center", gap: 14 },
+  cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 22 },
+  ticks: { marginTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  payRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   tick: { width: 22, height: 22, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  payFoot: { padding: 14, gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  ways: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   icon: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
   inst: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
   lines: { paddingHorizontal: 14, paddingVertical: 8, gap: 2 },
   line: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6 },
-  receipt: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  receipt: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, minHeight: 56 },
 });

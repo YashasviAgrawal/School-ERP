@@ -53,7 +53,7 @@ function NoticesFor({ me }: { me: Me }) {
                   accessibilityRole="button"
                   accessibilityLabel={t("write.title")}
                   onPress={() => router.push("/notice/new")}
-                  style={({ pressed }) => [styles.fab, { backgroundColor: c.brand, opacity: pressed ? 0.85 : 1 }]}
+                  style={({ pressed }) => [styles.fab, { backgroundColor: c.brandFill, opacity: pressed ? 0.85 : 1 }]}
                 >
                   <Ionicons name="add" size={24} color={c.brandForeground} />
                 </Pressable>
@@ -82,9 +82,11 @@ function NoticesFor({ me }: { me: Me }) {
                   accessibilityState={{ checked: on }}
                   aria-checked={on}
                   onPress={() => setUnreadOnly(u)}
-                  style={[styles.filter, { backgroundColor: on ? c.foreground : c.card, borderColor: on ? c.foreground : c.border }]}
+                  style={[styles.filter, { backgroundColor: on ? c.brandFill : c.card, borderColor: on ? c.brandFill : c.card }]}
                 >
-                  <Text style={[font.small, { fontWeight: "600", color: on ? c.background : c.foreground }]}>{u ? t("notices.unread") : t("notices.all")}</Text>
+                  <Text style={[font.small, { fontWeight: "600", color: on ? c.brandForeground : c.foreground }]}>
+                    {u ? t("notices.unread") : t("notices.all")}
+                  </Text>
                 </Pressable>
               );
             })}

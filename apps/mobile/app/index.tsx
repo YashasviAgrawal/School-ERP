@@ -36,7 +36,7 @@ export default function Welcome() {
           <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{locale === "hi" ? "English" : "हिन्दी"}</Text>
         </Pressable>
         <View style={styles.hero}>
-          <View style={[styles.mark, { backgroundColor: c.brand, borderRadius: radius["2xl"] }]}>
+          <View style={[styles.mark, { backgroundColor: c.brandFill, borderRadius: radius["2xl"] }]}>
             <Ionicons name="school" size={34} color={c.brandForeground} />
           </View>
           <Text style={[font.title, { color: c.foreground, textAlign: "center" }]}>{brand.appName}</Text>

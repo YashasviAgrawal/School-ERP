@@ -38,11 +38,11 @@ export function YearPicker({ years, value, onChange }: { years: ChildYear[]; val
             onPress={() => onChange(y.id === first ? null : y.id)}
             style={({ pressed }) => [
               styles.chip,
-              { backgroundColor: picked ? c.foreground : c.card, borderColor: picked ? c.foreground : c.border, opacity: pressed ? 0.8 : 1 },
+              { backgroundColor: picked ? c.brandFill : c.card, borderColor: picked ? c.brandFill : c.card, opacity: pressed ? 0.8 : 1 },
             ]}
           >
-            {!y.current ? <Ionicons name="time-outline" size={14} color={picked ? c.background : c.mutedForeground} /> : null}
-            <Text style={[font.small, { fontWeight: "600", color: picked ? c.background : c.foreground }]}>{label}</Text>
+            {!y.current ? <Ionicons name="time-outline" size={14} color={picked ? c.brandForeground : c.mutedForeground} /> : null}
+            <Text style={[font.small, { fontWeight: "600", color: picked ? c.brandForeground : c.foreground }]}>{label}</Text>
           </Pressable>
         );
       })}

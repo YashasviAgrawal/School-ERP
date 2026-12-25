@@ -1,6 +1,6 @@
 import type { DueInstalment, MyFees, StudentDues } from "@erp/contracts";
 import { describe, expect, it } from "vitest";
-import { daysBetween, defaultPick, feesLine, owedOn, paidWithFines, pickTotal, togglePick, unpaid } from "../src/lib/fees";
+import { daysBetween, defaultPick, feeCard, feesLine, owedOn, paidWithFines, pickTotal, togglePick, unpaid } from "../src/lib/fees";
 
 const fine = (owed = 0) => ({ amount: owed, paid: 0, waived: 0, owed, days: owed ? 20 : 0 });
 
@@ -100,5 +100,37 @@ describe("the fees line on the home screen", () => {
   it("counts days between two dates", () => {
     expect(daysBetween("2026-12-21", "2027-01-02")).toBe(12);
     expect(daysBetween("2026-12-21", "2026-12-21")).toBe(0);
+  });
+});
+
+describe("the fee card on a family's Home", () => {
+  it("names the oldest overdue instalment and adds up everything overdue, fines included", () => {
+    expect(feeCard({ ...dues, plan: "published" })).toEqual({
+      kind: "due",
+      name: "Term 2",
+      count: 2,
+      amount: 24300,
+      dueOn: "2026-07-10",
+      late: true,
+      daysLate: 30,
+      partPaid: false,
+    });
+  });
+
+  it("else the next instalment due, marked part paid when some of it is in", () => {
+    const part = { ...inst("4", "2027-01-10", 2000, "due"), paid: 1400, balance: 2000 };
+    expect(feeCard({ plan: "published", instalments: [inst("1", "2026-04-10", 0, "paid"), part, inst("5", "2027-03-10", 12000, "due")] })).toMatchObject({
+      kind: "due",
+      name: "Term 4",
+      count: 1,
+      amount: 2000,
+      late: false,
+      partPaid: true,
+    });
+  });
+
+  it("says all paid with the year's total, or nothing before the school publishes the fees", () => {
+    expect(feeCard({ plan: "published", instalments: [inst("1", "2026-04-10", 0, "paid")] })).toEqual({ kind: "paid", paid: 12000 });
+    expect(feeCard({ plan: "draft", instalments: dues.instalments })).toEqual({ kind: "none" });
   });
 });

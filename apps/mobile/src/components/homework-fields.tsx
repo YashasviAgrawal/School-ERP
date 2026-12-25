@@ -139,7 +139,7 @@ function DueChip({ label, on, disabled, onPress }: { label: string; on: boolean;
       onPress={onPress}
       style={({ pressed }) => [
         styles.due,
-        { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card, opacity: pressed ? 0.8 : 1 },
+        { borderRadius: radius.lg, borderColor: on ? c.brandFill : c.border, backgroundColor: on ? c.brandFill : c.card, opacity: pressed ? 0.8 : 1 },
       ]}
     >
       <Text style={{ color: on ? c.brandForeground : c.foreground, fontWeight: "600", fontSize: 13 }}>{label}</Text>

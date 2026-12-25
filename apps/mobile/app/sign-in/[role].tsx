@@ -120,7 +120,7 @@ export default function SignIn() {
       ) : (
         <>
           <View style={{ gap: 10, marginTop: 4 }}>
-            <View style={[styles.icon, { backgroundColor: c.brand, borderRadius: radius.xl }]}>
+            <View style={[styles.icon, { backgroundColor: c.brandFill, borderRadius: radius.xl }]}>
               <Ionicons name={r.icon} size={26} color={c.brandForeground} />
             </View>
             <Text style={[font.tiny, { color: c.brand }]}>{t("signin.as")}</Text>

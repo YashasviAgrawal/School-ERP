@@ -167,7 +167,7 @@ function PeriodLine({ p, first, onPress }: { p: DayPeriod; first: boolean; onPre
           <Ionicons name="checkmark" size={16} color={c.success} />
         </View>
       ) : p.canLog ? (
-        <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
+        <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
           <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.log")}</Text>
         </View>
       ) : null}

@@ -237,7 +237,7 @@ function Grid({
                   styles.day,
                   { borderRadius: radius.md },
                   holiday && !on ? { backgroundColor: c.dangerSoft } : null,
-                  on ? { backgroundColor: c.brand } : null,
+                  on ? { backgroundColor: c.brandFill } : null,
                   d === today && !on ? { borderWidth: 2, borderColor: c.brand } : null,
                 ]}
               >
@@ -298,7 +298,7 @@ function MonthList({
         return (
           <View key={day} style={{ flexDirection: "row", gap: 10, opacity: past ? 0.6 : 1 }}>
             <View
-              style={[styles.tile, { backgroundColor: day === today ? c.brand : c.card, borderColor: c.border, borderRadius: radius.lg }]}
+              style={[styles.tile, { backgroundColor: day === today ? c.brandFill : c.card, borderColor: c.border, borderRadius: radius.lg }]}
               accessible
               accessibilityLabel={dayTitle(day, locale)}
             >

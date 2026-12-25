@@ -51,3 +51,44 @@ export function feesLine(f: Pick<MyFees, "dues" | "today">): FeesLine {
 export function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
+
+export type FeeCard =
+  | { kind: "none" }
+  | { kind: "paid"; paid: number }
+  | {
+      kind: "due";
+      /** the instalment the card names: the oldest one overdue, else the next one due */
+      name: string;
+      /** how many instalments the amount covers (every overdue one, or the next one) */
+      count: number;
+      amount: number;
+      dueOn: string;
+      late: boolean;
+      daysLate: number;
+      /** some of it is paid already */
+      partPaid: boolean;
+    };
+
+/**
+ * The fee card on a family's Home: everything overdue (named by the oldest
+ * instalment), or else the next instalment due, with whether part of it is
+ * paid; all paid when nothing is owed.
+ */
+export function feeCard(dues: Pick<StudentDues, "instalments" | "plan">): FeeCard {
+  if (dues.plan !== "published") return { kind: "none" };
+  const open = unpaid(dues);
+  if (!open.length) return { kind: "paid", paid: paidWithFines(dues) };
+  const late = open.filter((d) => d.status === "overdue");
+  const shown = late.length ? late : open.slice(0, 1);
+  const first = shown[0]!;
+  return {
+    kind: "due",
+    name: first.name,
+    count: shown.length,
+    amount: shown.reduce((n, d) => n + owedOn(d), 0),
+    dueOn: first.dueOn,
+    late: late.length > 0,
+    daysLate: first.daysOverdue,
+    partPaid: shown.some((d) => d.paid > 0),
+  };
+}
