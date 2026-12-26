@@ -2,13 +2,13 @@
 import * as React from "react";
 import { HandCoins } from "lucide-react";
 import { PAYMENT_MODE_LABEL, rupees, type DueStatus, type PaymentMode } from "@erp/contracts";
-import { Badge, cn } from "@erp/ui";
+import { Badge, FeeStatus, cn } from "@erp/ui";
 
 export { rupees };
 
 export const RecoveryIcon = HandCoins;
 
-/** The same colours for what a student owes everywhere: green paid, blue due, red overdue. */
+/** What a student owes, in the design system's fixed words: Paid, Part paid, Due, Overdue. */
 export const DUE: Record<DueStatus | "none", { label: string; tone: "success" | "info" | "danger" | "neutral" }> = {
   paid: { label: "Paid", tone: "success" },
   due: { label: "Due", tone: "info" },
@@ -16,12 +16,15 @@ export const DUE: Record<DueStatus | "none", { label: string; tone: "success" | 
   none: { label: "No plan", tone: "neutral" },
 };
 
-export function DueBadge({ status, className }: { status: DueStatus | "none"; className?: string }) {
-  return (
-    <Badge tone={DUE[status].tone} dot className={className}>
-      {DUE[status].label}
-    </Badge>
-  );
+export function DueBadge({ status, paid = 0, className }: { status: DueStatus | "none"; paid?: number; className?: string }) {
+  if (status === "none")
+    return (
+      <Badge tone="neutral" dot className={className}>
+        {DUE.none.label}
+      </Badge>
+    );
+  // something paid on a balance not yet late reads "Part paid"; late stays "Overdue" whatever was paid
+  return <FeeStatus state={status === "due" && paid > 0 ? "part_paid" : status} className={className} />;
 }
 
 export const modeLabel = (m: PaymentMode) => PAYMENT_MODE_LABEL[m];

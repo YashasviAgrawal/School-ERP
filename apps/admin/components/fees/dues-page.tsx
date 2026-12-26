@@ -181,7 +181,7 @@ function Dues() {
       />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-xl bg-muted p-1" role="radiogroup" aria-label="Show">
+        <div className="inline-flex flex-wrap gap-1" role="radiogroup" aria-label="Show">
           {STATUSES.map(([k, label]) => (
             <button
               key={k}
@@ -189,9 +189,15 @@ function Dues() {
               role="radio"
               aria-checked={status === k}
               onClick={() => setParams({ status: k === "overdue" ? "" : k, minDays: k === "overdue" ? minDays : "" })}
-              className={cn("h-8 rounded-lg px-3 text-sm font-medium text-muted-foreground transition", status === k && "bg-card text-foreground shadow-soft")}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors",
+                status === k ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground",
+              )}
             >
               {label}
+              {status === k && data && (
+                <span className="rounded-full bg-[rgb(20_36_0/0.12)] px-1.5 text-xs tabular-nums">{data.rows.length.toLocaleString("en-IN")}</span>
+              )}
             </button>
           ))}
         </div>
@@ -457,7 +463,7 @@ function Row({
               r.due > r.overdue && <p className="text-xs text-muted-foreground">{rupees(r.due)} in all</p>
             ) : (
               <div className="mt-0.5">
-                <DueBadge status={r.status} />
+                <DueBadge status={r.status} paid={r.paid} />
               </div>
             )}
           </>

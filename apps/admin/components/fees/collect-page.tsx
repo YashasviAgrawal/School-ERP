@@ -113,7 +113,7 @@ function Collect() {
                           </span>
                         </span>
                         <span className="text-right">
-                          <DueBadge status={r.status} />
+                          <DueBadge status={r.status} paid={r.paid} />
                           {r.due > 0 && (
                             <span className={cn("mt-1 block text-sm font-semibold tabular-nums", r.overdue > 0 && "text-danger")}>{rupees(r.due)}</span>
                           )}

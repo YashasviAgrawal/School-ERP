@@ -448,7 +448,7 @@ function InstalmentRow({
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2 font-medium">
-            {d.name} <DueBadge status={d.status} />
+            {d.name} <DueBadge status={d.status} paid={d.paid} />
           </span>
           <span className="block text-xs text-muted-foreground">
             {d.status === "paid" && d.clearedOn
