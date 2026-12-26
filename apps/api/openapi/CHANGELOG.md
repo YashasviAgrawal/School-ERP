@@ -19,8 +19,9 @@ for: **Admin panel**, **Console**, **Apps**, or **All**.
   oldest first: `{ date, amount }` received each day) and `fees.latest` (the
   five newest paid receipts, as the receipts list gives them).
 - **Added:** nullable `recovery` on `GET /dashboard`, for those who see fee
-  recovery: `{ month, monthDue, monthCollected, outstanding, defaulters }`,
-  this month's dues and what has come in, and what is still owed to date.
+  recovery: `{ month, monthDue, monthCollected, expected, collected,
+  outstanding, defaulters }`, this month's dues and what has come in, the
+  year so far, and what is still owed to date.
 
 ## 2026-12-25 · Features chosen by hand for a school (console)
 

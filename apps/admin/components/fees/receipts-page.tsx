@@ -317,7 +317,11 @@ function Refunds({ list }: { list: RefundList }) {
               <span
                 className={cn(
                   "flex size-8 shrink-0 items-center justify-center rounded-xl",
-                  r.cancelled ? "bg-muted text-muted-foreground" : r.kind === "refund" ? "bg-warning-soft text-warning" : "bg-primary/15 text-primary-ink",
+                  r.cancelled
+                    ? "bg-muted text-muted-foreground"
+                    : r.kind === "refund"
+                      ? "bg-warning-soft text-warning"
+                      : "bg-primary-soft text-primary-soft-foreground",
                 )}
               >
                 {r.kind === "refund" ? <Banknote className="size-4" /> : <ArrowRight className="size-4" />}

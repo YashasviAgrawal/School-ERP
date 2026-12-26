@@ -6,7 +6,7 @@ import { api, errorMessage } from "@/lib/api";
 /** How each difficulty looks: green, amber, red. */
 export const DIFF: Record<Difficulty, { tone: "success" | "warning" | "danger"; bar: string; text: string }> = {
   easy: { tone: "success", bar: "bg-success", text: "text-success" },
-  medium: { tone: "warning", bar: "bg-warning", text: "text-[color-mix(in_oklch,var(--warning)_75%,black)] dark:text-warning" },
+  medium: { tone: "warning", bar: "bg-warning", text: "text-warning-ink" },
   hard: { tone: "danger", bar: "bg-danger", text: "text-danger" },
 };
 

@@ -114,9 +114,9 @@ function TeacherGrid({ cls, teachers, onChanged }: { cls: ClassView; teachers?: 
       <table className="w-full text-sm">
         <thead className="bg-muted/40">
           <tr className="border-b">
-            <th className="sticky left-0 bg-muted/40 px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Subject</th>
+            <th className="sticky left-0 bg-muted/40 px-4 py-2.5 text-left text-caption text-muted-foreground">Subject</th>
             {cls.sections.map((s) => (
-              <th key={s.id} className="min-w-44 px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <th key={s.id} className="min-w-44 px-3 py-2.5 text-left text-caption text-muted-foreground">
                 {sectionLabel(cls.name, s.name)}
               </th>
             ))}

@@ -160,7 +160,7 @@ function SetUp({ plan, next, onDone }: { plan: RolloverPlan; next: string; onDon
     <Card className="overflow-hidden">
       <div className="grid gap-8 p-6 md:grid-cols-[1fr_18rem] md:p-8">
         <div>
-          <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
+          <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary-soft-foreground">
             <Sparkles className="size-6" />
           </div>
           <h2 className="text-lg font-semibold">Set up {next} from this year</h2>
@@ -555,7 +555,7 @@ function CloseYear({ plan, onClosed }: { plan: RolloverPlan; onClosed: (r: Rollo
   return (
     <Card className={cn("p-6", ready && "border-primary-ink/40")}>
       <div className="flex flex-col gap-5 md:flex-row md:items-center">
-        <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary-soft-foreground">
           <GraduationCap className="size-6" />
         </div>
         <div className="min-w-0 flex-1">

@@ -62,7 +62,7 @@ function Roles() {
                   onClick={() => setCreating(true)}
                   className="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-5 text-sm text-muted-foreground transition hover:border-primary-ink/40 hover:bg-primary/5 hover:text-primary-ink"
                 >
-                  <span className="flex size-10 items-center justify-center rounded-xl border bg-card shadow-soft">
+                  <span className="flex size-10 items-center justify-center rounded-[20px] bg-card">
                     <Plus className="size-4" />
                   </span>
                   <span className="font-medium">Create a role</span>
@@ -121,7 +121,7 @@ function RoleCard({ role: r }: { role: RoleSummary }) {
   return (
     <Link
       href={`/roles/${r.id}`}
-      className="group relative flex h-full min-h-44 flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/30 hover:shadow-lifted"
+      className="group relative flex h-full min-h-44 flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/30 "
     >
       <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: r.color }} />
       <div className="flex items-start gap-3">

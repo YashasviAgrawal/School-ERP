@@ -88,6 +88,8 @@ export class DashboardService {
         month: MONTH.format(new Date(`${base.today.slice(0, 7)}-01T00:00:00Z`)),
         monthDue: month?.due ?? 0,
         monthCollected: month?.collected ?? 0,
+        expected: recovery.totals.expected,
+        collected: recovery.totals.collected,
         outstanding: recovery.totals.outstanding,
         defaulters: recovery.totals.defaulters,
       },

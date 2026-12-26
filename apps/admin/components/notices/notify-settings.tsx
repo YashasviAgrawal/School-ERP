@@ -146,7 +146,7 @@ function Settings() {
                       <span
                         className={cn(
                           "flex size-9 shrink-0 items-center justify-center rounded-lg",
-                          available ? "bg-primary/10 text-primary-ink" : "bg-muted text-muted-foreground",
+                          available ? "bg-primary-soft text-primary-soft-foreground" : "bg-muted text-muted-foreground",
                         )}
                       >
                         <ch.Icon className="size-4" />

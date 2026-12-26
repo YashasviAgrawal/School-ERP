@@ -62,8 +62,12 @@ export function PageHeader({
         <h1 className="text-h3 text-balance">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground text-pretty">{description}</p>}
       </div>
-      {/* one accent action at the top right; others beside it in quieter styles */}
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {/* one accent action at the top right: the header's primary button turns lime; the rest stay quieter */}
+      {actions && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 [&_[data-variant=default]]:bg-primary [&_[data-variant=default]]:text-primary-foreground [&_[data-variant=default]:hover]:bg-primary-strong">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

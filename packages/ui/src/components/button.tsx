@@ -46,6 +46,7 @@ export function Button({ className, variant, size, asChild, loading, children, d
   return (
     <Comp
       className={cn(buttonVariants({ variant, size }), className)}
+      data-variant={variant ?? "default"}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...props}

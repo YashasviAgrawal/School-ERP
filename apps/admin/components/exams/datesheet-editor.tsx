@@ -220,7 +220,7 @@ export function DateSheetEditor({
 
           <div className="grid gap-3 rounded-xl border bg-muted/30 p-3 sm:p-4 lg:grid-cols-[1.2fr_1.3fr_0.8fr]">
             <fieldset className="space-y-2">
-              <legend className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <legend className="flex items-center gap-1.5 text-caption text-muted-foreground">
                 <CalendarRange className="size-3.5" /> Dates in the order below
               </legend>
               <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -247,7 +247,7 @@ export function DateSheetEditor({
             </fieldset>
 
             <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Same for every paper</legend>
+              <legend className="text-caption text-muted-foreground">Same for every paper</legend>
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Input
                   type="time"
@@ -294,7 +294,7 @@ export function DateSheetEditor({
             </fieldset>
 
             <fieldset className="space-y-2">
-              <legend className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <legend className="flex items-center gap-1.5 text-caption text-muted-foreground">
                 <Copy className="size-3.5" /> Copy another class
               </legend>
               {others.length ? (

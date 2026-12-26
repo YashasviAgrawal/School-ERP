@@ -15,7 +15,7 @@ export const SHEET: Record<SheetStatus, { label: string; short: string; tone: "n
     short: "To check",
     tone: "warning",
     bar: "bg-warning",
-    chip: "border-warning/40 bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,black)] dark:text-warning",
+    chip: "border-warning/40 bg-warning-soft text-warning-ink",
   },
   checked: { label: SHEET_LABEL.checked, short: "Checked", tone: "info", bar: "bg-info", chip: "border-info/30 bg-info-soft text-info" },
   published: { label: SHEET_LABEL.published, short: "Out", tone: "success", bar: "bg-success", chip: "border-success/30 bg-success-soft text-success" },

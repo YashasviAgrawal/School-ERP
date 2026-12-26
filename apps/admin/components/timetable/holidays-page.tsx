@@ -114,14 +114,14 @@ function Holidays() {
           </p>
           {months.map(([month, items]) => (
             <section key={month} aria-label={MONTH.format(at(`${month}-01`))}>
-              <h2 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">{MONTH.format(at(`${month}-01`))}</h2>
+              <h2 className="mb-2 text-caption text-muted-foreground">{MONTH.format(at(`${month}-01`))}</h2>
               <Card className="overflow-hidden">
                 <ul className="divide-y">
                   {items.map((h) => {
                     const past = h.endsOn < today;
                     return (
                       <li key={h.id} className={cn("flex items-center gap-4 px-5 py-3.5", past && "opacity-60")}>
-                        <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
+                        <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
                           <span className="text-lg font-semibold leading-none tabular-nums">{Number(h.startsOn.slice(8))}</span>
                           <span className="mt-0.5 text-[10px] font-medium uppercase">{fmt({ month: "short" }).format(at(h.startsOn))}</span>
                         </div>

@@ -71,7 +71,7 @@ export function GuardianRow({
           onClick={onPrimary}
           className={cn(
             "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition",
-            g.primary ? "bg-primary/10 text-primary-ink" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            g.primary ? "bg-primary-soft text-primary-soft-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
           aria-pressed={g.primary}
         >

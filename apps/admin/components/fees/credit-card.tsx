@@ -67,7 +67,7 @@ export function MoneyAheadCard({ fees, onSaved }: { fees: StudentFees; onSaved: 
       </div>
       {history.length > 0 && (
         <div className="border-t bg-muted/20 px-5 py-3">
-          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">Refunds and carry-overs</p>
+          <p className="mb-1.5 text-caption text-muted-foreground">Refunds and carry-overs</p>
           <ul className="divide-y divide-border/60">
             {history.map((h) => (
               <HistoryRow key={h.id} h={h} onUndo={may && !h.cancelled ? () => setUndoing(h) : undefined} />
@@ -142,7 +142,7 @@ function HistoryRow({ h, onUndo }: { h: FeeCreditRow; onUndo?: () => void }) {
       <span
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-xl",
-          h.cancelled ? "bg-muted text-muted-foreground" : refund ? "bg-warning-soft text-warning" : "bg-primary/15 text-primary-ink",
+          h.cancelled ? "bg-muted text-muted-foreground" : refund ? "bg-warning-soft text-warning" : "bg-primary-soft text-primary-soft-foreground",
         )}
       >
         {refund ? <Banknote className="size-4" /> : <ArrowRight className="size-4" />}

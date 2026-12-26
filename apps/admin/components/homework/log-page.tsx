@@ -164,7 +164,7 @@ function DailyLog() {
                               {x.logged} of {pluralize(x.periods, "period")} logged
                             </div>
                           </div>
-                          <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-[color-mix(in_oklch,var(--warning)_70%,black)] dark:text-warning">
+                          <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-warning-ink">
                             {x.missing.length}
                           </span>
                         </div>

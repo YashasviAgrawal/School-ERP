@@ -45,7 +45,7 @@ export function CredentialsCard({
       </div>
       {c.temporaryPassword ? (
         <div className="rounded-xl border border-primary-ink/20 bg-primary/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-primary-ink">
+          <div className="flex items-center gap-2 text-caption text-primary-ink">
             <KeyRound className="size-3.5" /> Temporary password
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">

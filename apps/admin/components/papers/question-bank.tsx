@@ -300,7 +300,7 @@ function FilterChip({ on, onClick, label, count, dot }: { on: boolean; onClick: 
       disabled={!count && !on}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition disabled:opacity-40",
-        on ? "border-primary-ink bg-primary/10 text-primary-ink" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+        on ? "border-primary-ink bg-primary-soft text-primary-soft-foreground" : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
       {dot && <span className={cn("size-2 rounded-full", dot)} />}

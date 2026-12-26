@@ -87,7 +87,7 @@ function ExamClasses() {
           ) : !data ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Skeleton key={i} className="h-48 rounded-3xl" />
+                <Skeleton key={i} className="h-48 rounded-[20px]" />
               ))}
             </div>
           ) : data.classes.length === 0 ? (
@@ -113,7 +113,7 @@ function ExamClasses() {
                       <Link
                         key={e.id}
                         href={`/exams/${e.id}`}
-                        className="rounded-full border border-border/70 bg-card px-3 py-1 font-medium transition hover:border-primary-ink/40 hover:bg-primary/15"
+                        className="rounded-full bg-card px-3 py-1 font-medium transition hover:border-primary-ink/40 hover:bg-primary/15"
                       >
                         {e.name}
                       </Link>
@@ -122,7 +122,7 @@ function ExamClasses() {
                 )}
               </div>
               {data.exams.length === 0 && manage && (
-                <Card className="rounded-3xl p-5">
+                <Card className="rounded-[20px] p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <div className="font-semibold">No exams this year yet</div>
@@ -170,7 +170,7 @@ function ClassCard({ k, today }: { k: ExamClassesView["classes"][number]; today:
     <Link
       href={`/exams/classes/${k.id}`}
       className={cn(
-        "group flex min-w-0 flex-col rounded-3xl border border-border/70 bg-card p-5 shadow-soft transition hover:shadow-lifted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "group flex min-w-0 flex-col rounded-[20px] bg-card p-5 shadow-soft transition  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         k.students === 0 && "opacity-75",
       )}
     >

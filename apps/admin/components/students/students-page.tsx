@@ -613,7 +613,7 @@ function Strip({
   const shown = jobs.filter((j) => j.show);
   return (
     <div className={cn("mb-4 grid gap-4 sm:grid-cols-2", shown.length > 0 && "xl:grid-cols-[1fr_1fr_1.5fr]")}>
-      <div className="flex min-w-0 flex-col rounded-3xl bg-primary p-5 text-primary-foreground shadow-soft">
+      <div className="flex min-w-0 flex-col rounded-[20px] bg-primary p-5 text-primary-foreground shadow-soft">
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-semibold">On the roll</span>
           <span className="grid size-9 place-items-center rounded-full bg-white/55">
@@ -631,7 +631,7 @@ function Strip({
         aria-pressed={showingNew}
         disabled={!showingNew && !fresh}
         className={cn(
-          "flex min-w-0 flex-col rounded-3xl border p-5 text-left shadow-soft transition hover:shadow-lifted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "flex min-w-0 flex-col rounded-[20px] border p-5 text-left shadow-soft transition  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           showingNew ? "border-primary-ink/40 bg-primary/15" : "border-border/70 bg-card",
           "disabled:cursor-default disabled:hover:shadow-soft",
         )}
@@ -648,7 +648,7 @@ function Strip({
         </span>
       </button>
       {shown.length > 0 && (
-        <div className="min-w-0 rounded-3xl border border-border/70 bg-card p-5 shadow-soft sm:col-span-2 xl:col-span-1">
+        <div className="min-w-0 rounded-[20px] bg-card p-5 shadow-soft sm:col-span-2 xl:col-span-1">
           <div className="text-sm font-semibold text-muted-foreground">Do it now</div>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-1">
             {shown.map((j) => (

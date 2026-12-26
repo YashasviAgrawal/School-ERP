@@ -155,7 +155,12 @@ function Papers() {
                   )}
                 >
                   {t.label}
-                  <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", tab === t.v ? "bg-primary/10 text-primary-ink" : "bg-background/60")}>
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 text-[11px] tabular-nums",
+                      tab === t.v ? "bg-primary-soft text-primary-soft-foreground" : "bg-background/60",
+                    )}
+                  >
                     {t.count}
                   </span>
                 </button>
@@ -230,7 +235,7 @@ function SubjectPicker({
         <Card ref={box} className="max-h-[calc(100dvh-10rem)] overflow-y-auto p-1.5 lg:sticky lg:top-20">
           {data.classes.map((k) => (
             <div key={k.id} className="mb-1 last:mb-0">
-              <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{k.name}</p>
+              <p className="px-3 pb-1 pt-2 text-caption text-muted-foreground">{k.name}</p>
               <ul className="space-y-0.5">
                 {k.subjects.map((s) => {
                   const on = k.id === chosen.classId && s.id === chosen.subjectId;
@@ -328,10 +333,10 @@ function Blueprints({ pair, subject, onChanged, onAddQuestions }: { pair: Pair; 
           <li key={b.id}>
             <Link
               href={`/papers/blueprints/${b.id}`}
-              className="group block h-full rounded-2xl border bg-card p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/30 hover:shadow-lifted"
+              className="group block h-full rounded-2xl border bg-card p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-primary-ink/30 "
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
+                <div className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
                   <LayoutTemplate className="size-5" />
                 </div>
                 {b.ready ? (

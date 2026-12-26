@@ -186,7 +186,7 @@ function IssueForm({
                     onClick={() => set("purpose", p)}
                     className={cn(
                       "rounded-full border px-2.5 py-0.5 text-xs transition",
-                      d.purpose === p ? "border-primary-ink bg-primary/10 text-primary-ink" : "text-muted-foreground hover:text-foreground",
+                      d.purpose === p ? "border-primary-ink bg-primary-soft text-primary-soft-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {p}

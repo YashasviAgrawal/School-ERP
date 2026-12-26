@@ -372,11 +372,11 @@ function DateTile({ date, today }: { date: string; today: string }) {
     <div
       className={cn(
         "grid w-12 shrink-0 place-items-center rounded-xl border py-1.5 text-center leading-tight",
-        isToday ? "border-primary-ink bg-primary/10 text-primary-ink" : "bg-muted/40",
+        isToday ? "border-primary-ink bg-primary-soft text-primary-soft-foreground" : "bg-muted/40",
       )}
       aria-hidden
     >
-      <span className="text-[0.65rem] font-semibold uppercase tracking-wide text-muted-foreground">{isToday ? "Today" : weekday(date)}</span>
+      <span className="text-[11px] font-medium text-muted-foreground">{isToday ? "Today" : weekday(date)}</span>
       <span className="text-lg font-semibold tabular-nums">{Number(date.slice(8, 10))}</span>
       <span className="text-[0.65rem] text-muted-foreground">{dayMonth(date).replace(/^\d+\s*/, "")}</span>
     </div>

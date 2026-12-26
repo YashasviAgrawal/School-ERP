@@ -53,6 +53,9 @@ export const DashboardRecovery = z.object({
   month: z.string(),
   monthDue: z.number().int(),
   monthCollected: z.number().int(),
+  /** the year so far: what fell due up to today and what came in against it */
+  expected: z.number().int(),
+  collected: z.number().int(),
   /** what fell due up to today and is not paid yet, and how many families are overdue */
   outstanding: z.number().int(),
   defaulters: z.number().int(),

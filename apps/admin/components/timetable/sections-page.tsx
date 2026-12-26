@@ -260,7 +260,7 @@ export function Grid({ data, manage, onEdit }: { data: SectionTimetable; manage:
                   <th scope="row" className="px-3 py-1.5 text-left text-xs font-normal text-muted-foreground tabular-nums">
                     {clock(r.starts)}
                   </th>
-                  <td colSpan={cols.length} className="px-3 py-1.5 text-center text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <td colSpan={cols.length} className="px-3 py-1.5 text-center text-caption text-muted-foreground">
                     {r.label || (r.kind === "break" ? "Break" : "Assembly")}
                   </td>
                 </tr>
@@ -317,7 +317,7 @@ export function DayView({ data, manage, onEdit }: { data: SectionTimetable; mana
         {data.schedule!.rows.map((r, i) =>
           r.kind !== "period" ? (
             <li key={i} className="flex items-center justify-between bg-muted/30 px-4 py-1.5 text-xs text-muted-foreground">
-              <span className="font-medium uppercase tracking-wider">{r.label || (r.kind === "break" ? "Break" : "Assembly")}</span>
+              <span className="font-medium">{r.label || (r.kind === "break" ? "Break" : "Assembly")}</span>
               <span className="tabular-nums">{span(r)}</span>
             </li>
           ) : (

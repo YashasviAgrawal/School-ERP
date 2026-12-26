@@ -186,7 +186,7 @@ export function TemplatePicker({
                   {p.chapters.map((ch, i) => (
                     <li key={i}>
                       {ch.unit && (i === 0 || p.chapters[i - 1]!.unit !== ch.unit) && (
-                        <div className="mb-1 mt-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{ch.unit}</div>
+                        <div className="mb-1 mt-2 text-caption text-muted-foreground">{ch.unit}</div>
                       )}
                       <div className="flex items-start gap-3 rounded-lg bg-card px-3 py-2 shadow-soft">
                         <span className="mt-0.5 w-5 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">{i + 1}</span>

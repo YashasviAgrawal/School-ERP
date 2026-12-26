@@ -132,7 +132,7 @@ function Collect() {
             )
           ) : (
             <Card className="flex items-center gap-4 p-5 text-sm text-muted-foreground">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary-soft-foreground">
                 <Coins className="size-5" />
               </span>
               <p>

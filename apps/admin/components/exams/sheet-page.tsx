@@ -584,7 +584,7 @@ function Steps({ v }: { v: MarkSheetView }) {
               <span
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold",
-                  done ? "border-success bg-success text-white" : here ? "border-primary-ink bg-primary/10 text-primary-ink" : "border-border text-muted-foreground",
+                  done ? "border-success bg-success text-white" : here ? "border-primary-ink bg-primary-soft text-primary-soft-foreground" : "border-border text-muted-foreground",
                 )}
               >
                 {done ? <Check className="size-4" /> : i + 1}

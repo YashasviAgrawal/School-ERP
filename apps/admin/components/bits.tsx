@@ -19,7 +19,7 @@ const NOTE_TONES = {
   danger: { box: "border-danger/20 bg-danger-soft text-danger", Icon: CircleAlert },
   info: { box: "border-info/20 bg-info-soft text-info", Icon: Info },
   success: { box: "border-success/20 bg-success-soft text-success", Icon: CircleCheck },
-  warning: { box: "border-warning/30 bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,black)] dark:text-warning", Icon: CircleAlert },
+  warning: { box: "border-warning/30 bg-warning-soft text-warning-ink", Icon: CircleAlert },
 } as const;
 
 /** A short message in a tinted box: an error under a form, a hint above a list. */

@@ -576,7 +576,7 @@ function Timeline({ fees }: { fees: StudentFees }) {
           <span
             className={cn(
               "z-10 flex size-7 shrink-0 items-center justify-center rounded-full",
-              it.kind === "note" ? "bg-primary/10 text-primary-ink" : "bg-warning-soft text-warning",
+              it.kind === "note" ? "bg-primary-soft text-primary-soft-foreground" : "bg-warning-soft text-warning",
             )}
           >
             {it.kind === "note" ? <MessageSquareText className="size-3.5" /> : <BellRing className="size-3.5" />}

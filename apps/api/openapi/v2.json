@@ -13463,10 +13463,12 @@
               "month": { "type": "string" },
               "monthDue": { "type": "number" },
               "monthCollected": { "type": "number" },
+              "expected": { "type": "number" },
+              "collected": { "type": "number" },
               "outstanding": { "type": "number" },
               "defaulters": { "type": "number" }
             },
-            "required": ["month", "monthDue", "monthCollected", "outstanding", "defaulters"]
+            "required": ["month", "monthDue", "monthCollected", "expected", "collected", "outstanding", "defaulters"]
           },
           "students": {
             "type": ["object", "null"],

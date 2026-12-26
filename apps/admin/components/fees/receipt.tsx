@@ -164,7 +164,7 @@ function ReceiptBody({ id, onChanged }: { id: string; onChanged?: () => void }) 
       <div className="overflow-hidden rounded-xl border">
         {[...byInstalment.entries()].map(([inst, lines]) => (
           <div key={inst} className="border-b px-3.5 py-2.5 last:border-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{inst}</p>
+            <p className="text-caption text-muted-foreground">{inst}</p>
             {lines.map((l, i) => (
               <div key={i} className="mt-1 flex justify-between text-sm">
                 <span>{l.head}</span>

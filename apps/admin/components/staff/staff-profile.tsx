@@ -394,7 +394,7 @@ function Chip({ children, tone, onRemove, what }: { children: React.ReactNode; t
       className={cn(
         "inline-flex items-center gap-1 rounded-full py-0.5 text-xs font-medium",
         onRemove ? "pl-2.5 pr-1" : "px-2.5",
-        tone === "primary" ? "bg-primary/25 text-primary-ink" : "bg-muted text-foreground/80",
+        tone === "primary" ? "bg-primary-soft text-primary-soft-foreground" : "bg-muted text-foreground/80",
       )}
     >
       {children}

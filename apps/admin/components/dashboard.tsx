@@ -4,11 +4,8 @@ import Link from "next/link";
 import {
   AlarmClock,
   ArrowRight,
-  ArrowUpRight,
   Award,
-  CalendarCheck2,
   CalendarDays,
-  CalendarOff,
   CheckCircle2,
   ChevronDown,
   Circle,
@@ -22,22 +19,39 @@ import {
   Search,
   UserPlus,
   UserRoundX,
-  Users,
   type LucideIcon,
 } from "lucide-react";
-import { Badge, Button, Card, Progress, Skeleton, cn, firstName, pluralize } from "@erp/ui";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Progress,
+  SeedDevice,
+  Skeleton,
+  StatCard,
+  StatRow,
+  cn,
+  firstName,
+  pluralize,
+} from "@erp/ui";
 import { openShellSearch } from "@erp/ui/shell";
-import { REQUEST_KIND_INFO, rupees, type CalendarKind, type DashboardView, type Permission, type SetupChecklist } from "@erp/contracts";
+import { PAYMENT_MODE_LABEL, REQUEST_KIND_INFO, rupees, type CalendarKind, type DashboardView, type Permission, type SetupChecklist } from "@erp/contracts";
 import { ErrorState } from "@/components/page-state";
 import { Status } from "@/components/status";
-import { greeting, timeAgo } from "@/lib/format";
+import { formatTime, greeting, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 
-// The principal's first screen (docs/simple-panel.md): how the school is
-// today, at a glance, from one call. Four big tiles (attendance, fees,
-// students, teachers), what needs them, the week's attendance, the next few
-// dates and the latest announcements; the everyday jobs one click away.
+// The principal's first screen (docs/simple-panel.md), laid out as the
+// design walkthrough shows it: one main action at the top right (Collect
+// fee), four figures on one card with attendance in lime, what needs the
+// person today with the one button that deals with each, this month's fees
+// on the deep green card, collections by day, the latest payments, the next
+// few dates and the latest announcements.
 
 const QUICK: { href: string; label: string; icon: LucideIcon; permission: Permission }[] = [
   { href: "/students/new", label: "Add a student", icon: UserPlus, permission: "students.manage" },
@@ -50,7 +64,13 @@ const QUICK: { href: string; label: string; icon: LucideIcon; permission: Permis
 ];
 
 const KIND_LABEL: Record<CalendarKind, string> = { holiday: "Holiday", event: "Event", ptm: "Parent-teacher meeting", exam: "Exam", test: "Class test" };
-const KIND_DOT: Record<CalendarKind, string> = { holiday: "bg-danger", event: "bg-primary-ink", ptm: "bg-warning", exam: "bg-info", test: "bg-violet-500" };
+const KIND_DOT: Record<CalendarKind, string> = {
+  holiday: "bg-muted-foreground",
+  event: "bg-primary",
+  ptm: "bg-warning",
+  exam: "bg-primary-ink",
+  test: "bg-foreground/40",
+};
 
 const longDate = (iso: string) =>
   new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
@@ -63,18 +83,28 @@ export function Dashboard() {
   const quick = QUICK.filter((q) => can(q.permission));
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+    <div className="space-y-5">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">{data ? longDate(data.today) : me.school.name}</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-[2.1rem]">
+          <h1 className="text-h3">
             {greeting()}, {firstName(me.user.name)}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {data?.day.kind === "school" || !data ? "Here is how the school is doing today." : `No school today: ${data.day.reason}.`}
+            {data ? longDate(data.today) : me.school.name}
+            {data && (data.day.kind === "school" ? ". Here is how the school is doing today." : `. No school today: ${data.day.reason}.`)}
           </p>
         </div>
-        <FindSomeone />
+        <div className="flex flex-wrap items-center gap-2">
+          <FindSomeone />
+          {/* the one main action of the screen */}
+          {can("fees.collect") && (
+            <Button asChild variant="accent">
+              <Link href="/fees">
+                <IndianRupee /> Collect fee
+              </Link>
+            </Button>
+          )}
+        </div>
       </header>
 
       {(can("academics.manage") || can("settings.manage")) && <SetupChecklistCard />}
@@ -86,13 +116,16 @@ export function Dashboard() {
       ) : (
         <>
           <Tiles d={data} />
-          <div className="grid gap-6 xl:grid-cols-3">
-            <div className="min-w-0 space-y-6 xl:col-span-2">
+          <div className="grid gap-5 xl:grid-cols-3">
+            <div className="min-w-0 space-y-5 xl:col-span-2">
               <Attention d={data} />
+              {data.fees && data.fees.days.length > 1 && <FeeBars d={data} />}
               {data.attendance && data.attendance.week.length > 1 && <WeekBars d={data} />}
               {data.requests && data.requests.latest.length > 0 && <LatestRequests d={data} />}
             </div>
-            <div className="min-w-0 space-y-6">
+            <div className="min-w-0 space-y-5">
+              {data.recovery && (data.recovery.monthDue > 0 || data.recovery.expected > 0) && <FeeMonth d={data} />}
+              {data.fees && <LatestPayments d={data} />}
               {quick.length > 0 && <QuickActions items={quick} />}
               {data.comingUp && <ComingUp d={data} />}
               {data.notices && <LatestNotices d={data} />}
@@ -116,192 +149,118 @@ function FindSomeone() {
     <button
       type="button"
       onClick={openShellSearch}
-      className="flex w-full items-center gap-3 rounded-full border border-border/70 bg-card py-2 pl-2 pr-4 text-left shadow-soft transition hover:shadow-lifted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-[26rem]"
+      className="flex h-11 w-full items-center gap-2.5 rounded-full bg-card pl-4 pr-3 text-left text-sm text-muted-foreground transition-colors hover:text-foreground sm:w-80"
     >
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
-        <Search className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">Find a {list}</span>
-        <span className="block truncate text-xs text-muted-foreground">By name, admission number or mobile number</span>
-      </span>
-      <kbd className="hidden rounded-md border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground sm:inline">Ctrl K</kbd>
+      <Search className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">Find a {list}</span>
+      <kbd className="hidden rounded-md bg-muted px-1.5 py-0.5 font-sans text-[11px] sm:inline">Ctrl K</kbd>
     </button>
   );
 }
 
 function DashboardSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading the dashboard" className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-44 rounded-3xl" />
-        ))}
-      </div>
-      <div className="grid gap-6 xl:grid-cols-3">
-        <Skeleton className="h-72 rounded-3xl xl:col-span-2" />
-        <Skeleton className="h-72 rounded-3xl" />
+    <div aria-busy="true" aria-label="Loading the dashboard" className="space-y-5">
+      <Skeleton className="h-32 rounded-[20px]" />
+      <div className="grid gap-5 xl:grid-cols-3">
+        <Skeleton className="h-72 rounded-[20px] xl:col-span-2" />
+        <Skeleton className="h-72 rounded-[20px]" />
       </div>
     </div>
   );
 }
 
-/** One of the four big figures: what it is, the number, a line under it; the whole tile opens the page behind it. */
-function Tile({
-  href,
-  label,
-  icon: Icon,
-  value,
-  unit,
-  sub,
-  hero,
-  tint,
-  children,
-}: {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  value: string;
-  unit?: string;
-  sub: React.ReactNode;
-  hero?: boolean;
-  tint?: string;
-  children?: React.ReactNode;
-}) {
+/** One figure in the row of four: the whole tile opens the page behind it. */
+function Tile({ href, label, value, sub, accent }: { href: string; label: string; value: string; sub: React.ReactNode; accent?: boolean }) {
   return (
-    <Link
-      href={href}
-      className={cn(
-        "group relative flex min-w-0 flex-col rounded-3xl p-5 sm:min-h-44 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        hero ? "bg-primary text-primary-foreground shadow-lifted hover:brightness-[1.03]" : "border border-border/70 bg-card shadow-soft hover:shadow-lifted",
-      )}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2.5 text-sm font-semibold">
-          <span className={cn("grid size-9 place-items-center rounded-full", hero ? "bg-white/55 text-primary-foreground" : tint)}>
-            <Icon className="size-[18px]" />
-          </span>
-          {label}
-        </span>
-        <span
-          className={cn(
-            "grid size-8 place-items-center rounded-full transition group-hover:rotate-45",
-            hero ? "bg-primary-foreground text-primary" : "bg-muted text-foreground",
-          )}
-        >
-          <ArrowUpRight className="size-4" />
-        </span>
-      </div>
-      <div className="mt-auto pt-4 sm:pt-5">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-4xl font-semibold tracking-tight tabular-nums">{value}</span>
-          {unit && <span className={cn("text-sm font-medium", hero ? "text-primary-foreground/75" : "text-muted-foreground")}>{unit}</span>}
-        </div>
-        <div className={cn("mt-1 text-sm", hero ? "text-primary-foreground/80" : "text-muted-foreground")}>{sub}</div>
-        {children}
-      </div>
+    <Link href={href} className="group block min-w-0 rounded-xl transition-opacity hover:opacity-90">
+      <StatCard label={label} value={value} hint={sub} accent={accent} className="h-full" />
     </Link>
   );
 }
 
+/** Four figures on one white card: attendance in lime, then registers, money in today, and money still to come. */
 function Tiles({ d }: { d: DashboardView }) {
   const a = d.attendance;
   const tiles: React.ReactNode[] = [];
   if (a) {
     const closed = d.day.kind !== "school" || a.sections === 0;
     tiles.push(
-      closed ? (
-        <Tile
-          key="att"
-          hero
-          href="/attendance"
-          label="Attendance today"
-          icon={CalendarOff}
-          value="No school"
-          sub={d.day.reason ?? "No register to mark today"}
-        />
-      ) : (
-        <Tile
-          key="att"
-          hero
-          href="/attendance"
-          label="Attendance today"
-          icon={CalendarCheck2}
-          value={a.percent === null ? "Not marked" : `${a.percent}%`}
-          unit={a.percent === null ? undefined : "in school"}
-          sub={`${a.marked} of ${pluralize(a.sections, "register")} marked`}
-        >
-          {a.percent !== null && (
-            <div className="mt-3 flex flex-wrap gap-1.5 text-xs font-medium">
-              <span className="rounded-full bg-white/55 px-2.5 py-1 tabular-nums">{a.present + a.late} present</span>
-              <span className="rounded-full bg-white/55 px-2.5 py-1 tabular-nums">{a.absent} absent</span>
-              {a.leave > 0 && <span className="rounded-full bg-white/55 px-2.5 py-1 tabular-nums">{a.leave} on leave</span>}
-            </div>
-          )}
-        </Tile>
-      ),
+      <Tile
+        key="att"
+        accent
+        href="/attendance"
+        label="Present today"
+        value={closed ? "No school" : a.percent === null ? "Not marked" : `${Math.round(a.percent)}%`}
+        sub={
+          closed
+            ? (d.day.reason ?? "No register to mark today")
+            : a.percent === null
+              ? "No register marked yet"
+              : `${a.present + a.late} present, ${a.absent} absent${a.leave ? `, ${a.leave} on leave` : ""}`
+        }
+      />,
     );
+    if (!closed)
+      tiles.push(
+        <Tile
+          key="reg"
+          href="/attendance"
+          label="Registers marked"
+          value={`${a.marked} of ${a.sections}`}
+          sub={a.sections > a.marked ? `${a.sections - a.marked} still to mark` : "All marked"}
+        />,
+      );
   }
   if (d.fees)
     tiles.push(
       <Tile
         key="fees"
         href="/fees/receipts"
-        label="Fees today"
-        icon={IndianRupee}
-        tint="bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
+        label="Collected today"
         value={rupees(d.fees.today)}
-        sub={
-          <>
-            {pluralize(d.fees.receiptsToday, "receipt")} today
-            <span className="block">
-              <span className="font-medium text-foreground">{rupees(d.fees.month)}</span> this month
-            </span>
-          </>
-        }
+        sub={`${pluralize(d.fees.receiptsToday, "receipt")} · ${rupees(d.fees.month)} this month`}
       />,
     );
-  if (d.students)
+  if (d.recovery)
+    tiles.push(
+      <Tile
+        key="owed"
+        href="/fee-recovery/dues"
+        label="Still to collect"
+        value={rupees(d.recovery.outstanding)}
+        sub={d.recovery.defaulters ? `${pluralize(d.recovery.defaulters, "family", "families")} overdue` : "Nobody overdue"}
+      />,
+    );
+  if (d.students && tiles.length < 4)
     tiles.push(
       <Tile
         key="students"
         href="/students"
         label="Students"
-        icon={Users}
-        tint="bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
         value={d.students.total.toLocaleString("en-IN")}
-        unit="studying"
-        sub={
-          d.students.newThisMonth > 0
-            ? `${d.students.newThisMonth} new this month · ${pluralize(d.students.classes, "class", "classes")}`
-            : `${pluralize(d.students.classes, "class", "classes")} · ${pluralize(d.students.sections, "section")}`
-        }
+        sub={`${pluralize(d.students.classes, "class", "classes")} · ${pluralize(d.students.sections, "section")}`}
       />,
     );
-  if (d.staff) {
+  if (d.staff && tiles.length < 4) {
     const away = d.staff.away?.length ?? 0;
     tiles.push(
       <Tile
         key="staff"
         href="/staff"
         label="Teachers"
-        icon={GraduationCap}
-        tint="bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
         value={String(d.staff.teachers)}
-        unit="teaching"
-        sub={`${d.staff.total} staff in all${d.staff.away ? ` · ${away ? `${away} away today` : "none away today"}` : ""}`}
+        sub={`${d.staff.total} staff in all${d.staff.away ? ` · ${away ? `${away} away today` : "none away"}` : ""}`}
       />,
     );
   }
   if (tiles.length === 0) return null;
-  return (
-    <section className={cn("grid gap-4 sm:grid-cols-2", tiles.length >= 4 ? "xl:grid-cols-4" : tiles.length === 3 ? "xl:grid-cols-3" : "")}>{tiles}</section>
-  );
+  return <StatRow className={cn(tiles.length === 3 && "lg:grid-cols-3")}>{tiles}</StatRow>;
 }
 
-type Todo = { key: string; href: string; icon: LucideIcon; text: string; detail?: string; tone: "danger" | "warning" | "info" };
+type Todo = { key: string; href: string; icon: LucideIcon; text: string; detail?: string; action: string };
 
-/** What is waiting for someone: registers not marked, teachers away without cover, parents' requests, drafts. */
+/** What is waiting for someone, each with the one button that deals with it. */
 function Attention({ d }: { d: DashboardView }) {
   const todo: Todo[] = [];
   const a = d.attendance;
@@ -313,9 +272,18 @@ function Attention({ d }: { d: DashboardView }) {
       icon: ClipboardCheck,
       text: `${pluralize(left, "register")} not marked yet`,
       detail: a.waiting.map((w) => w.label).join(", ") + (left > a.waiting.length ? ` and ${left - a.waiting.length} more` : ""),
-      tone: "warning",
+      action: "Open registers",
     });
   }
+  if (d.recovery && d.recovery.defaulters > 0)
+    todo.push({
+      key: "fees",
+      href: "/fee-recovery/dues",
+      icon: IndianRupee,
+      text: `${pluralize(d.recovery.defaulters, "family", "families")} past the due date`,
+      detail: `${rupees(d.recovery.outstanding)} still to collect`,
+      action: "Send reminder",
+    });
   for (const t of d.staff?.away ?? [])
     if (t.covered < t.periods)
       todo.push({
@@ -324,7 +292,7 @@ function Attention({ d }: { d: DashboardView }) {
         icon: UserRoundX,
         text: `${t.name} is away today`,
         detail: `${t.periods - t.covered} of ${pluralize(t.periods, "period")} still need a teacher`,
-        tone: "danger",
+        action: "Choose a teacher",
       });
   const r = d.requests;
   if (r && r.open > 0)
@@ -334,7 +302,7 @@ function Attention({ d }: { d: DashboardView }) {
       icon: MessageSquareText,
       text: `${pluralize(r.open, "parent request")} waiting for an answer`,
       detail: r.overdue ? `${r.overdue} past the school's reminder time` : "Leave, meetings, questions, certificates and corrections",
-      tone: r.overdue ? "danger" : "warning",
+      action: "Review requests",
     });
   if (d.notices && d.notices.drafts > 0)
     todo.push({
@@ -343,50 +311,200 @@ function Attention({ d }: { d: DashboardView }) {
       icon: FilePenLine,
       text: `${pluralize(d.notices.drafts, "announcement")} saved but not sent`,
       detail: "Open it to send it, or delete it",
-      tone: "info",
+      action: "Open drafts",
     });
 
   return (
-    <Card className="rounded-3xl p-5 sm:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">Needs your attention</h2>
-        {todo.length > 0 && <Badge tone="warning">{todo.length}</Badge>}
-      </div>
-      {todo.length === 0 ? (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-success-soft px-4 py-3.5 text-sm">
-          <CheckCircle2 className="size-5 shrink-0 text-success" />
-          <span>
-            <span className="font-semibold">All caught up.</span> <span className="text-muted-foreground">Nothing is waiting for you right now.</span>
-          </span>
-        </div>
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {todo.map((t) => (
-            <li key={t.key}>
-              <Link
-                href={t.href}
-                className="group flex items-center gap-3 rounded-2xl bg-muted/60 px-3.5 py-3 transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span
-                  className={cn(
-                    "grid size-10 shrink-0 place-items-center rounded-full",
-                    t.tone === "danger" && "bg-danger-soft text-danger",
-                    t.tone === "warning" && "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_62%,black)] dark:text-warning",
-                    t.tone === "info" && "bg-info-soft text-info",
-                  )}
-                >
+    <Card>
+      <CardHeader className="items-center">
+        <CardTitle>Needs you today</CardTitle>
+        {todo.length > 0 && <Badge tone="count">{todo.length}</Badge>}
+      </CardHeader>
+      <CardContent>
+        {todo.length === 0 ? (
+          <div className="flex items-center gap-3 rounded-xl bg-primary-soft px-4 py-3.5 text-sm text-primary-soft-foreground">
+            <CheckCircle2 className="size-5 shrink-0" />
+            <span>
+              <span className="font-semibold">All caught up.</span> Nothing is waiting for you right now.
+            </span>
+          </div>
+        ) : (
+          <ul className="divide-y">
+            {todo.map((t) => (
+              <li key={t.key} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted">
                   <t.icon className="size-[18px]" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{t.text}</span>
                   {t.detail && <span className="block truncate text-[13px] text-muted-foreground">{t.detail}</span>}
                 </span>
-                <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />
-              </Link>
+                <Button asChild variant="outline" size="sm" className="shrink-0">
+                  <Link href={t.href}>{t.action}</Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * This month's fees on the deep green card: how much of what falls due this
+ * month has come in, with the lime bar and the brand's seed in the corner.
+ */
+function FeeMonth({ d }: { d: DashboardView }) {
+  const r = d.recovery!;
+  // this month's dues; in a month with nothing due, the year so far
+  const month = r.monthDue > 0;
+  const due = month ? r.monthDue : r.expected;
+  const got = month ? r.monthCollected : r.collected;
+  const pctIn = Math.min(100, Math.round((got / due) * 100));
+  const title = month ? `${r.month} fees` : "Fees due so far this year";
+  return (
+    <section className="relative overflow-hidden rounded-[20px] bg-[#14532d] p-6 text-white dark:bg-[#0e3b20]">
+      <SeedDevice className="-right-10 -top-8 h-[140%] opacity-90" />
+      <div className="relative max-w-[70%]">
+        <p className="text-caption text-white/75">{title}</p>
+        <p className="mt-1 text-[44px] font-semibold leading-none tracking-[-0.03em] tabular-nums">{pctIn}%</p>
+        <p className="mt-2 text-sm text-white/80">
+          {rupees(got)} of {rupees(due)} collected
+        </p>
+      </div>
+      <div
+        className="relative mt-5 h-2 overflow-hidden rounded-full bg-white/20"
+        role="progressbar"
+        aria-valuenow={pctIn}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`${title}: collected`}
+      >
+        <div className="h-full rounded-full bg-[#9dd32a]" style={{ width: `${pctIn}%` }} />
+      </div>
+      <Link
+        href="/fee-recovery/dues"
+        className="relative mt-5 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#0a0a0a] transition-opacity hover:opacity-90"
+      >
+        See who is due <ArrowRight className="size-3.5" />
+      </Link>
+    </section>
+  );
+}
+
+/**
+ * Fees received each of the last school days, as deep green bars with today
+ * in lime. One series, so no legend; each bar's figure shows on hover or
+ * focus and the list under it reads every day out to a screen reader.
+ */
+function FeeBars({ d }: { d: DashboardView }) {
+  const days = d.fees!.days;
+  const max = Math.max(...days.map((x) => x.amount), 1);
+  const total = days.reduce((n, x) => n + x.amount, 0);
+  return (
+    <Card>
+      <CardHeader>
+        <div>
+          <CardTitle>Fee collection by day</CardTitle>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {rupees(total)} in the last {pluralize(days.length, "school day")}
+          </p>
+        </div>
+        <Link href="/fees/receipts" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary-ink hover:underline">
+          Receipts <ArrowRight className="size-3.5" />
+        </Link>
+      </CardHeader>
+      <CardContent>
+        <div aria-hidden className="flex h-44 items-end gap-2 pt-5 sm:gap-3">
+          {days.map((x) => {
+            const today = x.date === d.today;
+            return (
+              <div key={x.date} className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2">
+                <div className="flex w-full max-w-10 flex-1 items-end">
+                  <div
+                    className={cn(
+                      "relative w-full rounded-t-[4px] transition-colors",
+                      today ? "bg-primary" : "bg-primary-ink group-hover:bg-primary-ink-strong",
+                    )}
+                    style={{ height: `${Math.max((x.amount / max) * 100, x.amount ? 3 : 1)}%` }}
+                  >
+                    <span
+                      className={cn(
+                        "absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap font-mono text-[11px] tabular-nums transition-opacity",
+                        today ? "font-semibold text-foreground" : "text-muted-foreground opacity-0 group-hover:opacity-100",
+                      )}
+                    >
+                      {short(x.amount)}
+                    </span>
+                  </div>
+                </div>
+                <span className={cn("text-xs", today ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                  {today ? "Today" : part(x.date, { day: "numeric" })}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <ul className="sr-only">
+          {days.map((x) => (
+            <li key={x.date}>
+              {longDate(x.date)}: {rupees(x.amount)}
             </li>
           ))}
         </ul>
-      )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** ₹83,800 as "₹83.8k" over a bar; the exact sum is in the list for screen readers and on the receipts page. */
+function short(n: number) {
+  if (n === 0) return "₹0";
+  if (n >= 100000) return `₹${(n / 100000).toFixed(n >= 1000000 ? 0 : 1)}L`;
+  if (n >= 1000) return `₹${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
+  return `₹${n}`;
+}
+
+/** The newest receipts: who paid, for which class and how, the sum and the time. */
+function LatestPayments({ d }: { d: DashboardView }) {
+  const items = d.fees!.latest;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Latest payments</CardTitle>
+        <Link href="/fees/receipts" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary-ink hover:underline">
+          See all fees <ArrowRight className="size-3.5" />
+        </Link>
+      </CardHeader>
+      <CardContent>
+        {items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No payments yet this year. Receipts from the counter and online show here.</p>
+        ) : (
+          <ul className="divide-y">
+            {items.map((x) => (
+              <li key={x.id}>
+                <Link href={`/fees/students/${x.student.id}`} className="flex items-center gap-3 py-3 transition-opacity first:pt-0 hover:opacity-80">
+                  <Avatar name={x.student.name} size={36} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{x.student.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {x.student.section ? `${x.student.section} · ` : ""}
+                      {PAYMENT_MODE_LABEL[x.mode]}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-mono text-sm font-medium tabular-nums">{rupees(x.amount)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {x.paidOn === d.today ? formatTime(x.createdAt) : part(x.paidOn, { day: "numeric", month: "short" })}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
     </Card>
   );
 }
@@ -401,55 +519,60 @@ function WeekBars({ d }: { d: DashboardView }) {
   const marked = week.filter((x) => x.percent !== null);
   const avg = marked.length ? Math.round((marked.reduce((n, x) => n + x.percent!, 0) / marked.length) * 10) / 10 : null;
   return (
-    <Card className="rounded-3xl p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <Card>
+      <CardHeader>
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Attendance this week</h2>
-          <p className="text-sm text-muted-foreground">
+          <CardTitle>Attendance this week</CardTitle>
+          <p className="mt-1 text-sm text-muted-foreground">
             {avg === null ? "No register marked on these days yet." : `${avg}% on average over the last ${pluralize(week.length, "school day")}.`}
           </p>
         </div>
-        <Link href="/reports/attendance" className="inline-flex items-center gap-1 text-sm font-medium text-primary-ink hover:underline">
-          Attendance report <ArrowRight className="size-3.5" />
+        <Link href="/reports/attendance" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary-ink hover:underline">
+          Monthly report <ArrowRight className="size-3.5" />
         </Link>
-      </div>
-      <div aria-hidden className="mt-6 flex h-44 items-end gap-2 sm:gap-4">
-        {week.map((x) => {
-          const today = x.date === d.today;
-          return (
-            <div key={x.date} className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2">
-              <span
-                className={cn(
-                  "text-xs font-semibold tabular-nums transition",
-                  today ? "text-foreground" : "text-muted-foreground opacity-0 group-hover:opacity-100",
-                )}
-              >
-                {x.percent === null ? "–" : `${x.percent}%`}
-              </span>
-              <div className="relative flex w-full max-w-14 flex-1 items-end">
-                {x.percent === null ? (
-                  <div className="h-2 w-full rounded-[4px] border border-dashed border-border" />
-                ) : (
-                  <div
-                    className={cn("w-full rounded-t-[4px] transition", today ? "bg-primary" : "bg-foreground/15 group-hover:bg-foreground/25")}
-                    style={{ height: `${Math.max(x.percent, 2)}%` }}
-                  />
-                )}
+      </CardHeader>
+      <CardContent>
+        <div aria-hidden className="flex h-40 items-end gap-2 sm:gap-4">
+          {week.map((x) => {
+            const today = x.date === d.today;
+            return (
+              <div key={x.date} className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2">
+                <span
+                  className={cn(
+                    "text-xs font-semibold tabular-nums transition-opacity",
+                    today ? "text-foreground" : "text-muted-foreground opacity-0 group-hover:opacity-100",
+                  )}
+                >
+                  {x.percent === null ? "–" : `${x.percent}%`}
+                </span>
+                <div className="relative flex w-full max-w-12 flex-1 items-end">
+                  {x.percent === null ? (
+                    <div className="h-1.5 w-full rounded-[4px] bg-muted" />
+                  ) : (
+                    <div
+                      className={cn(
+                        "w-full rounded-t-[4px] transition-colors",
+                        today ? "bg-primary" : "bg-primary-ink group-hover:bg-primary-ink-strong dark:bg-foreground/25",
+                      )}
+                      style={{ height: `${Math.max(x.percent, 2)}%` }}
+                    />
+                  )}
+                </div>
+                <span className={cn("text-xs", today ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                  {today ? "Today" : part(x.date, { weekday: "short" })}
+                </span>
               </div>
-              <span className={cn("text-xs", today ? "font-semibold text-foreground" : "text-muted-foreground")}>
-                {today ? "Today" : part(x.date, { weekday: "short" })}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <ul className="sr-only">
-        {week.map((x) => (
-          <li key={x.date}>
-            {longDate(x.date)}: {x.percent === null ? "not marked" : `${x.percent}% in school`}
-          </li>
-        ))}
-      </ul>
+            );
+          })}
+        </div>
+        <ul className="sr-only">
+          {week.map((x) => (
+            <li key={x.date}>
+              {longDate(x.date)}: {x.percent === null ? "not marked" : `${x.percent}% in school`}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
     </Card>
   );
 }
@@ -457,18 +580,18 @@ function WeekBars({ d }: { d: DashboardView }) {
 function LatestRequests({ d }: { d: DashboardView }) {
   const r = d.requests!;
   return (
-    <Card className="rounded-3xl p-5 sm:p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">Parent requests</h2>
+        <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Parent requests</h2>
         <Link href="/requests" className="inline-flex items-center gap-1 text-sm font-medium text-primary-ink hover:underline">
           See all {r.open} <ArrowRight className="size-3.5" />
         </Link>
       </div>
-      <ul className="mt-3 divide-y divide-border/70">
+      <ul className="mt-3 divide-y">
         {r.latest.map((x) => (
           <li key={x.id}>
             <Link href={`/requests?open=${x.id}`} className="flex items-start gap-3 py-3 transition hover:opacity-80">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold">{x.student.slice(0, 1)}</span>
+              <Avatar name={x.student} size={40} />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="text-sm font-semibold">{REQUEST_KIND_INFO[x.kind].label}</span>
@@ -493,16 +616,16 @@ function LatestRequests({ d }: { d: DashboardView }) {
 
 function QuickActions({ items }: { items: typeof QUICK }) {
   return (
-    <Card className="rounded-3xl p-5 sm:p-6">
-      <h2 className="text-lg font-semibold tracking-tight">Do it now</h2>
+    <Card className="p-4 sm:p-6">
+      <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Do it now</h2>
       <div className="mt-4 grid grid-cols-2 gap-2">
         {items.map((q) => (
           <Link
             key={q.href}
             href={q.href}
-            className="group flex min-w-0 items-center gap-2 rounded-2xl bg-muted/60 p-2.5 text-[13px] font-semibold leading-tight transition hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group flex min-w-0 items-center gap-2 rounded-xl bg-muted p-2.5 text-[13px] font-semibold leading-tight transition-colors hover:bg-primary-soft hover:text-primary-soft-foreground"
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-card text-foreground shadow-soft transition group-hover:bg-white/60">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-card text-foreground">
               <q.icon className="size-4" />
             </span>
             <span className="min-w-0 hyphens-auto break-words">{q.label}</span>
@@ -516,9 +639,9 @@ function QuickActions({ items }: { items: typeof QUICK }) {
 function ComingUp({ d }: { d: DashboardView }) {
   const items = d.comingUp!;
   return (
-    <Card className="rounded-3xl p-5 sm:p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">Coming up</h2>
+        <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Coming up</h2>
         <Link href="/calendar" className="inline-flex items-center gap-1 text-sm font-medium text-primary-ink hover:underline">
           Calendar <ArrowRight className="size-3.5" />
         </Link>
@@ -533,7 +656,7 @@ function ComingUp({ d }: { d: DashboardView }) {
             <li key={e.key} className="flex items-center gap-3">
               <span
                 className={cn(
-                  "flex w-12 shrink-0 flex-col items-center rounded-2xl py-1.5",
+                  "flex w-12 shrink-0 flex-col items-center rounded-xl py-1.5",
                   e.startsOn <= d.today ? "bg-primary text-primary-foreground" : "bg-muted",
                 )}
               >
@@ -560,9 +683,9 @@ function ComingUp({ d }: { d: DashboardView }) {
 function LatestNotices({ d }: { d: DashboardView }) {
   const n = d.notices!;
   return (
-    <Card className="rounded-3xl p-5 sm:p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold tracking-tight">Announcements</h2>
+        <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Announcements</h2>
         <Link href="/notices/new" className="inline-flex items-center gap-1 text-sm font-medium text-primary-ink hover:underline">
           Send one <ArrowRight className="size-3.5" />
         </Link>
@@ -573,7 +696,7 @@ function LatestNotices({ d }: { d: DashboardView }) {
         <ul className="mt-3 space-y-3">
           {n.latest.map((x) => (
             <li key={x.id}>
-              <Link href={`/notices/${x.id}`} className="block rounded-2xl bg-muted/60 px-3.5 py-3 transition hover:bg-muted">
+              <Link href={`/notices/${x.id}`} className="block rounded-xl bg-muted px-3.5 py-3 transition-colors hover:bg-border/60">
                 <span className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">{x.title}</span>
                   {x.urgent && <Badge tone="danger">Urgent</Badge>}
@@ -610,10 +733,10 @@ function SetupChecklistCard() {
   const shown = open ?? data.requiredLeft > 0;
   const next = data.steps.find((s) => !s.done);
   return (
-    <Card className="rounded-3xl p-5 sm:p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-ink">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
             <ListChecks className="size-5" />
           </div>
           <div>
@@ -645,9 +768,9 @@ function SetupChecklistCard() {
         </p>
       )}
       {shown && (
-        <ol className="mt-5 divide-y overflow-hidden rounded-2xl border">
+        <ol className="mt-5 divide-y overflow-hidden rounded-xl bg-muted/50">
           {data.steps.map((s, i) => (
-            <li key={s.key} className={cn("flex items-start gap-3 px-4 py-3", s.done && "bg-muted/30")}>
+            <li key={s.key} className="flex items-start gap-3 px-4 py-3">
               {s.done ? (
                 <CheckCircle2 aria-label="Done" className="mt-0.5 size-5 shrink-0 text-success" />
               ) : (

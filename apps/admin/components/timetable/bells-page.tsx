@@ -178,7 +178,7 @@ function WingCard({ s, manage, onEdit, onRemove }: { s: BellScheduleView; manage
                 key={d}
                 className={cn(
                   "rounded-md px-1.5 py-0.5 text-[11px] font-medium",
-                  s.days.includes(i + 1) ? "bg-primary/10 text-primary-ink" : "bg-muted text-muted-foreground/60 line-through",
+                  s.days.includes(i + 1) ? "bg-primary-soft text-primary-soft-foreground" : "bg-muted text-muted-foreground/60 line-through",
                 )}
               >
                 {d}
@@ -359,7 +359,7 @@ function WingEditor({
               </Button>
             </div>
             <div className="overflow-hidden rounded-xl border">
-              <div className="hidden grid-cols-[128px_1fr_112px_112px_36px] gap-2 border-b bg-muted/40 px-3 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground sm:grid">
+              <div className="hidden grid-cols-[128px_1fr_112px_112px_36px] gap-2 border-b bg-muted/40 px-3 py-2 text-caption text-muted-foreground sm:grid">
                 <span>Row</span>
                 <span>Shown as</span>
                 <span>Starts</span>

@@ -414,7 +414,7 @@ function SecondStep({
   return (
     <div>
       <BackLink onClick={onBack}>Back to sign in</BackLink>
-      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
+      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl bg-primary-soft text-primary-soft-foreground">
         <Smartphone className="size-5" />
       </div>
       <h1 className="text-2xl font-semibold tracking-tight">Check your phone</h1>
@@ -498,7 +498,7 @@ function Choose({ step, onDone, onBack }: { step: Extract<Step, { kind: "choose"
               style={brandStyle(c.school.color)}
               className={cn(
                 "group flex w-full items-center gap-3 rounded-xl border bg-card p-3.5 text-left shadow-soft transition",
-                "hover:-translate-y-px hover:border-primary-ink/40 hover:shadow-lifted disabled:opacity-60",
+                "hover:-translate-y-px hover:border-primary-ink/40  disabled:opacity-60",
                 busy === c.membershipId && "border-primary-ink/50",
               )}
             >

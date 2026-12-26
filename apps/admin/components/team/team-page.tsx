@@ -467,7 +467,7 @@ function IdleCard() {
 
   return (
     <Card className="mt-6 flex flex-col gap-4 p-5 md:flex-row md:items-center">
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
         <Clock3 className="size-5" />
       </div>
       <div className="min-w-0 flex-1">
@@ -519,7 +519,7 @@ function CodeCard() {
   return (
     <Card className="mt-4 p-5">
       <div className="flex flex-col gap-4 md:flex-row md:items-center">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
           <MessageSquareLock className="size-5" />
         </div>
         <div className="min-w-0 flex-1">

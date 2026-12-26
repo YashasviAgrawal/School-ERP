@@ -261,7 +261,7 @@ function Settings() {
 function SectionTitle({ icon: Icon, title, text }: { icon: typeof Timer; title: string; text: string }) {
   return (
     <div className="flex gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
         <Icon className="size-4" />
       </span>
       <div>

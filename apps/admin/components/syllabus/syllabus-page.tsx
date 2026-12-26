@@ -343,7 +343,7 @@ function ChapterRow({ ch, n, prev, sections, now }: { ch: SyllabusChapter; n: nu
 
   return (
     <li>
-      {ch.unit && ch.unit !== prev?.unit && <div className="mb-1.5 mt-4 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{ch.unit}</div>}
+      {ch.unit && ch.unit !== prev?.unit && <div className="mb-1.5 mt-4 text-caption text-muted-foreground">{ch.unit}</div>}
       <Card className={cn("overflow-hidden", now && "ring-1 ring-primary-ink/30")}>
         <button
           type="button"
@@ -354,7 +354,7 @@ function ChapterRow({ ch, n, prev, sections, now }: { ch: SyllabusChapter; n: nu
           <span
             className={cn(
               "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
-              all ? "bg-success text-white" : started ? "bg-primary/10 text-primary-ink" : "bg-muted text-muted-foreground",
+              all ? "bg-success text-white" : started ? "bg-primary-soft text-primary-soft-foreground" : "bg-muted text-muted-foreground",
             )}
           >
             {all ? <Check className="size-4" /> : n}
@@ -379,7 +379,7 @@ function ChapterRow({ ch, n, prev, sections, now }: { ch: SyllabusChapter; n: nu
                       done === ch.topics.length && done > 0
                         ? "bg-success-soft text-success"
                         : done
-                          ? "bg-primary/10 text-primary-ink"
+                          ? "bg-primary-soft text-primary-soft-foreground"
                           : "bg-muted text-muted-foreground",
                     )}
                   >
