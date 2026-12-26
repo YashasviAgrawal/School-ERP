@@ -14,7 +14,7 @@ import { usePush } from "../../src/lib/push";
 import { useSession } from "../../src/lib/session";
 import { useTour, useTourStart } from "../../src/lib/tour";
 import { useUnread } from "../../src/lib/unread";
-import { useTheme } from "../../src/theme";
+import { useTheme, W } from "../../src/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -90,8 +90,8 @@ export default function TabsLayout() {
           paddingHorizontal: 6,
         },
         tabBarItemStyle: { borderRadius: 14, marginHorizontal: 2, paddingHorizontal: 0, overflow: "hidden" },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600", letterSpacing: -0.1, marginBottom: 2 },
-        tabBarBadgeStyle: { backgroundColor: c.danger, fontSize: 10.5, fontWeight: "700" },
+        tabBarLabelStyle: { fontSize: 11, ...W[600], letterSpacing: -0.1, marginBottom: 2 },
+        tabBarBadgeStyle: { backgroundColor: c.danger, fontSize: 10.5, ...W[700] },
         sceneStyle: { backgroundColor: c.background },
       }}
     >

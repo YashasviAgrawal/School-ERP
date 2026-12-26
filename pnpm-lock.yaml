@@ -254,6 +254,12 @@ importers:
       '@erp/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@expo-google-fonts/geist':
+        specifier: 0.4.2
+        version: 0.4.2
+      '@expo-google-fonts/geist-mono':
+        specifier: 0.4.3
+        version: 0.4.3
       '@expo/metro-runtime':
         specifier: ~58.0.19
         version: 58.0.19(@expo/log-box@58.0.16)(expo@58.1.3)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.0(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
@@ -1222,6 +1228,12 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@expo-google-fonts/geist-mono@0.4.3':
+    resolution: {integrity: sha512-gjnwv1QOG4meZpMhrLjTIPC/+lhyNu8EcXa2eJPVbPrYvguVjCfBq+Ezq6cWKWW8ung6fqb2TjvuTalE6lqlnw==}
+
+  '@expo-google-fonts/geist@0.4.2':
+    resolution: {integrity: sha512-cTsqJRQrvK5EniTVwH7UDK18RFf9Bc6yxciAuM936aViQ+eR6j3mLEI2rQkJXz5JP9kwtn8tHJviDyZ0ulH6oA==}
 
   '@expo/cli@58.1.25':
     resolution: {integrity: sha512-cyT4hGA4zYJ3i6Oh70vRvA6tkICQSctOwMazphWHbDkrrl3otZUw9qQfBm+04JlzO1xA/AxlUliVUe+DpPolHg==}
@@ -9562,6 +9574,10 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@expo-google-fonts/geist-mono@0.4.3': {}
+
+  '@expo-google-fonts/geist@0.4.2': {}
 
   '@expo/cli@58.1.25(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.0(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.1))(react@19.3.1))(expo-router@58.1.0)(expo@58.1.3)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.89.0(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(typescript@5.9.3)':
     dependencies:

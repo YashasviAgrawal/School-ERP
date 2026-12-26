@@ -19,7 +19,7 @@ import { firstName, shortDay, timeLabel } from "../../src/lib/format";
 import { openFetched } from "../../src/lib/open-file";
 import { useSession } from "../../src/lib/session";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 /** How often a started payment is checked while its page is open. */
 const POLL_MS = 3000;
@@ -252,7 +252,7 @@ function DueCard({ fees, parent, canPay, onStarted }: { fees: MyFees; parent: bo
                   {on ? <Ionicons name="checkmark" size={15} color={c.brandForeground} /> : null}
                 </View>
                 <View style={{ flex: 1, gap: 1 }}>
-                  <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{d.name}</Text>
+                  <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{d.name}</Text>
                   <Text style={[font.small, { color: d.status === "overdue" ? c.danger : c.mutedForeground }]}>{dueWords(t, d, locale)}</Text>
                 </View>
                 <Text style={[font.mono, { color: c.foreground, fontSize: 13.5 }]}>{rupees(owedOn(d))}</Text>
@@ -395,8 +395,8 @@ function InstalmentRow({ d, first, open, onToggle }: { d: DueInstalment; first: 
       >
         <View style={{ flex: 1, gap: 5 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={[font.body, { color: c.foreground, fontWeight: "600", flex: 1 }]}>{d.name}</Text>
-            <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{rupees(d.payable)}</Text>
+            <Text style={[font.body, { color: c.foreground, ...W[600], flex: 1 }]}>{d.name}</Text>
+            <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{rupees(d.payable)}</Text>
           </View>
           {chip}
         </View>
@@ -412,22 +412,22 @@ function InstalmentRow({ d, first, open, onToggle }: { d: DueInstalment; first: 
                   <Text style={[font.small, { color: c.success, fontSize: 12 }]}>{`${t("fees.concession")}: −${rupees(l.concession)}`}</Text>
                 ) : null}
               </View>
-              <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{rupees(l.payable)}</Text>
+              <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{rupees(l.payable)}</Text>
             </View>
           ))}
           {d.credit > 0 ? (
             <View style={styles.line}>
               <Text style={[font.small, { color: c.success, flex: 1 }]}>{t("fees.creditUsed")}</Text>
-              <Text style={[font.small, { color: c.success, fontWeight: "600" }]}>{`−${rupees(d.credit)}`}</Text>
+              <Text style={[font.small, { color: c.success, ...W[600] }]}>{`−${rupees(d.credit)}`}</Text>
             </View>
           ) : null}
           {d.fine.amount > 0 ? (
             <View style={styles.line}>
               <Text style={[font.small, { color: c.foreground, flex: 1 }]}>{d.fine.waived >= d.fine.amount ? t("fees.fineWaived") : t("fees.fine")}</Text>
               {d.fine.waived >= d.fine.amount ? (
-                <Text style={[font.small, { color: c.mutedForeground, fontWeight: "600", textDecorationLine: "line-through" }]}>{rupees(d.fine.amount)}</Text>
+                <Text style={[font.small, { color: c.mutedForeground, ...W[600], textDecorationLine: "line-through" }]}>{rupees(d.fine.amount)}</Text>
               ) : (
-                <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{rupees(d.fine.amount - d.fine.waived)}</Text>
+                <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{rupees(d.fine.amount - d.fine.waived)}</Text>
               )}
             </View>
           ) : null}
@@ -491,7 +491,7 @@ function ReceiptRow({ r, first }: { r: MyReceipt; first: boolean }) {
         style={({ pressed }) => [styles.receipt, { opacity: pressed ? 0.7 : 1 }]}
       >
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[font.body, { color: cancelled ? c.mutedForeground : c.foreground, fontWeight: "600" }]}>
+          <Text style={[font.body, { color: cancelled ? c.mutedForeground : c.foreground, ...W[600] }]}>
             {[shortDay(r.paidOn, locale), t(`mode.${r.mode}` as Key)].join(", ")}
           </Text>
           <Text style={[font.mono, { color: c.mutedForeground, fontSize: 12 }]}>{r.number}</Text>
@@ -501,7 +501,7 @@ function ReceiptRow({ r, first }: { r: MyReceipt; first: boolean }) {
         <Text
           style={[
             font.mono,
-            { color: cancelled ? c.mutedForeground : c.foreground, fontSize: 14, fontWeight: "600", textDecorationLine: cancelled ? "line-through" : "none" },
+            { color: cancelled ? c.mutedForeground : c.foreground, fontSize: 14, ...W[600], textDecorationLine: cancelled ? "line-through" : "none" },
           ]}
         >
           {rupees(r.amount)}

@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useT } from "../i18n";
 import { useAgo } from "../i18n/time";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Chip, Dot, TagChip } from "./kit";
 
 /** One notice in a list: bold until read, with who it's about and whether it waits for an acknowledgement. */
@@ -39,7 +39,7 @@ export function NoticeRow({ n, first }: { n: MyNoticeItem; first?: boolean }) {
           {n.excerpt}
         </Text>
         <View style={styles.meta}>
-          {n.about ? <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("notices.for", { who: n.about })}</Text> : null}
+          {n.about ? <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("notices.for", { who: n.about })}</Text> : null}
           {n.from ? <Text style={[font.small, { color: c.mutedForeground }]}>{t("notices.from", { who: n.from })}</Text> : null}
           {n.attachments > 0 ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>

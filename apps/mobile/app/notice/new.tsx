@@ -18,7 +18,7 @@ import { useT, type Key } from "../../src/i18n";
 import { api, errorMessage } from "../../src/lib/api";
 import { useDraft } from "../../src/lib/drafts";
 import { useSession } from "../../src/lib/session";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 /** What a notice's draft keeps. */
 type NoticeDraft = {
@@ -233,7 +233,7 @@ function Compose({ options }: { options: NoticeOptions }) {
             <Box style={{ gap: 14 }}>
               {options.classes.map((cl) => (
                 <View key={cl.id} style={{ gap: 8 }}>
-                  <Text style={[font.small, { color: c.mutedForeground, fontWeight: "600" }]}>{cl.name}</Text>
+                  <Text style={[font.small, { color: c.mutedForeground, ...W[600] }]}>{cl.name}</Text>
                   <View style={styles.wrap}>
                     {cl.sections.map((s) => (
                       <Toggle key={s.id} label={s.label} on={sectionIds.includes(s.id)} onPress={() => toggleSection(s.id)} small />
@@ -251,7 +251,7 @@ function Compose({ options }: { options: NoticeOptions }) {
         <View style={[styles.reach, { backgroundColor: c.accent, borderRadius: radius.lg }]}>
           <Ionicons name="people" size={18} color={c.brand} />
           <View style={{ flex: 1 }}>
-            <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{reach}</Text>
+            <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{reach}</Text>
             {preview && preview.withoutApp > 0 ? (
               <Text style={[font.small, { color: c.mutedForeground }]}>{t("write.noApp", { n: preview.withoutApp })}</Text>
             ) : null}
@@ -303,7 +303,7 @@ function Compose({ options }: { options: NoticeOptions }) {
 
       {confirming ? (
         <View style={[styles.confirm, { backgroundColor: c.card, borderColor: c.brand, borderRadius: radius.xl }]}>
-          <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{reach ? `${t("write.confirm")} ${reach}.` : t("write.confirm")}</Text>
+          <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{reach ? `${t("write.confirm")} ${reach}.` : t("write.confirm")}</Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <View style={{ flex: 1 }}>
               <Button label={t("common.cancel")} variant="secondary" onPress={() => setConfirming(false)} disabled={busy} />
@@ -354,7 +354,7 @@ function Toggle({
       ]}
     >
       {on ? <Ionicons name="checkmark" size={16} color={tint} /> : null}
-      <Text style={[font.small, { color: on ? tint : c.foreground, fontWeight: "600" }]}>{label}</Text>
+      <Text style={[font.small, { color: on ? tint : c.foreground, ...W[600] }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -378,7 +378,7 @@ function SwitchRow({
   return (
     <View style={[styles.switchRow, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{label}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{label}</Text>
         <Text style={[font.small, { color: c.mutedForeground }]}>{hint}</Text>
       </View>
       <OnOff label={label} value={value} onChange={onChange} tint={tint} />

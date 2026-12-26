@@ -17,7 +17,7 @@ import { type Upcoming, byExam, countdown, resultsFirst, splitExams, splitTests,
 import { openFetched } from "../lib/open-file";
 import { useSession } from "../lib/session";
 import { useFetch } from "../lib/use-fetch";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 
 type Result = NonNullable<MyExam["result"]>;
 
@@ -95,7 +95,7 @@ export function Results({ studentId: linked, tab = false }: { studentId?: string
         ))}
         {split.waiting.map((e) => (
           <Box key={e.id} style={{ gap: 3 }}>
-            <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("exams.waiting", { exam: e.name })}</Text>
+            <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{t("exams.waiting", { exam: e.name })}</Text>
             <Text style={[font.small, { color: c.mutedForeground }]}>{t("exams.waitingBody")}</Text>
           </Box>
         ))}
@@ -197,12 +197,12 @@ function PaperRow({ p, today, first, common }: { p: Upcoming; today: string; fir
       style={[styles.paper, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, near && { backgroundColor: c.accent }]}
     >
       <View style={[styles.tile, { backgroundColor: c.muted, borderRadius: radius.md }]}>
-        <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "800", lineHeight: 21 }}>{tile.day}</Text>
-        <Text style={{ color: c.mutedForeground, fontSize: 11, fontWeight: "700", textTransform: "uppercase" }}>{tile.month}</Text>
+        <Text style={{ color: c.foreground, fontSize: 18, ...W[800], lineHeight: 21 }}>{tile.day}</Text>
+        <Text style={{ color: c.mutedForeground, fontSize: 11, ...W[700], textTransform: "uppercase" }}>{tile.month}</Text>
       </View>
       <View style={[styles.bar, { backgroundColor: subjectColor(p.subject) }]} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{p.subject}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{p.subject}</Text>
         <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text>
         {!common && p.syllabus ? (
           <Text numberOfLines={2} style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>
@@ -231,13 +231,13 @@ function TestRow({ x, today, first }: { x: MyTest; today: string; first: boolean
       style={[styles.paper, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, near && { backgroundColor: c.accent }]}
     >
       <View style={[styles.tile, { backgroundColor: c.muted, borderRadius: radius.md }]}>
-        <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "800", lineHeight: 21 }}>{tile.day}</Text>
-        <Text style={{ color: c.mutedForeground, fontSize: 11, fontWeight: "700", textTransform: "uppercase" }}>{tile.month}</Text>
+        <Text style={{ color: c.foreground, fontSize: 18, ...W[800], lineHeight: 21 }}>{tile.day}</Text>
+        <Text style={{ color: c.mutedForeground, fontSize: 11, ...W[700], textTransform: "uppercase" }}>{tile.month}</Text>
       </View>
       <View style={[styles.bar, { backgroundColor: subjectColor(x.subject) }]} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={styles.testTitle}>
-          <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{x.subject}</Text>
+          <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{x.subject}</Text>
           {near ? <Chip label={t(when.key, { n: when.n })} color={c.brand} solid={when.n === 0} /> : null}
         </View>
         <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text>
@@ -265,7 +265,7 @@ function TestWaiting({ x, first }: { x: MyTest; first: boolean }) {
     >
       <View style={[styles.bar, { backgroundColor: subjectColor(x.subject) }]} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{x.subject}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{x.subject}</Text>
         <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text>
       </View>
       <Chip label={t("tests.familyWaiting")} color={c.mutedForeground} icon="hourglass-outline" />
@@ -300,13 +300,13 @@ function TestResult({ x, first }: { x: MyTest; first: boolean }) {
       <View style={styles.testHead}>
         <View style={[styles.bar, { backgroundColor: subjectColor(x.subject) }]} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{x.subject}</Text>
+          <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{x.subject}</Text>
           <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text>
         </View>
-        <Text style={[font.body, { color: below ? c.warning : c.foreground, fontWeight: "700" }]}>{shown}</Text>
+        <Text style={[font.body, { color: below ? c.warning : c.foreground, ...W[700] }]}>{shown}</Text>
         {r.grade ? (
           <View style={[styles.subGrade, { backgroundColor: c.muted, borderRadius: radius.sm }]}>
-            <Text style={{ color: c.foreground, fontWeight: "700", fontSize: 12 }}>{r.grade}</Text>
+            <Text style={{ color: c.foreground, ...W[700], fontSize: 12 }}>{r.grade}</Text>
           </View>
         ) : null}
       </View>
@@ -326,8 +326,8 @@ function YearCard({ year }: { year: NonNullable<MyExams["year"]> }) {
     <Box>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <View style={[styles.big, { backgroundColor: c.brandSoft, borderRadius: radius.lg }]}>
-          <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "700", letterSpacing: -0.4 }}>{pct(year.percent)}</Text>
-          {year.grade ? <Text style={{ color: c.foreground, fontSize: 12, fontWeight: "600" }}>{year.grade}</Text> : null}
+          <Text style={{ color: c.foreground, fontSize: 18, ...W[700], letterSpacing: -0.4 }}>{pct(year.percent)}</Text>
+          {year.grade ? <Text style={{ color: c.foreground, fontSize: 12, ...W[600] }}>{year.grade}</Text> : null}
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={[font.heading, { color: c.foreground }]}>{t("exams.year")}</Text>
@@ -453,8 +453,8 @@ function SubjectLine({ s, first }: { s: Result["subjects"][number]; first: boole
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <Text style={[font.body, { color: c.foreground, flex: 1 }]}>{s.subject.name}</Text>
-        {s.grade ? <Text style={[font.small, { color: c.mutedForeground, fontWeight: "600" }]}>{s.grade}</Text> : null}
-        <Text style={[font.mono, { color: below ? c.warning : c.foreground, fontSize: 13.5, fontWeight: "600" }]}>{`${shown} / ${fmtMarks(s.max)}`}</Text>
+        {s.grade ? <Text style={[font.small, { color: c.mutedForeground, ...W[600] }]}>{s.grade}</Text> : null}
+        <Text style={[font.mono, { color: below ? c.warning : c.foreground, fontSize: 13.5 }]}>{`${shown} / ${fmtMarks(s.max)}`}</Text>
       </View>
       <View style={[styles.track, { backgroundColor: c.muted }]}>
         <View style={[styles.fill, { width: `${fill}%`, backgroundColor: color }]} />

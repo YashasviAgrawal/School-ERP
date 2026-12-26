@@ -8,7 +8,7 @@ import { BackButton, Button, Note, Screen } from "../src/components/ui";
 import { useLocale, useT } from "../src/i18n";
 import { addDays, clockLabel, dayTitle, indiaDate } from "../src/lib/format";
 import { useFetch } from "../src/lib/use-fetch";
-import { font, useTheme } from "../src/theme";
+import { font, useTheme, W } from "../src/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -50,10 +50,10 @@ export default function DailyLogScreen() {
         <View style={{ flex: 1, alignItems: "center", gap: 2 }}>
           <Text style={[font.heading, { color: c.foreground }]}>{dayTitle(date, locale)}</Text>
           {date === today ? (
-            <Text style={[font.small, { color: c.brand, fontWeight: "700" }]}>{t("log.today")}</Text>
+            <Text style={[font.small, { color: c.brand, ...W[700] }]}>{t("log.today")}</Text>
           ) : (
             <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setDate(today)}>
-              <Text style={[font.small, { color: c.brand, fontWeight: "600" }]}>{t("log.today")}</Text>
+              <Text style={[font.small, { color: c.brand, ...W[600] }]}>{t("log.today")}</Text>
             </Pressable>
           )}
         </View>
@@ -145,14 +145,14 @@ function PeriodLine({ p, first, onPress }: { p: DayPeriod; first: boolean; onPre
       ]}
     >
       <View style={{ width: 58 }}>
-        <Text style={[font.small, { color: c.foreground, fontWeight: "700" }]}>P{p.periodNo}</Text>
+        <Text style={[font.small, { color: c.foreground, ...W[700] }]}>P{p.periodNo}</Text>
         <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{clockLabel(p.starts, locale)}</Text>
       </View>
       <View style={[styles.bar, { backgroundColor: subjectColor(name) }]} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>
           {p.section.label}
-          {name ? <Text style={{ color: c.mutedForeground, fontWeight: "500" }}>{`  ${name}`}</Text> : null}
+          {name ? <Text style={{ color: c.mutedForeground, ...W[500] }}>{`  ${name}`}</Text> : null}
         </Text>
         {cover ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -168,7 +168,7 @@ function PeriodLine({ p, first, onPress }: { p: DayPeriod; first: boolean; onPre
         </View>
       ) : p.canLog ? (
         <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
-          <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.log")}</Text>
+          <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{t("today.log")}</Text>
         </View>
       ) : null}
     </Pressable>
@@ -194,9 +194,9 @@ function ExtraLine({ l, first, onPress }: { l: LessonView; first: boolean; onPre
       </View>
       <View style={[styles.bar, { backgroundColor: subjectColor(name) }]} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>
           {l.section.label}
-          {name ? <Text style={{ color: c.mutedForeground, fontWeight: "500" }}>{`  ${name}`}</Text> : null}
+          {name ? <Text style={{ color: c.mutedForeground, ...W[500] }}>{`  ${name}`}</Text> : null}
         </Text>
         <Text numberOfLines={1} style={[font.small, { color: c.mutedForeground }]}>
           {l.topics.map((x) => x.title).join(", ") || l.notes || ""}

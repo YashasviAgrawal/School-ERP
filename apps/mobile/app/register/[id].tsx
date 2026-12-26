@@ -13,7 +13,7 @@ import { dayTitle, indiaDate, timeLabel } from "../../src/lib/format";
 import { outbox, owner, useOutboxItem, useWhenSent } from "../../src/lib/offline";
 import { offlineRegister, registerWithSave, waitsForNetwork } from "../../src/lib/offline-core";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type Mark = { status: AttendanceStatus; note: string };
 type Marks = Record<string, Mark>;
@@ -114,7 +114,7 @@ export default function RegisterScreen() {
     r && r.canEdit && r.students.length > 0 ? (
       <View style={[styles.footer, { backgroundColor: c.card, borderTopColor: c.border }]}>
         <View style={{ maxWidth: 560, width: "100%", alignSelf: "center", gap: 6 }}>
-          {dirty ? <Text style={[font.small, { color: c.warning, textAlign: "center", fontWeight: "600" }]}>{t("reg.unsaved")}</Text> : null}
+          {dirty ? <Text style={[font.small, { color: c.warning, textAlign: "center", ...W[600] }]}>{t("reg.unsaved")}</Text> : null}
           <Button
             label={saved === "phone" && !dirty ? t("off.savedPhone") : saved && !dirty ? t("reg.saved") : r.marked ? t("reg.saveChanges") : t("reg.save")}
             icon={saved === "phone" && !dirty ? "phone-portrait-outline" : saved && !dirty ? "checkmark-circle" : "save-outline"}
@@ -241,16 +241,16 @@ function StudentRow({
     >
       <View style={styles.studentTop}>
         <View style={[styles.roll, { backgroundColor: c.muted, borderRadius: radius.md }]}>
-          <Text style={{ color: c.mutedForeground, fontWeight: "700", fontSize: 13 }}>{s.rollNo ?? "–"}</Text>
+          <Text style={{ color: c.mutedForeground, ...W[700], fontSize: 13 }}>{s.rollNo ?? "–"}</Text>
         </View>
         <View style={{ flex: 1, gap: 1 }}>
-          <Text numberOfLines={2} style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+          <Text numberOfLines={2} style={[font.body, { color: c.foreground, ...W[600] }]}>
             {s.name}
           </Text>
           {s.onLeave ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <Ionicons name="airplane-outline" size={12} color={c.info} />
-              <Text style={[font.small, { color: c.info, fontSize: 12, fontWeight: "600" }]}>{t("reg.leaveApproved")}</Text>
+              <Text style={[font.small, { color: c.info, fontSize: 12, ...W[600] }]}>{t("reg.leaveApproved")}</Text>
             </View>
           ) : null}
           {s.alerted && mark.status === "absent" ? (
@@ -280,7 +280,7 @@ function StudentRow({
                   { borderColor: on ? color : c.border, backgroundColor: on ? color : c.card, opacity: !editable && !on ? 0.45 : pressed ? 0.8 : 1 },
                 ]}
               >
-                <Text style={{ color: on ? "#fff" : c.mutedForeground, fontWeight: "800", fontSize: 12 }}>{t(STATUS_LETTER[st])}</Text>
+                <Text style={{ color: on ? "#fff" : c.mutedForeground, ...W[800], fontSize: 12 }}>{t(STATUS_LETTER[st])}</Text>
               </Pressable>
             );
           })}

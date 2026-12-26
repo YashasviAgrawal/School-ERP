@@ -36,7 +36,7 @@ import { useRegistersOnPhone, useWhenAnySent } from "../lib/offline";
 import { offlineToday } from "../lib/offline-core";
 import { KIND_KEY } from "../lib/requests";
 import { useFetch } from "../lib/use-fetch";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Box, Chip, SectionLabel, TextButton } from "./kit";
 import { Button } from "./ui";
 
@@ -84,7 +84,7 @@ function Row({
         <Ionicons name={icon} size={18} color={tint} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{title}</Text>
         {typeof line === "string" ? <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text> : line}
       </View>
       {right}
@@ -188,7 +188,7 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
                   right={
                     !s.marked && open && !phone ? (
                       <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
-                        <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.mark")}</Text>
+                        <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{t("today.mark")}</Text>
                       </View>
                     ) : null
                   }
@@ -224,7 +224,7 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
                   right={
                     !r.taken ? (
                       <View style={[styles.pill, { backgroundColor: now ? c.brandFill : c.muted, borderRadius: radius.lg }]}>
-                        <Text style={{ color: now ? c.brandForeground : c.foreground, fontWeight: "700", fontSize: 13 }}>{t("today.takeRoll")}</Text>
+                        <Text style={{ color: now ? c.brandForeground : c.foreground, ...W[700], fontSize: 13 }}>{t("today.takeRoll")}</Text>
                       </View>
                     ) : null
                   }
@@ -372,7 +372,7 @@ function MarksCard({ d: sheets, tests }: { d: MySheets | null; tests: ClassTestL
               <Chip label={t("marks.homeSentBack", { n: back })} color={c.warning} icon="arrow-undo" />
             ) : waiting ? (
               <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
-                <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t(d.toEnter.length ? "marks.enter" : "marks.check")}</Text>
+                <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{t(d.toEnter.length ? "marks.enter" : "marks.check")}</Text>
               </View>
             ) : null
           }
@@ -430,12 +430,12 @@ function PeriodRow({
       ]}
     >
       <View style={{ width: 64 }}>
-        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{clockLabel(e.starts, locale)}</Text>
+        <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{clockLabel(e.starts, locale)}</Text>
         <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{clockLabel(e.ends, locale)}</Text>
       </View>
       <View style={[styles.bar, { backgroundColor: color }]} />
       <View style={{ flex: 1, gap: 1 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{title}</Text>
         {line ? <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text> : null}
         {cover ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
@@ -450,7 +450,7 @@ function PeriodRow({
         <Chip label={t("today.now")} color={c.brand} solid />
       ) : due ? (
         <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
-          <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.log")}</Text>
+          <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{t("today.log")}</Text>
         </View>
       ) : next ? (
         <Chip label={t("today.next")} color={c.mutedForeground} />
@@ -478,10 +478,10 @@ export function StaffToday({ me, pull }: { me: Me; pull: number }) {
       <Box>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
           <View style={[styles.big, { backgroundColor: c.successSoft, borderRadius: radius.xl }]}>
-            <Text style={{ color: c.success, fontSize: 22, fontWeight: "800" }}>{pct === null ? "–" : `${pct}%`}</Text>
+            <Text style={{ color: c.success, fontSize: 22, ...W[800] }}>{pct === null ? "–" : `${pct}%`}</Text>
           </View>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+            <Text style={[font.body, { color: c.foreground, ...W[600] }]}>
               {tot.marked ? t("today.schoolMarked", { marked: tot.marked, open: tot.open }) : t("today.schoolNone")}
             </Text>
             {tot.marked ? <Text style={[font.small, { color: c.mutedForeground }]}>{t("today.schoolAway", { n: tot.absent })}</Text> : null}
@@ -519,7 +519,7 @@ export function RequestsCard({ me, pull }: { me: Me; pull: number }) {
               <Chip label={t("today.requestsOverdue", { n: overdue })} color={c.danger} icon="alarm-outline" />
             ) : open ? (
               <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
-                <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{open}</Text>
+                <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{open}</Text>
               </View>
             ) : null
           }
@@ -586,7 +586,7 @@ export function FamilyToday({ me, child, pull, notices }: { me: Me; child: MyChi
             )}
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{title}</Text>
+            <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{title}</Text>
             {pctLine ? <Text style={[font.small, { color: c.mutedForeground }]}>{pctLine}</Text> : null}
           </View>
           <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
@@ -656,7 +656,7 @@ export function FamilyToday({ me, child, pull, notices }: { me: Me; child: MyChi
                   { opacity: pressed ? 0.7 : 1 },
                 ]}
               >
-                <Text style={[font.body, { color: c.foreground, fontWeight: "700", fontSize: 14.5 }]}>{h.subject?.name ?? t("hw.general")}</Text>
+                <Text style={[font.body, { color: c.foreground, ...W[700], fontSize: 14.5 }]}>{h.subject?.name ?? t("hw.general")}</Text>
                 <Text numberOfLines={2} style={[font.small, { color: c.mutedForeground }]}>
                   {[h.title.replace(/[.\s]+$/, ""), whenText].filter(Boolean).join(". ")}
                 </Text>
@@ -740,7 +740,7 @@ export function FamilyToday({ me, child, pull, notices }: { me: Me; child: MyChi
         <Box style={{ gap: 4 }}>
           <View accessible accessibilityLabel={[name, state, rupees(f.amount), when].join(". ")} style={{ gap: 4 }}>
             <View style={styles.cardTop}>
-              <Text style={[font.small, { color: c.foreground, fontWeight: "600", flex: 1 }]}>{name}</Text>
+              <Text style={[font.small, { color: c.foreground, ...W[600], flex: 1 }]}>{name}</Text>
               <Chip label={state} color={f.late ? c.danger : f.partPaid ? c.warning : c.info} />
             </View>
             <Text style={[font.amount, { color: c.foreground }]}>{rupees(f.amount)}</Text>
@@ -764,7 +764,7 @@ export function FamilyToday({ me, child, pull, notices }: { me: Me; child: MyChi
               <Ionicons name="checkmark" size={22} color={c.foreground} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("fees.allPaid")}</Text>
+              <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{t("fees.allPaid")}</Text>
               <Text style={[font.small, { color: c.mutedForeground }]}>{t("home.fee.paidBody", { paid: rupees(f.paid) })}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
@@ -895,7 +895,7 @@ export function ComingUp({ me, child, pull }: { me: Me; child: MyChild | null; p
 const styles = StyleSheet.create({
   attCard: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14 },
   letter: { width: 46, height: 46, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  letterText: { fontSize: 17, fontWeight: "700" },
+  letterText: { fontSize: 17, ...W[700] },
   cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 },
   hwRow: { paddingVertical: 11, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 60 },

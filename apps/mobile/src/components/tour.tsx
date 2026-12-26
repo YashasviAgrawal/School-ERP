@@ -7,7 +7,7 @@ import { homeKind, type HomeKind } from "../lib/home-features";
 import { useSession } from "../lib/session";
 import { tour } from "../lib/tour";
 import { TOUR, helpFor, type HelpTopic } from "../lib/tour-core";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Button } from "./ui";
 
 /**
@@ -34,7 +34,7 @@ export function Tour({ kind }: { kind: HomeKind }) {
         </View>
         {last ? null : (
           <Pressable accessibilityRole="button" onPress={finish} hitSlop={10} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-            <Text style={[font.body, { color: c.mutedForeground, fontWeight: "600" }]}>{t("tour.skip")}</Text>
+            <Text style={[font.body, { color: c.mutedForeground, ...W[600] }]}>{t("tour.skip")}</Text>
           </Pressable>
         )}
       </View>
@@ -50,7 +50,7 @@ export function Tour({ kind }: { kind: HomeKind }) {
           </Text>
           <Text style={[font.body, { color: c.mutedForeground, textAlign: "center" }]}>{t(step.body)}</Text>
         </View>
-        <View style={[styles.points, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl }]}>
+        <View style={[styles.points, { backgroundColor: c.card, borderColor: "transparent", borderRadius: radius.xl }]}>
           {step.points.map((p) => (
             <View key={p.text} style={styles.point}>
               <View style={[styles.pointIcon, { backgroundColor: c.accent, borderRadius: radius.lg }]}>
@@ -130,7 +130,7 @@ function HelpSheet({ steps, onClose }: { steps: string[]; onClose: () => void })
         {steps.map((s, i) => (
           <View key={s} style={styles.point}>
             <View style={[styles.num, { backgroundColor: c.brandFill }]}>
-              <Text style={{ color: c.brandForeground, fontWeight: "800", fontSize: 13 }}>{i + 1}</Text>
+              <Text style={{ color: c.brandForeground, ...W[800], fontSize: 13 }}>{i + 1}</Text>
             </View>
             <Text style={[font.body, { color: c.foreground, flex: 1 }]}>{s}</Text>
           </View>

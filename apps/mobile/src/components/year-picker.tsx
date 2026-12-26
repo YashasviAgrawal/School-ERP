@@ -3,7 +3,7 @@ import type { ChildYear, MyChild } from "@erp/contracts";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { useLocale, useT } from "../i18n";
 import { firstName, fullDate } from "../lib/format";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Note } from "./ui";
 
 /**
@@ -42,7 +42,7 @@ export function YearPicker({ years, value, onChange }: { years: ChildYear[]; val
             ]}
           >
             {!y.current ? <Ionicons name="time-outline" size={14} color={picked ? c.brandForeground : c.mutedForeground} /> : null}
-            <Text style={[font.small, { fontWeight: "600", color: picked ? c.brandForeground : c.foreground }]}>{label}</Text>
+            <Text style={[font.small, { ...W[600], color: picked ? c.brandForeground : c.foreground }]}>{label}</Text>
           </Pressable>
         );
       })}

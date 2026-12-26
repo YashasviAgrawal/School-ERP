@@ -9,7 +9,7 @@ import { BackButton, Button, Note } from "../../src/components/ui";
 import { useT } from "../../src/i18n";
 import { useAgo, useWhen } from "../../src/i18n/time";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 const pct = (part: number, total: number) => (total ? Math.round((part / total) * 100) : 0);
 
@@ -119,7 +119,7 @@ function Detail({ n, fresh }: { n: NoticeDetail; fresh: boolean }) {
       <View
         style={[
           styles.body,
-          { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl, borderLeftColor: n.urgent ? c.danger : TAG_COLOR[n.tag] },
+          { backgroundColor: c.card, borderColor: "transparent", borderRadius: radius.xl, borderLeftColor: n.urgent ? c.danger : TAG_COLOR[n.tag] },
         ]}
       >
         <Text selectable style={[font.body, { color: c.foreground }]}>
@@ -139,9 +139,9 @@ function Detail({ n, fresh }: { n: NoticeDetail; fresh: boolean }) {
 function Stat({ label, value, sub, icon, color }: { label: string; value: string; sub?: string; icon: "people" | "eye" | "checkmark-done"; color: string }) {
   const { c, radius } = useTheme();
   return (
-    <View style={[styles.stat, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl }]}>
+    <View style={[styles.stat, { backgroundColor: c.card, borderColor: "transparent", borderRadius: radius.xl }]}>
       <Ionicons name={icon} size={18} color={color} />
-      <Text style={{ fontSize: 24, fontWeight: "700", color: c.foreground, letterSpacing: -0.5 }}>{value}</Text>
+      <Text style={{ fontSize: 24, ...W[700], color: c.foreground, letterSpacing: -0.5 }}>{value}</Text>
       <Text style={[font.small, { color: c.mutedForeground }]}>{sub ? `${label} · ${sub}` : label}</Text>
     </View>
   );
@@ -154,7 +154,7 @@ function GroupBar({ g, ack }: { g: NoticeGroupStats; ack: boolean }) {
   return (
     <View style={{ gap: 6 }} accessible accessibilityLabel={`${g.label}: ${t("notices.readOf", { read: g.read, total: g.total })}`}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600", flexShrink: 1 }]} numberOfLines={1}>
+        <Text style={[font.body, { color: c.foreground, ...W[600], flexShrink: 1 }]} numberOfLines={1}>
           {g.label}
         </Text>
         <Text style={[font.small, { color: c.mutedForeground }]}>

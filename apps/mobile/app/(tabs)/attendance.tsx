@@ -15,7 +15,7 @@ import { dayTitle, firstName, indiaDate, monthTitle, shiftMonth, weekday } from 
 import { periodsText } from "../../src/lib/periods";
 import { useSession } from "../../src/lib/session";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, mix, type Theme, useTheme } from "../../src/theme";
+import { font, mix, type Theme, useTheme, W } from "../../src/theme";
 
 /**
  * A child's attendance month by month, as a calendar: each school day's mark,
@@ -116,7 +116,7 @@ function daysLine(t: ReturnType<typeof useT>, d: MyAttendance) {
   return t("att.daysOf", { n: s.present + s.late, of: s.present + s.late + s.absent + s.leave });
 }
 
-/** "P present, A absent, L late, Lv on leave, H holiday", and the marks for tests and missed periods when the month has them. */
+/** "P present, A absent, LT late, L leave, H holiday" (the design's P, A, L, H, with late beside them), and the marks for tests and missed periods when the month has them. */
 function legendLine(t: ReturnType<typeof useT>, d: MyAttendance) {
   const parts = STATUSES.map((s) => `${t(STATUS_LETTER[s])} ${t(STATUS_KEY[s]).toLowerCase()}`);
   parts.push(`${t("cal.holiday").slice(0, 1)} ${t("cal.holiday").toLowerCase()}`);
@@ -204,9 +204,9 @@ function Calendar({ d, today }: { d: MyAttendance; today: string }) {
                   {n}
                 </Text>
                 {s ? (
-                  <Text style={{ fontSize: 11, fontWeight: "700", color: tileInk(c, s) }}>{t(STATUS_LETTER[s])}</Text>
+                  <Text style={{ fontSize: 11, ...W[700], color: tileInk(c, s) }}>{t(STATUS_LETTER[s])}</Text>
                 ) : day.state === "holiday" ? (
-                  <Text style={{ fontSize: 11, fontWeight: "600", color: c.mutedForeground }}>{t("cal.holiday").slice(0, 1)}</Text>
+                  <Text style={{ fontSize: 11, ...W[600], color: c.mutedForeground }}>{t("cal.holiday").slice(0, 1)}</Text>
                 ) : null}
                 {day.missed.length ? <View style={[styles.dash, { backgroundColor: c.danger }]} /> : null}
               </View>
@@ -256,7 +256,7 @@ function Events({ d, today }: { d: MyAttendance; today: string }) {
                 <Ionicons name={e.kind === "test" ? "create-outline" : "document-text-outline"} size={17} color={past ? c.mutedForeground : c.brand} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[font.body, { color: past ? c.mutedForeground : c.foreground, fontWeight: "600" }]}>{e.title}</Text>
+                <Text style={[font.body, { color: past ? c.mutedForeground : c.foreground, ...W[600] }]}>{e.title}</Text>
                 <Text style={[font.small, { color: c.mutedForeground }]}>{dayTitle(e.date, locale)}</Text>
               </View>
               <Chip label={t(e.kind === "test" ? "cal.test" : "cal.exam")} color={past ? c.mutedForeground : c.brand} />
@@ -290,7 +290,7 @@ function Missed({ d }: { d: MyAttendance }) {
               <Ionicons name="time-outline" size={17} color={c.danger} />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{dayTitle(x.date, locale)}</Text>
+              <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{dayTitle(x.date, locale)}</Text>
               <Text style={[font.small, { color: c.mutedForeground }]}>{t("cal.missedLine", { list: periodsText(x.missed) })}</Text>
             </View>
             <Chip label={String(x.missed.length)} color={c.danger} />
@@ -320,7 +320,7 @@ function Away({ d }: { d: MyAttendance }) {
             {away.map((x, i) => (
               <View key={x.date} style={[styles.awayRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{dayTitle(x.date, locale)}</Text>
+                  <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{dayTitle(x.date, locale)}</Text>
                   {x.note ? <Text style={[font.small, { color: c.mutedForeground }]}>{x.note}</Text> : null}
                 </View>
                 <Chip label={t(STATUS_KEY[x.status!])} color={statusColor(c, x.status!)} />
@@ -337,7 +337,7 @@ function Away({ d }: { d: MyAttendance }) {
               <View key={x.date} style={[styles.awayRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}>
                 <Ionicons name="sunny-outline" size={18} color={c.info} />
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{x.reason}</Text>
+                  <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{x.reason}</Text>
                   <Text style={[font.small, { color: c.mutedForeground }]}>{dayTitle(x.date, locale)}</Text>
                 </View>
               </View>
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   arrow: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   foot: { flexDirection: "row", gap: 12, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   week: { flexDirection: "row", gap: 6 },
-  weekday: { flex: 1, textAlign: "center", fontSize: 12, fontWeight: "600", marginBottom: 8 },
+  weekday: { flex: 1, textAlign: "center", fontSize: 12, ...W[600], marginBottom: 8 },
   cell: { flex: 1, aspectRatio: 0.92 },
   day: { alignItems: "center", justifyContent: "center", gap: 1 },
   dash: { position: "absolute", bottom: 4, width: 12, height: 3, borderRadius: 2 },

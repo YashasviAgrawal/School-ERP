@@ -16,7 +16,7 @@ import { useRegistersOnPhone, useWhenAnySent } from "../../src/lib/offline";
 import { offlineToday } from "../../src/lib/offline-core";
 import { useSession } from "../../src/lib/session";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -148,7 +148,7 @@ function Action({ icon, label, onPress, strong }: { icon: IconName; label: strin
       style={({ pressed }) => [styles.action, { borderRadius: radius.lg, backgroundColor: strong ? c.brand : c.accent, opacity: pressed ? 0.75 : 1 }]}
     >
       <Ionicons name={icon} size={16} color={strong ? c.brandForeground : c.brand} />
-      <Text style={{ fontSize: 13, fontWeight: "700", color: strong ? c.brandForeground : c.brand }}>{label}</Text>
+      <Text style={{ fontSize: 13, ...W[700], color: strong ? c.brandForeground : c.brand }}>{label}</Text>
     </Pressable>
   );
 }

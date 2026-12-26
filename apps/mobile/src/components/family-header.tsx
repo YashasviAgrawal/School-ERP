@@ -7,7 +7,7 @@ import { useT } from "../i18n";
 import { pickChild, useChildren } from "../lib/children";
 import { firstName } from "../lib/format";
 import { useSession } from "../lib/session";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { SwitchSchool } from "./switch-school";
 import { Avatar, Note } from "./ui";
 
@@ -134,7 +134,7 @@ function ChildSwitcher({ list, picked }: { list: MyChild[]; picked: string }) {
           { borderRadius: radius.full, backgroundColor: on ? c.brandFill : "transparent", opacity: pressed && !on ? 0.7 : 1 },
         ]}
       >
-        <Text numberOfLines={1} style={[font.small, { fontWeight: "600", color: on ? c.brandForeground : c.foreground }]}>
+        <Text numberOfLines={1} style={[font.small, { ...W[600], color: on ? c.brandForeground : c.foreground }]}>
           {label}
         </Text>
         {k.left ? <Text style={[font.small, { fontSize: 11, color: on ? c.brandForeground : c.mutedForeground }]}>{t("left.tag")}</Text> : null}

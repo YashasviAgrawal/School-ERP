@@ -17,7 +17,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { readableOn } from "@erp/ui/tokens";
 import { useT } from "../i18n";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { OfflineBar } from "./offline-bar";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -62,10 +62,11 @@ type FieldProps = TextInputProps & { label: string; hint?: string; error?: strin
 export const Field = forwardRef<TextInputHandle, FieldProps>(function Field({ label, hint, error, prefix, trailing, style, ...input }, ref) {
   const { c, radius } = useTheme();
   const [focused, setFocused] = useState(false);
-  const border = error ? c.danger : focused ? c.brandFill : c.input;
+  // the design system's focus is ink, not colour
+  const border = error ? c.danger : focused ? c.foreground : c.input;
   return (
     <View style={{ gap: 6 }}>
-      <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{label}</Text>
+      <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{label}</Text>
       <View
         style={[
           styles.box,
@@ -152,7 +153,7 @@ export function Button({ label, onPress, busy, disabled, variant = "primary", ic
       ]}
     >
       {busy ? <ActivityIndicator color={fg} /> : icon ? <Ionicons name={icon} size={18} color={fg} /> : null}
-      <Text style={[font.heading, { color: fg, fontSize: 16, fontWeight: "600" }]}>{label}</Text>
+      <Text style={[font.heading, { color: fg, fontSize: 16, ...W[600] }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -196,7 +197,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
             onPress={() => onChange(o.value)}
             style={[styles.segment, { borderRadius: radius.full, backgroundColor: on ? c.brandFill : "transparent" }]}
           >
-            <Text numberOfLines={1} style={[font.small, { fontWeight: "600", color: on ? c.brandForeground : c.mutedForeground }]}>
+            <Text numberOfLines={1} style={[font.small, { ...W[600], color: on ? c.brandForeground : c.mutedForeground }]}>
               {o.label}
             </Text>
           </Pressable>
@@ -222,17 +223,21 @@ export function Avatar({ name, color, size = 44, src }: { name: string; color: s
     .join("");
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ color: color.startsWith("#") ? readableOn(color) : "#fff", fontWeight: "700", fontSize: size * 0.36 }}>{initials}</Text>
+      <Text style={{ color: color.startsWith("#") ? readableOn(color) : "#fff", ...W[700], fontSize: size * 0.36 }}>{initials}</Text>
     </View>
   );
 }
 
-/** A role's name in its colour. */
-export function RolePill({ name, color }: { name: string; color: string }) {
+/**
+ * A role's name as a quiet pill: the design system keeps colour for status,
+ * so every role wears the same lime-soft pill (the word says which).
+ */
+export function RolePill({ name }: { name: string; color?: string }) {
+  const { c } = useTheme();
   return (
-    <View style={[styles.pill, { backgroundColor: color + "1f" }]}>
-      <View style={[styles.pillDot, { backgroundColor: color }]} />
-      <Text style={{ color, fontSize: 12, fontWeight: "600" }}>{name}</Text>
+    <View style={[styles.pill, { backgroundColor: c.brandSoft }]}>
+      <View style={[styles.pillDot, { backgroundColor: c.brand }]} />
+      <Text style={[font.tiny, { color: c.onLimeSoft }]}>{name}</Text>
     </View>
   );
 }

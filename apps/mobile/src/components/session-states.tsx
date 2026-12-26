@@ -7,16 +7,17 @@ import { brand } from "../lib/brand";
 import { reportError } from "../lib/error-reports";
 import { useSession } from "../lib/session";
 import { font, useTheme } from "../theme";
+import { AppMark } from "./seed";
 import { Button } from "./ui";
 
 /** While the saved session is checked on launch. */
 export function Splash() {
-  const { c, radius } = useTheme();
+  const { c } = useTheme();
   const t = useT();
   return (
     <SafeAreaView style={[styles.center, { backgroundColor: c.background }]} accessibilityLabel={t("state.opening", { app: brand.appName })}>
-      <View style={[styles.mark, { backgroundColor: c.brandFill, borderRadius: radius["2xl"] }]}>
-        <Ionicons name="school" size={34} color={c.brandForeground} />
+      <View style={{ marginBottom: 6 }}>
+        <AppMark />
       </View>
       <ActivityIndicator color={c.brand} />
     </SafeAreaView>

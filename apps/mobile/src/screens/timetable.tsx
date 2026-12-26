@@ -8,7 +8,7 @@ import { BackButton, Button, Note, Screen } from "../components/ui";
 import { useLocale, useT } from "../i18n";
 import { clockLabel, indiaMinutes, weekday } from "../lib/format";
 import { useFetch } from "../lib/use-fetch";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 
 /**
  * The week's timetable a day at a time, today first: a student's (or a
@@ -66,7 +66,7 @@ export function Timetable({ studentId, tab = false }: { studentId?: string; tab?
                   onPress={() => setPicked(n)}
                   style={[styles.dayChip, { backgroundColor: on ? c.brandFill : c.card, borderColor: on ? c.brandFill : c.card, borderRadius: radius.lg }]}
                 >
-                  <Text style={{ fontSize: 14, fontWeight: "700", color: on ? c.brandForeground : c.foreground }}>{weekday(n, locale, true)}</Text>
+                  <Text style={{ fontSize: 14, ...W[700], color: on ? c.brandForeground : c.foreground }}>{weekday(n, locale, true)}</Text>
                   {n === d.todayDay ? <View style={[styles.todayDot, { backgroundColor: on ? c.brandForeground : c.brand }]} /> : null}
                 </Pressable>
               );
@@ -151,7 +151,7 @@ function Period({
       style={[styles.period, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }, now && { backgroundColor: c.accent }]}
     >
       <View style={{ width: 70, gap: 1 }}>
-        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{clockLabel(starts, locale)}</Text>
+        <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{clockLabel(starts, locale)}</Text>
         <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{t("tt.period", { n: periodNo })}</Text>
       </View>
       <View style={[styles.bar, { backgroundColor: color }]} />

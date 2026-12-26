@@ -14,7 +14,7 @@ import { dayTitle, shortDay } from "../src/lib/format";
 import { type LessonDraft, type TopicMark, draftFrom, dueOptions, isDirty, lessonBody, lessonProblem, nextMark, openChapters } from "../src/lib/lessons";
 import { type PickedFile, UploadError, uploadFile } from "../src/lib/upload";
 import { useFetch } from "../src/lib/use-fetch";
-import { font, useTheme } from "../src/theme";
+import { font, useTheme, W } from "../src/theme";
 
 /**
  * Logging one period: tick the topics taught (twice for one the class has
@@ -134,7 +134,7 @@ export default function LessonScreen() {
     form && draft && !readOnly ? (
       <View style={[styles.footer, { backgroundColor: c.card, borderTopColor: c.border }]}>
         <View style={{ maxWidth: 560, width: "100%", alignSelf: "center", gap: 6 }}>
-          {dirty ? <Text style={[font.small, { color: c.warning, textAlign: "center", fontWeight: "600" }]}>{t("lesson.unsaved")}</Text> : null}
+          {dirty ? <Text style={[font.small, { color: c.warning, textAlign: "center", ...W[600] }]}>{t("lesson.unsaved")}</Text> : null}
           <Button
             label={saved && !dirty ? t("lesson.saved") : form.log ? t("lesson.saveChanges") : t("lesson.save")}
             icon={saved && !dirty ? "checkmark-circle" : "save-outline"}
@@ -200,7 +200,7 @@ export default function LessonScreen() {
                     style={({ pressed }) => [styles.chapter, pressed && { backgroundColor: c.muted }]}
                   >
                     <Ionicons name="checkmark-done-circle" size={20} color={c.success} />
-                    <Text style={[font.small, { color: c.mutedForeground, fontWeight: "600", flex: 1 }]}>
+                    <Text style={[font.small, { color: c.mutedForeground, ...W[600], flex: 1 }]}>
                       {showDone ? t("lesson.hideFinished") : t("lesson.showFinished", { n: finishedChapters.size })}
                     </Text>
                     <Ionicons name={showDone ? "chevron-up" : "chevron-down"} size={18} color={c.mutedForeground} />
@@ -229,7 +229,7 @@ export default function LessonScreen() {
                         >
                           <View style={{ flex: 1, gap: 2 }}>
                             {ch.unit ? <Text style={[font.tiny, { color: c.mutedForeground }]}>{ch.unit}</Text> : null}
-                            <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{ch.title}</Text>
+                            <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{ch.title}</Text>
                             <Text style={[font.small, { color: c.mutedForeground }]}>{t("lesson.chapterDone", { done, total: ch.topics.length })}</Text>
                           </View>
                           {marked > 0 ? <Chip label={String(marked)} color={c.brand} solid /> : null}

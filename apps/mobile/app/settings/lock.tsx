@@ -10,7 +10,7 @@ import { useT } from "../../src/i18n";
 import { appLock, useAppLock } from "../../src/lib/lock";
 import { weakPin, type PinResult } from "../../src/lib/lock-core";
 import { useSession } from "../../src/lib/session";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type Step = "home" | "current" | "new" | "confirm" | "bio";
 type Purpose = "set" | "change" | "off";
@@ -106,7 +106,7 @@ export default function LockSettings() {
           onPin={step === "current" ? onCurrent : step === "new" ? onNew : onConfirm}
           footer={
             <Pressable accessibilityRole="button" onPress={cancel} hitSlop={8} style={{ paddingVertical: 10 }}>
-              <Text style={[font.body, { color: c.brand, fontWeight: "600" }]}>{t("common.cancel")}</Text>
+              <Text style={[font.body, { color: c.brand, ...W[600] }]}>{t("common.cancel")}</Text>
             </Pressable>
           }
         />
@@ -179,7 +179,7 @@ export default function LockSettings() {
             <Box>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Ionicons name={st.bio === "face" ? "scan-outline" : "finger-print-outline"} size={22} color={c.brand} />
-                <Text style={[font.body, { color: c.foreground, flex: 1, fontWeight: "600" }]}>
+                <Text style={[font.body, { color: c.foreground, flex: 1, ...W[600] }]}>
                   {t(st.bio === "face" ? "lock.faceToggle" : "lock.fingerprintToggle")}
                 </Text>
                 <Toggle

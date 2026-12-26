@@ -13,7 +13,7 @@ import { dayTitle, indiaDate, timeLabel } from "../src/lib/format";
 import { outbox, owner, useOutboxItem, useWhenSent } from "../src/lib/offline";
 import { rollWithSave, waitsForNetwork } from "../src/lib/offline-core";
 import { useFetch } from "../src/lib/use-fetch";
-import { font, useTheme } from "../src/theme";
+import { font, useTheme, W } from "../src/theme";
 
 type Marks = Record<string, AttendanceStatus>;
 const fromRoll = (r: PeriodRoll): Marks => Object.fromEntries(r.students.map((s) => [s.studentId, s.status ?? s.start]));
@@ -90,7 +90,7 @@ export default function RollScreen() {
     r && editable && r.students.length > 0 ? (
       <View style={[styles.footer, { backgroundColor: c.card, borderTopColor: c.border }]}>
         <View style={{ maxWidth: 560, width: "100%", alignSelf: "center", gap: 6 }}>
-          {dirty && r.period.taken ? <Text style={[font.small, { color: c.warning, textAlign: "center", fontWeight: "600" }]}>{t("reg.unsaved")}</Text> : null}
+          {dirty && r.period.taken ? <Text style={[font.small, { color: c.warning, textAlign: "center", ...W[600] }]}>{t("reg.unsaved")}</Text> : null}
           <Button
             label={saved === "phone" ? t("off.savedPhone") : saved && !dirty ? t("roll.saved") : r.period.taken ? t("reg.saveChanges") : t("roll.save")}
             icon={saved === "phone" ? "phone-portrait-outline" : saved && !dirty ? "checkmark-circle" : "save-outline"}
@@ -206,16 +206,16 @@ function Pupil({
       ]}
     >
       <View style={[styles.roll, { backgroundColor: c.muted, borderRadius: radius.md }]}>
-        <Text style={{ color: c.mutedForeground, fontWeight: "700", fontSize: 13 }}>{s.rollNo ?? "–"}</Text>
+        <Text style={{ color: c.mutedForeground, ...W[700], fontSize: 13 }}>{s.rollNo ?? "–"}</Text>
       </View>
       <View style={{ flex: 1, gap: 1 }}>
-        <Text numberOfLines={2} style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+        <Text numberOfLines={2} style={[font.body, { color: c.foreground, ...W[600] }]}>
           {s.name}
         </Text>
         {missed ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
             <Ionicons name={s.alerted ? "notifications" : "alert-circle-outline"} size={12} color={c.danger} />
-            <Text style={[font.small, { color: c.danger, fontSize: 12, fontWeight: "600" }]}>{s.alerted ? t("reg.told") : t("roll.missed")}</Text>
+            <Text style={[font.small, { color: c.danger, fontSize: 12, ...W[600] }]}>{s.alerted ? t("reg.told") : t("roll.missed")}</Text>
           </View>
         ) : (
           <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>
@@ -243,7 +243,7 @@ function Pupil({
                 { borderColor: on ? color : c.border, backgroundColor: on ? color : c.card, opacity: !editable && !on ? 0.45 : pressed ? 0.8 : 1 },
               ]}
             >
-              <Text style={{ color: on ? "#fff" : c.mutedForeground, fontWeight: "800", fontSize: 12 }}>{t(STATUS_LETTER[st])}</Text>
+              <Text style={{ color: on ? "#fff" : c.mutedForeground, ...W[800], fontSize: 12 }}>{t(STATUS_LETTER[st])}</Text>
             </Pressable>
           );
         })}

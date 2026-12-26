@@ -10,7 +10,7 @@ import { useT } from "../../src/i18n";
 import { brand } from "../../src/lib/brand";
 import { ROLES, type RoleKey } from "../../src/lib/roles";
 import { useSession } from "../../src/lib/session";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type Method = "otp" | "password";
 type Step = { kind: "form" } | { kind: "code"; phone: string; resendAt: number } | { kind: "choose"; selectionToken: string; choices: MembershipChoice[] };
@@ -293,7 +293,7 @@ function StudentForm({
         <View style={[styles.schoolChip, { backgroundColor: c.accent, borderRadius: radius.lg }]}>
           <Ionicons name="business-outline" size={18} color={c.brand} />
           <Text style={[font.small, { color: c.foreground, flex: 1 }]}>
-            {t("signin.signingInTo")} <Text style={{ fontWeight: "700" }}>{brand.appName}</Text>
+            {t("signin.signingInTo")} <Text style={{ ...W[700] }}>{brand.appName}</Text>
           </Text>
         </View>
       ) : (
@@ -390,7 +390,7 @@ function EnterCode({
         </Text>
         <Text style={[font.body, { color: c.mutedForeground }]}>
           {sentBefore}
-          <Text style={{ color: c.foreground, fontWeight: "600" }}>+91 {formatPhone(phone)}</Text>
+          <Text style={{ color: c.foreground, ...W[600] }}>+91 {formatPhone(phone)}</Text>
           {sentAfter}
         </Text>
       </View>
@@ -401,7 +401,7 @@ function EnterCode({
 
       <View style={styles.codeLinks}>
         <Pressable accessibilityRole="button" onPress={onChangeNumber} hitSlop={8}>
-          <Text style={[font.small, { color: c.brand, fontWeight: "600" }]}>{t("signin.changeNumber")}</Text>
+          <Text style={[font.small, { color: c.brand, ...W[600] }]}>{t("signin.changeNumber")}</Text>
         </Pressable>
         {wait > 0 ? (
           <Text style={[font.small, { color: c.mutedForeground }]}>{t("signin.sendAgainIn", { n: wait })}</Text>
@@ -415,7 +415,7 @@ function EnterCode({
             }}
             hitSlop={8}
           >
-            <Text style={[font.small, { color: c.brand, fontWeight: "600" }]}>{t("signin.sendNewCode")}</Text>
+            <Text style={[font.small, { color: c.brand, ...W[600] }]}>{t("signin.sendNewCode")}</Text>
           </Pressable>
         )}
       </View>
@@ -446,7 +446,7 @@ function Choose({ choices, busy, error, onPick }: { choices: MembershipChoice[];
             onPress={() => onPick(m)}
             style={({ pressed }) => [
               styles.choice,
-              { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl, opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+              { backgroundColor: c.card, borderColor: "transparent", borderRadius: radius.xl, opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
             ]}
           >
             <Avatar name={m.school.name} color={m.school.color ?? c.brand} />

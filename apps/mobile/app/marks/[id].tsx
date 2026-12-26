@@ -15,7 +15,7 @@ import { type BoxProblem, SHEET_STATUS, TEST_RELEASE, entriesOf, problemOf, shee
 import { outbox, owner, useOutboxItem, useWhenSent } from "../../src/lib/offline";
 import { type SheetSave, sheetWithSave, waitsForNetwork } from "../../src/lib/offline-core";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type Texts = Record<string, string>;
 /** phone, phoneSubmit: saved (or sent for checking) with no signal, waiting on the phone */
@@ -196,7 +196,7 @@ export default function MarkSheetScreen() {
   if (v && v.rows.length > 0 && v.can.edit) {
     footer = (
       <Footer>
-        {dirty ? <Text style={[font.small, { color: c.warning, textAlign: "center", fontWeight: "600" }]}>{t("marks.unsaved")}</Text> : null}
+        {dirty ? <Text style={[font.small, { color: c.warning, textAlign: "center", ...W[600] }]}>{t("marks.unsaved")}</Text> : null}
         {v.can.submit ? (
           <View style={styles.buttons}>
             <View style={{ flex: 1 }}>
@@ -360,7 +360,7 @@ export default function MarkSheetScreen() {
             {v.release && v.status !== "published" ? (
               <View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start", marginTop: 2 }}>
                 <Ionicons name="people-outline" size={14} color={c.info} style={{ marginTop: 2 }} />
-                <Text style={[font.small, { color: c.info, flex: 1, fontWeight: "600" }]}>{t(TEST_RELEASE[v.release])}</Text>
+                <Text style={[font.small, { color: c.info, flex: 1, ...W[600] }]}>{t(TEST_RELEASE[v.release])}</Text>
               </View>
             ) : null}
           </View>
@@ -453,7 +453,7 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: s
   const { c } = useTheme();
   return (
     <View style={styles.figure} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={{ color: tone ?? c.foreground, fontSize: 20, fontWeight: "800" }}>{value}</Text>
+      <Text style={{ color: tone ?? c.foreground, fontSize: 20, ...W[800] }}>{value}</Text>
       <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{label}</Text>
     </View>
   );
@@ -501,14 +501,14 @@ function MarkRow({
       ]}
     >
       <View style={[styles.roll, { backgroundColor: c.muted, borderRadius: radius.md }]}>
-        <Text style={{ color: c.mutedForeground, fontWeight: "700", fontSize: 13 }}>{s.rollNo ?? "–"}</Text>
+        <Text style={{ color: c.mutedForeground, ...W[700], fontSize: 13 }}>{s.rollNo ?? "–"}</Text>
       </View>
       <View style={{ flex: 1, gap: 1 }}>
-        <Text numberOfLines={2} style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+        <Text numberOfLines={2} style={[font.body, { color: c.foreground, ...W[600] }]}>
           {s.name}
         </Text>
         {problem ? (
-          <Text accessibilityLiveRegion="polite" style={[font.small, { color: c.danger, fontSize: 12, fontWeight: "600" }]}>
+          <Text accessibilityLiveRegion="polite" style={[font.small, { color: c.danger, fontSize: 12, ...W[600] }]}>
             {t(PROBLEM[problem], { max: fmtMarks(max) })}
           </Text>
         ) : flagged ? (
@@ -565,7 +565,7 @@ function MarkRow({
                 onPress={() => onChange(on ? "" : f.text)}
                 style={({ pressed }) => [styles.flag, { borderColor: on ? color : c.border, backgroundColor: on ? color : c.card, opacity: pressed ? 0.8 : 1 }]}
               >
-                <Text style={{ color: on ? "#fff" : c.mutedForeground, fontWeight: "800", fontSize: 11 }}>{f.text}</Text>
+                <Text style={{ color: on ? "#fff" : c.mutedForeground, ...W[800], fontSize: 11 }}>{f.text}</Text>
               </Pressable>
             );
           })}
@@ -584,6 +584,6 @@ const styles = StyleSheet.create({
   figure: { flex: 1, alignItems: "center", gap: 2 },
   student: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 9 },
   roll: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
-  box: { width: 64, height: 40, textAlign: "center", fontSize: 17, fontWeight: "700", paddingHorizontal: 4 },
+  box: { width: 64, height: 40, textAlign: "center", fontSize: 17, ...W[700], paddingHorizontal: 4 },
   flag: { width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
 });

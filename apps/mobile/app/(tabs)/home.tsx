@@ -23,7 +23,7 @@ import { errorMessage } from "../../src/lib/api";
 import { useSession } from "../../src/lib/session";
 import { refreshUnread, useUnread } from "../../src/lib/unread";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 /**
  * The signed-in home: the school (tap to switch), a greeting, the child a
@@ -135,7 +135,7 @@ function HomeFor({ me }: { me: Me }) {
             <View style={styles.topRight}>
               {shownTabs(me).has("inbox") ? null : <Bell />}
               <Pressable accessibilityRole="button" accessibilityLabel={t("tabs.more")} onPress={() => router.navigate("/account")} hitSlop={6}>
-                <Avatar name={me.user.name} color={me.role.color} size={38} />
+                <Avatar name={me.user.name} color={c.brandSoft} size={38} />
               </Pressable>
             </View>
           </View>
@@ -202,7 +202,7 @@ function HomeFor({ me }: { me: Me }) {
                   <Ionicons name="book" size={20} color="#fff" />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("home.diary")}</Text>
+                  <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{t("home.diary")}</Text>
                   <Text style={[font.small, { color: c.mutedForeground }]}>{t("home.diaryHint")}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
@@ -220,7 +220,7 @@ function HomeFor({ me }: { me: Me }) {
                   <Ionicons name="create" size={20} color={c.brandForeground} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("home.write")}</Text>
+                  <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{t("home.write")}</Text>
                   <Text style={[font.small, { color: c.mutedForeground }]}>
                     {t(me.permissions["notices.send_school"] ? "home.writeHintSchool" : "home.writeHint")}
                   </Text>
@@ -247,11 +247,11 @@ function HomeFor({ me }: { me: Me }) {
                     <Ionicons name={f.icon} size={18} color={c.brand} />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{t(f.title)}</Text>
+                    <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{t(f.title)}</Text>
                     <Text style={[font.small, { color: c.mutedForeground }]}>{t(f.blurb)}</Text>
                   </View>
                   <View style={[styles.soon, { backgroundColor: c.muted }]}>
-                    <Text style={{ fontSize: 11, fontWeight: "600", color: c.mutedForeground }}>{t("common.soon")}</Text>
+                    <Text style={{ fontSize: 11, ...W[600], color: c.mutedForeground }}>{t("common.soon")}</Text>
                   </View>
                 </View>
               ))}
@@ -368,8 +368,8 @@ function AlsoHere({ other }: { other: NonNullable<Me["alsoHere"]> }) {
         hitSlop={6}
         style={({ pressed }) => [styles.also, { borderColor: c.border, backgroundColor: c.card, opacity: pressed ? 0.8 : 1 }]}
       >
-        {busy ? <ActivityIndicator size="small" color={other.role.color} /> : <Ionicons name="swap-horizontal" size={14} color={other.role.color} />}
-        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("also.switch", { role: other.role.name })}</Text>
+        {busy ? <ActivityIndicator size="small" color={c.brand} /> : <Ionicons name="swap-horizontal" size={14} color={c.brand} />}
+        <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("also.switch", { role: other.role.name })}</Text>
       </Pressable>
       {error ? (
         <View style={{ width: "100%" }}>
@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  bellCountText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+  bellCountText: { color: "#fff", fontSize: 10, ...W[700] },
   kidChip: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 4, paddingRight: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
   write: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
   writeIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },

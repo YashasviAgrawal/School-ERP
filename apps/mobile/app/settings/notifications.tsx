@@ -6,7 +6,7 @@ import { Box, Header, Toggle } from "../../src/components/kit";
 import { BackButton, Button, Note, Screen } from "../../src/components/ui";
 import { useT, type Key } from "../../src/i18n";
 import { api, errorMessage } from "../../src/lib/api";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 /**
  * What buzzes this person's phone. Everything still lands in Alerts; a muted
@@ -71,7 +71,7 @@ export default function NotificationSettings() {
         {saved ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessibilityLiveRegion="polite">
             <Ionicons name="checkmark-circle" size={16} color={c.success} />
-            <Text style={[font.small, { color: c.success, fontWeight: "600" }]}>{t("prefs.saved")}</Text>
+            <Text style={[font.small, { color: c.success, ...W[600] }]}>{t("prefs.saved")}</Text>
           </View>
         ) : null}
       </View>
@@ -94,7 +94,7 @@ export default function NotificationSettings() {
               return (
                 <View key={cat.key} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{label}</Text>
+                    <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{label}</Text>
                     <Text style={[font.small, { color: c.mutedForeground }]}>{t(`category.${cat.key}.hint` as Key)}</Text>
                   </View>
                   <Toggle label={label} value={on} onChange={(v) => void toggle(cat.key, v)} />

@@ -26,7 +26,7 @@ import { dayParts, dayTitle, indiaDate, monthTitle, shiftMonth, shortDay, weekda
 import { homeKind } from "../src/lib/home-features";
 import { useSession } from "../src/lib/session";
 import { useFetch } from "../src/lib/use-fetch";
-import { font, useTheme } from "../src/theme";
+import { font, useTheme, W } from "../src/theme";
 
 /**
  * The school calendar: holidays, events, parent-teacher meetings, exam days
@@ -106,7 +106,7 @@ export default function CalendarScreen() {
                   }}
                   hitSlop={8}
                 >
-                  <Text style={[font.small, { color: c.brand, fontWeight: "600" }]}>{t("calendar.backToToday")}</Text>
+                  <Text style={[font.small, { color: c.brand, ...W[600] }]}>{t("calendar.backToToday")}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -302,8 +302,8 @@ function MonthList({
               accessible
               accessibilityLabel={dayTitle(day, locale)}
             >
-              <Text style={{ fontSize: 11, fontWeight: "600", color: day === today ? c.brandForeground : c.mutedForeground }}>{p.weekday}</Text>
-              <Text style={{ fontSize: 19, fontWeight: "800", color: day === today ? c.brandForeground : c.foreground }}>{p.day}</Text>
+              <Text style={{ fontSize: 11, ...W[600], color: day === today ? c.brandForeground : c.mutedForeground }}>{p.weekday}</Text>
+              <Text style={{ fontSize: 19, ...W[800], color: day === today ? c.brandForeground : c.foreground }}>{p.day}</Text>
             </View>
             <View style={{ flex: 1 }}>
               <Box padded={false}>
@@ -365,7 +365,7 @@ function Entry({
           <Ionicons name={KIND_ICON[item.kind]} size={17} color={tint} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{item.title}</Text>
+          <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{item.title}</Text>
           {line ? <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text> : null}
         </View>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={c.mutedForeground} />
@@ -388,7 +388,7 @@ function Entry({
                 item.kind === "test" && !family ? router.push("/tests") : router.push({ pathname: "/exams", params: family && studentId ? { studentId } : {} })
               }
             >
-              <Text style={[font.small, { color: c.brand, fontWeight: "700" }]}>
+              <Text style={[font.small, { color: c.brand, ...W[700] }]}>
                 {t(item.kind === "test" && !family ? "calendar.openTests" : "calendar.openExams")}
               </Text>
             </Pressable>
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   monthNav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   arrow: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   week: { flexDirection: "row", gap: 6 },
-  weekday: { flex: 1, textAlign: "center", fontSize: 11.5, fontWeight: "600", marginBottom: 6 },
+  weekday: { flex: 1, textAlign: "center", fontSize: 11.5, ...W[600], marginBottom: 6 },
   cell: { flex: 1, aspectRatio: 1 },
   day: { alignItems: "center", justifyContent: "center", gap: 3 },
   dots: { flexDirection: "row", gap: 3, height: 5 },

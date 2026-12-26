@@ -5,7 +5,7 @@ import { useConnection } from "../lib/connection";
 import { useOutbox } from "../lib/offline";
 import { isFamily, worksOffline } from "../lib/offline-core";
 import { useSession } from "../lib/session";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 
 /**
  * A slim bar at the top of a screen: no internet (and, for teachers, that
@@ -34,7 +34,7 @@ export function OfflineBar() {
         <Ionicons name={off ? "cloud-offline" : "cloud-upload-outline"} size={18} color={off ? c.warning : c.brand} />
       )}
       <View style={{ flex: 1, gap: 1 }}>
-        <Text style={[font.small, { color: c.foreground, fontWeight: "700" }]}>
+        <Text style={[font.small, { color: c.foreground, ...W[700] }]}>
           {off ? t("off.title") : sending ? t("off.sending") : count}
           {off && waiting.length > 0 ? ` · ${count}` : ""}
         </Text>

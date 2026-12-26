@@ -13,7 +13,7 @@ import { api, errorMessage } from "../../src/lib/api";
 import { brand } from "../../src/lib/brand";
 import { useSession } from "../../src/lib/session";
 import { refreshUnread } from "../../src/lib/unread";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 /**
  * One notice, opened: reading it marks it read (the sender sees that), and a
@@ -107,11 +107,11 @@ function Body({ n, onChange }: { n: MyNoticeDetail; onChange: (n: MyNoticeDetail
           <Text style={[font.small, { color: c.mutedForeground }]}>
             {[school, n.from ? t("notices.from", { who: n.from }) : null, when(n.sentAt)].filter(Boolean).join(" · ")}
           </Text>
-          {n.about ? <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("notices.for", { who: n.about })}</Text> : null}
+          {n.about ? <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("notices.for", { who: n.about })}</Text> : null}
         </View>
       </View>
 
-      <View style={[styles.body, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl, borderLeftColor: accent }]}>
+      <View style={[styles.body, { backgroundColor: c.card, borderColor: "transparent", borderRadius: radius.xl, borderLeftColor: accent }]}>
         <Text selectable style={[font.body, { color: c.foreground, fontSize: 16, lineHeight: 25 }]}>
           {n.body}
         </Text>

@@ -16,7 +16,7 @@ import { shownTabs } from "../../src/lib/home-features";
 import { useSession } from "../../src/lib/session";
 import { refreshUnread } from "../../src/lib/unread";
 import { usePaged } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -95,7 +95,7 @@ export default function Inbox() {
         />
         {unread > 0 ? (
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={[font.small, { color: c.mutedForeground, fontWeight: "600" }]}>{t("home.unreadCount", { n: unread })}</Text>
+            <Text style={[font.small, { color: c.mutedForeground, ...W[600] }]}>{t("home.unreadCount", { n: unread })}</Text>
             <TextButton label={t("inbox.markAll")} icon="checkmark-done" onPress={() => void markAll()} />
           </View>
         ) : null}
@@ -166,7 +166,7 @@ function Row({ n, first, onPress }: { n: NotificationView; first: boolean; onPre
       </View>
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Text style={[font.small, { color: n.urgent ? c.danger : c.mutedForeground, fontWeight: "600", flex: 1 }]} numberOfLines={1}>
+          <Text style={[font.small, { color: n.urgent ? c.danger : c.mutedForeground, ...W[600], flex: 1 }]} numberOfLines={1}>
             {n.urgent ? `${t("notices.urgent")} · ${category}` : category}
           </Text>
           <Text style={[font.small, { color: c.mutedForeground }]}>{ago(n.createdAt)}</Text>

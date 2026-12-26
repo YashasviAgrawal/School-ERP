@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View, type ViewStyle } from "react-native";
 import { useT } from "../i18n";
 import { readableOn } from "@erp/ui/tokens";
-import { font, mix, useTheme } from "../theme";
+import { font, mix, useTheme, W } from "../theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -34,7 +34,7 @@ export function SectionLabel({ children, right }: { children: string; right?: Re
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-      <Text accessibilityRole="header" style={[font.heading, { color: c.foreground, fontSize: 16, fontWeight: "700" }]}>
+      <Text accessibilityRole="header" style={[font.heading, { color: c.foreground, fontSize: 16, ...W[700] }]}>
         {children}
       </Text>
       {right}
@@ -48,7 +48,7 @@ export function TextButton({ label, onPress, icon }: { label: string; onPress: (
   return (
     <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={({ pressed }) => [styles.textButton, { opacity: pressed ? 0.6 : 1 }]}>
       {icon ? <Ionicons name={icon} size={16} color={c.brand} /> : null}
-      <Text style={[font.small, { color: c.brand, fontWeight: "600" }]}>{label}</Text>
+      <Text style={[font.small, { color: c.brand, ...W[600] }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -93,14 +93,14 @@ export function Loading() {
   return <ActivityIndicator color={c.brand} style={{ padding: 32 }} />;
 }
 
-/** The same colours as the admin panel for each kind of notice. */
+/** Each kind of notice in the design system's palette, as in the admin panel: greys, greens and orange only. */
 export const TAG_COLOR: Record<NoticeTag, string> = {
-  general: "#64748b",
-  event: "#7c3aed",
-  holiday: "#059669",
-  exam: "#0284c7",
-  fees: "#d97706",
-  meeting: "#e11d48",
+  general: "#6b6b6b",
+  event: "#9dd32a",
+  holiday: "#858585",
+  exam: "#14532d",
+  fees: "#f28a3e",
+  meeting: "#5d8a1a",
 };
 
 export function Chip({ label, color, icon, solid }: { label: string; color: string; icon?: IconName; solid?: boolean }) {
@@ -111,7 +111,7 @@ export function Chip({ label, color, icon, solid }: { label: string; color: stri
   return (
     <View style={[styles.chip, { backgroundColor: solid ? color : color.startsWith("#") ? mix(color, c.card, 0.86) : color + "1f" }]}>
       {icon ? <Ionicons name={icon} size={12} color={fg} /> : solid ? null : <View style={[styles.chipDot, { backgroundColor: color }]} />}
-      <Text style={{ color: fg, fontSize: 11.5, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: fg, fontSize: 11.5, ...W[600] }}>{label}</Text>
     </View>
   );
 }
