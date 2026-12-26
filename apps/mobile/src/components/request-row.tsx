@@ -5,7 +5,7 @@ import { type T, useLocale, useT } from "../i18n";
 import { useAgo } from "../i18n/time";
 import { shortDay, timeLabel } from "../lib/format";
 import { KIND_ICON, KIND_KEY, STATUS_KEY, statusTone } from "../lib/requests";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Chip } from "./kit";
 
 type Colors = ReturnType<typeof useTheme>["c"];
@@ -66,7 +66,7 @@ export function RequestRow({ r, staff, first, onPress }: { r: RequestView; staff
       </View>
       <View style={{ flex: 1, gap: 3 }}>
         <View style={styles.top}>
-          <Text numberOfLines={1} style={[font.body, { color: c.foreground, fontWeight: "600", flexShrink: 1 }]}>
+          <Text numberOfLines={1} style={[font.body, { color: c.foreground, ...W[600], flexShrink: 1 }]}>
             {title}
           </Text>
           <StatusChip status={r.status} />

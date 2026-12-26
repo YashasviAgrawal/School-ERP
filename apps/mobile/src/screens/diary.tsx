@@ -6,17 +6,15 @@ import { OfflineBar } from "../components/offline-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FileRow } from "../components/file-row";
 import { Box, Chip, Empty, SectionLabel } from "../components/kit";
-import { ChildChips } from "../components/child-chips";
+import { FamilyHeader, NoChild, useShownChild } from "../components/family-header";
 import { HelpButton } from "../components/tour";
 import { BackButton, Button, Note } from "../components/ui";
 import { useLocale, useT } from "../i18n";
 import { api, errorMessage } from "../lib/api";
 import { dayTitle, shortDay } from "../lib/format";
 import { diaryByDay, dueWords, splitHomework } from "../lib/lessons";
-import { useChildren } from "../lib/children";
-import { useSession } from "../lib/session";
 import { useFetch } from "../lib/use-fetch";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 
 /**
  * A child's diary (or a student's own): the homework still to do, soonest
@@ -34,11 +32,9 @@ export function Diary({ studentId: linked, tab = false }: { studentId?: string; 
   const t = useT();
   const locale = useLocale();
   const { c } = useTheme();
-  const { me } = useSession();
-  const kids = useChildren(me?.membershipId ?? null);
-  // a tab shows the child picked on Home; a link names its child
-  const studentId = linked ?? (tab ? kids.picked?.id : undefined);
-  const q = useFetch<MyHomework>(tab && !studentId ? null : "/my/homework", { studentId });
+  // the child on screen: the one a link names, then the one picked in the switcher
+  const { kids, child, studentId, ready } = useShownChild(linked);
+  const q = useFetch<MyHomework>(ready ? "/my/homework" : null, { studentId });
   const d = q.data;
   const due = d ? splitHomework(d.items, d.today).due : [];
   const days = d ? diaryByDay(d.items) : [];
@@ -57,28 +53,32 @@ export function Diary({ studentId: linked, tab = false }: { studentId?: string; 
         refreshControl={<RefreshControl refreshing={q.refreshing} onRefresh={() => void q.refresh()} tintColor={c.brand} colors={[c.brand]} />}
       >
         <OfflineBar />
-        {tab ? null : (
+        {tab ? (
+          <FamilyHeader kids={kids} child={child} right={<HelpButton topic="diary" />} />
+        ) : (
           <View style={{ flexDirection: "row" }}>
             <BackButton />
           </View>
         )}
-        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-          <View style={{ gap: 4, flex: 1 }}>
-            <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
-              {t("hw.title")}
-            </Text>
-            {d ? (
-              <Text style={[font.body, { color: c.mutedForeground }]}>
-                {d.student.name}
-                {d.student.section ? ` · ${d.student.section}` : ""}
+        {tab ? null : (
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+            <View style={{ gap: 4, flex: 1 }}>
+              <Text accessibilityRole="header" style={[font.title, { color: c.foreground }]}>
+                {t("hw.title")}
               </Text>
-            ) : null}
+              {d ? (
+                <Text style={[font.body, { color: c.mutedForeground }]}>
+                  {d.student.name}
+                  {d.student.section ? ` · ${d.student.section}` : ""}
+                </Text>
+              ) : null}
+            </View>
+            <HelpButton topic="diary" />
           </View>
-          <HelpButton topic="diary" />
-        </View>
-        {tab ? <ChildChips kids={kids} /> : null}
+        )}
+        <NoChild kids={kids} />
 
-        {q.error && !d ? (
+        {!ready ? null : q.error && !d ? (
           <View style={{ gap: 12 }}>
             <Note tone="danger">{q.error}</Note>
             <Button label={t("common.tryAgain")} variant="secondary" onPress={() => void q.reload()} />
@@ -109,7 +109,7 @@ export function Diary({ studentId: linked, tab = false }: { studentId?: string; 
                 {due.length > 0 ? <SectionLabel>{t("hw.diary")}</SectionLabel> : null}
                 {days.map((day) => (
                   <View key={day.date} style={{ gap: 8 }}>
-                    <Text style={[font.small, { color: c.mutedForeground, fontWeight: "700" }]}>{dayTitle(day.date, locale)}</Text>
+                    <Text style={[font.small, { color: c.mutedForeground, ...W[700] }]}>{dayTitle(day.date, locale)}</Text>
                     <Box padded={false}>
                       {day.groups.map((g, i) => (
                         <View
@@ -118,7 +118,7 @@ export function Diary({ studentId: linked, tab = false }: { studentId?: string; 
                         >
                           <View style={styles.groupHead}>
                             <View style={[styles.dot, { backgroundColor: g.subject ? subjectColor(g.subject) : c.brand }]} />
-                            <Text style={[font.small, { color: g.subject ? subjectColor(g.subject) : c.brand, fontWeight: "700" }]}>
+                            <Text style={[font.small, { color: g.subject ? subjectColor(g.subject) : c.brand, ...W[700] }]}>
                               {g.subject ?? t("diary.classTeacher")}
                             </Text>
                           </View>
@@ -143,12 +143,12 @@ export function Diary({ studentId: linked, tab = false }: { studentId?: string; 
                 <Box padded={false}>
                   {d.taught.map((day, i) => (
                     <View key={day.date} style={[styles.day, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}>
-                      <Text style={[font.small, { color: c.foreground, fontWeight: "700" }]}>{dayTitle(day.date, locale)}</Text>
+                      <Text style={[font.small, { color: c.foreground, ...W[700] }]}>{dayTitle(day.date, locale)}</Text>
                       {day.lessons.map((l, j) => (
                         <View key={j} style={styles.lesson}>
                           <View style={[styles.dot, { marginTop: 6, backgroundColor: subjectColor(l.subject ?? "") }]} />
                           <View style={{ flex: 1 }}>
-                            <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{l.subject ?? t("hw.general")}</Text>
+                            <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{l.subject ?? t("hw.general")}</Text>
                             <Text style={[font.small, { color: c.mutedForeground }]}>{l.topics.length ? l.topics.join(", ") : t("hw.taughtNotes")}</Text>
                           </View>
                         </View>
@@ -177,8 +177,8 @@ function ToDoLine({ h, today, first }: { h: HomeworkView; today: string; first: 
     <View style={[styles.todo, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }]}>
       <View style={[styles.bar, { backgroundColor: color }]} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.small, { color, fontWeight: "700" }]}>{h.subject?.name ?? t("hw.general")}</Text>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]} numberOfLines={2}>
+        <Text style={[font.small, { color, ...W[700] }]}>{h.subject?.name ?? t("hw.general")}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]} numberOfLines={2}>
           {h.title}
         </Text>
       </View>
@@ -227,12 +227,12 @@ function Post({ h, today, onSeen }: { h: HomeworkView; today: string; onSeen: (h
       <View style={styles.postTop}>
         <Chip label={t(`diary.${h.kind}`)} color={tint} icon={KIND_ICON[h.kind]} />
         {when ? (
-          <Text style={[font.small, { color: when.key === "hw.wasDue" ? c.mutedForeground : c.foreground, fontWeight: "600" }]}>
+          <Text style={[font.small, { color: when.key === "hw.wasDue" ? c.mutedForeground : c.foreground, ...W[600] }]}>
             {t(when.key, { date: when.date ? shortDay(when.date, locale) : "" })}
           </Text>
         ) : null}
       </View>
-      <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{h.title}</Text>
+      <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{h.title}</Text>
       {h.details ? <Text style={[font.body, { color: c.foreground, opacity: 0.85 }]}>{h.details}</Text> : null}
       {h.files.length > 0 ? (
         <View style={[styles.files, { borderColor: c.border, borderRadius: radius.lg }]}>
@@ -251,7 +251,7 @@ function Post({ h, today, onSeen }: { h: HomeworkView; today: string; onSeen: (h
         {h.seenByMe === true ? (
           <View style={styles.seen} accessibilityLabel={t("diary.seenSaid")}>
             <Ionicons name="checkmark-done" size={16} color={c.success} />
-            <Text style={[font.small, { color: c.success, fontWeight: "700" }]}>{t("diary.seen")}</Text>
+            <Text style={[font.small, { color: c.success, ...W[700] }]}>{t("diary.seen")}</Text>
           </View>
         ) : h.seenByMe === false ? (
           <Pressable
@@ -263,7 +263,7 @@ function Post({ h, today, onSeen }: { h: HomeworkView; today: string; onSeen: (h
             style={({ pressed }) => [styles.seenButton, { borderColor: c.brand, borderRadius: radius.full, opacity: pressed || busy ? 0.7 : 1 }]}
           >
             {busy ? <ActivityIndicator size="small" color={c.brand} /> : <Ionicons name="eye-outline" size={15} color={c.brand} />}
-            <Text style={{ color: c.brand, fontWeight: "700", fontSize: 13 }}>{t("diary.markSeen")}</Text>
+            <Text style={{ color: c.brand, ...W[700], fontSize: 13 }}>{t("diary.markSeen")}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -273,7 +273,7 @@ function Post({ h, today, onSeen }: { h: HomeworkView; today: string; onSeen: (h
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, padding: 20, gap: 22, maxWidth: 560, width: "100%", alignSelf: "center", paddingBottom: 32 },
+  page: { flexGrow: 1, padding: 16, paddingTop: 12, gap: 16, maxWidth: 520, width: "100%", alignSelf: "center", paddingBottom: 32 },
   todo: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   bar: { width: 4, alignSelf: "stretch", borderRadius: 2 },
   group: { paddingVertical: 12, paddingHorizontal: 14, gap: 4 },

@@ -448,7 +448,7 @@ function InstalmentRow({
         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2 font-medium">
-            {d.name} <DueBadge status={d.status} />
+            {d.name} <DueBadge status={d.status} paid={d.paid} />
           </span>
           <span className="block text-xs text-muted-foreground">
             {d.status === "paid" && d.clearedOn
@@ -576,7 +576,7 @@ function Timeline({ fees }: { fees: StudentFees }) {
           <span
             className={cn(
               "z-10 flex size-7 shrink-0 items-center justify-center rounded-full",
-              it.kind === "note" ? "bg-primary/10 text-primary-ink" : "bg-warning-soft text-warning",
+              it.kind === "note" ? "bg-primary-soft text-primary-soft-foreground" : "bg-warning-soft text-warning",
             )}
           >
             {it.kind === "note" ? <MessageSquareText className="size-3.5" /> : <BellRing className="size-3.5" />}

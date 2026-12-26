@@ -315,7 +315,7 @@ function SlotRow({ slot, value, canEdit, onChange }: { slot: CoverSlot; value: s
         <div
           className={cn(
             "flex size-10 shrink-0 flex-col items-center justify-center rounded-lg text-xs font-semibold",
-            register ? "bg-info-soft text-info" : "bg-primary/10 text-primary-ink",
+            register ? "bg-info-soft text-info" : "bg-primary-soft text-primary-soft-foreground",
           )}
         >
           {register ? <ClipboardList className="size-4" /> : <span className="text-base leading-none">{slot.periodNo}</span>}
@@ -471,7 +471,7 @@ function MarkAwayDialog({
                   aria-pressed={reason === r}
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                    reason === r ? "border-primary-ink bg-primary/10 text-primary-ink" : "hover:bg-muted",
+                    reason === r ? "border-primary-ink bg-primary-soft text-primary-soft-foreground" : "hover:bg-muted",
                   )}
                 >
                   {r}

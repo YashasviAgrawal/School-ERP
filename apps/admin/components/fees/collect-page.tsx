@@ -113,7 +113,7 @@ function Collect() {
                           </span>
                         </span>
                         <span className="text-right">
-                          <DueBadge status={r.status} />
+                          <DueBadge status={r.status} paid={r.paid} />
                           {r.due > 0 && (
                             <span className={cn("mt-1 block text-sm font-semibold tabular-nums", r.overdue > 0 && "text-danger")}>{rupees(r.due)}</span>
                           )}
@@ -132,7 +132,7 @@ function Collect() {
             )
           ) : (
             <Card className="flex items-center gap-4 p-5 text-sm text-muted-foreground">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary-soft-foreground">
                 <Coins className="size-5" />
               </span>
               <p>

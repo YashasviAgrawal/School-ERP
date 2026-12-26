@@ -460,6 +460,6 @@ export class WebhooksController {
   imports: [NoticesModule],
   controllers: [FeeSetupController, FeesController, RecoveryController, MyFeesController, PayController, WebhooksController],
   providers: [FeeSetupService, FeesService, CreditsService, PaymentsService, RecoveryService],
-  exports: [FeesService],
+  exports: [FeesService, RecoveryService],
 })
 export class FeesModule {}

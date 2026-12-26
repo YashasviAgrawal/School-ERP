@@ -16,7 +16,7 @@ import { homeKind } from "../../src/lib/home-features";
 import { splitRequests } from "../../src/lib/requests";
 import { useSession } from "../../src/lib/session";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 /**
  * Requests: a parent's leave applications, meetings, questions, certificates
@@ -95,7 +95,7 @@ function ParentRequests({ me }: { me: Me }) {
                 style={[styles.kid, { borderColor: on ? c.brand : c.border, backgroundColor: on ? c.accent : c.card }]}
               >
                 <Avatar name={k.name} color={on ? c.brand : c.mutedForeground} size={26} />
-                <Text style={[font.small, { color: on ? c.brand : c.foreground, fontWeight: "600" }]}>{firstName(k.name)}</Text>
+                <Text style={[font.small, { color: on ? c.brand : c.foreground, ...W[600] }]}>{firstName(k.name)}</Text>
               </Pressable>
             );
           })}

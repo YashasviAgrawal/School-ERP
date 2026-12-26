@@ -80,7 +80,7 @@ function ClassExams({ classId }: { classId: string }) {
         <Skeleton className="mb-6 h-9 w-48" />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-28 rounded-3xl" />
+            <Skeleton key={i} className="h-28 rounded-[20px]" />
           ))}
         </div>
       </div>
@@ -208,8 +208,8 @@ function ClassExams({ classId }: { classId: string }) {
               aria-selected={on}
               onClick={() => go({ part: p.v })}
               className={cn(
-                "flex min-w-0 flex-col items-start gap-3 rounded-3xl p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                on ? "bg-primary text-primary-foreground shadow-lifted" : "border border-border/70 bg-card shadow-soft hover:shadow-lifted",
+                "flex min-w-0 flex-col items-start gap-3 rounded-[20px] p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                on ? "bg-primary text-primary-foreground shadow-lifted" : "bg-card hover:bg-card/80",
               )}
             >
               <span className={cn("grid size-9 place-items-center rounded-full", on ? "bg-white/55" : "bg-muted")}>
@@ -245,7 +245,7 @@ function ClassExams({ classId }: { classId: string }) {
         detail.error && !detail.data ? (
           <ErrorState error={detail.error} onRetry={detail.reload} />
         ) : !kc || !detail.data ? (
-          <Skeleton className="h-72 rounded-3xl" />
+          <Skeleton className="h-72 rounded-[20px]" />
         ) : part === "results" ? (
           kc.papers.length === 0 ? (
             <Card>
@@ -323,7 +323,7 @@ function QuestionPapers({ classId, className }: { classId: string; className: st
   const { data, error, reload } = useApi<BlueprintSummary[]>("/papers/blueprints", { classId });
   const make = `/papers?class=${classId}&tab=blueprints`;
   return (
-    <Card className="rounded-3xl p-5 sm:p-6">
+    <Card className="rounded-[20px] p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Question papers for {className}</h2>
@@ -400,7 +400,7 @@ function ClassTimetable({ sections }: { sections: ExamClassesView["classes"][num
       {tt.error && !tt.data ? (
         <ErrorState error={tt.error} onRetry={tt.reload} />
       ) : !data ? (
-        <Skeleton className="h-72 rounded-3xl" />
+        <Skeleton className="h-72 rounded-[20px]" />
       ) : !data.schedule ? (
         <Note tone="info" title="No bell timings for this class yet">
           Set the periods under Settings &gt; Bell timings first; then the timetable can be filled in.
@@ -438,7 +438,7 @@ function ClassTeachers({ sections, onChanged }: { sections: ExamClassesView["cla
   };
 
   return (
-    <Card className="rounded-3xl p-5 sm:p-6">
+    <Card className="rounded-[20px] p-5 sm:p-6">
       <h2 className="text-lg font-semibold tracking-tight">Class teachers</h2>
       <p className="text-sm text-muted-foreground">The class teacher marks the register and checks the class&apos;s marks.</p>
       <ul className="mt-4 space-y-2">

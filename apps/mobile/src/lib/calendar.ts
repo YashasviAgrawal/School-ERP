@@ -114,14 +114,12 @@ export function linkFor(data: Record<string, unknown> | undefined, today = india
 }
 
 type Colors = ReturnType<typeof useTheme>["c"];
-const VIOLET = "#8b5cf6";
-
-/** The colour of each kind of day, the same on the grid, the list and Home. */
+/** The colour of each kind of day, the same on the grid, the list, Home and the admin panel's calendar. */
 export function kindTint(c: Colors, k: CalendarKind) {
-  return { holiday: c.danger, ptm: c.warning, event: c.brand, exam: c.info, test: VIOLET }[k];
+  return { holiday: c.mutedForeground, ptm: c.warning, event: c.lime, exam: c.brand, test: c.mutedForeground }[k];
 }
 export function kindSoft(c: Colors, k: CalendarKind) {
-  return { holiday: c.dangerSoft, ptm: c.warningSoft, event: c.accent, exam: c.infoSoft, test: "rgba(139,92,246,0.15)" }[k];
+  return { holiday: c.muted, ptm: c.warningSoft, event: c.limeSoft, exam: c.accent, test: c.muted }[k];
 }
 
 /** "9:00 am to 1:00 pm", "From 10:00 am" or "All day". */

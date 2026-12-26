@@ -2,8 +2,7 @@
 import * as React from "react";
 import { Eye, EyeOff, KeyRound, LogOut } from "lucide-react";
 import { NewPassword } from "@erp/contracts";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, toast } from "@erp/ui";
-import { LogoMark } from "@erp/ui/shell";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, Logo, toast } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Note } from "./bits";
@@ -77,12 +76,11 @@ export function ChooseOwnPassword() {
     <div className="flex min-h-dvh items-center justify-center bg-background p-5">
       <div className="w-full max-w-lg animate-fade-in">
         <div className="mb-6 flex items-center gap-2.5">
-          <LogoMark className="size-9" />
-          <span className="text-[15px] font-semibold tracking-tight">School ERP console</span>
+          <Logo className="text-[17px]" />
         </div>
         <Card>
           <CardHeader className="block">
-            <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
+            <div className="mb-2 flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
               <KeyRound className="size-5" />
             </div>
             <CardTitle className="text-xl">Choose your own password</CardTitle>

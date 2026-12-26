@@ -15,7 +15,7 @@ import { openFetched } from "../../src/lib/open-file";
 import { KIND_ICON, KIND_KEY, MEETING_TIMES, STATUS_KEY, dobLabel, isOpen } from "../../src/lib/requests";
 import { useSession } from "../../src/lib/session";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type Action = "comment" | "withdraw" | ActOnRequest["action"];
 
@@ -167,7 +167,7 @@ export default function RequestScreen() {
         <View style={{ maxWidth: 560, width: "100%", alignSelf: "center", gap: 10 }}>
           {r.kind === "meeting" && r.can.approve ? (
             <View style={{ gap: 8 }}>
-              <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("req.act.when")}</Text>
+              <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("req.act.when")}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {Array.from({ length: 14 }, (_, i) => addDays(today, i)).map((d) => {
                   const on = d === day;
@@ -180,9 +180,9 @@ export default function RequestScreen() {
                       aria-checked={on}
                       accessibilityLabel={rangeWords(t, locale, d, d)}
                       onPress={() => setDay(d)}
-                      style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card }]}
+                      style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brandFill : c.border, backgroundColor: on ? c.brandFill : c.card }]}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: "600", color: on ? c.brandForeground : c.foreground }}>{`${p.weekday} ${p.day}`}</Text>
+                      <Text style={{ fontSize: 12, ...W[600], color: on ? c.brandForeground : c.foreground }}>{`${p.weekday} ${p.day}`}</Text>
                     </Pressable>
                   );
                 })}
@@ -197,9 +197,9 @@ export default function RequestScreen() {
                       accessibilityState={{ checked: on }}
                       aria-checked={on}
                       onPress={() => setTime(h)}
-                      style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card }]}
+                      style={[styles.pill, { borderRadius: radius.lg, borderColor: on ? c.brandFill : c.border, backgroundColor: on ? c.brandFill : c.card }]}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: "600", color: on ? c.brandForeground : c.foreground }}>{clockLabel(h, locale)}</Text>
+                      <Text style={{ fontSize: 12, ...W[600], color: on ? c.brandForeground : c.foreground }}>{clockLabel(h, locale)}</Text>
                     </Pressable>
                   );
                 })}
@@ -312,7 +312,7 @@ export default function RequestScreen() {
                 <Ionicons name="ribbon-outline" size={22} color={r.issued.state === "cancelled" ? c.mutedForeground : c.brand} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{t(`req.cert.${r.issued.kind}`)}</Text>
+                <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{t(`req.cert.${r.issued.kind}`)}</Text>
                 <Text style={[font.small, { color: c.mutedForeground }]}>
                   {`${r.issued.number} · ${t(r.issued.state === "ready" ? "req.issued.ready" : r.issued.state === "making" ? "req.issued.making" : r.issued.state === "failed" ? "req.issued.failed" : "req.issued.cancelled")}`}
                 </Text>
@@ -337,7 +337,7 @@ export default function RequestScreen() {
             return (
               <View key={e.id} style={{ gap: 6, alignItems: mine ? "flex-end" : "flex-start" }}>
                 <Text style={[font.small, { color: c.mutedForeground }]}>
-                  <Text style={{ color: c.foreground, fontWeight: "600" }}>{e.who}</Text>
+                  <Text style={{ color: c.foreground, ...W[600] }}>{e.who}</Text>
                   {e.status
                     ? ` ${e.status === "submitted" ? t("req.detail.sent") : t("req.detail.marked", { status: t(STATUS_KEY[e.status]).toLowerCase() })}`
                     : ""}

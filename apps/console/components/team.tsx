@@ -298,7 +298,7 @@ function MemberCredentials({ creds, reset, onDone }: { creds: PlatformCredential
     <Card className="border-primary-ink/30">
       <CardContent className="space-y-5 p-6">
         <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
             <ShieldCheck className="size-5" />
           </div>
           <div>

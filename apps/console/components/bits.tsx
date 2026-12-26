@@ -8,7 +8,7 @@ const NOTE_TONES = {
   danger: { box: "border-danger/20 bg-danger-soft text-danger", Icon: CircleAlert },
   info: { box: "border-info/20 bg-info-soft text-info", Icon: Info },
   success: { box: "border-success/20 bg-success-soft text-success", Icon: CircleCheck },
-  warning: { box: "border-warning/30 bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,black)] dark:text-warning", Icon: CircleAlert },
+  warning: { box: "border-warning/30 bg-warning-soft text-warning-ink", Icon: CircleAlert },
 } as const;
 
 /** A short message in a tinted box: an error under a form, a hint above a list. */
@@ -38,7 +38,7 @@ export function Note({
 const STATUS_STYLE: Record<SchoolStatus, string> = {
   trial: "bg-info-soft text-info",
   active: "bg-success-soft text-success",
-  suspended: "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,black)] dark:text-warning",
+  suspended: "bg-warning-soft text-warning-ink",
   archived: "bg-muted text-muted-foreground",
 };
 
@@ -54,7 +54,7 @@ export function StatusBadge({ status, className }: { status: SchoolStatus; class
 
 export const ROLE_LABEL: Record<PlatformRoleKey, string> = { super_admin: "Super admin", onboarding: "Onboarding", support: "Support" };
 const ROLE_STYLE: Record<PlatformRoleKey, string> = {
-  super_admin: "bg-primary/10 text-primary-ink",
+  super_admin: "bg-primary-soft text-primary-soft-foreground",
   onboarding: "bg-info-soft text-info",
   support: "bg-success-soft text-success",
 };

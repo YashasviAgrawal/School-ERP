@@ -64,7 +64,7 @@ export function SchoolList() {
               onClick={() => setStatus(f)}
               className={cn(
                 "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                status === f ? "border-primary-ink bg-primary/10 text-primary-ink" : "text-muted-foreground hover:bg-muted",
+                status === f ? "border-primary-ink bg-primary-soft text-primary-soft-foreground" : "text-muted-foreground hover:bg-muted",
               )}
             >
               {f === "all" ? "All" : SCHOOL_STATUS_LABEL[f]}

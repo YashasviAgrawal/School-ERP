@@ -107,7 +107,7 @@ export default function ProfileScreen() {
 
       <Box>
         <View style={{ alignItems: "center", gap: 10 }}>
-          <Avatar name={p.name} color={p.role.color} size={96} src={p.photoUrl} />
+          <Avatar name={p.name} color={c.brandSoft} size={96} src={p.photoUrl} />
           <View style={{ alignItems: "center", gap: 4 }}>
             <Text style={[font.heading, { color: c.foreground, fontSize: 20 }]}>{p.name}</Text>
             {p.designation || p.department ? (

@@ -11,7 +11,7 @@ export const MARK: Record<AttendanceStatus, { label: string; letter: string; chi
   late: {
     label: ATTENDANCE_LABEL.late,
     letter: "L",
-    chip: "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_70%,black)] dark:text-warning",
+    chip: "bg-warning-soft text-warning-ink",
     solid: "bg-warning text-white",
     bar: "bg-warning",
   },

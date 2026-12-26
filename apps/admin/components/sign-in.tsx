@@ -17,8 +17,8 @@ import {
   UserRound,
 } from "lucide-react";
 import { formatPhone, normalizePhone, type MembershipChoice, type OtpSent, type SignInResult } from "@erp/contracts";
-import { Button, Checkbox, Field, Input, Tabs, TabsContent, TabsList, TabsTrigger, brandStyle, cn } from "@erp/ui";
-import { LogoMark, SchoolMark } from "@erp/ui/shell";
+import { Button, Checkbox, Field, Input, Logo, SeedDevice, Tabs, TabsContent, TabsList, TabsTrigger, brandStyle, cn } from "@erp/ui";
+import { SchoolMark } from "@erp/ui/shell";
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { SchoolHintContext, useSchoolHint } from "@/lib/school-hint";
@@ -82,8 +82,7 @@ export function SignIn() {
               </div>
             ) : (
               <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-                <LogoMark className="size-9" />
-                <span className="text-[15px] font-semibold tracking-tight">School ERP</span>
+                <Logo className="text-[17px]" />
               </div>
             )}
 
@@ -414,7 +413,7 @@ function SecondStep({
   return (
     <div>
       <BackLink onClick={onBack}>Back to sign in</BackLink>
-      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
+      <div className="mb-4 flex size-11 items-center justify-center rounded-2xl bg-primary-soft text-primary-soft-foreground">
         <Smartphone className="size-5" />
       </div>
       <h1 className="text-2xl font-semibold tracking-tight">Check your phone</h1>
@@ -498,7 +497,7 @@ function Choose({ step, onDone, onBack }: { step: Extract<Step, { kind: "choose"
               style={brandStyle(c.school.color)}
               className={cn(
                 "group flex w-full items-center gap-3 rounded-xl border bg-card p-3.5 text-left shadow-soft transition",
-                "hover:-translate-y-px hover:border-primary-ink/40 hover:shadow-lifted disabled:opacity-60",
+                "hover:-translate-y-px hover:border-primary-ink/40  disabled:opacity-60",
                 busy === c.membershipId && "border-primary-ink/50",
               )}
             >
@@ -546,27 +545,25 @@ const FEATURES = [
 
 function Showcase() {
   return (
-    <aside className="brand-gradient relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-      <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-white/10 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -left-20 size-[28rem] rounded-full bg-black/10 blur-3xl" />
-      <div className="relative flex items-center gap-3">
-        <div className="rounded-2xl bg-white/15 p-1.5 backdrop-blur">
-          <LogoMark className="size-9" />
-        </div>
-        <span className="text-lg font-semibold tracking-tight">School ERP</span>
+    <aside className="relative hidden overflow-hidden bg-[#14532d] text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+      {/* the brand's seed, cropped by the panel's edge, never behind the words */}
+      <SeedDevice className="-bottom-24 -right-16 h-[62%] opacity-95" />
+      <div className="relative">
+        <Logo tone="on-dark" className="text-[19px]" />
+        <div className="mt-1.5 text-sm text-white/70">Admin panel</div>
       </div>
 
-      <div className="relative max-w-lg">
-        <h2 className="text-[2.1rem] font-semibold leading-tight tracking-tight text-balance">Everything your school runs on, in one calm place.</h2>
+      <div className="relative max-w-md">
+        <h2 className="text-[2.4rem] font-semibold leading-[1.1] tracking-[-0.03em] text-balance">Everything your school runs on, in one calm place.</h2>
         <ul className="mt-10 space-y-6">
           {FEATURES.map((f) => (
             <li key={f.title} className="flex gap-4">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[#9dd32a]">
                 <f.icon className="size-[18px]" />
               </div>
               <div>
                 <div className="font-semibold">{f.title}</div>
-                <div className="mt-0.5 text-sm leading-relaxed opacity-85">{f.text}</div>
+                <div className="mt-0.5 text-sm leading-relaxed text-white/75">{f.text}</div>
               </div>
             </li>
           ))}

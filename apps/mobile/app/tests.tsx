@@ -8,7 +8,7 @@ import { type Key, useLocale, useT } from "../src/i18n";
 import { dayParts } from "../src/lib/format";
 import { TEST_RELEASE, countdown } from "../src/lib/marks";
 import { useFetch } from "../src/lib/use-fetch";
-import { font, useTheme } from "../src/theme";
+import { font, useTheme, W } from "../src/theme";
 
 type Group = "upcoming" | "marks" | "published";
 
@@ -119,14 +119,14 @@ function TestLine({ x, group, today, first }: { x: ClassTestView; group: Group; 
       ]}
     >
       <View style={[styles.tile, { borderColor: c.border, backgroundColor: c.card, borderRadius: radius.md }]}>
-        <Text style={{ color: c.foreground, fontSize: 17, fontWeight: "800", lineHeight: 20 }}>{tile.day}</Text>
-        <Text style={{ color: c.mutedForeground, fontSize: 10.5, fontWeight: "700", textTransform: "uppercase" }}>{tile.month}</Text>
+        <Text style={{ color: c.foreground, fontSize: 17, ...W[800], lineHeight: 20 }}>{tile.day}</Text>
+        <Text style={{ color: c.mutedForeground, fontSize: 10.5, ...W[700], textTransform: "uppercase" }}>{tile.month}</Text>
       </View>
       <View style={[styles.bar, { backgroundColor: subjectColor(x.subject.name) }]} />
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>
           {x.section.label}
-          <Text style={{ color: c.mutedForeground, fontWeight: "500" }}>{`  ${x.subject.name}`}</Text>
+          <Text style={{ color: c.mutedForeground, ...W[500] }}>{`  ${x.subject.name}`}</Text>
         </Text>
         <Text style={[font.small, { color: c.mutedForeground }]}>{[x.name, outOf].join(" · ")}</Text>
         {group === "marks" ? (
@@ -150,8 +150,8 @@ function TestLine({ x, group, today, first }: { x: ClassTestView; group: Group; 
         )}
       </View>
       {group === "marks" ? (
-        <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
-          <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("tests.enterMarks")}</Text>
+        <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
+          <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{t("tests.enterMarks")}</Text>
         </View>
       ) : onPress ? (
         <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />

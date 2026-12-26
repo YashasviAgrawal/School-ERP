@@ -26,24 +26,32 @@ export function upcomingFeatures(me: Me) {
   return FEATURES[homeKind(me)].filter((f) => me.modules.includes(f.module));
 }
 
-export type TabKey = "home" | "diary" | "results" | "classes" | "week" | "notices" | "requests" | "inbox" | "account";
+export type TabKey = "home" | "attendance" | "fees" | "diary" | "results" | "classes" | "week" | "notices" | "requests" | "inbox" | "account";
 
 /**
- * The bottom bar for each kind of person, as the design lays it out. Parents:
- * Home, Diary, Results, Requests, More. Students: the same app, read-only (no
- * requests). Teachers: Home, My classes, Timetable, Requests, More. Other
- * staff in the app: Home, Notices, Requests, Alerts, More. A tab whose module
- * the school's plan leaves out is hidden; Notices and Alerts not on the bar
- * are under More (and Alerts behind the bell on Home).
+ * The bottom bar for each kind of person. Parents: Home, Attendance, Fees,
+ * Results, More (the diary and requests are on Home and under More).
+ * Students: Home, Attendance, Diary, Results, More (they don't pay fees).
+ * Teachers: Home, My classes, Timetable, Requests, More. Other staff in the
+ * app: Home, Notices, Requests, Alerts, More. A tab whose module the school's
+ * plan leaves out is hidden; Notices and Alerts not on the bar are under More
+ * (and Alerts behind the bell on Home).
  */
 export const TABS: Record<HomeKind, TabKey[]> = {
-  parent: ["home", "diary", "results", "requests", "account"],
-  student: ["home", "diary", "results", "account"],
+  parent: ["home", "attendance", "fees", "results", "account"],
+  student: ["home", "attendance", "diary", "results", "account"],
   teacher: ["home", "classes", "week", "requests", "account"],
   staff: ["home", "notices", "requests", "inbox", "account"],
 };
 
-const TAB_MODULE: Partial<Record<TabKey, ModuleKey>> = { diary: "homework", results: "exams", week: "timetable", notices: "notices" };
+const TAB_MODULE: Partial<Record<TabKey, ModuleKey>> = {
+  attendance: "attendance",
+  fees: "fees",
+  diary: "homework",
+  results: "exams",
+  week: "timetable",
+  notices: "notices",
+};
 
 /** The tabs this person sees on the bar: their kind's, less those the school's plan or their role leaves out. */
 export function shownTabs(me: Me): Set<TabKey> {
@@ -74,10 +82,13 @@ export function moreLinks(me: Me): MoreLink[] {
   ];
   if (kind === "parent" || kind === "student") {
     links.push(
-      has("attendance") && { key: "attendance", icon: "calendar-outline", title: "feature.attendance", path: "/attendance", family: true },
+      !on.has("diary") && has("homework") && { key: "diary", icon: "book-outline", title: "tabs.diary", path: "/homework", family: true },
+      !on.has("attendance") &&
+        has("attendance") && { key: "attendance", icon: "calendar-outline", title: "feature.attendance", path: "/attendance", family: true },
       has("timetable") && { key: "timetable", icon: "time-outline", title: "tt.title", path: "/timetable", family: true },
       { key: "calendar", icon: "calendar-number-outline", title: "calendar.title", path: "/calendar", family: true },
-      has("fees") && { key: "fees", icon: "wallet-outline", title: "fees.title", path: "/fees", family: true },
+      !on.has("fees") && has("fees") && { key: "fees", icon: "wallet-outline", title: "fees.title", path: "/fees", family: true },
+      !on.has("requests") && seesRequests(me) && { key: "requests", icon: "chatbox-ellipses-outline", title: "tabs.requests", path: "/requests" },
     );
   } else {
     links.push(

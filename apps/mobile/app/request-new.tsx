@@ -21,7 +21,7 @@ import { useDraft } from "../src/lib/drafts";
 import { dayParts, firstName, indiaDate } from "../src/lib/format";
 import { KIND_HINT, KIND_ICON, KIND_KEY, clampDays, leaveStarts, leaveTo, newClientKey, parseDob } from "../src/lib/requests";
 import { useFetch } from "../src/lib/use-fetch";
-import { font, useTheme } from "../src/theme";
+import { font, useTheme, W } from "../src/theme";
 
 const CERTS: CertificateKind[] = ["bonafide", "transfer", "character"];
 const FIELDS: CorrectionField[] = ["name", "dateOfBirth", "gender", "bloodGroup", "address", "other"];
@@ -182,7 +182,7 @@ export default function NewRequestScreen() {
       onPress={onPress}
       style={[styles.chip, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.accent : c.card }]}
     >
-      <Text style={[font.small, { color: on ? c.brand : c.foreground, fontWeight: "600" }]}>{label}</Text>
+      <Text style={[font.small, { color: on ? c.brand : c.foreground, ...W[600] }]}>{label}</Text>
     </Pressable>
   );
 
@@ -236,11 +236,11 @@ export default function NewRequestScreen() {
                       { borderRadius: radius.xl, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.accent : c.card, borderWidth: on ? 2 : 1 },
                     ]}
                   >
-                    <View style={[styles.kindIcon, { borderRadius: radius.md, backgroundColor: on ? c.brand : c.muted }]}>
+                    <View style={[styles.kindIcon, { borderRadius: radius.md, backgroundColor: on ? c.brandFill : c.muted }]}>
                       <Ionicons name={KIND_ICON[k]} size={18} color={on ? c.brandForeground : c.foreground} />
                     </View>
                     <View style={{ flex: 1, gap: 1 }}>
-                      <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{t(KIND_KEY[k])}</Text>
+                      <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{t(KIND_KEY[k])}</Text>
                       <Text style={[font.small, { color: c.mutedForeground }]}>{t(KIND_HINT[k])}</Text>
                     </View>
                     <Ionicons name={on ? "radio-button-on" : "radio-button-off"} size={20} color={on ? c.brand : c.mutedForeground} />
@@ -274,10 +274,10 @@ export default function NewRequestScreen() {
                         aria-checked={on}
                         accessibilityLabel={rangeWords(t, locale, day, day)}
                         onPress={() => setFrom(day)}
-                        style={[styles.day, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card }]}
+                        style={[styles.day, { borderRadius: radius.lg, borderColor: on ? c.brandFill : c.border, backgroundColor: on ? c.brandFill : c.card }]}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: "600", color: on ? c.brandForeground : c.mutedForeground }}>{p.weekday}</Text>
-                        <Text style={{ fontSize: 18, fontWeight: "700", color: on ? c.brandForeground : c.foreground }}>{p.day}</Text>
+                        <Text style={{ fontSize: 11, ...W[600], color: on ? c.brandForeground : c.mutedForeground }}>{p.weekday}</Text>
+                        <Text style={{ fontSize: 18, ...W[700], color: on ? c.brandForeground : c.foreground }}>{p.day}</Text>
                         <Text
                           style={{
                             fontSize: 11,

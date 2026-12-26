@@ -155,9 +155,7 @@ function Month({ sectionId }: { sectionId: string }) {
                 <table className="w-full border-separate border-spacing-0 text-sm">
                   <thead>
                     <tr className="bg-muted/40">
-                      <th className="sticky left-0 z-10 border-b bg-muted px-4 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        Student
-                      </th>
+                      <th className="sticky left-0 z-10 border-b bg-muted px-4 py-2 text-left text-caption text-muted-foreground">Student</th>
                       {m.days.map((d) => {
                         const n = Number(d.date.slice(8));
                         const closed = d.state === "holiday" || d.state === "off";

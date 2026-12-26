@@ -9,72 +9,100 @@
    green = present/approved, red = absent/rejected, amber = pending/late.
    ------------------------------------------------------------------ */
 :root {
-  /* The panels' palette: white cards on a light grey ground, one bright lime
-     for what matters (with dark text on it), and a deeper green ("ink") for
-     green text, icons, borders and focus rings on white. --brand is the
-     school's own colour, used on its mark; the panels keep this palette. */
-  --brand: #b4e05b;
-  --brand-foreground: #1a2309;
+  /* School Growth Lab design system (tokens.css). The page is grey with white
+     cards and no borders or shadows. Deep green (--primary-ink, the system's
+     "brand") carries headings, links and the primary button; lime (--primary)
+     is the one accent: the main call to action, selected tabs, checked
+     controls, progress. Text on lime is always dark. Orange and red are for
+     dues, overdue fees and errors only. --brand is the school's own colour,
+     used on its mark. */
+  --brand: #9dd32a;
+  --brand-foreground: #142400;
 
-  --background: #f3f4ef;
-  --foreground: #16181d;
-  --card: #ffffff;
+  --background: #f6f6f6; /* page */
+  --foreground: #0a0a0a; /* ink */
+  --card: #ffffff; /* surface */
   --card-foreground: var(--foreground);
   --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  --muted: #eef0ea;
-  --muted-foreground: #646972;
-  --accent: #ebeee5;
-  --accent-foreground: #16181d;
-  --border: #e4e7df;
-  --input: #d8dcd2;
-  --ring: var(--primary-ink);
+  --muted: #f2f2f2; /* surface-muted: tiles inside a card, table header band */
+  --muted-foreground: #6b6b6b; /* ink-muted */
+  --accent: #f2f2f2;
+  --accent-foreground: #0a0a0a;
+  --border: #e3e3e3; /* line: dividers only */
+  --input: #858585; /* line-strong: borders of inputs, checkboxes, ghost buttons */
+  --ring: var(--foreground); /* focus follows ink */
 
-  --primary: #b4e05b;
-  --primary-foreground: #1a2309;
-  --primary-ink: #43710f;
+  --primary: #9dd32a; /* lime */
+  --primary-strong: #aedd45;
+  --primary-foreground: #142400; /* on-lime */
+  --primary-ink: #14532d; /* brand: deep green */
+  --primary-ink-strong: #0e3b20;
+  --primary-ink-foreground: #ffffff; /* on-brand */
+  --primary-soft: #d6f2a1; /* lime-soft: selected nav item, present days, success badges */
+  --primary-soft-foreground: #142400;
+  --primary-subtle: #f5fbe6; /* hover fill */
+  --green: #14532d; /* deep green grounds in both themes */
+  --green-strong: #0e3b20;
+  --on-green: #ffffff;
+  --logo-ink: #14532d; /* the lower half of the symbol and the wordmark */
 
-  --success: oklch(0.6 0.15 158);
-  --success-soft: oklch(0.96 0.04 160);
-  --danger: oklch(0.6 0.21 25);
-  --danger-soft: oklch(0.96 0.03 20);
-  --warning: oklch(0.72 0.16 65);
-  --warning-soft: oklch(0.97 0.05 85);
-  --info: oklch(0.6 0.16 245);
-  --info-soft: oklch(0.96 0.03 240);
+  --success: #14532d;
+  --success-soft: #d6f2a1;
+  --danger: #c2363e;
+  --danger-soft: #f9e0e1;
+  --danger-ink: #a12a31;
+  --warning: #f28a3e;
+  --warning-soft: #fde7d6;
+  --warning-ink: #8a4209;
+  /* the system has no blue: "info" is the neutral tile */
+  --info: #6b6b6b;
+  --info-soft: #f2f2f2;
 
   --sidebar: #ffffff;
-  --sidebar-foreground: #3a3f47;
+  --sidebar-foreground: #0a0a0a;
 
   --radius: 0.875rem;
-  --shadow-soft: 0 1px 2px rgb(22 26 16 / 0.04), 0 2px 10px rgb(22 26 16 / 0.04);
-  --shadow-lifted: 0 14px 34px -12px rgb(22 26 16 / 0.2), 0 4px 10px -6px rgb(22 26 16 / 0.1);
+  --shadow-soft: 0 0 #0000; /* cards carry no shadow */
+  --shadow-lifted: 0 24px 48px -24px rgb(17 17 17 / 0.28); /* menus, popovers, dialogs */
+  --shadow-cta: 0 6px 18px rgb(157 211 42 / 0.35);
 }
 
 .dark {
-  --background: #101211;
-  --foreground: #edefea;
-  --card: #191c1a;
+  --background: #0a0a0a;
+  --foreground: #f6f6f6;
+  --card: #141414;
   --card-foreground: var(--foreground);
-  --popover: #1d201e;
+  --popover: #1c1c1c;
   --popover-foreground: var(--foreground);
-  --muted: #222623;
-  --muted-foreground: #9ba19a;
-  --accent: #252a25;
-  --accent-foreground: #edefea;
-  --border: #2b2f2c;
-  --input: #363b37;
-  --primary-ink: #a9d96a;
+  --muted: #1c1c1c;
+  --muted-foreground: #a3a3a3;
+  --accent: #1c1c1c;
+  --accent-foreground: #f6f6f6;
+  --border: #262626;
+  --input: #6b6b6b;
+  --primary-ink: #9dd32a;
+  --primary-ink-strong: #b5e35a;
+  --primary-ink-foreground: #142400;
+  --primary-soft: #22300f;
+  --primary-soft-foreground: #d6f2a1;
+  --primary-subtle: #161d0b;
+  --logo-ink: #ffffff;
 
-  --success-soft: oklch(0.3 0.06 160);
-  --danger-soft: oklch(0.3 0.07 20);
-  --warning-soft: oklch(0.32 0.06 75);
-  --info-soft: oklch(0.3 0.06 245);
+  --success: #9dd32a;
+  --success-soft: #22300f;
+  --danger: #ff8a8f;
+  --danger-soft: #3a1416;
+  --danger-ink: #ff8a8f;
+  --warning-soft: #3a2412;
+  --warning-ink: #f7b17e;
+  --info: #a3a3a3;
+  --info-soft: #1c1c1c;
 
-  --sidebar: #151816;
-  --sidebar-foreground: #c9cec7;
-  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-lifted: 0 10px 30px -10px rgb(0 0 0 / 0.6);
+  --sidebar: #141414;
+  --sidebar-foreground: #f6f6f6;
+  --shadow-lifted: 0 24px 48px -24px rgb(0 0 0 / 0.7);
+  --shadow-cta: 0 6px 18px rgb(157 211 42 / 0.18);
 }
 
 @theme inline {
@@ -94,6 +122,18 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-ink: var(--primary-ink);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-ink-strong: var(--primary-ink-strong);
+  --color-primary-ink-foreground: var(--primary-ink-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-green: var(--green);
+  --color-green-strong: var(--green-strong);
+  --color-on-green: var(--on-green);
+  --color-logo-ink: var(--logo-ink);
+  --color-danger-ink: var(--danger-ink);
+  --color-warning-ink: var(--warning-ink);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
@@ -105,17 +145,58 @@
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
 
-  --font-sans: "Inter Variable", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: "Geist Variable", "Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
+  /* radius-xs 6, radius-sm 12 (tiles in a card), radius-input 14, radius-card 20 */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
 
   --shadow-soft: var(--shadow-soft);
   --shadow-lifted: var(--shadow-lifted);
+  --shadow-cta: var(--shadow-cta);
+
+  /* the system's type scale: text-display, text-h1 … text-caption, text-stat */
+  --text-display: 64px;
+  --text-display--line-height: 1.02;
+  --text-display--letter-spacing: -0.04em;
+  --text-display--font-weight: 600;
+  --text-h1: 48px;
+  --text-h1--line-height: 1.05;
+  --text-h1--letter-spacing: -0.035em;
+  --text-h1--font-weight: 600;
+  --text-h2: 36px;
+  --text-h2--line-height: 1.1;
+  --text-h2--letter-spacing: -0.03em;
+  --text-h2--font-weight: 600;
+  --text-h3: 24px;
+  --text-h3--line-height: 1.25;
+  --text-h3--letter-spacing: -0.02em;
+  --text-h3--font-weight: 600;
+  --text-title: 20px;
+  --text-title--line-height: 1.25;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 600;
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 1.55;
+  --text-body: 16px;
+  --text-body--line-height: 1.55;
+  --text-label: 14px;
+  --text-label--line-height: 1.3;
+  --text-label--font-weight: 550;
+  --text-small: 14px;
+  --text-small--line-height: 1.5;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.4;
+  --text-caption--font-weight: 500;
+  --text-stat: 28px;
+  --text-stat--line-height: 1.1;
+  --text-stat--letter-spacing: -0.03em;
+  --text-stat--font-weight: 600;
 
   --animate-fade-in: fade-in 0.18s ease-out;
   --animate-slide-up: slide-up 0.24s cubic-bezier(0.16, 1, 0.3, 1);
@@ -223,15 +304,23 @@
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
   }
   ::selection {
     background: color-mix(in oklch, var(--primary) 45%, transparent);
   }
+  /* keyboard focus: a 2px ink ring with a 3px offset on every control */
   :focus-visible {
-    outline: 2px solid color-mix(in oklch, var(--ring) 70%, transparent);
-    outline-offset: 2px;
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
   }
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
@@ -241,22 +330,20 @@
 }
 
 @layer components {
-  /* Soft brand-tinted canvas used on login screens and the landing page. */
+  /* The ground of sign-in pages: solid page grey (the system has no gradients). */
   .bg-canvas {
-    background:
-      radial-gradient(60rem 30rem at 10% -10%, color-mix(in oklch, var(--brand) 16%, transparent), transparent 60%),
-      radial-gradient(50rem 30rem at 110% 10%, color-mix(in oklch, var(--info) 12%, transparent), transparent 60%),
-      var(--background);
+    background: var(--background);
   }
   .bg-grid {
-    background-image:
-      linear-gradient(to right, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px);
-    background-size: 32px 32px;
+    background-image: none;
   }
   .brand-gradient {
-    background: linear-gradient(135deg, var(--brand) 0%, color-mix(in oklch, var(--brand) 86%, black) 100%);
+    background: var(--brand);
     color: var(--brand-foreground);
+  }
+  /* figures that line up: amounts, IDs, receipt numbers */
+  .figures {
+    font-variant-numeric: tabular-nums;
   }
   .scrollbar-none {
     scrollbar-width: none;

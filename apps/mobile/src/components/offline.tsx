@@ -7,7 +7,7 @@ import { useConnection } from "../lib/connection";
 import { dayTitle, timeLabel } from "../lib/format";
 import { outbox, owner, sendNow, useOutbox } from "../lib/offline";
 import { copyAge, type OutboxItem } from "../lib/offline-core";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Box, SectionLabel, TextButton } from "./kit";
 import { Button, Note } from "./ui";
 
@@ -103,7 +103,7 @@ export function OutboxCard() {
             >
               <Ionicons name={failed ? "alert-circle" : "time-outline"} size={20} color={failed ? c.danger : c.warning} />
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]} numberOfLines={1}>
+                <Text style={[font.body, { color: c.foreground, ...W[600] }]} numberOfLines={1}>
                   {t(`off.kind.${i.kind}`)} · {i.title}
                 </Text>
                 <Text style={[font.small, { color: failed ? c.danger : c.mutedForeground }]} numberOfLines={2}>

@@ -25,9 +25,9 @@ import { ConfirmDialog } from "../confirm";
 import { ErrorState, ListSkeleton } from "../page-state";
 
 export const KIND_TONE: Record<CertificateKind, string> = {
-  bonafide: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
-  transfer: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  character: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+  bonafide: "bg-primary-soft text-primary-soft-foreground",
+  transfer: "bg-warning-soft text-warning-ink",
+  character: "bg-muted text-foreground/80",
 };
 
 /** Open a certificate's PDF in a new tab (the tab opens first, so it isn't taken for a pop-up). */

@@ -7957,6 +7957,28 @@
                     }
                   },
                   "planId": { "type": "string", "format": "uuid" },
+                  "modules": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "people",
+                        "academics",
+                        "attendance",
+                        "timetable",
+                        "syllabus",
+                        "homework",
+                        "notices",
+                        "requests",
+                        "exams",
+                        "report_cards",
+                        "papers",
+                        "fees",
+                        "fee_recovery"
+                      ]
+                    }
+                  },
                   "status": { "default": "trial", "type": "string", "enum": ["trial", "active"] },
                   "brand": {
                     "type": "object",
@@ -8371,7 +8393,36 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": { "planId": { "type": "string", "format": "uuid" } },
+                "properties": {
+                  "planId": { "type": "string", "format": "uuid" },
+                  "modules": {
+                    "anyOf": [
+                      {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "people",
+                            "academics",
+                            "attendance",
+                            "timetable",
+                            "syllabus",
+                            "homework",
+                            "notices",
+                            "requests",
+                            "exams",
+                            "report_cards",
+                            "papers",
+                            "fees",
+                            "fee_recovery"
+                          ]
+                        }
+                      },
+                      { "type": "null" }
+                    ]
+                  }
+                },
                 "required": ["planId"]
               }
             }
@@ -13199,6 +13250,7 @@
                 "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
                 "required": ["id", "code", "name"]
               },
+              "customModules": { "type": "boolean" },
               "brand": {
                 "type": "object",
                 "properties": {
@@ -13268,6 +13320,7 @@
               "timezone",
               "status",
               "plan",
+              "customModules",
               "brand",
               "address",
               "contact",
@@ -13351,9 +13404,71 @@
               "today": { "type": "number" },
               "receiptsToday": { "type": "number" },
               "month": { "type": "number" },
-              "onlineMonth": { "type": "number" }
+              "onlineMonth": { "type": "number" },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": { "date": { "type": "string" }, "amount": { "type": "number" } },
+                  "required": ["date", "amount"]
+                }
+              },
+              "latest": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string" },
+                    "number": { "type": "string" },
+                    "amount": { "type": "number" },
+                    "mode": { "$ref": "#/components/schemas/PaymentMode" },
+                    "reference": { "type": ["string", "null"] },
+                    "paidOn": { "type": "string" },
+                    "source": { "type": "string", "enum": ["counter", "online"] },
+                    "status": { "$ref": "#/components/schemas/ReceiptStatus" },
+                    "student": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string" },
+                        "name": { "type": "string" },
+                        "admissionNo": { "type": "string" },
+                        "section": { "type": ["string", "null"] }
+                      },
+                      "required": ["id", "name", "admissionNo", "section"]
+                    },
+                    "collectedByName": { "type": "string" },
+                    "createdAt": { "type": "string" }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "amount",
+                    "mode",
+                    "reference",
+                    "paidOn",
+                    "source",
+                    "status",
+                    "student",
+                    "collectedByName",
+                    "createdAt"
+                  ]
+                }
+              }
             },
-            "required": ["today", "receiptsToday", "month", "onlineMonth"]
+            "required": ["today", "receiptsToday", "month", "onlineMonth", "days", "latest"]
+          },
+          "recovery": {
+            "type": ["object", "null"],
+            "properties": {
+              "month": { "type": "string" },
+              "monthDue": { "type": "number" },
+              "monthCollected": { "type": "number" },
+              "expected": { "type": "number" },
+              "collected": { "type": "number" },
+              "outstanding": { "type": "number" },
+              "defaulters": { "type": "number" }
+            },
+            "required": ["month", "monthDue", "monthCollected", "expected", "collected", "outstanding", "defaulters"]
           },
           "students": {
             "type": ["object", "null"],
@@ -13455,6 +13570,7 @@
           "session",
           "attendance",
           "fees",
+          "recovery",
           "students",
           "staff",
           "requests",
@@ -17220,6 +17336,7 @@
                 "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
                 "required": ["id", "code", "name"]
               },
+              "customModules": { "type": "boolean" },
               "brand": {
                 "type": "object",
                 "properties": {
@@ -17289,6 +17406,7 @@
               "timezone",
               "status",
               "plan",
+              "customModules",
               "brand",
               "address",
               "contact",
@@ -17449,6 +17567,7 @@
                   "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
                   "required": ["id", "code", "name"]
                 },
+                "customModules": { "type": "boolean" },
                 "brand": {
                   "type": "object",
                   "properties": {
@@ -17498,6 +17617,7 @@
                 "timezone",
                 "status",
                 "plan",
+                "customModules",
                 "brand",
                 "address",
                 "contact",
@@ -17551,6 +17671,7 @@
             "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
             "required": ["id", "code", "name"]
           },
+          "customModules": { "type": "boolean" },
           "brand": {
             "type": "object",
             "properties": {
@@ -17596,6 +17717,7 @@
           "timezone",
           "status",
           "plan",
+          "customModules",
           "brand",
           "address",
           "contact",
@@ -17620,6 +17742,7 @@
             "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } },
             "required": ["id", "code", "name"]
           },
+          "customModules": { "type": "boolean" },
           "brand": {
             "type": "object",
             "properties": {
@@ -17685,6 +17808,7 @@
           "timezone",
           "status",
           "plan",
+          "customModules",
           "brand",
           "address",
           "contact",

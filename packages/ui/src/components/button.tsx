@@ -5,27 +5,29 @@ import { Loader2 } from "lucide-react";
 import { cn } from "../lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-all duration-150 outline-none focus-visible:ring-4 focus-visible:ring-ring/20 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer select-none",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer select-none",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary font-semibold text-primary-foreground shadow-[0_1px_2px_rgb(0_0_0/0.06),inset_0_1px_0_rgb(255_255_255/0.25)] hover:brightness-[1.04]",
-        secondary: "bg-muted text-foreground hover:bg-accent",
-        outline: "border border-input bg-card text-foreground shadow-soft hover:bg-muted",
+        /** the primary button: deep green (lime in dark mode) */
+        default: "bg-primary-ink font-semibold text-primary-ink-foreground hover:bg-primary-ink-strong",
+        /** the one call to action a screen is for: lime with dark text */
+        accent: "bg-primary font-semibold text-primary-foreground hover:bg-primary-strong",
+        secondary: "bg-muted text-foreground hover:bg-border",
+        outline: "border border-input bg-card text-foreground hover:bg-muted",
         ghost: "text-foreground hover:bg-muted",
-        soft: "bg-primary/20 text-primary-ink hover:bg-primary/30",
-        destructive: "bg-danger text-white shadow-soft hover:brightness-110",
-        success: "bg-success text-white shadow-soft hover:brightness-110",
+        soft: "bg-primary-soft text-primary-soft-foreground hover:bg-primary/45",
+        destructive: "bg-danger text-white hover:brightness-110 dark:text-black",
+        success: "bg-primary-ink text-primary-ink-foreground hover:bg-primary-ink-strong",
         link: "text-primary-ink underline-offset-4 hover:underline px-0 h-auto",
       },
       size: {
-        sm: "h-8 px-3.5 text-[13px]",
-        md: "h-10 px-4",
-        lg: "h-11 px-5 text-[15px]",
-        xl: "h-13 px-6 text-base",
-        icon: "size-9",
-        "icon-sm": "size-8",
+        sm: "h-9 px-4 text-[13px]",
+        md: "h-11 px-5",
+        lg: "h-[52px] px-6 text-[15px]",
+        xl: "h-14 px-7 text-base",
+        icon: "size-10",
+        "icon-sm": "size-9",
       },
     },
     defaultVariants: { variant: "default", size: "md" },
@@ -44,6 +46,7 @@ export function Button({ className, variant, size, asChild, loading, children, d
   return (
     <Comp
       className={cn(buttonVariants({ variant, size }), className)}
+      data-variant={variant ?? "default"}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...props}

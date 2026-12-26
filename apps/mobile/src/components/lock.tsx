@@ -8,7 +8,7 @@ import { brand } from "../lib/brand";
 import { appLock, useAppLock } from "../lib/lock";
 import { PIN_LENGTH, type Biometric } from "../lib/lock-core";
 import { useSession } from "../lib/session";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Button, Note } from "./ui";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
@@ -120,14 +120,14 @@ export function PinPad({
             style={[
               styles.dot,
               { borderColor: i < digits.length ? c.brand : error && !digits ? c.danger : c.border },
-              i < digits.length ? { backgroundColor: c.brand } : null,
+              i < digits.length ? { backgroundColor: c.brandFill } : null,
             ]}
           />
         ))}
       </Animated.View>
       <View style={{ minHeight: 36, justifyContent: "center", alignSelf: "stretch" }}>
         {error ? (
-          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[font.small, { color: c.danger, textAlign: "center", fontWeight: "600" }]}>
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[font.small, { color: c.danger, textAlign: "center", ...W[600] }]}>
             {error}
           </Text>
         ) : null}
@@ -182,10 +182,10 @@ export function LockScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView contentContainerStyle={styles.lockPage} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: "center", gap: 10 }}>
-          <View style={[styles.mark, { backgroundColor: c.brand, borderRadius: radius["2xl"] }]}>
+          <View style={[styles.mark, { backgroundColor: c.brandFill, borderRadius: radius["2xl"] }]}>
             <Ionicons name="lock-closed" size={28} color={c.brandForeground} />
           </View>
-          <Text style={[font.small, { color: c.mutedForeground, fontWeight: "600" }]}>{brand.appName}</Text>
+          <Text style={[font.small, { color: c.mutedForeground, ...W[600] }]}>{brand.appName}</Text>
         </View>
         {forgot ? (
           <View style={{ gap: 14, alignSelf: "stretch" }}>
@@ -215,7 +215,7 @@ export function LockScreen() {
             onBio={() => void appLock.unlockWithBiometric()}
             footer={
               <Pressable accessibilityRole="button" onPress={() => setForgot(true)} hitSlop={8} style={{ paddingVertical: 10 }}>
-                <Text style={[font.body, { color: c.brand, fontWeight: "600", textAlign: "center" }]}>{t("lock.forgot")}</Text>
+                <Text style={[font.body, { color: c.brand, ...W[600], textAlign: "center" }]}>{t("lock.forgot")}</Text>
               </Pressable>
             }
           />
@@ -242,7 +242,7 @@ export function LockOffer() {
           </Text>
           <Text style={[font.body, { color: c.mutedForeground, textAlign: "center" }]}>{t("lock.offerBody")}</Text>
         </View>
-        <View style={[styles.points, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl }]}>
+        <View style={[styles.points, { backgroundColor: c.card, borderColor: "transparent", borderRadius: radius.xl }]}>
           {(
             [
               ["keypad-outline", t("lock.offerPin")],
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
   keys: { flexDirection: "row", flexWrap: "wrap", width: 3 * 72 + 2 * 24, columnGap: 24, rowGap: 12, justifyContent: "center" },
   key: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center" },
-  digit: { fontSize: 30, fontWeight: "500" },
+  digit: { fontSize: 30, ...W[500] },
   lockPage: { flexGrow: 1, padding: 24, paddingTop: 28, gap: 22, alignItems: "center", maxWidth: 480, width: "100%", alignSelf: "center" },
   mark: { width: 56, height: 56, alignItems: "center", justifyContent: "center" },
   offer: { flexGrow: 1, padding: 24, paddingTop: 48, gap: 22, maxWidth: 480, width: "100%", alignSelf: "center" },

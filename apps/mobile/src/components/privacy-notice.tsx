@@ -7,7 +7,7 @@ import { setLocale, useLocale, useT } from "../i18n";
 import { api, errorMessage } from "../lib/api";
 import { useSession } from "../lib/session";
 import { useFetch } from "../lib/use-fetch";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Loading } from "./kit";
 import { Button, Note } from "./ui";
 
@@ -19,7 +19,7 @@ export function NoticeText({ schoolName, contact }: { schoolName: string; contac
     <View style={{ gap: 16 }}>
       {privacyNotice(schoolName, contact, locale).map((s) => (
         <View key={s.heading} style={{ gap: 4 }}>
-          <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{s.heading}</Text>
+          <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{s.heading}</Text>
           <Text style={[font.body, { color: c.mutedForeground, lineHeight: 22 }]}>{s.body}</Text>
         </View>
       ))}
@@ -72,7 +72,7 @@ export function PrivacyGate() {
             style={({ pressed }) => [styles.lang, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
           >
             <Ionicons name="language" size={16} color={c.brand} />
-            <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{locale === "hi" ? "English" : "हिन्दी"}</Text>
+            <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{locale === "hi" ? "English" : "हिन्दी"}</Text>
           </Pressable>
         </View>
         <View style={{ gap: 6 }}>
@@ -88,7 +88,7 @@ export function PrivacyGate() {
         ) : !v ? (
           <Loading />
         ) : (
-          <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl }]}>
+          <View style={[styles.card, { backgroundColor: c.card, borderColor: "transparent", borderRadius: radius.xl }]}>
             <NoticeText schoolName={v.schoolName} contact={v.contact} />
           </View>
         )}

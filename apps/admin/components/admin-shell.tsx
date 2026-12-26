@@ -2,10 +2,11 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, Check, CloudOff, RotateCw } from "lucide-react";
-import type { MembershipOption, SignInResult } from "@erp/contracts";
-import { Button, Popover, PopoverContent, PopoverTrigger, Skeleton, toast } from "@erp/ui";
-import { AppShell, IdleSignOut, LogoMark, SchoolMark } from "@erp/ui/shell";
+import type { DashboardView, MembershipOption, SignInResult } from "@erp/contracts";
+import { Button, Logo, Popover, PopoverContent, PopoverTrigger, Skeleton, toast } from "@erp/ui";
+import { AppShell, IdleSignOut, SchoolMark } from "@erp/ui/shell";
 import { api, errorMessage } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 import { useRequireSession, useSession } from "@/lib/session";
 import { ADMIN_AREAS } from "@/lib/nav";
 import { recordSearch } from "@/lib/search";
@@ -24,6 +25,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const signedIn = s.state.status === "signed_in" ? s.state.me : null;
   // names, admission numbers and mobiles, from the lists this person's role opens
   const searchRecords = React.useMemo(() => (signedIn ? recordSearch(signedIn) : undefined), [signedIn]);
+  // the year, and what waits in each area (registers to mark, families overdue, requests open)
+  const { data: today } = useApi<DashboardView>(signedIn ? "/dashboard" : null);
+  const counts = React.useMemo(() => {
+    if (!today) return undefined;
+    const a = today.attendance;
+    return {
+      attendance: a && today.day.kind === "school" ? a.sections - a.marked : 0,
+      fees: today.recovery?.defaulters ?? 0,
+      notices: today.requests?.open ?? 0,
+    };
+  }, [today]);
 
   if (s.state.status === "offline") return <Offline />;
   if (s.state.status !== "signed_in") return <ShellSkeleton />;
@@ -36,17 +48,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <IdleSignOut app="admin" minutes={me.idleMinutes} onIdle={() => s.signOut({ why: "idle" })} />
       <AppShell
         brand={
-          <div className="flex items-center gap-3">
-            <SchoolMark name={me.school.name} logoUrl={me.school.logoUrl} color={me.school.color} />
-            <div className="min-w-0 leading-tight">
-              <div className="truncate text-sm font-semibold" title={me.school.name}>
-                {me.school.name}
+          <div className="space-y-4">
+            <Logo className="text-[17px]" />
+            <div className="flex items-center gap-3 rounded-2xl bg-muted p-2.5">
+              <SchoolMark name={me.school.name} logoUrl={me.school.logoUrl} color={me.school.color} className="size-9 rounded-[10px]" />
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-label font-semibold" title={me.school.name}>
+                  {me.school.name}
+                </div>
+                <div className="mt-0.5 truncate text-xs text-muted-foreground">{today ? `Session ${today.session.name}` : "Admin panel"}</div>
               </div>
-              <div className="truncate text-xs text-muted-foreground">Admin panel</div>
             </div>
           </div>
         }
         areas={ADMIN_AREAS}
+        counts={counts}
         grants={Object.keys(me.permissions)}
         modules={me.modules}
         user={{ name: me.user.name, email: me.user.email ?? me.user.phone, roleLabel: me.role.name }}
@@ -59,11 +75,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         }}
         searchPlaceholder={searchRecords ? "Search pages, names, admission no. or mobile…" : "Search pages…"}
         searchRecords={searchRecords}
-        footer={
-          <span className="flex items-center gap-1.5">
-            <LogoMark className="size-4" /> School ERP · {me.school.code}
-          </span>
-        }
+        footer={<span>School code {me.school.code}</span>}
       >
         {children}
       </AppShell>
@@ -112,7 +124,7 @@ function SchoolSwitcher() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-2">
-        <div className="px-2 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Your schools</div>
+        <div className="px-2 pb-2 pt-1 text-caption text-muted-foreground">Your schools</div>
         {!options ? (
           <div className="space-y-2 p-1">
             <Skeleton className="h-12" />
@@ -147,32 +159,28 @@ function SchoolSwitcher() {
 function ShellSkeleton() {
   return (
     <div className="min-h-dvh bg-background" aria-busy="true" aria-label="Loading">
-      <aside className="fixed inset-y-3 left-3 hidden w-[17.5rem] rounded-3xl border border-border/70 bg-sidebar p-5 shadow-soft lg:block">
-        <div className="flex items-center gap-3">
-          <Skeleton className="size-9 rounded-xl" />
-          <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-3.5 w-32" />
-            <Skeleton className="h-3 w-20" />
-          </div>
-        </div>
-        <div className="mt-7 space-y-2">
+      <aside className="fixed inset-y-0 left-0 hidden w-[248px] bg-sidebar p-5 lg:block">
+        <Skeleton className="h-6 w-36" />
+        <Skeleton className="mt-4 h-14 w-full rounded-2xl" />
+        <Skeleton className="mt-3 h-10 w-full rounded-full" />
+        <div className="mt-4 space-y-1.5">
           {Array.from({ length: 10 }, (_, i) => (
-            <div key={i} className="flex h-[52px] items-center gap-3 px-0.5">
-              <Skeleton className="size-9 rounded-xl" />
+            <div key={i} className="flex h-10 items-center gap-3 px-3.5">
+              <Skeleton className="size-[18px] rounded-md" />
               <Skeleton className="h-3.5" style={{ width: `${40 + ((i * 37) % 35)}%` }} />
             </div>
           ))}
         </div>
       </aside>
-      <div className="lg:pl-[19.25rem]">
-        <div className="flex h-16 items-center justify-between px-6 lg:px-8">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="size-8 rounded-full" />
+      <div className="lg:pl-[248px]">
+        <div className="flex h-14 items-center gap-2 px-5">
+          <Skeleton className="h-9 w-28 rounded-full" />
+          <Skeleton className="h-9 w-24 rounded-full" />
         </div>
-        <div className="space-y-4 p-8">
+        <div className="space-y-4 p-5">
           <Skeleton className="h-8 w-72" />
-          <Skeleton className="h-4 w-96 max-w-full" />
-          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-28 w-full rounded-[20px]" />
+          <Skeleton className="h-64 w-full rounded-[20px]" />
         </div>
       </div>
     </div>
@@ -183,7 +191,7 @@ function Offline() {
   return (
     <div className="flex min-h-dvh items-center justify-center p-6">
       <div className="max-w-sm text-center">
-        <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-2xl border bg-card text-muted-foreground shadow-soft">
+        <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-2xl bg-card text-muted-foreground">
           <CloudOff className="size-6" />
         </div>
         <h1 className="text-lg font-semibold">Can&apos;t reach the school&apos;s server</h1>

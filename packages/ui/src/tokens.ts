@@ -1,57 +1,74 @@
 /**
- * The design tokens of styles.css as plain hex values, for places that cannot
- * read CSS variables: the React Native app, e-mails and generated PDFs.
- * Worked out from the oklch values in styles.css; keep the two in step.
+ * The design tokens of styles.css (the School Growth Lab system) as plain
+ * hex values, for places that cannot read CSS variables: the React Native
+ * app, e-mails and generated PDFs. Keep the two in step.
  */
 export const colors = {
   light: {
-    brand: "#524ce3",
-    brandForeground: "#fcfcfc",
-    background: "#f9fafc",
-    foreground: "#12161f",
+    // deep green: buttons, headings and links; the lime beside it is the one main action
+    brand: "#14532d",
+    brandForeground: "#ffffff",
+    lime: "#9dd32a",
+    limeStrong: "#aedd45",
+    onLime: "#142400",
+    limeSoft: "#d6f2a1",
+    onLimeSoft: "#142400",
+    limeSubtle: "#f5fbe6",
+    background: "#f6f6f6",
+    foreground: "#0a0a0a",
     card: "#ffffff",
-    muted: "#f0f2f7",
-    mutedForeground: "#5e636f",
-    accent: "#edf0f8",
-    accentForeground: "#1c2130",
-    border: "#e0e3e8",
-    input: "#d7dbe2",
-    success: "#009a5c",
-    successSoft: "#dcfbe9",
-    danger: "#e23439",
-    dangerSoft: "#ffeae9",
-    warning: "#e78c08",
-    warningSoft: "#fff3d0",
-    info: "#0086d8",
-    infoSoft: "#e1f5ff",
+    muted: "#f2f2f2",
+    mutedForeground: "#6b6b6b",
+    accent: "#f2f2f2",
+    accentForeground: "#0a0a0a",
+    border: "#e3e3e3",
+    input: "#858585",
+    success: "#14532d",
+    successSoft: "#d6f2a1",
+    danger: "#c2363e",
+    dangerSoft: "#f9e0e1",
+    dangerInk: "#a12a31",
+    warning: "#f28a3e",
+    warningSoft: "#fde7d6",
+    warningInk: "#8a4209",
+    info: "#6b6b6b",
+    infoSoft: "#f2f2f2",
   },
   dark: {
-    brand: "#524ce3",
-    brandForeground: "#fcfcfc",
-    background: "#0b0d14",
-    foreground: "#edeef2",
-    card: "#141720",
-    muted: "#1e212a",
-    mutedForeground: "#989fab",
-    accent: "#222535",
-    accentForeground: "#edeef2",
-    border: "#2a2d38",
-    input: "#343843",
-    success: "#009a5c",
-    successSoft: "#0a3723",
-    danger: "#e23439",
-    dangerSoft: "#4b1d1f",
-    warning: "#e78c08",
-    warningSoft: "#442e09",
-    info: "#0086d8",
-    infoSoft: "#0f304a",
+    brand: "#9dd32a",
+    brandForeground: "#142400",
+    lime: "#9dd32a",
+    limeStrong: "#aedd45",
+    onLime: "#142400",
+    limeSoft: "#22300f",
+    onLimeSoft: "#d6f2a1",
+    limeSubtle: "#161d0b",
+    background: "#0a0a0a",
+    foreground: "#f6f6f6",
+    card: "#141414",
+    muted: "#1c1c1c",
+    mutedForeground: "#a3a3a3",
+    accent: "#1c1c1c",
+    accentForeground: "#f6f6f6",
+    border: "#262626",
+    input: "#6b6b6b",
+    success: "#9dd32a",
+    successSoft: "#22300f",
+    danger: "#ff8a8f",
+    dangerSoft: "#3a1416",
+    dangerInk: "#ffb3b6",
+    warning: "#f28a3e",
+    warningSoft: "#3a2412",
+    warningInk: "#f7b17e",
+    info: "#a3a3a3",
+    infoSoft: "#1c1c1c",
   },
 } as const;
 
 export type ColorScheme = keyof typeof colors;
 export type ColorToken = keyof (typeof colors)["light"];
 
-export const radius = { sm: 9, md: 11, lg: 13, xl: 17, "2xl": 21, full: 999 } as const;
+export const radius = { sm: 6, md: 12, lg: 14, xl: 20, "2xl": 20, full: 999 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, "2xl": 32 } as const;
 
 /** Status colours mean the same thing on every surface. */

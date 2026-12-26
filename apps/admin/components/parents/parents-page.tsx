@@ -62,7 +62,7 @@ const PAGE = 50;
 type Filter = "all" | ParentApp;
 
 const FILTERS: { key: Filter; label: string; icon: typeof Users; tone: string }[] = [
-  { key: "all", label: "All parents", icon: Users, tone: "bg-primary/10 text-primary-ink" },
+  { key: "all", label: "All parents", icon: Users, tone: "bg-primary-soft text-primary-soft-foreground" },
   { key: "using", label: "Use the app", icon: CircleCheck, tone: "bg-success-soft text-success" },
   { key: "never", label: "Not signed in yet", icon: Clock, tone: "bg-warning-soft text-warning" },
   { key: "closed", label: "Access closed", icon: UserRoundX, tone: "bg-muted text-muted-foreground" },
@@ -278,7 +278,7 @@ function LeaverCard({ onChanged }: { onChanged: () => void }) {
 
   return (
     <Card className="mt-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
         <History className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
@@ -415,7 +415,7 @@ function ParentPanel({ userId, onChanged }: { userId: string; onChanged: () => v
 
       <div className="space-y-6 px-6 py-5">
         <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Contact</h3>
+          <h3 className="text-caption text-muted-foreground">Contact</h3>
           <dl className="mt-2 divide-y text-sm">
             <div className="flex items-center justify-between gap-4 py-2.5">
               <dt className="text-muted-foreground">Mobile</dt>
@@ -440,7 +440,7 @@ function ParentPanel({ userId, onChanged }: { userId: string; onChanged: () => v
         </section>
 
         <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Children</h3>
+          <h3 className="text-caption text-muted-foreground">Children</h3>
           <ul className="mt-2 space-y-2">
             {data.children.map((c) => (
               <li key={c.studentId}>
@@ -470,7 +470,7 @@ function ParentPanel({ userId, onChanged }: { userId: string; onChanged: () => v
 
         {canEdit && (
           <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">If something changed</h3>
+            <h3 className="text-caption text-muted-foreground">If something changed</h3>
             {data.otherSchools ? (
               <Note>
                 {data.name} also uses another school with this number, so it can&apos;t be changed from here. To use a new number at this school, add it to the

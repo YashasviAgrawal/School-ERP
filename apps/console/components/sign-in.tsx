@@ -3,8 +3,7 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Building2, Eye, EyeOff, FileArchive, LifeBuoy, ShieldCheck, Smartphone } from "lucide-react";
 import type { PlatformSignInResult } from "@erp/contracts";
-import { Button, Field, Input } from "@erp/ui";
-import { LogoMark } from "@erp/ui/shell";
+import { Button, Field, Input, Logo, SeedDevice } from "@erp/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Note } from "./bits";
@@ -60,8 +59,7 @@ export function SignIn() {
         <div className="bg-grid pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(50%_45%_at_50%_40%,black,transparent)]" />
         <div className="relative w-full max-w-[400px] animate-fade-in">
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <LogoMark className="size-9" />
-            <span className="text-[15px] font-semibold tracking-tight">School ERP console</span>
+            <Logo className="text-[17px]" />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">Sign in to the console</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">For the platform team. Schools sign in at their own admin panel.</p>
@@ -151,31 +149,26 @@ const FEATURES = [
 
 function Showcase() {
   return (
-    <aside className="brand-gradient relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-      <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-white/10 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -left-20 size-[28rem] rounded-full bg-black/10 blur-3xl" />
-      <div className="relative flex items-center gap-3">
-        <div className="rounded-2xl bg-white/15 p-1.5 backdrop-blur">
-          <LogoMark className="size-9" />
-        </div>
-        <div className="leading-tight">
-          <div className="text-lg font-semibold tracking-tight">School ERP</div>
-          <div className="text-sm opacity-80">Platform console</div>
-        </div>
+    <aside className="relative hidden overflow-hidden bg-[#14532d] text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+      {/* the brand's seed, cropped by the panel's edge, never behind the words */}
+      <SeedDevice className="-bottom-24 -right-16 h-[62%] opacity-95" />
+      <div className="relative">
+        <Logo tone="on-dark" className="text-[19px]" />
+        <div className="mt-1.5 text-sm text-white/70">Platform console</div>
       </div>
-      <div className="relative max-w-lg">
-        <h2 className="text-[2.1rem] font-semibold leading-tight tracking-tight text-balance">
+      <div className="relative max-w-md">
+        <h2 className="text-[2.4rem] font-semibold leading-[1.1] tracking-[-0.03em] text-balance">
           Every school on the platform, set up and looked after from one place.
         </h2>
         <ul className="mt-10 space-y-6">
           {FEATURES.map((f) => (
             <li key={f.title} className="flex gap-4">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[#9dd32a]">
                 <f.icon className="size-[18px]" />
               </div>
               <div>
                 <div className="font-semibold">{f.title}</div>
-                <div className="mt-0.5 text-sm leading-relaxed opacity-85">{f.text}</div>
+                <div className="mt-0.5 text-sm leading-relaxed text-white/75">{f.text}</div>
               </div>
             </li>
           ))}

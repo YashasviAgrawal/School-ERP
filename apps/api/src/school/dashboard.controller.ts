@@ -6,6 +6,7 @@ import { AttendanceModule } from "../attendance/attendance.controller";
 import { CalendarModule } from "../calendar/calendar.controller";
 import { schoolCtx } from "../common/school-ctx";
 import { CoverModule } from "../cover/cover.controller";
+import { FeesModule } from "../fees/fees.controller";
 import { NoticesModule } from "../notices/notices.controller";
 import { RequestsModule } from "../requests/requests.controller";
 import { DashboardService } from "./dashboard.service";
@@ -23,7 +24,7 @@ export class DashboardController {
 }
 
 @Module({
-  imports: [AttendanceModule, RequestsModule, NoticesModule, CalendarModule, CoverModule],
+  imports: [AttendanceModule, RequestsModule, NoticesModule, CalendarModule, CoverModule, FeesModule],
   controllers: [DashboardController],
   providers: [DashboardService],
 })

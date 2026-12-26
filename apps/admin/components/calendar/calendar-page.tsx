@@ -77,22 +77,22 @@ export function CalendarPage() {
 
 /** The same colour and icon for each kind of day everywhere on the page. */
 const KIND: Record<CalendarKind, { label: string; plural: string; icon: LucideIcon; dot: string; chip: string }> = {
-  holiday: { label: "Holiday", plural: "Holidays", icon: CalendarHeart, dot: "bg-danger", chip: "bg-danger-soft text-danger" },
+  holiday: { label: "Holiday", plural: "Holidays", icon: CalendarHeart, dot: "bg-muted-foreground", chip: "bg-muted text-foreground" },
   ptm: {
     label: "Parent-teacher meeting",
     plural: "Meetings",
     icon: Users,
     dot: "bg-warning",
-    chip: "bg-warning-soft text-[color-mix(in_oklch,var(--warning)_62%,black)] dark:text-warning",
+    chip: "bg-warning-soft text-warning-ink",
   },
-  event: { label: "Event", plural: "Events", icon: Sparkles, dot: "bg-primary", chip: "bg-primary/10 text-primary-ink" },
-  exam: { label: "Exam", plural: "Exams", icon: FileBarChart2, dot: "bg-info", chip: "bg-info-soft text-info" },
+  event: { label: "Event", plural: "Events", icon: Sparkles, dot: "bg-primary", chip: "bg-primary-soft text-primary-soft-foreground" },
+  exam: { label: "Exam", plural: "Exams", icon: FileBarChart2, dot: "bg-primary-ink", chip: "bg-primary-ink text-primary-ink-foreground" },
   test: {
     label: "Class test",
     plural: "Class tests",
     icon: ClipboardPen,
-    dot: "bg-violet-500",
-    chip: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
+    dot: "bg-foreground/40",
+    chip: "border border-input text-foreground/80",
   },
 };
 const KINDS: CalendarKind[] = ["holiday", "ptm", "event", "exam", "test"];
@@ -563,7 +563,7 @@ function DayPanel({
     <Card className="p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{rel === shortDay(day) ? (day < today ? "Past" : "Coming") : rel}</p>
+          <p className="text-caption text-muted-foreground">{rel === shortDay(day) ? (day < today ? "Past" : "Coming") : rel}</p>
           <h3 className="text-base font-semibold">{longDay(day)}</h3>
           {holiday && (
             <p className="mt-0.5 text-sm text-danger">
@@ -939,7 +939,7 @@ function EntryDialog({
                   }}
                   className={cn(
                     "rounded-full border px-2.5 py-0.5 text-xs transition",
-                    title === n ? "border-primary-ink bg-primary/10 text-primary-ink" : "text-muted-foreground hover:text-foreground",
+                    title === n ? "border-primary-ink bg-primary-soft text-primary-soft-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {n}

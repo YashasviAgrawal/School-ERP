@@ -5,7 +5,7 @@ import { errorMessage } from "../lib/api";
 import { shortDay } from "../lib/format";
 import { type HomeworkDraft, dueOptions } from "../lib/lessons";
 import { type PickedFile, pickFiles } from "../lib/upload";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { FileRow } from "./file-row";
 import { TextButton } from "./kit";
 import { Field } from "./ui";
@@ -78,7 +78,7 @@ export function HomeworkFields({
       />
       {kind === "homework" ? (
         <View style={{ gap: 8 }}>
-          <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("lesson.due")}</Text>
+          <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("lesson.due")}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {value.dueOn && !options.includes(value.dueOn) ? <DueChip label={shortDay(value.dueOn, locale)} on disabled onPress={() => undefined} /> : null}
             {[...options, null].map((d) => (
@@ -94,7 +94,7 @@ export function HomeworkFields({
         </View>
       ) : null}
       <View style={{ gap: 8 }}>
-        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("lesson.files")}</Text>
+        <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("lesson.files")}</Text>
         {kept.length + added.length > 0 ? (
           <View style={[styles.files, { borderColor: c.border }]}>
             {kept.map((f, i) => (
@@ -139,10 +139,10 @@ function DueChip({ label, on, disabled, onPress }: { label: string; on: boolean;
       onPress={onPress}
       style={({ pressed }) => [
         styles.due,
-        { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card, opacity: pressed ? 0.8 : 1 },
+        { borderRadius: radius.lg, borderColor: on ? c.brandFill : c.border, backgroundColor: on ? c.brandFill : c.card, opacity: pressed ? 0.8 : 1 },
       ]}
     >
-      <Text style={{ color: on ? c.brandForeground : c.foreground, fontWeight: "600", fontSize: 13 }}>{label}</Text>
+      <Text style={{ color: on ? c.brandForeground : c.foreground, ...W[600], fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
 }

@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useT } from "../i18n";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 
 const KB = 1024;
 /** "240 KB", "1.4 MB" */
@@ -44,7 +44,7 @@ export function FileRow({
         <Ionicons name={image ? "image-outline" : pdf ? "document-text-outline" : "document-outline"} size={20} color={pdf ? c.danger : c.brand} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={1} style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+        <Text numberOfLines={1} style={[font.body, { color: c.foreground, ...W[600] }]}>
           {label}
         </Text>
         <Text style={[font.small, { color: c.mutedForeground }]}>{fileSize(size)}</Text>

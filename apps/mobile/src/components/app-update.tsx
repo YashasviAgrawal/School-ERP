@@ -7,7 +7,7 @@ import { APP_VERSION } from "../lib/app-info";
 import { showsBanner } from "../lib/app-update-core";
 import { appUpdate, useAppUpdate } from "../lib/app-update";
 import { brand } from "../lib/brand";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Button } from "./ui";
 
 /** Open the store page, or on the web reload the page (the newest app comes with it). */
@@ -41,7 +41,7 @@ export function UpdateRequired() {
         </Text>
         <Text style={[font.body, { color: c.mutedForeground, textAlign: "center" }]}>{t(web ? "update.bodyWeb" : "update.body", { app: brand.appName })}</Text>
         {config?.note ? (
-          <View style={[styles.note, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.lg }]}>
+          <View style={[styles.note, { backgroundColor: c.card, borderColor: "transparent", borderRadius: radius.xl }]}>
             <Text style={[font.small, { color: c.foreground }]}>{config.note}</Text>
           </View>
         ) : null}
@@ -81,7 +81,7 @@ export function UpdateBanner() {
       <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
         <Ionicons name="sparkles-outline" size={20} color={c.brand} style={{ marginTop: 1 }} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[font.small, { color: c.foreground, fontWeight: "700" }]}>{t("update.bannerTitle")}</Text>
+          <Text style={[font.small, { color: c.foreground, ...W[700] }]}>{t("update.bannerTitle")}</Text>
           <Text style={[font.small, { color: c.mutedForeground }]}>{state.config?.note || t(web ? "update.bannerBodyWeb" : "update.bannerBody")}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t("update.notNow")} hitSlop={12} onPress={() => void appUpdate.dismiss()}>

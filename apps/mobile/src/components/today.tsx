@@ -24,9 +24,9 @@ import { router } from "expo-router";
 import { type ComponentProps, type ReactNode, useEffect, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocale, useT } from "../i18n";
-import { STATUS_KEY, statusColor, statusSoft } from "../lib/attendance";
+import { STATUS_LETTER, statusColor, statusSoft } from "../lib/attendance";
 import { KIND_ICON, comingUp, kindSoft, kindTint, timeWords } from "../lib/calendar";
-import { feesLine } from "../lib/fees";
+import { feeCard } from "../lib/fees";
 import { addDays, clockLabel, indiaDate, indiaMinutes, shortDay, timeLabel } from "../lib/format";
 import { dueWords, postedToday, splitHomework } from "../lib/lessons";
 import { countdown, isFresh, splitExams, splitTests, testMark } from "../lib/marks";
@@ -36,10 +36,14 @@ import { useRegistersOnPhone, useWhenAnySent } from "../lib/offline";
 import { offlineToday } from "../lib/offline-core";
 import { KIND_KEY } from "../lib/requests";
 import { useFetch } from "../lib/use-fetch";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Box, Chip, SectionLabel, TextButton } from "./kit";
+import { Button } from "./ui";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
+
+/** "Present today", "Absent today", ... for the attendance card on a family's Home. */
+const TODAY_KEY = { present: "home.att.present", absent: "home.att.absent", late: "home.att.late", leave: "home.att.leave" } as const;
 
 /** One tappable row of a home card: an icon, two lines and something on the right. */
 function Row({
@@ -80,7 +84,7 @@ function Row({
         <Ionicons name={icon} size={18} color={tint} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{title}</Text>
         {typeof line === "string" ? <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text> : line}
       </View>
       {right}
@@ -183,8 +187,8 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
                   onPress={() => router.push(`/register/${s.section.id}`)}
                   right={
                     !s.marked && open && !phone ? (
-                      <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
-                        <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.mark")}</Text>
+                      <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
+                        <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{t("today.mark")}</Text>
                       </View>
                     ) : null
                   }
@@ -219,8 +223,8 @@ export function TeacherToday({ me, pull }: { me: Me; pull: number }) {
                   onPress={() => router.push({ pathname: "/roll", params: { sectionId: r.sectionId, periodNo: String(r.periodNo) } })}
                   right={
                     !r.taken ? (
-                      <View style={[styles.pill, { backgroundColor: now ? c.brand : c.muted, borderRadius: radius.lg }]}>
-                        <Text style={{ color: now ? c.brandForeground : c.foreground, fontWeight: "700", fontSize: 13 }}>{t("today.takeRoll")}</Text>
+                      <View style={[styles.pill, { backgroundColor: now ? c.brandFill : c.muted, borderRadius: radius.lg }]}>
+                        <Text style={{ color: now ? c.brandForeground : c.foreground, ...W[700], fontSize: 13 }}>{t("today.takeRoll")}</Text>
                       </View>
                     ) : null
                   }
@@ -367,8 +371,8 @@ function MarksCard({ d: sheets, tests }: { d: MySheets | null; tests: ClassTestL
             back ? (
               <Chip label={t("marks.homeSentBack", { n: back })} color={c.warning} icon="arrow-undo" />
             ) : waiting ? (
-              <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
-                <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t(d.toEnter.length ? "marks.enter" : "marks.check")}</Text>
+              <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
+                <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{t(d.toEnter.length ? "marks.enter" : "marks.check")}</Text>
               </View>
             ) : null
           }
@@ -426,12 +430,12 @@ function PeriodRow({
       ]}
     >
       <View style={{ width: 64 }}>
-        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{clockLabel(e.starts, locale)}</Text>
+        <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{clockLabel(e.starts, locale)}</Text>
         <Text style={[font.small, { color: c.mutedForeground, fontSize: 12 }]}>{clockLabel(e.ends, locale)}</Text>
       </View>
       <View style={[styles.bar, { backgroundColor: color }]} />
       <View style={{ flex: 1, gap: 1 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{title}</Text>
         {line ? <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text> : null}
         {cover ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
@@ -445,8 +449,8 @@ function PeriodRow({
       ) : now ? (
         <Chip label={t("today.now")} color={c.brand} solid />
       ) : due ? (
-        <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
-          <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t("today.log")}</Text>
+        <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
+          <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{t("today.log")}</Text>
         </View>
       ) : next ? (
         <Chip label={t("today.next")} color={c.mutedForeground} />
@@ -474,10 +478,10 @@ export function StaffToday({ me, pull }: { me: Me; pull: number }) {
       <Box>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
           <View style={[styles.big, { backgroundColor: c.successSoft, borderRadius: radius.xl }]}>
-            <Text style={{ color: c.success, fontSize: 22, fontWeight: "800" }}>{pct === null ? "–" : `${pct}%`}</Text>
+            <Text style={{ color: c.success, fontSize: 22, ...W[800] }}>{pct === null ? "–" : `${pct}%`}</Text>
           </View>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+            <Text style={[font.body, { color: c.foreground, ...W[600] }]}>
               {tot.marked ? t("today.schoolMarked", { marked: tot.marked, open: tot.open }) : t("today.schoolNone")}
             </Text>
             {tot.marked ? <Text style={[font.small, { color: c.mutedForeground }]}>{t("today.schoolAway", { n: tot.absent })}</Text> : null}
@@ -514,8 +518,8 @@ export function RequestsCard({ me, pull }: { me: Me; pull: number }) {
             overdue ? (
               <Chip label={t("today.requestsOverdue", { n: overdue })} color={c.danger} icon="alarm-outline" />
             ) : open ? (
-              <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
-                <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{open}</Text>
+              <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
+                <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{open}</Text>
               </View>
             ) : null
           }
@@ -528,7 +532,7 @@ export function RequestsCard({ me, pull }: { me: Me; pull: number }) {
 /* ------------------------------------------------------------- families */
 
 /** A child's day for a parent (or a student's own): today's mark and the period on now. */
-export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null; pull: number }) {
+export function FamilyToday({ me, child, pull, notices }: { me: Me; child: MyChild | null; pull: number; notices?: ReactNode }) {
   const t = useT();
   const locale = useLocale();
   const { c } = useTheme();
@@ -544,33 +548,50 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
   const ex = useFetch<MyExams>(ready && me.modules.includes("exams") ? "/my/exams" : null, query);
   const fe = useFetch<MyFees>(ready && me.modules.includes("fees") ? "/my/fees" : null, query);
   usePull(pull, att.refresh, tt.refresh, hw.refresh, ex.refresh, fe.refresh);
-  if (child?.left) return <PastRecords me={me} child={child} />;
-  if (!child || !ready || (!att.data && !tt.data && !hw.data && !ex.data && !fe.data)) return null;
+  if (child?.left)
+    return (
+      <>
+        <PastRecords me={me} child={child} />
+        {notices}
+      </>
+    );
+  if (!child || !ready || (!att.data && !tt.data && !hw.data && !ex.data && !fe.data)) return <>{notices}</>;
 
   const todayIso = indiaDate();
   const mark = att.data?.days.find((d) => d.date === todayIso);
   const go = (path: "/attendance" | "/timetable" | "/homework" | "/exams" | "/fees") =>
     router.push(parent ? { pathname: path, params: { studentId: child.id } } : path);
 
-  let attRow: ReactNode = null;
+  // attendance today: a letter tile, as on the month's calendar
+  let attCard: ReactNode = null;
   if (att.data && att.data.student.id === child.id) {
     const closed = mark && mark.state !== "open" && mark.state !== "future";
     const status = mark?.status ?? null;
     const pct = att.data.summary.percent === null ? null : Math.round(att.data.summary.percent);
     const pctLine = pct === null ? undefined : t("home.monthPercent", { n: pct });
-    const state = status ? t(STATUS_KEY[status]) : closed ? t("home.noSchool") : t("home.notMarkedYet");
-    attRow = (
-      <Row
-        first
-        icon="calendar"
-        tint={status ? statusColor(c, status) : c.brand}
-        soft={status ? statusSoft(c, status) : c.accent}
-        title={t("home.attToday")}
-        line={pctLine}
-        label={[t("home.attToday"), state, pctLine].filter(Boolean).join(". ")}
+    const title = status ? t(TODAY_KEY[status]) : closed ? t("home.noSchool") : t("home.notMarkedYet");
+    attCard = (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[t("home.attToday"), title, pctLine].filter(Boolean).join(". ")}
         onPress={() => go("/attendance")}
-        right={status ? <Chip label={state} color={statusColor(c, status)} /> : <Text style={[font.small, { color: c.mutedForeground }]}>{state}</Text>}
-      />
+        style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+      >
+        <Box style={styles.attCard}>
+          <View style={[styles.letter, { backgroundColor: status === "present" ? c.brandSoft : status ? statusSoft(c, status) : c.muted }]}>
+            {status ? (
+              <Text style={[styles.letterText, { color: status === "present" ? c.foreground : statusColor(c, status) }]}>{t(STATUS_LETTER[status])}</Text>
+            ) : (
+              <Ionicons name={closed ? "sunny-outline" : "time-outline"} size={20} color={c.mutedForeground} />
+            )}
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{title}</Text>
+            {pctLine ? <Text style={[font.small, { color: c.mutedForeground }]}>{pctLine}</Text> : null}
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
+        </Box>
+      </Pressable>
     );
   }
 
@@ -590,7 +611,7 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
     const count = sorted.length && !tt.data.closedToday ? t("home.periodsToday", { n: sorted.length }) : null;
     ttRow = (
       <Row
-        first={!attRow}
+        first
         icon="time"
         tint={c.info}
         soft={c.infoSoft}
@@ -603,31 +624,48 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
     );
   }
 
-  let hwRow: ReactNode = null;
+  // homework: what is still due, soonest first
+  let hwCard: ReactNode = null;
   if (hw.data && hw.data.student.id === child.id) {
     const { due } = splitHomework(hw.data.items, hw.data.today);
-    const soonest = due[0];
-    const when = soonest ? dueWords(soonest.dueOn, hw.data.today) : null;
-    const line = soonest
-      ? [soonest.subject?.name ?? t("hw.general"), when ? t(when.key, { date: when.date ? shortDay(when.date, locale) : "" }) : null]
-          .filter(Boolean)
-          .join(" · ")
-      : postedToday(hw.data.items, hw.data.today)
-        ? t("hw.homeNew", { n: postedToday(hw.data.items, hw.data.today) })
-        : t("hw.homeNone");
-    const count = due.length ? t("hw.homeToDo", { n: due.length }) : null;
-    hwRow = (
-      <Row
-        first={!attRow && !ttRow}
-        icon="book"
-        tint={c.warning}
-        soft={c.warningSoft}
-        title={t("hw.home")}
-        line={line}
-        label={[t("hw.home"), count, line].filter(Boolean).join(". ")}
-        onPress={() => go("/homework")}
-        right={count ? <Chip label={count} color={c.warning} /> : null}
-      />
+    const fresh = postedToday(hw.data.items, hw.data.today);
+    const today = hw.data.today;
+    hwCard = (
+      <Box style={{ paddingBottom: due.length ? 6 : 16 }}>
+        <View style={styles.cardTop}>
+          <Text accessibilityRole="header" style={[font.section, { color: c.foreground }]}>
+            {t("home.hw.title")}
+          </Text>
+          {hw.data.items.length ? <TextButton label={t("common.seeAll")} onPress={() => go("/homework")} /> : null}
+        </View>
+        {due.length === 0 ? (
+          <Text style={[font.small, { color: c.mutedForeground }]}>{fresh ? t("hw.homeNew", { n: fresh }) : t("hw.homeNone")}</Text>
+        ) : (
+          due.slice(0, 3).map((h, i) => {
+            const when = dueWords(h.dueOn, today);
+            const whenText = when ? t(when.key, { date: when.date ? shortDay(when.date, locale) : "" }) : null;
+            return (
+              <Pressable
+                key={h.id}
+                accessibilityRole="button"
+                accessibilityLabel={[h.subject?.name ?? t("hw.general"), h.title, whenText].filter(Boolean).join(". ")}
+                onPress={() => go("/homework")}
+                style={({ pressed }) => [
+                  styles.hwRow,
+                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+                  { opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <Text style={[font.body, { color: c.foreground, ...W[700], fontSize: 14.5 }]}>{h.subject?.name ?? t("hw.general")}</Text>
+                <Text numberOfLines={2} style={[font.small, { color: c.mutedForeground }]}>
+                  {[h.title.replace(/[.\s]+$/, ""), whenText].filter(Boolean).join(". ")}
+                </Text>
+              </Pressable>
+            );
+          })
+        )}
+        {due.length > 3 ? <Text style={[font.small, { color: c.mutedForeground, paddingBottom: 10 }]}>{t("hw.homeToDo", { n: due.length })}</Text> : null}
+      </Box>
     );
   }
 
@@ -672,7 +710,7 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
     if (line)
       examRow = (
         <Row
-          first={!attRow && !ttRow && !hwRow}
+          first={!ttRow}
           icon="ribbon"
           tint={c.success}
           soft={c.successSoft}
@@ -685,51 +723,75 @@ export function FamilyToday({ me, child, pull }: { me: Me; child: MyChild | null
       );
   }
 
-  let feesRow: ReactNode = null;
+  // fees: the amount owed now, with its state and the way to pay
+  let feeNode: ReactNode = null;
   if (fe.data && fe.data.student.id === child.id) {
-    const f = feesLine(fe.data);
-    const line =
-      f.kind === "overdue"
-        ? t("fees.homeOverdue", { amount: rupees(f.amount) })
-        : f.kind === "next"
-          ? t("fees.homeNext", { amount: rupees(f.amount), date: shortDay(f.date, locale) })
-          : f.kind === "paid"
-            ? t("fees.homePaid")
-            : null;
-    if (line)
-      feesRow = (
-        <Row
-          first={!attRow && !ttRow && !hwRow && !examRow}
-          icon="wallet"
-          tint={f.kind === "overdue" ? c.danger : c.brand}
-          soft={f.kind === "overdue" ? c.dangerSoft : c.accent}
-          title={t("fees.title")}
-          line={line}
-          label={[t("fees.title"), line].join(". ")}
-          onPress={() => go("/fees")}
-          right={
-            f.kind === "overdue" ? (
-              <Chip label={t("fees.overdue")} color={c.danger} />
-            ) : f.kind === "paid" ? (
-              <Ionicons name="checkmark-circle" size={20} color={c.success} />
-            ) : null
-          }
-        />
+    const f = feeCard(fe.data.dues);
+    if (f.kind === "due") {
+      const state = f.late ? t("fees.overdue") : f.partPaid ? t("home.fee.part") : t("home.fee.due");
+      const when = f.late
+        ? t("fees.lateBy", { n: f.daysLate })
+        : f.partPaid
+          ? t("home.fee.balanceBy", { date: shortDay(f.dueOn, locale) })
+          : t("fees.dueBy", { date: shortDay(f.dueOn, locale) });
+      const name = f.count > 1 ? t("home.fee.more", { name: f.name, n: f.count - 1 }) : t("home.fee.name", { name: f.name });
+      const pays = parent && fe.data.online.enabled && !fe.data.leftOn;
+      feeNode = (
+        <Box style={{ gap: 4 }}>
+          <View accessible accessibilityLabel={[name, state, rupees(f.amount), when].join(". ")} style={{ gap: 4 }}>
+            <View style={styles.cardTop}>
+              <Text style={[font.small, { color: c.foreground, ...W[600], flex: 1 }]}>{name}</Text>
+              <Chip label={state} color={f.late ? c.danger : f.partPaid ? c.warning : c.info} />
+            </View>
+            <Text style={[font.amount, { color: c.foreground }]}>{rupees(f.amount)}</Text>
+            <Text style={[font.small, { color: f.late ? c.danger : c.mutedForeground }]}>{when}</Text>
+          </View>
+          <View style={{ marginTop: 10 }}>
+            <Button label={pays ? t("home.fee.pay") : t("home.fee.see")} onPress={() => go("/fees")} />
+          </View>
+        </Box>
       );
+    } else if (f.kind === "paid") {
+      feeNode = (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={[t("fees.allPaid"), t("home.fee.paidBody", { paid: rupees(f.paid) })].join(". ")}
+          onPress={() => go("/fees")}
+          style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+        >
+          <Box style={styles.attCard}>
+            <View style={[styles.letter, { backgroundColor: c.brandSoft }]}>
+              <Ionicons name="checkmark" size={22} color={c.foreground} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{t("fees.allPaid")}</Text>
+              <Text style={[font.small, { color: c.mutedForeground }]}>{t("home.fee.paidBody", { paid: rupees(f.paid) })}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
+          </Box>
+        </Pressable>
+      );
+    }
   }
 
-  if (!attRow && !ttRow && !hwRow && !examRow && !feesRow) return null;
+  if (!attCard && !ttRow && !hwCard && !examRow && !feeNode) return <>{notices}</>;
+  // the reference order: today's mark, the fee, homework, the school's notices, then the rest of the day
   return (
-    <View style={{ gap: 10 }}>
-      <SectionLabel>{t("home.today")}</SectionLabel>
-      <Box padded={false}>
-        {attRow}
-        {ttRow}
-        {hwRow}
-        {examRow}
-        {feesRow}
-      </Box>
-    </View>
+    <>
+      {attCard}
+      {feeNode}
+      {hwCard}
+      {notices}
+      {ttRow || examRow ? (
+        <View style={{ gap: 10 }}>
+          <SectionLabel>{t("home.atSchool")}</SectionLabel>
+          <Box padded={false}>
+            {ttRow}
+            {examRow}
+          </Box>
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -831,6 +893,11 @@ export function ComingUp({ me, child, pull }: { me: Me; child: MyChild | null; p
 }
 
 const styles = StyleSheet.create({
+  attCard: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14 },
+  letter: { width: 46, height: 46, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  letterText: { fontSize: 17, ...W[700] },
+  cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 },
+  hwRow: { paddingVertical: 11, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 60 },
   rowIcon: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   pill: { paddingHorizontal: 12, paddingVertical: 6 },

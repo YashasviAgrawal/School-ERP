@@ -10,7 +10,7 @@ import { shortDay } from "../../src/lib/format";
 import { SHEET_STATUS } from "../../src/lib/marks";
 import { useSession } from "../../src/lib/session";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type Kind = "enter" | "check" | "upcoming" | "done";
 
@@ -58,13 +58,13 @@ export default function MarksScreen() {
           accessibilityRole="button"
           accessibilityLabel={`${t("tests.title")}. ${t("tests.homeSet")}`}
           onPress={() => router.push("/tests")}
-          style={({ pressed }) => [styles.tests, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
+          style={({ pressed }) => [styles.tests, { backgroundColor: c.card, borderColor: "transparent", opacity: pressed ? 0.85 : 1 }]}
         >
           <View style={[styles.testsIcon, { backgroundColor: c.accent }]}>
             <Ionicons name="create" size={18} color={c.brand} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[font.body, { color: c.foreground, fontWeight: "700" }]}>{t("tests.title")}</Text>
+            <Text style={[font.body, { color: c.foreground, ...W[700] }]}>{t("tests.title")}</Text>
             <Text style={[font.small, { color: c.mutedForeground }]}>{t("tests.homeSet")}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={c.mutedForeground} />
@@ -135,23 +135,23 @@ function SheetLine({ s, kind, first, onPress }: { s: SheetItem; kind: Kind; firs
     >
       <View style={[styles.bar, { backgroundColor: subjectColor(s.subject.name) }]} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>
           {s.section.label}
-          <Text style={{ color: c.mutedForeground, fontWeight: "500" }}>{`  ${s.subject.name}`}</Text>
+          <Text style={{ color: c.mutedForeground, ...W[500] }}>{`  ${s.subject.name}`}</Text>
         </Text>
         <Text style={[font.small, { color: c.mutedForeground }]}>{line}</Text>
         {back ? (
           <View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start", marginTop: 2 }}>
             <Ionicons name="arrow-undo" size={13} color={c.warning} style={{ marginTop: 2 }} />
-            <Text numberOfLines={2} style={[font.small, { color: c.warning, flex: 1, fontWeight: "600" }]}>
+            <Text numberOfLines={2} style={[font.small, { color: c.warning, flex: 1, ...W[600] }]}>
               {t("marks.sentBack", { note: s.returnNote ?? "" })}
             </Text>
           </View>
         ) : null}
       </View>
       {kind === "enter" || kind === "check" ? (
-        <View style={[styles.pill, { backgroundColor: c.brand, borderRadius: radius.lg }]}>
-          <Text style={{ color: c.brandForeground, fontWeight: "700", fontSize: 13 }}>{t(kind === "enter" ? "marks.enter" : "marks.check")}</Text>
+        <View style={[styles.pill, { backgroundColor: c.brandFill, borderRadius: radius.lg }]}>
+          <Text style={{ color: c.brandForeground, ...W[700], fontSize: 13 }}>{t(kind === "enter" ? "marks.enter" : "marks.check")}</Text>
         </View>
       ) : kind === "done" ? (
         <Chip

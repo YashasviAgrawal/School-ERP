@@ -1,7 +1,7 @@
 import { useRef, useState, type ComponentRef } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useT } from "../i18n";
-import { useTheme } from "../theme";
+import { useTheme, W } from "../theme";
 
 /**
  * Six boxes for the SMS code. One hidden text box takes the typing, so the
@@ -69,6 +69,6 @@ export function OtpInput({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 8, justifyContent: "space-between" },
   box: { flex: 1, aspectRatio: 0.86, maxWidth: 56, alignItems: "center", justifyContent: "center" },
-  digit: { fontSize: 24, fontWeight: "700" },
+  digit: { fontSize: 24, ...W[700] },
   hidden: { opacity: 0, color: "transparent", fontSize: 1 },
 });

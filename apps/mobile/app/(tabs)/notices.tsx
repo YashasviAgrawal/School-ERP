@@ -15,7 +15,7 @@ import { canWriteNotices, shownTabs } from "../../src/lib/home-features";
 import { useSession } from "../../src/lib/session";
 import { refreshUnread } from "../../src/lib/unread";
 import { usePaged } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type View_ = "mine" | "sent";
 
@@ -53,7 +53,7 @@ function NoticesFor({ me }: { me: Me }) {
                   accessibilityRole="button"
                   accessibilityLabel={t("write.title")}
                   onPress={() => router.push("/notice/new")}
-                  style={({ pressed }) => [styles.fab, { backgroundColor: c.brand, opacity: pressed ? 0.85 : 1 }]}
+                  style={({ pressed }) => [styles.fab, { backgroundColor: c.brandFill, opacity: pressed ? 0.85 : 1 }]}
                 >
                   <Ionicons name="add" size={24} color={c.brandForeground} />
                 </Pressable>
@@ -82,9 +82,9 @@ function NoticesFor({ me }: { me: Me }) {
                   accessibilityState={{ checked: on }}
                   aria-checked={on}
                   onPress={() => setUnreadOnly(u)}
-                  style={[styles.filter, { backgroundColor: on ? c.foreground : c.card, borderColor: on ? c.foreground : c.border }]}
+                  style={[styles.filter, { backgroundColor: on ? c.brandFill : c.card, borderColor: on ? c.brandFill : c.card }]}
                 >
-                  <Text style={[font.small, { fontWeight: "600", color: on ? c.background : c.foreground }]}>{u ? t("notices.unread") : t("notices.all")}</Text>
+                  <Text style={[font.small, { ...W[600], color: on ? c.brandForeground : c.foreground }]}>{u ? t("notices.unread") : t("notices.all")}</Text>
                 </Pressable>
               );
             })}
@@ -208,7 +208,7 @@ function SentRow({ n, first }: { n: NoticeListItem; first: boolean }) {
           ) : null}
           {n.sentAt ? <Text style={[font.small, { color: c.mutedForeground, marginLeft: "auto" }]}>{ago(n.sentAt)}</Text> : null}
         </View>
-        <Text numberOfLines={2} style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+        <Text numberOfLines={2} style={[font.body, { color: c.foreground, ...W[600] }]}>
           {n.title}
         </Text>
         <Text numberOfLines={1} style={[font.small, { color: c.mutedForeground }]}>
@@ -220,9 +220,7 @@ function SentRow({ n, first }: { n: NoticeListItem; first: boolean }) {
               <View style={[styles.fill, { width: `${read}%`, backgroundColor: read >= 80 ? c.success : c.brand }]} />
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>
-                {t("notices.readOf", { read: n.counts.read, total: n.counts.total })}
-              </Text>
+              <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("notices.readOf", { read: n.counts.read, total: n.counts.total })}</Text>
               {n.needsAck ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <Dot color={c.success} />

@@ -1,6 +1,8 @@
 import * as React from "react";
 import { type ErrorBoundaryProps, Stack, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, useFonts } from "@expo-google-fonts/geist";
+import { GeistMono_400Regular } from "@expo-google-fonts/geist-mono";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { UpdateRequired } from "../src/components/app-update";
@@ -29,6 +31,8 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 export default function RootLayout() {
   const { c, scheme } = useTheme();
+  // the design system's typeface; if it can't load, the phone's own font stands in
+  const [fontsReady, fontsFailed] = useFonts({ Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, GeistMono_400Regular });
   useSessionStart();
   // saves made with no signal go to the school when the phone is back online
   useOfflineSync();
@@ -59,15 +63,16 @@ export default function RootLayout() {
   // the lock stands in front of everything: until the saved PIN is read, while it's asked for, and while a
   // sign-out from the lock takes the person back to the start (nothing underneath may show)
   const outside = pathname === "/" || pathname.startsWith("/sign-in");
-  const cover = !lock.ready
-    ? "splash"
-    : lock.locked && lock.rec && status !== "signed_out"
-      ? status === "loading"
-        ? "splash"
-        : "lock"
-      : lock.ended && status === "signed_out" && !outside
-        ? "splash"
-        : null;
+  const cover =
+    !lock.ready || (!fontsReady && !fontsFailed)
+      ? "splash"
+      : lock.locked && lock.rec && status !== "signed_out"
+        ? status === "loading"
+          ? "splash"
+          : "lock"
+        : lock.ended && status === "signed_out" && !outside
+          ? "splash"
+          : null;
 
   return (
     <SafeAreaProvider>

@@ -13,7 +13,7 @@ import { useChildren } from "../src/lib/children";
 import { firstName } from "../src/lib/format";
 import { linkBody, linkProblem, schoolLine, searchable, type LinkForm } from "../src/lib/link-child";
 import { useSession } from "../src/lib/session";
-import { font, useTheme } from "../src/theme";
+import { font, useTheme, W } from "../src/theme";
 
 type Step = { kind: "form" } | { kind: "code"; started: LinkStarted } | { kind: "done"; linked: LinkedChild };
 
@@ -127,7 +127,7 @@ function Details({ form, setForm, fixed, onStarted }: { form: LinkForm; setForm:
       />
 
       <View style={{ gap: 8 }}>
-        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("link.relation")}</Text>
+        <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("link.relation")}</Text>
         <View style={styles.wrap} accessibilityRole="radiogroup">
           {GuardianRelation.options.map((r) => {
             const on = form.relation === r;
@@ -140,7 +140,7 @@ function Details({ form, setForm, fixed, onStarted }: { form: LinkForm; setForm:
                 onPress={() => set({ relation: r })}
                 style={[styles.chip, { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.accent : c.card }]}
               >
-                <Text style={[font.small, { color: on ? c.brand : c.foreground, fontWeight: "600" }]}>{t(`relation.${r}`)}</Text>
+                <Text style={[font.small, { color: on ? c.brand : c.foreground, ...W[600] }]}>{t(`relation.${r}`)}</Text>
               </Pressable>
             );
           })}
@@ -197,13 +197,13 @@ function SchoolPicker({
   if (value)
     return (
       <View style={{ gap: 6 }}>
-        <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("link.school")}</Text>
+        <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("link.school")}</Text>
         <View style={[styles.picked, { borderRadius: radius.lg, borderColor: c.brand, backgroundColor: c.accent }]}>
           <Ionicons name="school" size={18} color={c.brand} />
-          <Text style={[font.body, { color: c.foreground, fontWeight: "600", flex: 1 }]}>{schoolLine(value)}</Text>
+          <Text style={[font.body, { color: c.foreground, ...W[600], flex: 1 }]}>{schoolLine(value)}</Text>
           {fixed ? null : (
             <Pressable accessibilityRole="button" accessibilityLabel={t("link.change")} hitSlop={8} onPress={() => onChange(null)}>
-              <Text style={[font.small, { color: c.brand, fontWeight: "700" }]}>{t("link.change")}</Text>
+              <Text style={[font.small, { color: c.brand, ...W[700] }]}>{t("link.change")}</Text>
             </Pressable>
           )}
         </View>
@@ -230,7 +230,7 @@ function SchoolPicker({
             >
               <Ionicons name="school-outline" size={18} color={c.mutedForeground} />
               <View style={{ flex: 1 }}>
-                <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{s.name}</Text>
+                <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{s.name}</Text>
                 {s.city ? <Text style={[font.small, { color: c.mutedForeground }]}>{s.city}</Text> : null}
               </View>
               <Ionicons name="chevron-forward" size={16} color={c.mutedForeground} />

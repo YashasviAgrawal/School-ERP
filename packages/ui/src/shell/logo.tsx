@@ -1,34 +1,19 @@
 "use client";
 import * as React from "react";
 import { cn, schoolColorStyle } from "../lib/utils";
+import { Logo, SeedSymbol } from "../components/brand";
 
-/** The product mark: an open book under a rising sun, on the lime of the panels. */
+/** The product mark: the Seed S of School Growth Lab. */
 export function LogoMark({ className }: { className?: string }) {
-  const id = React.useId();
-  return (
-    <svg viewBox="0 0 64 64" className={cn("size-8 shrink-0", className)} aria-hidden>
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#c8ea72" />
-          <stop offset="1" stopColor="#9bcf3f" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill={`url(#${id})`} />
-      <path d="M14 42c6-3 12-3 18 1 6-4 12-4 18-1V24c-6-3-12-3-18 1-6-4-12-4-18-1z" fill="#1a2309" />
-      <path d="M32 25v18" stroke="#b4e05b" strokeWidth="2.5" strokeLinecap="round" />
-      <circle cx="32" cy="14" r="4" fill="#1a2309" />
-    </svg>
-  );
+  return <SeedSymbol className={cn("size-8", className)} />;
 }
 
-export function Wordmark({ title, subtitle, className }: { title: string; subtitle?: string; className?: string }) {
+/** The product lockup with what this surface is under it ("Platform console"). */
+export function Wordmark({ subtitle, className }: { title?: string; subtitle?: string; className?: string }) {
   return (
-    <div className={cn("flex items-center gap-2.5", className)}>
-      <LogoMark />
-      <div className="min-w-0 leading-tight">
-        <div className="truncate text-[15px] font-semibold tracking-tight">{title}</div>
-        {subtitle && <div className="truncate text-[11px] text-muted-foreground">{subtitle}</div>}
-      </div>
+    <div className={cn("min-w-0 leading-tight", className)}>
+      <Logo className="text-[19px]" />
+      {subtitle && <div className="mt-1.5 truncate text-xs text-muted-foreground">{subtitle}</div>}
     </div>
   );
 }
@@ -49,7 +34,7 @@ export function SchoolMark({ name, logoUrl, color, className }: { name: string; 
     .join("")
     .toUpperCase();
   return (
-    <div style={schoolColorStyle(color)} className={cn("brand-gradient flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold shadow-sm", className)}>
+    <div style={schoolColorStyle(color)} className={cn("brand-gradient flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold", className)}>
       {letters || "S"}
     </div>
   );

@@ -3,7 +3,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CloudOff, RotateCw } from "lucide-react";
 import { Button, Skeleton } from "@erp/ui";
-import { AppShell, IdleSignOut, LogoMark, Wordmark } from "@erp/ui/shell";
+import { AppShell, IdleSignOut, Wordmark } from "@erp/ui/shell";
 import { CONSOLE_NAV } from "@/lib/nav";
 import { useRequireSession } from "@/lib/session";
 import { ROLE_LABEL } from "./bits";
@@ -36,11 +36,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
           router.replace("/sign-in");
         }}
         searchPlaceholder="Search pages…"
-        footer={
-          <span className="flex items-center gap-1.5">
-            <LogoMark className="size-4" /> School ERP · platform console
-          </span>
-        }
+        footer={<span>School ERP · platform console</span>}
       >
         {children}
       </AppShell>

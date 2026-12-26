@@ -287,7 +287,7 @@ function Plan({ classId }: { classId: string }) {
         {rows.length === 0 && heads.length > 0 ? (
           <Card className="p-6 sm:p-8">
             <div className="mx-auto max-w-xl text-center">
-              <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
+              <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-2xl bg-primary-soft text-primary-soft-foreground">
                 <CalendarRange className="size-5" />
               </span>
               <h2 className="text-lg font-semibold">How does {data.class.name} pay?</h2>
@@ -317,16 +317,16 @@ function Plan({ classId }: { classId: string }) {
               <table className="w-full min-w-[40rem] border-collapse text-sm">
                 <thead className="bg-[color-mix(in_oklch,var(--muted)_45%,var(--card))]">
                   <tr className="border-b">
-                    <th className="sticky left-0 z-10 bg-[color-mix(in_oklch,var(--muted)_45%,var(--card))] px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    <th className="sticky left-0 z-10 bg-[color-mix(in_oklch,var(--muted)_45%,var(--card))] px-4 py-2.5 text-left text-caption text-muted-foreground">
                       Instalment
                     </th>
-                    <th className="px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Due on</th>
+                    <th className="px-3 py-2.5 text-left text-caption text-muted-foreground">Due on</th>
                     {heads.map((h) => (
                       <th key={h.id} className="min-w-32 px-3 py-2 text-right align-bottom">
                         <HeadHeader head={h} onFill={editable && rows.length > 1 ? () => fillDown(h.id) : undefined} />
                       </th>
                     ))}
-                    <th className="px-4 py-2.5 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">Total</th>
+                    <th className="px-4 py-2.5 text-right text-caption text-muted-foreground">Total</th>
                     {editable && <th className="w-10" />}
                   </tr>
                 </thead>
@@ -486,7 +486,7 @@ function HeadHeader({ head, onFill }: { head: FeeHeadView; onFill?: () => void }
   return (
     <div className="flex items-end justify-end gap-1">
       <div className="min-w-0 text-right">
-        <div className="truncate text-xs font-semibold uppercase tracking-wide text-foreground/80">{head.name}</div>
+        <div className="truncate text-caption text-foreground/80">{head.name}</div>
         <div className="truncate text-[11px] font-normal normal-case text-muted-foreground">
           {head.archived ? "Archived" : head.applies === "all" ? "Everyone" : FEE_HEAD_APPLIES_LABEL[head.applies]}
         </div>

@@ -20,7 +20,7 @@ import { useSession } from "../../src/lib/session";
 import { tour } from "../../src/lib/tour";
 import { clearUnread, useUnread } from "../../src/lib/unread";
 import { useFetch } from "../../src/lib/use-fetch";
-import { font, useTheme } from "../../src/theme";
+import { font, useTheme, W } from "../../src/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -93,7 +93,7 @@ function AccountFor({ me }: { me: Me }) {
           onPress={() => router.push("/profile")}
           style={({ pressed }) => [styles.profile, pressed && { opacity: 0.7 }]}
         >
-          <Avatar name={me.user.name} color={me.role.color} size={56} src={profile.data?.photoUrl} />
+          <Avatar name={me.user.name} color={c.brandSoft} size={56} src={profile.data?.photoUrl} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={[font.heading, { color: c.foreground, fontSize: 19 }]}>{me.user.name}</Text>
             {contact.map((line) => (
@@ -106,7 +106,7 @@ function AccountFor({ me }: { me: Me }) {
         </Pressable>
         <View style={[styles.where, { borderTopColor: c.border }]}>
           <Ionicons name="school-outline" size={16} color={c.mutedForeground} />
-          <Text numberOfLines={1} style={[font.small, { color: c.foreground, fontWeight: "600", flexShrink: 1 }]}>
+          <Text numberOfLines={1} style={[font.small, { color: c.foreground, ...W[600], flexShrink: 1 }]}>
             {me.school.name}
           </Text>
           <RolePill name={me.role.name} color={me.role.color} />
@@ -229,7 +229,7 @@ function Row({
         <Ionicons name={icon} size={18} color={c.brand} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{title}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{title}</Text>
         {hint ? <Text style={[font.small, { color: c.mutedForeground }]}>{hint}</Text> : null}
       </View>
       {count > 0 ? (
@@ -248,5 +248,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, minHeight: 60 },
   rowIcon: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
-  countText: { color: "#fff", fontSize: 12, fontWeight: "700" },
+  countText: { color: "#fff", fontSize: 12, ...W[700] },
 });

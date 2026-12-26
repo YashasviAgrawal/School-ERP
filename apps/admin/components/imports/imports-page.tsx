@@ -202,7 +202,7 @@ function Imports() {
               >
                 {uploading ? (
                   <>
-                    <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
+                    <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary-soft-foreground">
                       <FileSpreadsheet className="size-6 animate-pulse" />
                     </div>
                     <p className="font-medium">Checking {uploading.name}…</p>

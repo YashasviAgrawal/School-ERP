@@ -170,7 +170,7 @@ function Diary() {
         <div className={cn("space-y-6 transition-opacity", loading && "opacity-60")}>
           {days.map(([day, list]) => (
             <section key={day} aria-label={relativeDay(day, today)}>
-              <h2 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <h2 className="mb-2 text-caption text-muted-foreground">
                 Posted {relativeDay(day, today).replace(/^(Today|Yesterday)$/, (m) => m.toLowerCase())} · {list.length}
               </h2>
               <Card className="divide-y overflow-hidden">
@@ -205,7 +205,7 @@ function SettingsStrip({ settings, onChanged }: { settings: DiarySettings; onCha
   return (
     <div className="mb-5 flex flex-col gap-3 rounded-xl border bg-card px-4 py-3 shadow-soft sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink">
+        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-soft-foreground">
           <BellRing className="size-4" />
         </span>
         <div className="text-sm">

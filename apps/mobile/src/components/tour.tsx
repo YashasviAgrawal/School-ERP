@@ -7,7 +7,7 @@ import { homeKind, type HomeKind } from "../lib/home-features";
 import { useSession } from "../lib/session";
 import { tour } from "../lib/tour";
 import { TOUR, helpFor, type HelpTopic } from "../lib/tour-core";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Button } from "./ui";
 
 /**
@@ -29,12 +29,12 @@ export function Tour({ kind }: { kind: HomeKind }) {
       <View style={styles.top}>
         <View style={styles.dots} accessibilityLabel={t("tour.stepOf", { n: at + 1, total: steps.length })}>
           {steps.map((s, i) => (
-            <View key={s.title} style={[styles.dot, { backgroundColor: i === at ? c.brand : c.border, width: i === at ? 22 : 8 }]} />
+            <View key={s.title} style={[styles.dot, { backgroundColor: i === at ? c.brandFill : c.border, width: i === at ? 22 : 8 }]} />
           ))}
         </View>
         {last ? null : (
           <Pressable accessibilityRole="button" onPress={finish} hitSlop={10} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-            <Text style={[font.body, { color: c.mutedForeground, fontWeight: "600" }]}>{t("tour.skip")}</Text>
+            <Text style={[font.body, { color: c.mutedForeground, ...W[600] }]}>{t("tour.skip")}</Text>
           </Pressable>
         )}
       </View>
@@ -50,7 +50,7 @@ export function Tour({ kind }: { kind: HomeKind }) {
           </Text>
           <Text style={[font.body, { color: c.mutedForeground, textAlign: "center" }]}>{t(step.body)}</Text>
         </View>
-        <View style={[styles.points, { backgroundColor: c.card, borderColor: c.border, borderRadius: radius.xl }]}>
+        <View style={[styles.points, { backgroundColor: c.card, borderColor: "transparent", borderRadius: radius.xl }]}>
           {step.points.map((p) => (
             <View key={p.text} style={styles.point}>
               <View style={[styles.pointIcon, { backgroundColor: c.accent, borderRadius: radius.lg }]}>
@@ -96,9 +96,9 @@ export function HelpButton({ topic }: { topic: HelpTopic }) {
         accessibilityLabel={t("help.open")}
         onPress={() => setOpen(true)}
         hitSlop={6}
-        style={({ pressed }) => [styles.help, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+        style={({ pressed }) => [styles.help, { backgroundColor: c.card, opacity: pressed ? 0.7 : 1 }]}
       >
-        <Ionicons name="help" size={21} color={c.foreground} />
+        <Ionicons name="help" size={20} color={c.foreground} />
       </Pressable>
       <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
         <Pressable accessibilityLabel={t("common.close")} style={styles.scrim} onPress={() => setOpen(false)} />
@@ -129,8 +129,8 @@ function HelpSheet({ steps, onClose }: { steps: string[]; onClose: () => void })
       <View style={{ gap: 14 }}>
         {steps.map((s, i) => (
           <View key={s} style={styles.point}>
-            <View style={[styles.num, { backgroundColor: c.brand }]}>
-              <Text style={{ color: c.brandForeground, fontWeight: "800", fontSize: 13 }}>{i + 1}</Text>
+            <View style={[styles.num, { backgroundColor: c.brandFill }]}>
+              <Text style={{ color: c.brandForeground, ...W[800], fontSize: 13 }}>{i + 1}</Text>
             </View>
             <Text style={[font.body, { color: c.foreground, flex: 1 }]}>{s}</Text>
           </View>
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   point: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   pointIcon: { width: 34, height: 34, alignItems: "center", justifyContent: "center" },
   num: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", marginTop: 1 },
-  help: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  help: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)" },
   sheet: { padding: 20, paddingTop: 10, gap: 18, maxWidth: 560, width: "100%", alignSelf: "center" },
   grabber: { width: 40, height: 5, borderRadius: 3, alignSelf: "center", marginBottom: 2 },

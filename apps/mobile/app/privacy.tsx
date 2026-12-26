@@ -13,7 +13,7 @@ import { firstName, indiaDate, shortDay } from "../src/lib/format";
 import { openFetched } from "../src/lib/open-file";
 import { useSession } from "../src/lib/session";
 import { useFetch } from "../src/lib/use-fetch";
-import { font, useTheme } from "../src/theme";
+import { font, useTheme, W } from "../src/theme";
 
 const KINDS: DataRequestKind[] = ["copy", "correct", "erase"];
 const KIND_ICON = { copy: "download-outline", correct: "create-outline", erase: "trash-outline" } as const;
@@ -207,7 +207,7 @@ function KindOption({ kind, name, on, onPress }: { kind: DataRequestKind; name: 
     >
       <Ionicons name={KIND_ICON[kind]} size={20} color={kind === "erase" ? c.danger : c.brand} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{t(`privacy.kind.${kind}`)}</Text>
+        <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{t(`privacy.kind.${kind}`)}</Text>
         <Text style={[font.small, { color: c.mutedForeground }]}>{t(`privacy.kind.${kind}Hint`, { name })}</Text>
       </View>
       <Ionicons name={on ? "radio-button-on" : "radio-button-off"} size={20} color={on ? c.brand : c.mutedForeground} />
@@ -238,7 +238,7 @@ function RequestCard({ r, day }: { r: DataRequestView; day: (iso: string) => str
     <Box>
       <View style={{ gap: 6 }}>
         <View style={styles.cardHead}>
-          <Text style={[font.body, { color: c.foreground, fontWeight: "700", flex: 1 }]}>{t(`privacy.kind.${r.kind}`)}</Text>
+          <Text style={[font.body, { color: c.foreground, ...W[700], flex: 1 }]}>{t(`privacy.kind.${r.kind}`)}</Text>
           <Chip label={t(`privacy.status.${r.status}`)} color={tone[r.status]} />
         </View>
         <Text style={[font.small, { color: c.mutedForeground }]}>

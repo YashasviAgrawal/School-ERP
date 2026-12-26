@@ -12,7 +12,7 @@ export function RetiringBanner() {
   return (
     <div role="status" className="border-b border-warning/30 bg-warning-soft px-4 py-3 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <TriangleAlert className="hidden size-5 shrink-0 text-[color-mix(in_oklch,var(--warning)_70%,black)] sm:block dark:text-warning" aria-hidden />
+        <TriangleAlert className="hidden size-5 shrink-0 text-warning-ink sm:block dark:text-warning" aria-hidden />
         <p className="flex-1 text-sm text-foreground">
           <span className="font-semibold">A newer version of the admin panel is out.</span>{" "}
           {until ? `This page uses the old one, which stops working on ${until}.` : "This page uses the old one, which will stop working."} Reload the page to

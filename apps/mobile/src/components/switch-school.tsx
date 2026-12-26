@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useT } from "../i18n";
 import { api, errorMessage } from "../lib/api";
 import { useSession } from "../lib/session";
-import { font, useTheme } from "../theme";
+import { font, useTheme, W } from "../theme";
 import { Avatar, Note, RolePill } from "./ui";
 
 /** The person's other schools and roles, in a sheet. Switching starts a new session there. */
@@ -89,7 +89,7 @@ function Choices({ onDone }: { onDone: () => void }) {
         >
           <Avatar name={m.school.name} color={m.school.color ?? c.brand} size={40} />
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>{m.school.name}</Text>
+            <Text style={[font.body, { color: c.foreground, ...W[600] }]}>{m.school.name}</Text>
             <RolePill name={m.role.name} color={m.role.color} />
           </View>
           {busy === m.membershipId ? (

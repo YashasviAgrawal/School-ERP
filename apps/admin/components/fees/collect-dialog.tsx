@@ -190,7 +190,7 @@ export function CollectDialog({
                         <Checkbox checked={on} onCheckedChange={(v) => toggle(d.id, v === true)} />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                            {d.name} <DueBadge status={d.status} />
+                            {d.name} <DueBadge status={d.status} paid={d.paid} />
                           </span>
                           <span className="block text-xs text-muted-foreground">
                             Due {shortDay(d.dueOn)}
@@ -294,7 +294,7 @@ export function CollectDialog({
 
             {lines.length > 0 && (
               <div className="rounded-xl bg-muted/50 px-3.5 py-3 text-sm">
-                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">On the receipt</p>
+                <p className="mb-1.5 text-caption text-muted-foreground">On the receipt</p>
                 {[...byInstalment.entries()].map(([name, ls]) => (
                   <div key={name} className="flex justify-between gap-3 py-0.5">
                     <span className="text-muted-foreground">

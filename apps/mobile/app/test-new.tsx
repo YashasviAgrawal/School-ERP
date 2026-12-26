@@ -9,7 +9,7 @@ import { useLocale, useT } from "../src/i18n";
 import { api, errorMessage } from "../src/lib/api";
 import { shortDay } from "../src/lib/format";
 import { useFetch } from "../src/lib/use-fetch";
-import { font, useTheme } from "../src/theme";
+import { font, useTheme, W } from "../src/theme";
 
 type Draft = { pick: string | null; name: string; date: string | null; maxMarks: string; passMarks: string; syllabus: string };
 type Finished = { message: string; removed: boolean };
@@ -190,7 +190,7 @@ export default function NewTestScreen() {
             <View style={[styles.done, { backgroundColor: finished.removed ? c.muted : c.successSoft }]}>
               <Ionicons name={finished.removed ? "trash-outline" : "checkmark"} size={26} color={finished.removed ? c.mutedForeground : c.success} />
             </View>
-            <Text accessibilityRole="alert" style={[font.body, { color: c.foreground, textAlign: "center", fontWeight: "600" }]}>
+            <Text accessibilityRole="alert" style={[font.body, { color: c.foreground, textAlign: "center", ...W[600] }]}>
               {finished.message}
             </Text>
             <View style={{ alignSelf: "stretch", gap: 8, marginTop: 4 }}>
@@ -254,7 +254,7 @@ export default function NewTestScreen() {
               </View>
 
               <View style={{ gap: 8 }}>
-                <Text style={[font.small, { color: c.foreground, fontWeight: "600" }]}>{t("tests.form.day")}</Text>
+                <Text style={[font.small, { color: c.foreground, ...W[600] }]}>{t("tests.form.day")}</Text>
                 {dayChoices.length ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityRole="radiogroup">
                     {dayChoices.map((d) => (
@@ -312,7 +312,7 @@ export default function NewTestScreen() {
             removing ? (
               <Box>
                 <View style={{ gap: 12 }}>
-                  <Text style={[font.body, { color: c.foreground, fontWeight: "600" }]}>
+                  <Text style={[font.body, { color: c.foreground, ...W[600] }]}>
                     {t("tests.removeSure", { name: x.name, section: x.section.label, subject: x.subject.name })}
                   </Text>
                   <View style={{ flexDirection: "row", gap: 10 }}>
@@ -345,10 +345,10 @@ function Pill({ label, on, onPress, radio }: { label: string; on: boolean; onPre
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
-        { borderRadius: radius.lg, borderColor: on ? c.brand : c.border, backgroundColor: on ? c.brand : c.card, opacity: pressed ? 0.8 : 1 },
+        { borderRadius: radius.lg, borderColor: on ? c.brandFill : c.border, backgroundColor: on ? c.brandFill : c.card, opacity: pressed ? 0.8 : 1 },
       ]}
     >
-      <Text style={{ color: on ? c.brandForeground : c.foreground, fontWeight: "600", fontSize: 13 }}>{label}</Text>
+      <Text style={{ color: on ? c.brandForeground : c.foreground, ...W[600], fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
 }
