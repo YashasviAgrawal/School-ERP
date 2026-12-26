@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "../lib/utils";
 
 export const inputClass =
-  "flex h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-[0_1px_2px_rgb(16_24_40/0.04)] transition-[color,box-shadow,border-color] outline-none placeholder:text-muted-foreground/70 focus-visible:border-primary-ink focus-visible:ring-4 focus-visible:ring-primary-ink/15 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:ring-danger/15 file:border-0 file:bg-transparent file:text-sm file:font-medium";
+  "flex h-11 w-full min-w-0 rounded-lg border border-input bg-card px-4 py-2 text-sm transition-[color,border-color] placeholder:text-muted-foreground focus-visible:border-foreground disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger file:border-0 file:bg-transparent file:text-sm file:font-medium";
 
 export function Input({ className, type = "text", ...props }: React.ComponentProps<"input">) {
   return <input type={type} className={cn(inputClass, className)} {...props} />;
@@ -30,7 +30,7 @@ export function Select({ className, children, ...props }: React.ComponentProps<"
 }
 
 export function Label({ className, ...props }: React.ComponentProps<"label">) {
-  return <label className={cn("text-[13px] font-medium text-foreground/90 leading-none", className)} {...props} />;
+  return <label className={cn("text-label text-foreground", className)} {...props} />;
 }
 
 const LABELLABLE = new Set<unknown>(["input", "textarea", "select"]);

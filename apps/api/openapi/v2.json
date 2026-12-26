@@ -13404,9 +13404,69 @@
               "today": { "type": "number" },
               "receiptsToday": { "type": "number" },
               "month": { "type": "number" },
-              "onlineMonth": { "type": "number" }
+              "onlineMonth": { "type": "number" },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": { "date": { "type": "string" }, "amount": { "type": "number" } },
+                  "required": ["date", "amount"]
+                }
+              },
+              "latest": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string" },
+                    "number": { "type": "string" },
+                    "amount": { "type": "number" },
+                    "mode": { "$ref": "#/components/schemas/PaymentMode" },
+                    "reference": { "type": ["string", "null"] },
+                    "paidOn": { "type": "string" },
+                    "source": { "type": "string", "enum": ["counter", "online"] },
+                    "status": { "$ref": "#/components/schemas/ReceiptStatus" },
+                    "student": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string" },
+                        "name": { "type": "string" },
+                        "admissionNo": { "type": "string" },
+                        "section": { "type": ["string", "null"] }
+                      },
+                      "required": ["id", "name", "admissionNo", "section"]
+                    },
+                    "collectedByName": { "type": "string" },
+                    "createdAt": { "type": "string" }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "amount",
+                    "mode",
+                    "reference",
+                    "paidOn",
+                    "source",
+                    "status",
+                    "student",
+                    "collectedByName",
+                    "createdAt"
+                  ]
+                }
+              }
             },
-            "required": ["today", "receiptsToday", "month", "onlineMonth"]
+            "required": ["today", "receiptsToday", "month", "onlineMonth", "days", "latest"]
+          },
+          "recovery": {
+            "type": ["object", "null"],
+            "properties": {
+              "month": { "type": "string" },
+              "monthDue": { "type": "number" },
+              "monthCollected": { "type": "number" },
+              "outstanding": { "type": "number" },
+              "defaulters": { "type": "number" }
+            },
+            "required": ["month", "monthDue", "monthCollected", "outstanding", "defaulters"]
           },
           "students": {
             "type": ["object", "null"],
@@ -13508,6 +13568,7 @@
           "session",
           "attendance",
           "fees",
+          "recovery",
           "students",
           "staff",
           "requests",

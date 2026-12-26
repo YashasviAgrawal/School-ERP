@@ -13,6 +13,15 @@ change, run `pnpm --filter @erp/api openapi` (it writes the spec only when
 nothing breaks) and add an entry here, newest first, saying which side it is
 for: **Admin panel**, **Console**, **Apps**, or **All**.
 
+## 2026-12-26 · Fee figures on the dashboard (admin panel)
+
+- **Added:** on `GET /dashboard`, `fees.days` (the last ten school days,
+  oldest first: `{ date, amount }` received each day) and `fees.latest` (the
+  five newest paid receipts, as the receipts list gives them).
+- **Added:** nullable `recovery` on `GET /dashboard`, for those who see fee
+  recovery: `{ month, monthDue, monthCollected, outstanding, defaulters }`,
+  this month's dues and what has come in, and what is still owed to date.
+
 ## 2026-12-25 · Features chosen by hand for a school (console)
 
 - **Added:** optional `modules` (feature keys, at least one) on

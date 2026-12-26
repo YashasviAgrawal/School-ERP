@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CalendarKind } from "./calendar";
 import { IsoDate, IsoDateTime } from "./common";
+import { ReceiptRow } from "./fees";
 import { RequestKind } from "./requests";
 
 // The principal's first screen (docs/simple-panel.md): how the school is
@@ -39,8 +40,24 @@ export const DashboardFees = z.object({
   month: z.number().int(),
   /** of which online this month */
   onlineMonth: z.number().int(),
+  /** the last school days up to today, oldest first: rupees received each day */
+  days: z.array(z.object({ date: IsoDate, amount: z.number().int() })),
+  /** the latest receipts, newest first */
+  latest: z.array(ReceiptRow),
 });
 export type DashboardFees = z.infer<typeof DashboardFees>;
+
+/** Fees still to come in, for those who see fee recovery (null for anyone else). */
+export const DashboardRecovery = z.object({
+  /** this month, "January": what falls due in it and what has come in during it */
+  month: z.string(),
+  monthDue: z.number().int(),
+  monthCollected: z.number().int(),
+  /** what fell due up to today and is not paid yet, and how many families are overdue */
+  outstanding: z.number().int(),
+  defaulters: z.number().int(),
+});
+export type DashboardRecovery = z.infer<typeof DashboardRecovery>;
 
 export const DashboardStudents = z.object({
   /** studying this year */
@@ -114,6 +131,7 @@ export const DashboardView = z.object({
   session: z.object({ id: z.uuid(), name: z.string() }),
   attendance: DashboardAttendance.nullable(),
   fees: DashboardFees.nullable(),
+  recovery: DashboardRecovery.nullable(),
   students: DashboardStudents.nullable(),
   staff: DashboardStaff.nullable(),
   requests: DashboardRequests.nullable(),

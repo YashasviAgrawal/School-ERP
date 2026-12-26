@@ -29,11 +29,8 @@ export function EmptyState({
   return (
     <div className={cn("flex flex-col items-center justify-center text-center", compact ? "py-8 px-4" : "py-14 px-6", className)}>
       {Icon && (
-        <div className="relative mb-4">
-          <div className="absolute inset-0 rounded-2xl bg-primary/15 blur-xl" />
-          <div className="relative flex size-12 items-center justify-center rounded-2xl border bg-card text-primary-ink shadow-soft">
-            <Icon className="size-5" />
-          </div>
+        <div className="mb-4 flex size-12 items-center justify-center rounded-[14px] bg-primary-soft text-primary-soft-foreground">
+          <Icon className="size-5" />
         </div>
       )}
       <p className="font-semibold">{title}</p>
@@ -57,56 +54,67 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
+    <div className={cn("mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between", className)}>
       <div className="min-w-0">
-        {eyebrow && <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-primary-ink">{eyebrow}</div>}
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
+        {eyebrow && (
+          <div className="mb-2 inline-flex rounded-full bg-primary-soft px-2.5 py-0.5 text-caption text-primary-soft-foreground">{eyebrow}</div>
+        )}
+        <h1 className="text-h3 text-balance">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground text-pretty">{description}</p>}
       </div>
+      {/* one accent action at the top right; others beside it in quieter styles */}
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-const STAT_TONES = {
-  primary: "bg-primary/10 text-primary-ink",
-  success: "bg-success-soft text-success",
-  danger: "bg-danger-soft text-danger",
-  warning: "bg-warning-soft text-warning",
-  info: "bg-info-soft text-info",
-} as const;
+const InRow = React.createContext(false);
 
+/** KPI tiles in a row of four (or three) on one white card. One lime tile at most. */
+export function StatRow({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <InRow.Provider value>
+      <div className={cn("grid grid-cols-2 gap-3 rounded-[20px] bg-card p-3 sm:p-4 lg:grid-cols-4", className)}>{children}</div>
+    </InRow.Provider>
+  );
+}
+
+/**
+ * A small tile with one number and its label. Inside a StatRow it is a grey
+ * tile on the white card; on its own it is a white tile on the page. `accent`
+ * makes it the row's one lime tile.
+ */
 export function StatCard({
   label,
   value,
   hint,
-  icon: Icon,
-  tone = "primary",
+  accent,
   className,
   children,
 }: {
   label: string;
   value: React.ReactNode;
   hint?: React.ReactNode;
+  /** kept for older callers: tiles carry no icons */
   icon?: LucideIcon;
-  tone?: keyof typeof STAT_TONES;
+  tone?: "primary" | "success" | "danger" | "warning" | "info";
+  accent?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
+  const inRow = React.useContext(InRow);
   return (
-    <div className={cn("relative overflow-hidden rounded-xl border bg-card p-5 shadow-soft", className)}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
-          <p className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums">{value}</p>
-        </div>
-        {Icon && (
-          <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", STAT_TONES[tone])}>
-            <Icon className="size-5" />
-          </div>
-        )}
-      </div>
-      {hint && <div className="mt-3 text-xs text-muted-foreground">{hint}</div>}
+    <div
+      className={cn(
+        "relative min-w-0 overflow-hidden p-4",
+        inRow ? "rounded-xl" : "rounded-[20px] sm:p-5",
+        accent ? "bg-primary text-primary-foreground" : inRow ? "bg-muted" : "bg-card",
+        className,
+      )}
+    >
+      <p className={cn("text-caption", accent ? "text-primary-foreground" : "text-muted-foreground")}>{label}</p>
+      <p className="mt-1.5 truncate text-stat tabular-nums">{value}</p>
+      {hint && <div className={cn("mt-1.5 text-xs", accent ? "text-primary-foreground/85" : "text-muted-foreground")}>{hint}</div>}
       {children}
     </div>
   );
@@ -121,24 +129,25 @@ export function Table({ className, ...props }: React.ComponentProps<"table">) {
   );
 }
 export function THead({ className, ...props }: React.ComponentProps<"thead">) {
-  return <thead className={cn("[&_tr]:border-b bg-muted/40", className)} {...props} />;
+  // a soft header band, hairline rows
+  return <thead className={cn("bg-muted [&_tr]:border-0 [&_tr]:hover:bg-transparent", className)} {...props} />;
 }
 export function TBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props} />;
 }
 export function TR({ className, ...props }: React.ComponentProps<"tr">) {
-  return <tr className={cn("border-b transition-colors hover:bg-muted/40 data-[state=selected]:bg-primary/5", className)} {...props} />;
+  return <tr className={cn("border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-primary-subtle", className)} {...props} />;
 }
 export function TH({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
-      className={cn("h-10 whitespace-nowrap px-4 text-left align-middle text-xs font-medium uppercase tracking-wide text-muted-foreground first:pl-5 last:pr-5", className)}
+      className={cn("h-10 whitespace-nowrap px-4 text-left align-middle text-caption text-muted-foreground first:pl-5 last:pr-5", className)}
       {...props}
     />
   );
 }
 export function TD({ className, ...props }: React.ComponentProps<"td">) {
-  return <td className={cn("px-4 py-3 align-middle first:pl-5 last:pr-5", className)} {...props} />;
+  return <td className={cn("px-4 py-3.5 align-middle first:pl-5 last:pr-5", className)} {...props} />;
 }
 
 /** Fixed status language: green present/approved, red absent/rejected, amber pending/late. */

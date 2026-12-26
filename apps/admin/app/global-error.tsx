@@ -1,6 +1,7 @@
 "use client";
 import { PageCrashed } from "@erp/ui/shell";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./globals.css";
 
 /** The whole app broke (even the layout): a full-page card in place of everything. */

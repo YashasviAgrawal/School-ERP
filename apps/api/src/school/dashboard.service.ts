@@ -6,6 +6,8 @@ import { can, scopeOf } from "../auth/access";
 import { CalendarService } from "../calendar/calendar.service";
 import { dayDate, type SchoolCtx } from "../common/school-ctx";
 import { CoverService } from "../cover/cover.service";
+import { FeesService } from "../fees/fees.service";
+import { RecoveryService } from "../fees/recovery.service";
 import { DB, type Db, type Tx } from "../db/db.module";
 import { NoticesService } from "../notices/notices.service";
 import { RequestsService } from "../requests/requests.service";
@@ -14,6 +16,9 @@ import { addDays, loadCalendar, type SchoolCalendar } from "../timetable/calenda
 /** How many school days the attendance bars go back, today included. */
 const WEEK = 6;
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
+const MONTH = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" });
+/** How many school days the fee bars go back, today included. */
+const FEE_DAYS = 10;
 
 /**
  * The principal's first screen (docs/simple-panel.md): today's attendance,
@@ -32,6 +37,8 @@ export class DashboardService {
     private readonly notices: NoticesService,
     private readonly calendar: CalendarService,
     private readonly cover: CoverService,
+    private readonly fees: FeesService,
+    private readonly recovery: RecoveryService,
   ) {}
 
   async view(c: SchoolCtx): Promise<DashboardView> {
@@ -39,13 +46,16 @@ export class DashboardService {
     const whole = (p: Permission) => scopeOf(c.who, p) === "all";
     const base = await this.base(c, { students: whole("students.view"), staff: any("staff.view"), fees: any("fees.view"), week: whole("attendance.view") });
 
-    const [today, requests, notices, events, away] = await Promise.all([
+    const [today, requests, notices, events, away, receipts, recovery] = await Promise.all([
       any("attendance.view") ? soft(this.attendance.today(c)) : null,
       any("requests.handle") ? soft(this.requests.list(c, { status: "open", limit: 3 })) : null,
       any("notices.send_school") ? soft(this.notices.list(c, { status: "sent", limit: 3 })) : null,
       any("calendar.view", "calendar.manage") ? soft(this.calendar.view(c, { from: base.today, to: addDays(base.today, 21) })) : null,
       any("timetable.substitute") ? soft(this.cover.view(c)) : null,
+      base.fees ? soft(this.fees.receipts(c, { status: "paid", limit: 5 })) : null,
+      any("recovery.view") ? soft(this.recovery.recovery(c)) : null,
     ]);
+    const month = recovery?.trend.find((m) => m.month === base.today.slice(0, 7));
 
     let attendance: DashboardAttendance | null = null;
     if (today) {
@@ -73,7 +83,14 @@ export class DashboardService {
       day: base.day,
       session: base.session,
       attendance,
-      fees: base.fees,
+      fees: base.fees && { ...base.fees, latest: receipts?.items ?? [] },
+      recovery: recovery && {
+        month: MONTH.format(new Date(`${base.today.slice(0, 7)}-01T00:00:00Z`)),
+        monthDue: month?.due ?? 0,
+        monthCollected: month?.collected ?? 0,
+        outstanding: recovery.totals.outstanding,
+        defaulters: recovery.totals.defaulters,
+      },
       students: base.students,
       staff: base.staff && { ...base.staff, away: away ? away.away.map((a) => ({ name: a.teacher.name, covered: a.covered, periods: a.total })) : null },
       requests: requests && {
@@ -164,6 +181,7 @@ export class DashboardService {
         ]);
 
         const teaching = new Set(assignments.map((a) => a.membershipId));
+        const feeDays = want.fees ? await this.feeDays(tx, schoolId, cal, classIds) : [];
         return {
           today,
           session: { id: year.id, name: year.name },
@@ -180,12 +198,29 @@ export class DashboardService {
                   receiptsToday: paidToday._count,
                   month: paidMonth._sum.amount ?? 0,
                   onlineMonth: onlineMonth._sum.amount ?? 0,
+                  days: feeDays,
+                  latest: [],
                 }
               : null,
         };
       },
       { userId: c.who.userId },
     );
+  }
+
+  /** The last school days up to today and the rupees received on each (cancelled receipts left out). */
+  private async feeDays(tx: Tx, schoolId: string, cal: SchoolCalendar, classIds: string[]) {
+    const days: string[] = [];
+    for (let d = cal.today, back = 0; days.length < FEE_DAYS && back < 40; d = addDays(d, -1), back++) {
+      if (d === cal.today || classIds.some((k) => cal.state(k, d).state === "open")) days.unshift(d);
+    }
+    const rows = await tx.feeReceipt.groupBy({
+      by: ["paidOn"],
+      where: { schoolId, status: "paid", paidOn: { gte: dayDate(days[0])!, lte: dayDate(cal.today)! } },
+      _sum: { amount: true },
+    });
+    const by = new Map(rows.map((r) => [r.paidOn.toISOString().slice(0, 10), r._sum.amount ?? 0]));
+    return days.map((date) => ({ date, amount: by.get(date) ?? 0 }));
   }
 
   /** The last few school days up to today: of the students in the registers marked, how many came (late counts as came, leave is left out). */

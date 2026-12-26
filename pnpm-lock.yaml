@@ -29,9 +29,12 @@ importers:
       '@erp/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@fontsource-variable/inter':
-        specifier: 5.3.2
-        version: 5.3.2
+      '@fontsource-variable/geist':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource-variable/geist-mono':
+        specifier: 6.0.0
+        version: 6.0.0
       lucide-react:
         specifier: ^1.89.0
         version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
@@ -193,9 +196,12 @@ importers:
       '@erp/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@fontsource-variable/inter':
-        specifier: 5.3.2
-        version: 5.3.2
+      '@fontsource-variable/geist':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource-variable/geist-mono':
+        specifier: 6.0.0
+        version: 6.0.0
       lucide-react:
         specifier: ^1.89.0
         version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
@@ -1452,8 +1458,11 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@fontsource-variable/inter@5.3.2':
-    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+  '@fontsource-variable/geist-mono@6.0.0':
+    resolution: {integrity: sha512-xdi6aauEbw+BpLHJbgjR3Q1nV1cuCeXMmYW+UWIGYGjFFPd4/dRkLJsQrRS5i2Oz/8wpGs+He7+KM2KcvAWMQw==}
+
+  '@fontsource-variable/geist@6.0.0':
+    resolution: {integrity: sha512-c4kbxQHB3wrKnYqGk1TiaSLDe6UifVRBAEGjAYRHBBqNdTQDjC2CMbC7YWqkvpXh04NjxXfNAV1/8SoQZ0gQQg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -10003,7 +10012,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@fontsource-variable/inter@5.3.2': {}
+  '@fontsource-variable/geist-mono@6.0.0': {}
+
+  '@fontsource-variable/geist@6.0.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -11749,7 +11760,9 @@ snapshots:
       metro-config: 0.88.2
     transitivePeerDependencies:
       - '@babel/core'
+      - bufferutil
       - supports-color
+      - utf-8-validate
 
   '@react-native/normalize-colors@0.74.89': {}
 

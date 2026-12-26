@@ -4,21 +4,7 @@ import { Avatar as AvatarPrimitive, Tooltip as TooltipPrimitive, Popover as Popo
 import { cn, initials } from "../lib/utils";
 
 /* Avatar ------------------------------------------------------------------ */
-const AVATAR_TONES = [
-  "bg-indigo-100 text-indigo-700",
-  "bg-emerald-100 text-emerald-700",
-  "bg-amber-100 text-amber-700",
-  "bg-rose-100 text-rose-700",
-  "bg-sky-100 text-sky-700",
-  "bg-violet-100 text-violet-700",
-  "bg-teal-100 text-teal-700",
-  "bg-orange-100 text-orange-700",
-];
-function toneFor(name: string) {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return AVATAR_TONES[h % AVATAR_TONES.length];
-}
+// a round photo, or the person's initials on lime-soft
 
 export function Avatar({
   name,
@@ -33,12 +19,12 @@ export function Avatar({
 }) {
   return (
     <AvatarPrimitive.Root
-      className={cn("relative inline-flex shrink-0 overflow-hidden rounded-full ring-2 ring-card", className)}
+      className={cn("relative inline-flex shrink-0 overflow-hidden rounded-full", className)}
       style={{ width: size, height: size }}
     >
       {src && <AvatarPrimitive.Image src={src} alt={name} className="size-full object-cover" />}
       <AvatarPrimitive.Fallback
-        className={cn("flex size-full items-center justify-center font-semibold", toneFor(name))}
+        className="flex size-full items-center justify-center bg-primary-soft font-semibold text-primary-soft-foreground"
         style={{ fontSize: Math.max(10, size * 0.36) }}
       >
         {initials(name)}
@@ -98,13 +84,14 @@ export function Progress({ value, className, indicatorClassName, color }: { valu
 /* Tabs --------------------------------------------------------------------- */
 export const Tabs = TabsPrimitive.Root;
 export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
-  return <TabsPrimitive.List className={cn("inline-flex h-10 items-center gap-1 rounded-xl bg-muted p-1 text-muted-foreground", className)} {...props} />;
+  // a pill-shaped segmented switch; the selected tab is lime
+  return <TabsPrimitive.List className={cn("inline-flex h-11 max-w-full items-center gap-1 overflow-x-auto rounded-full bg-muted p-1 text-foreground/80 scrollbar-none", className)} {...props} />;
 }
 export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-all outline-none cursor-pointer hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-soft [&_svg]:size-4",
+        "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors cursor-pointer hover:text-foreground data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-foreground [&_svg]:size-4",
         className,
       )}
       {...props}
