@@ -1,5 +1,5 @@
 # A free test copy of the platform on Render, with demo data only: the API (with
-# the worker inside it), the admin panel, the console, PostgreSQL and Redis.
+# the worker inside it), the admin panel, the console, the app as a web page, PostgreSQL and Redis.
 # Steps, sign-ins and limits: infra/render/README.md. Production is infra/deploy.
 #
 # Render asks for DEMO_PASSWORD when you create it: every demo person's password.
@@ -28,6 +28,8 @@ services:
         fromService: { type: web, name: school-erp-admin, envVarKey: RENDER_EXTERNAL_URL }
       - key: CONSOLE_URL
         fromService: { type: web, name: school-erp-console, envVarKey: RENDER_EXTERNAL_URL }
+      - key: APP_URL
+        fromService: { type: web, name: school-erp-app, envVarKey: RENDER_EXTERNAL_URL }
       - key: DATABASE_POOL_MAX
         value: 5
       # nothing real leaves a test copy: codes go to the logs, payments to the test gateway
@@ -73,6 +75,22 @@ services:
         value: 3000
       - key: WEB_APP
         value: console
+      - key: API_URL
+        fromService: { type: web, name: school-erp-api, envVarKey: RENDER_EXTERNAL_URL }
+
+  # the parents', teachers' and students' app as a web page, for a look on any phone
+  - type: web
+    name: school-erp-app
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infra/render/app.Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: 3000
       - key: API_URL
         fromService: { type: web, name: school-erp-api, envVarKey: RENDER_EXTERNAL_URL }
 

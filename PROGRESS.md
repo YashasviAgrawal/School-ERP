@@ -77,7 +77,7 @@ _Newest first. Each entry: date · module · what changed._
 
 ### 2026-12-28 · A free test copy on Render
 - **Why:** somewhere to try the platform and show it, before paying for the AWS setup.
-- **What:** `render.yaml` and `infra/render/` (steps in its README): the API with the worker in the same process, the admin panel, the console, PostgreSQL and Redis on free plans. The API's container makes the database roles, migrates, and adds the demo schools once with a password chosen at set-up and its own authenticator key, since the usual demo ones are public. `SMS_LOG_CODES` (off by default) writes sign-in codes to the logs, as no SMS is sent.
+- **What:** `render.yaml` and `infra/render/` (steps in its README): the API with the worker in the same process, the admin panel, the console, the app as a web page (its `/api/v2` calls go through its own address, so the sign-in cookie stays first-party), PostgreSQL and Redis on free plans. The API's container makes the database roles, migrates, and adds the demo schools once with a password chosen at set-up and its own authenticator key, since the usual demo ones are public. `SMS_LOG_CODES` (off by default) writes sign-in codes to the logs, as no SMS is sent.
 - **Checked:** the images in Docker at 512 MB, against a database user who isn't a superuser: both panels signed in to in a browser, an SMS code read from the logs, a restart that kept the data. The API used about 200 MB; at 0.1 CPU it woke in 40 seconds. Not yet run on Render itself.
 - **Found:** `pnpm deploy --legacy` in `infra/docker/Dockerfile` ignores the lockfile and takes the newest matching packages, so a production build can fail or change by itself. The Render images don't use it; production still does.
 

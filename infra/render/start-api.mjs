@@ -31,6 +31,7 @@ const secret = need("ERP_SECRET");
 const demoPassword = need("DEMO_PASSWORD");
 const adminUrl = need("ADMIN_URL").replace(/\/+$/, "");
 const consoleUrl = need("CONSOLE_URL").replace(/\/+$/, "");
+const appUrl = (process.env.APP_URL ?? "").replace(/\/+$/, "");
 if (secret.length < 32) fail("ERP_SECRET must be at least 32 characters");
 if (demoPassword.length < 10 || ["School@123", "Student@123", "Platform@123"].includes(demoPassword)) {
   fail("DEMO_PASSWORD must be your own password of at least 10 characters (the usual demo ones are public)");
@@ -58,7 +59,7 @@ Object.assign(process.env, {
   DATABASE_REPORT_URL: urlFor("erp_report"),
   // every school shares the panel's one address; the school is picked at sign-in
   ADMIN_URL_PATTERN: `${adminUrl}/?school={slug}`,
-  WEB_ORIGINS: `${adminUrl},${consoleUrl}`,
+  WEB_ORIGINS: [adminUrl, consoleUrl, appUrl].filter(Boolean).join(","),
   PUBLIC_API_URL: process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL || "",
   APP_VERSION: (process.env.RENDER_GIT_COMMIT || "test").slice(0, 12),
 });
@@ -136,5 +137,7 @@ Test copy ready
                admin@stanthony.test, your DEMO_PASSWORD
   Console      ${consoleUrl}
                platform@erp.test, your DEMO_PASSWORD, authenticator key ${totp}
+  App          ${appUrl || "(not set up)"}
+               parent 98100 00006 with a code from these logs; teacher 98100 00005, your DEMO_PASSWORD
   Sign-in codes appear in these logs; no real SMS is sent
 `);
