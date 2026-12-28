@@ -14,6 +14,7 @@ one Redis, one file store.
 | `.env.example` | Settings for compose (copy to `infra/.env`) |
 | `backup/` | The nightly `pg_dump` to a second-region bucket (`backup.sh`) and the restore drill (`restore-check.sh`), run by the `backup` image's schedule |
 | `deploy/` | Production on one server: `stack.yml` (production or staging from ECR images), `edge.yml` and `edge/` (Nginx with Let's Encrypt), `deploy.sh` (run on the server), `ship.sh` and `changed.sh` (run by `.github/workflows/deploy.yml`), `alarms.sh` (CloudWatch alarms), settings examples |
+| `render/` and `/render.yaml` | A free test copy on Render with demo data ([steps](render/README.md)); never for real students |
 
 The production setup, deploys, backups and monitoring are in [docs/operations.md](../docs/operations.md); moving the live VPS ERP across is in [docs/porting.md](../docs/porting.md).
 

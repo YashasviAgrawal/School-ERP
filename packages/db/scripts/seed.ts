@@ -89,9 +89,12 @@ const SCHOOLS = [
 
 /**
  * Demo people, one per default role, for trying every sign-in. Development
- * only: the seed refuses to run with NODE_ENV=production.
+ * only: the seed refuses to run with NODE_ENV=production. A test copy on the
+ * internet (infra/render) forces it with its own SEED_PASSWORD and SEED_TOTP,
+ * because the passwords here are public.
  */
-export const DEMO_PASSWORD = "School@123";
+export const DEMO_PASSWORD = process.env.SEED_PASSWORD || "School@123";
+const STUDENT_PASSWORD = process.env.SEED_PASSWORD || "Student@123";
 type DemoPerson = { name: string; email?: string; phone?: string; password?: string; roles: { school: string; role: SystemRoleKey }[]; admissionNo?: string };
 const PEOPLE: DemoPerson[] = [
   { name: "Anita Sharma", email: "admin@stanthony.test", phone: "+919810000001", password: DEMO_PASSWORD, roles: [{ school: "STANTHONY", role: "school_admin" }] },
@@ -125,13 +128,13 @@ const PEOPLE: DemoPerson[] = [
       { school: "GREENVALLEY", role: "parent" },
     ],
   },
-  { name: "Aarav Gupta", password: "Student@123", admissionNo: "SA-2026-001", roles: [{ school: "STANTHONY", role: "student" }] },
+  { name: "Aarav Gupta", password: STUDENT_PASSWORD, admissionNo: "SA-2026-001", roles: [{ school: "STANTHONY", role: "student" }] },
   { name: "Meera Joshi", email: "admin@greenvalley.test", phone: "+919810000011", password: DEMO_PASSWORD, roles: [{ school: "GREENVALLEY", role: "school_admin" }] },
   { name: "Kavita Rao", phone: "+919810000012", password: DEMO_PASSWORD, roles: [{ school: "GREENVALLEY", role: "teacher" }] },
 ];
 
 /** The console's demo super admin; the code comes from any authenticator app with this key. */
-export const DEMO_PLATFORM = { email: "platform@erp.test", name: "Platform Admin", password: "Platform@123", totp: "JBSWY3DPEHPK3PXP" };
+export const DEMO_PLATFORM = { email: "platform@erp.test", name: "Platform Admin", password: process.env.SEED_PASSWORD || "Platform@123", totp: process.env.SEED_TOTP || "JBSWY3DPEHPK3PXP" };
 
 async function seedPeople() {
   const db = createDb(ownerUrl(), { max: 2 });
@@ -182,8 +185,12 @@ async function seedPeople() {
         update: { passwordHash: platformHash, totpSecret: encryptSecret(DEMO_PLATFORM.totp, secretsKey), active: true },
       }),
     );
-    console.log(`Seeded ${PEOPLE.length} demo people (password ${DEMO_PASSWORD}; student Aarav: SA-2026-001 / Student@123; parent +91 98100 00006 signs in with an SMS code)`);
-    console.log(`Console: ${DEMO_PLATFORM.email} / ${DEMO_PLATFORM.password}, authenticator key ${DEMO_PLATFORM.totp}`);
+    if (process.env.SEED_PASSWORD) {
+      console.log(`Seeded ${PEOPLE.length} demo people and the console's ${DEMO_PLATFORM.email}, with SEED_PASSWORD as every password`);
+    } else {
+      console.log(`Seeded ${PEOPLE.length} demo people (password ${DEMO_PASSWORD}; student Aarav: SA-2026-001 / ${STUDENT_PASSWORD}; parent +91 98100 00006 signs in with an SMS code)`);
+      console.log(`Console: ${DEMO_PLATFORM.email} / ${DEMO_PLATFORM.password}, authenticator key ${DEMO_PLATFORM.totp}`);
+    }
   } finally {
     await db.disconnect();
   }

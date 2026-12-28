@@ -28,8 +28,8 @@ export class ConsoleSmsSender implements SmsSender {
       this.outbox.push({ ...msg, at: new Date() });
       if (this.outbox.length > 50) this.outbox.shift();
     }
-    // the code itself is only logged on a developer machine
-    const text = env().NODE_ENV === "development" ? msg.text : msg.text.replace(/\d{6}/g, "******");
+    // the code itself is only logged on a developer machine, or on a test copy that asks for it
+    const text = env().NODE_ENV === "development" || env().SMS_LOG_CODES ? msg.text : msg.text.replace(/\d{6}/g, "******");
     this.log.log(`to ${msg.to} [DLT ${msg.dltTemplateId}, ${msg.senderId}]: ${text}`);
     return Promise.resolve({ id: `console-${Date.now()}` });
   }
