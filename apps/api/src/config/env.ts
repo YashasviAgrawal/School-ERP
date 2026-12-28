@@ -58,6 +58,8 @@ const Env = z.object({
   COOKIE_SECURE: bool.optional(),
   /** SMS: "console" logs the message (development); "msg91" sends through MSG91 with DLT template ids */
   SMS_DRIVER: z.enum(["console", "msg91"]).default("console"),
+  /** the "console" sender logs sign-in codes in full, so testers without SMS can read them: test copies with demo data only */
+  SMS_LOG_CODES: bool.default(false),
   MSG91_AUTH_KEY: z.string().optional(),
   /** the DLT template id registered for the sign-in code SMS */
   SMS_DLT_OTP_TEMPLATE_ID: z.string().default("1107000000000000000"),

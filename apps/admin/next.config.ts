@@ -15,7 +15,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.localhost"],
   // this repo keeps its own notes for coding agents (PLAN.md, PROGRESS.md)
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  // the free test copy's API sleeps when unused and takes a minute to wake (infra/render)
+  experimental: { agentUpgrade: false, proxyTimeout: 120_000 },
   // In development the browser talks to this app only; /api/v2 is passed on
   // to the API so the sign-in cookie stays first-party. In production Nginx
   // routes /api/v2 before it reaches Next.

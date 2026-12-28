@@ -75,6 +75,12 @@ Legend: ✅ done · 🟡 in progress · ⬜ pending · ⏭️ deferred
 
 _Newest first. Each entry: date · module · what changed._
 
+### 2026-12-28 · A free test copy on Render
+- **Why:** somewhere to try the platform and show it, before paying for the AWS setup.
+- **What:** `render.yaml` and `infra/render/` (steps in its README): the API with the worker in the same process, the admin panel, the console, the app as a web page (its `/api/v2` calls go through its own address, so the sign-in cookie stays first-party), PostgreSQL and Redis on free plans. The API's container makes the database roles, migrates, and adds the demo schools once with a password chosen at set-up and its own authenticator key, since the usual demo ones are public. `SMS_LOG_CODES` (off by default) writes sign-in codes to the logs, as no SMS is sent.
+- **Checked:** the images in Docker at 512 MB, against a database user who isn't a superuser: both panels signed in to in a browser, an SMS code read from the logs, a restart that kept the data. The API used about 200 MB; at 0.1 CPU it woke in 40 seconds. Not yet run on Render itself.
+- **Found:** `pnpm deploy --legacy` in `infra/docker/Dockerfile` ignores the lockfile and takes the newest matching packages, so a production build can fail or change by itself. The Render images don't use it; production still does.
+
 ### 2026-12-26 · School Growth Lab design system across the product (G1 to G6)
 
 - **Tokens** (`packages/ui/src/styles.css`, `packages/ui/src/tokens.ts`): page `#F6F6F6`, surface white, ink `#0A0A0A`, deep green `#14532D` for primary buttons, headings and links, lime `#9DD32A` for the one main action, picked tabs, checked controls and progress, lime-soft for the selected menu row and success, orange and red only for what needs a look. Dark mode is black with lime. Cards radius 20 with no border or shadow, inputs radius 14, pills; controls 52, 44 and 36 px; focus a 2 px ink ring 3 px out.
